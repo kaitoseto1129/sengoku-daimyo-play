@@ -2197,7 +2197,7 @@ function watchStep(b, dt, c) {
     }
     if (Math.round(t) % 5 === 0) {
       const near = b.army.units.filter((o) => o.alive && !o.isPlayer && o.type !== 'dummy' && o.type !== 'porter' && dist(o.pos, u.pos) < 35);
-      const hot = near.filter((o) => b.army.nearestEnemy(o, 30));
+      const hot = near.filter((o) => b.army.nearestEnemy(o, 30, (e) => !e.surrender && !e.woundOut && !e.noTarget));   // 11/29 クラウド岐阜城：降参・深手で膝をつき狙えない敵（noTarget）の脇に立つのは筋なので数えない
       const idle = hot.filter((o) => Math.hypot(o.vel.x, o.vel.z) < 0.1 && !o.target && !o.atk && !o.fleeing && !(o.group && /hold|guard|yari/.test(o.group.order)));
       if (hot.length >= 6 && idle.length >= hot.length * 0.4) c.add(`bou:${c.bid}:${b.phase || ''}`, '敵が近いのに、まわりの兵の多くが棒立ち', `${Math.round(t)}秒：まわり35mの${hot.length}人のうち${idle.length}人が止まったまま（段 ${b.phase || '―'}）｜止まった隊：${(() => { const m = {}; for (const o of idle) { const k = `${o.group?.name || '無名'}[${o.group?.order || '-'}]`; m[k] = (m[k] || 0) + 1; } return Object.entries(m).sort((a, z) => z[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}${n}`).join('・'); })()}`, 2, { cat: '辻褄', shot: true, fix: '敵が30m内に入ったら、構える・にじり寄る・槍を揃えるなど体を動かす' });
       for (const o of near) {
@@ -2676,10 +2676,13 @@ async function playPersona(game, spec, aud, c) {
   };
   const kill0 = b.army.kill.bind(b.army);
   b.army.kill = (t, src) => {
-    if (src === P) rep.kills++; else if (src && src.team === P.team && t && t.team !== P.team) rep.allyKills = (rep.allyKills || 0) + 1;
+    // 11/29 クラウド岩村：討ち取りは本当に倒れた時だけ数える（K708 の関所に止められた倒しの呼び出しを数えて 2704人 になった）。止められた呼び元は rep.k708Miss に
+    const wasAlive = !!(t && t.alive && !t.gone);
     // K189：名のある敵の将の討ち取りが、本人の手柄か味方に取られたかを数える（味方なら本人との間合いと待った秒も）
     const nm = t && t.alive && t.name && t.team !== P.team && (t.type === 'busho' || t.isOfficer || t.isTaisho);
     const r = kill0(t, src);
+    if (wasAlive && !t.alive) { if (src === P) rep.kills++; else if (src && src.team === P.team && t.team !== P.team) rep.allyKills = (rep.allyKills || 0) + 1; }
+    else if (t && (src === P || (src && src.team === P.team))) { const M = rep.k708Miss ||= { n: 0, by: {} }; M.n++; if (M.n % 25 === 1) { const ls = (new Error().stack || '').split('\n'); const cs = []; for (let i = 2; i < ls.length && cs.length < 3; i++) { const m = /\/src\/([\w/.-]+\.js):(\d+)/.exec(ls[i]); if (m && !/playbot|k708_real_death/.test(m[1])) cs.push(m[1].replace(/\.js$/, '') + ':' + m[2]); } const c = cs.join('<') || '?'; M.by[c] = (M.by[c] || 0) + 1; } }
     if (nm && !t.alive) {
       const NK = rep.namedKill ||= { me: 0, ally: 0, other: 0, list: [] };
       const mine = src === P || (t.heroDmg || 0) >= t.maxHp * 0.25;
@@ -2711,6 +2714,7 @@ async function playPersona(game, spec, aud, c) {
       else AM.pos.set(g, { x: c.x, z: c.z, still: 0 });
     }
     rep.ally = `隊${AM.pos.size}・動いた計${Math.round(AM.move)}m・味方の討ち取り${rep.allyKills || 0}・名のある将 本人${rep.namedKill?.me || 0}/味方${rep.namedKill?.ally || 0}/他${rep.namedKill?.other || 0}${rep.namedKill?.list.length ? '（' + rep.namedKill.list.join(' ') + '）' : ''}・敵を前に20秒止まった${AM.idle}回（うち遠くで考えを間引いた本物の隊 ${AM.idleFar || 0}・別に筋書きで立たせる組 ${AM.idleScript || 0}）・見せかけの兵（本物でない絵の兵）最多${AM.fakeMax ?? '—'}人（${AM.fakeN || 0}回数えた）・本物の味方5人未満${AM.low * 5}秒・60m 内の敵の鉄砲弓 平均${AM.aimN ? (AM.rng / AM.aimN).toFixed(1) : '—'}（高所 ${AM.aimN ? (AM.high / AM.aimN).toFixed(1) : '—'}・本人を狙う ${AM.aimN ? (AM.aim / AM.aimN).toFixed(1) : '—'}）${AM.why ? '［高所が本人を狙わない訳 ' + Object.entries(AM.why).map(([k, v]) => k + v).join('・') + '］' : ''}${rep.idleKind ? "｜型: " + Object.entries(rep.idleKind).map(([k, v]) => k + v).join("・") : ""}${rep.idleWho ? "｜誰: " + Object.entries(rep.idleWho).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([k, v]) => k + "×" + v).join("・") : ""}${rep.idleDiag ? "｜止まり: " + rep.idleDiag.join(" ／ ") : ""}`;
+    if (rep.k708Miss) rep.ally += `・止められた倒しの呼び${rep.k708Miss.n}（${Object.entries(rep.k708Miss.by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => k + "×" + v).join("・")}）`;   // 11/29 クラウド岩村
   };
   const hurt = {}, hitLog = [], hurtBy = {};   // hurtBy：傷を与えた組の名ごとの合計（倒れた時に多い順に三つ。11/9 徳川C）
   let retryT = -1;
