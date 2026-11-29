@@ -5,7 +5,7 @@ import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { lightBattle, uS, uA, uB, uG, busho } from './light_battle.js';
 import { withCastle } from './light_castle.js';
 import { HASEDO_PLAN } from './castles/hasedo.js';
-import { HASEDO_LAND, HASEDO_CASTLE_AT, HASEDO_TIMESLIP, hasedoPaddy } from './b_u15_hasedo.js';   // K651：上杉編 u15 の長谷堂の地面と城をそのまま使う（同じ戦は一つの戦場に）
+import { HASEDO_LAND, HASEDO_CASTLE_AT, HASEDO_TIMESLIP, hasedoPaddy, hasedoView, HASEDO_UESUGI_GUNS, HASEDO_UESUGI_BOWS, HASEDO_SHIMURA, HASEDO_MOGAMI_GOZUME } from './b_u15_hasedo.js';   // K651：上杉編 u15 の長谷堂の地面と城をそのまま使う（同じ戦は一つの戦場に）
 // 11/25 K651（kaito「家どうしの同じ戦も一つの戦場に。良い方を元にする」）：前の別の地面（城の無い野と川）をやめ、上杉編 u15 の長谷堂
 //   （菅沢山・長谷堂城・道と杉の森）に載せた。伊達の援けは山形の側（東）から来て、城の前で菅沢山から寄せる上杉を受け、
 //   関ヶ原の知らせで退く上杉を退き口（u15 の殿の道）まで追う。風は初め向かい（西から東）、知らせの後は追う向き（+z）に回る
@@ -36,7 +36,7 @@ export const e15_hasedo = withCastle(lightBattle({
   friendsSend: 0,
   minutes: 6,
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: -Math.PI / 2 },
-  setup: hasedoPaddy,   // 11/25 せ K657②：城の前の深田の水面（u15 と同じ）
+  setup(rt) { hasedoPaddy(rt); hasedoView(rt, 1); },   // 11/25 せ K657②：城の前の深田の水面（u15 と同じ）・K661：遠くの陣も u15 と同じ（上杉が敵の側）
   world: { ...HASEDO_LAND, sky: { ...(HASEDO_LAND.sky || {}), wind: WIND, windStrength: 0.9, overcast: 0.3, mist: 0.2 } },   // 地面は u15・風は馬印の勢いの仕組み（date_uma.js）の分だけ
 
   allies: [
@@ -46,8 +46,9 @@ export const e15_hasedo = withCastle(lightBattle({
     { name: '鉄砲衆', at: { x: SPAWN.x + 4, z: SPAWN.z + 22 }, list: [uS(1), uG(6)] },
     // K718⑬（11/27 せ）：紙の「主役は最上軍」②最上軍と合流 ⑤城方が打って出る ⑨最上軍が追撃。今まで最上の兵が一人もいなかった。
     //   旗は u15 と同じ一文字（最上の二つ引両が手元の紋に無いため）。山形の側の後詰と、大手口（城の -28）の外へ打って出た城兵（志村光安・塀の内に置くと上杉が塀越しに詰まる）
-    { name: '最上義光の後詰', flag: 'ichimonji', at: { x: FRONT.x + 22, z: FRONT.z + 6 }, list: [busho('最上義光'), uS(3), uA(14)] },
-    { name: '志村光安の城兵', flag: 'ichimonji', at: { x: HASEDO_CASTLE_AT.x + 4, z: HASEDO_CASTLE_AT.z - 38 }, list: [busho('志村光安'), uS(2), uA(10), uG(4)] },
+    //   K661：後詰と城兵は u15 の山形街道・麓の田の敵と同じ所・同じ数（b_u15_hasedo.js の HASEDO_MOGAMI_GOZUME・HASEDO_SHIMURA）
+    { name: '最上義光の後詰', flag: 'ichimonji', at: { ...HASEDO_MOGAMI_GOZUME.at }, list: [busho('最上義光'), ...HASEDO_MOGAMI_GOZUME.list()] },
+    { name: '志村光安の城兵', flag: 'ichimonji', at: { ...HASEDO_SHIMURA.at }, list: [busho('志村光安'), ...HASEDO_SHIMURA.list()] },
   ],
   // 11/27 せ：K674 で段を足した後、act bot が三回とも1080秒の打ち切りで失敗（直す前も同じ）→ 深田の畦に上限を付け、後ろの段の上限を詰めた
   steps: [
@@ -59,6 +60,9 @@ export const e15_hasedo = withCastle(lightBattle({
       title: '長谷堂の手前', sub: '向かい風の中、上杉の先手が寄せる',
       say: [['組頭', '風が向かいじゃ！　田の畦を外すな！', 3.2]],
       waves: [
+        // K661：u15 の本人の脇の上杉の鉄砲衆十挺・弓衆八張が、菅沢山の陣の同じ所から寄せる（前は上杉に弓が一張も無かった）
+        { t: 4, say: ['見張り', '菅沢山から上杉の鉄砲と弓が下りて来る！'], foes: [{ name: '上杉の鉄砲衆', from: { ...HASEDO_UESUGI_GUNS.at }, list: HASEDO_UESUGI_GUNS.list() },
+          { name: '上杉の弓衆', from: { ...HASEDO_UESUGI_BOWS.at }, list: HASEDO_UESUGI_BOWS.list() }] },
         // K652（11/25 Sanae）：寄せの刻は段の始めから数える。山形の側から長谷堂の手前まで八十余m あり、信長で出陣（旗本百人を連れて歩く）の act bot は
         //   着く前の野で上杉の先手に囲まれて79秒・89秒で倒れた（一太刀も振れず）。先手は本人が持ち場に着く頃（二十二秒）に寄せる。持ちこたえる刻（dur）は変えない
         { t: 22, say: ['上杉の侍', '最上も伊達も、まとめて討て！'], foes: [{ name: '上杉の先手', from: { x: FRONT.x - 6, z: FRONT.z - 40 }, list: [uS(3), uA(16)] }] },

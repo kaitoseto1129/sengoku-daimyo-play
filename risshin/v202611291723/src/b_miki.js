@@ -3661,7 +3661,7 @@ const miki = {
       }
     }
     const F = rt.flags;
-    mikiLive = rt; { const _r = mikiLive; _r?.cleanupTasks?.add?.(() => { if (mikiLive === _r) mikiLive = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
+    if (mikiLive !== rt) { mikiLive = rt; const _r = rt; _r?.cleanupTasks?.add?.(() => { if (mikiLive === _r) mikiLive = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
     mikiHunt(rt, dt);
     // 11/18 04:45 クラウド kaito2（act bot 700秒：逃げた味方の侍二人が西の端 (-751,250) の外へ出た）：一秒ごとに、戦場の端（moveLim）の二歩内へ
     //   引き戻し、行き先も端の内へ収める（忍城 b_t10_oshi.js と同じ形。本人は動かさない）

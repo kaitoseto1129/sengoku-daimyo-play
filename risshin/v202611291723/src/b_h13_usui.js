@@ -6,8 +6,9 @@
 import { withCastle } from './light_castle.js';
 import { USUI_PLAN } from './castles/usui.js';
 import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
-import { USUI_LAND } from './b_u08_usui.js';   // K651：上杉編 u08 の臼井の地面をそのまま使う（同じ戦は一つの戦場に。城も同じ所）
+import { USUI_LAND, USUI_VIEW, USUI_GUNS, USUI_BOWS, USUI_KIDO_GUNS } from './b_u08_usui.js';   // K651：上杉編 u08 の臼井の地面をそのまま使う（同じ戦は一つの戦場に。城も同じ所）
 import { noroshi } from './hojo_noroshi.js';
+import { uView } from './u_view.js';
 
 const HOJO = { flag: 'hojo', armor: 0x2a2f3a };
 const UESUGI = { flag: 'uesugi', armor: 0x24221f };
@@ -42,7 +43,7 @@ export const h13_usui = withCastle(lightBattle({
     { name: '北条の救援の足軽', at: { x: 14, z: 138 }, face: Math.PI, list: [uS(1), uA(10)] },
     { name: '白井入道の手', at: { x: KIDO.x, z: KIDO.z - 8 }, fixed: true, list: [busho('白井入道'), uS(3), uA(6)] },
     { name: '木戸の足軽', at: { x: KIDO.x - 10, z: KIDO.z + 2 }, list: [uS(2), uA(12)] },
-    { name: '木戸の鉄砲衆', at: { x: KIDO.x + 12, z: KIDO.z }, list: [uS(1), uG(8)] },
+    { name: '木戸の鉄砲衆', at: { ...USUI_KIDO_GUNS.at }, list: USUI_KIDO_GUNS.list() },   // K661：u08 の木戸の鉄砲衆と同じ
     { name: '狼煙番', at: { x: BEACON.x + 4, z: BEACON.z + 4 }, list: [uS(1), uA(5)] },
   ],
   steps: [
@@ -63,7 +64,9 @@ export const h13_usui = withCastle(lightBattle({
       say: [['上杉の侍', '小さな城じゃ！　揉み潰せ！', 3]],
       waves: [
         { t: 2, foes: [{ name: '関東の諸将の手', from: { x: KIDO.x - 4, z: KIDO.z + 42 }, list: [{ type: 'samurai', n: 1, o: { name: '上杉の組頭 安田' } }, uS(3), uA(16)] }] },
-        { t: 32, say: ['見張り', '二の手が来る！'], foes: [{ name: '上杉の二の手', from: { x: KIDO.x + 20, z: KIDO.z + 44 }, list: [uS(2), uA(12)] }] }],
+        { t: 14, say: ['見張り', '上杉の鉄砲衆じゃ！　塀の陰へ！'], foes: [{ name: '上杉の鉄砲衆', from: { x: KIDO.x - 14, z: KIDO.z + 50 }, list: USUI_GUNS.list() }] },   // K661：u08 の上杉の鉄砲衆・弓衆（同じ数）が木戸へ寄せる
+        { t: 32, say: ['見張り', '二の手が来る！'], foes: [{ name: '上杉の二の手', from: { x: KIDO.x + 20, z: KIDO.z + 44 }, list: [uS(2), uA(12)] }] },
+        { t: 40, say: ['見張り', '弓衆も並んだぞ！'], foes: [{ name: '上杉の弓衆', from: { x: KIDO.x + 28, z: KIDO.z + 50 }, list: USUI_BOWS.list() }] }],
       reward: '外の木戸で寄せ手を受け止めた' },
     // K674 足した段（11/26 Sanae・一戦10任務）
     { kind: 'fight', at: { x: KIDO.x + -14, z: KIDO.z + -12 }, obj: '堀沿いに横へ回り、梯子を掛ける寄せ手を討て', limit: 90,
@@ -121,7 +124,8 @@ export const h13_usui = withCastle(lightBattle({
         { t: 30, say: ['見張り', '槍が来る！'], foes: [{ name: '寄せ手の槍', from: { x: KIDO.x - 20, z: KIDO.z + 40 }, list: [uS(2), uA(12)] }] }],
       reward: '火矢の弓衆を払い、城を守った' },
   ],
-  setup: N.setup, update: N.update,
+  setup(rt) { N.setup(rt); uView(rt, USUI_VIEW.armies, USUI_VIEW.banners, { flip: true }); },   // K661：u08 と同じ南の上杉・関東の陣と北の北条の幟（敵味方を入れ替え）
+  update: N.update,
   win: {
     banner: '臼井城を守り抜いた', sub: '上杉の寄せ手は大きな損を出し、囲みを解いた', award: '小さな城で上杉の大軍を退けた',
     say: [['白井入道', '城は小さくとも、守りようで落ちぬ', 3.2],

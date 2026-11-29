@@ -5509,6 +5509,8 @@ function realSpearPart(key, sx, sy, sz, z) {
   g.translate(-(b.min.x + b.max.x) * 0.5, -(b.min.y + b.max.y) * 0.5, key === 'yariButt' ? -b.max.z : -b.min.z);
   g.scale(2 / dx, 2 / dy, 1 / dz);
   g.scale(sx, sy, sz); g.translate(0, 0, z); g.computeVertexNormals();
+  // 11/29 iMac 見た目の続き：石突の元の絵の色が明るい鋼で、足元に白い点が並んで見えた（本の石突は黒い鉄の尻金）。暗い鉄の色にそろえる
+  if (key === 'yariButt') { const c = new THREE.Color(0x34383b); for (const nm of ['color', 'col2']) { const at2 = g.attributes[nm]; if (at2) for (let i = 0; i < at2.count; i++) at2.setXYZ(i, c.r, c.g, c.b); } }
   return g;
 }
 // 断面（反時計回りの多角形）を z に沿って押し出す。path(v) → [z, y, 横の倍率, 縦の倍率]
@@ -5569,6 +5571,14 @@ function spearGeometry(sp) {
   // 千段巻（穂の下を糸で巻いて漆で固める）と、口金
   sec[2].push(P(at(new THREE.CylinderGeometry(rad(zh) + 0.0025, rad(zh) + 0.003, 0.28, 7), 0, 0, zh - 0.25, Math.PI / 2), 0x1d1a16, { reg: 'cord', swap: true }));
   sec[2].push(P(at(new THREE.CylinderGeometry(rad(zh) + 0.001, rad(zh) + 0.0035, 0.1, 8), 0, 0, zh - 0.06, Math.PI / 2), 0x3a3e42, { mk: MK.iron, reg: 'iron' }));
+  // yuusen 見た目の続き（11/29 iMac・図解 武器と甲冑「鑓の作り」）：穂の根元の金具の少し下に、持ち主を示す赤い布の印を結ぶ。
+  //   前は黒い柄だけで、槍の林が黒一色の棒に見えた。結び目の輪と、柄に沿って垂れる短い布一枚（朱柄の槍は付けない）
+  if (sp.shaft == null) {
+    const rk = rad(zh - 0.44), RED = 0x8e2216;
+    sec[2].push(P(at(new THREE.CylinderGeometry(rk + 0.0035, rk + 0.0035, 0.035, 7), 0, 0, zh - 0.44, Math.PI / 2), RED, { mk: MK.cloth }));
+    const tag = new THREE.BoxGeometry(0.003, 0.034, 0.16); tag.rotateZ(0.5); tag.translate(rk + 0.004, 0.003, zh - 0.53);
+    sec[2].push(P(tag, RED, { mk: MK.cloth }));
+  }
   // 塩首（穂の根元の細い首）
   sec[2].push(P(at(new THREE.CylinderGeometry(0.0055, 0.009, 0.035, 6), 0, 0, zh - 0.0, Math.PI / 2), 0x55595c, { mk: MK.iron }));
   if (sp.ho === 'jumonji') {

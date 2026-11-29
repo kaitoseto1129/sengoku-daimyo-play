@@ -131,6 +131,10 @@ function paddyRice(rt) {
     }
     ridges.push([cx, cz]);
   }
+  // yuusen 見た目の続き（11/29 iMac）：遠くから見ると、畦は稲のある二列の田にしか無く、ほかの田の境は地面の頂点の色（四m 余りの格子）で
+  //   幅四〜八m の茶色の道の格子に見えた（尾張の平らな田の畦は幅五十cm ほどの草の盛り）。地面の格子の筋はやめ（grassMix）、
+  //   畦の盛りを野の田の区画の全部（|x|≤120・z −120〜140）に回す。一つの形・一つの描く数のまま。遠い区画は六m ごとに区切って頂点を抑える
+  for (let cx = -108; cx <= 108; cx += 24) for (let cz = 130; cz > -120; cz -= 20) if (cx !== 12 && !ridges.some(([x, z]) => x === cx && z === cz)) ridges.push([cx, cz]);   // x 0〜24 は道の区画（兵の歩く所に畦を横切らせない）
   const o = new THREE.Object3D(), c = new THREE.Color();
   for (const pts of chunks.values()) {
     if (!pts.length) continue;
@@ -147,26 +151,27 @@ function paddyRice(rt) {
   // 畦：実った田の四辺に低い土の盛り（半ば埋めた六角の筒を地面に沿って四m ごとに）。一つの形・一つの描く数
   const seen = new Set(), parts = [], up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), V = new THREE.Vector3(), O = new THREE.Vector3(1, 1, 1);
   const seg = (ax, az, bx, bz) => {
-    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 4));
+    const far = Math.min(Math.abs(ax), Math.abs(bx)) > 40, n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / (far ? 6 : 4)));
     for (let i = 0; i < n; i++) {
       const x0 = ax + (bx - ax) * i / n, z0 = az + (bz - az) * i / n, x1 = ax + (bx - ax) * (i + 1) / n, z1 = az + (bz - az) * (i + 1) / n;
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
       if (Math.abs(mx - sideX(mz)) < 12 || Math.abs(mx - FRONT_X) < 4 || nearFarm(mx, mz, 0)) continue;
+      if ((mz < 22 && Math.abs(mx - 72) < 3) || (mz > 18 && Math.abs(mx - 96) < 3) || (Math.abs(mz - 20) < 3 && mx > 70 && mx < 98) || Math.hypot(mx - NAZUKA.x, (mz - NAZUKA.z) / 0.8) < 15) continue;   // 東の小川と名塚の砦は空ける
       const L = Math.hypot(x1 - x0, z1 - z0);
       // 11/6 fixc1455（1600×900 で遊んだ写真）：前は筒を向きに回してから平たくしていたので、東西の畦だけ背が高く細い淡い緑の管に見えた。
       //   筒を横に寝かせて上下だけ潰し（幅七十cm・高さ二十cm ほど）、どの向きでも低い土の盛りに。色は頂点の色（線形）なので、写真の濡れた土と枯れ草の暗さに
       // 11/7 fixc2146（1600×900 で遊んだ写真）：まだ丸い管（丸太）に見えた。幅を広げて背を低くし、地面へ半ば沈めて上だけ出す（幅一m 余り・地面から七cm ほどの盛り）
       // 両端の高さを結ぶだけでは、途中や畦の脇の窪みで丸太のように浮く。
       // 一mほどごとに区切り、幅も含めた各頂点を実際の地面へ沿わせる（支度の時だけ）。
-      const g = new THREE.CylinderGeometry(0.55, 0.55, L + 0.3, 6, 4, true);
+      const g = new THREE.CylinderGeometry(0.5, 0.5, L + 0.3, far ? 5 : 6, 4, true);
       g.rotateZ(Math.PI / 2); g.scale(1, 0.3, 1); g.rotateY(-Math.atan2(z1 - z0, x1 - x0));
       g.translate(mx, 0, mz);
       const k = 0.85 + 0.15 * hash(mx, mz), n2 = g.attributes.position.count, a = new Float32Array(n2 * 3), p = g.attributes.position;
       for (let j = 0; j < n2; j++) {
         const y = p.getY(j), top = y > 0.12;
         p.setY(j, W.heightAt(p.getX(j), p.getZ(j)) + y - 0.1);
-        a.set(top ? [0.1 * k, 0.075 * k, 0.04 * k] : [0.085 * k, 0.06 * k, 0.035 * k], j * 3);
-      }   // 上も枯れ草まじりの土の色（緑みを抜く）
+        a.set(top ? [0.115 * k, 0.105 * k, 0.045 * k] : [0.085 * k, 0.06 * k, 0.035 * k], j * 3);
+      }   // 上は刈った畦草と枯れ草の鈍い黄緑（11/29：茶の土だけでは遠くで道の筋に読めた）。脇は土
       g.computeVertexNormals();
       g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g);
     }
@@ -533,7 +538,7 @@ const inou_spec = {
       const zz = z > 120 && z < 180 ? z - 60 : z < -120 && z > -160 ? z + 40 : z;
       if (Math.abs(zz) > 120) return 0;
       const ex = Math.abs(x - Math.round(x / 24) * 24), ez = Math.abs(zz - Math.round(zz / 20) * 20);
-      if (Math.min(ex, ez) < 1.3) return 0.15;
+      if (Math.min(ex, ez) < 1.3) return 0.55;   // 11/29：前は 0.15（土）で、四m 余りの頂点の間に広がって茶色の道の格子に見えた。畦は形（paddyRice の盛り）で見せる
       const f = Math.sin(Math.round(x / 24) * 12.9898 + Math.round(zz / 20) * 78.233) * 43758.5453, r = f - Math.floor(f);
       const row = Math.round((z + 320) / (640 / 144)) % 2;
       return r > 0.6 ? 0.7 + 0.2 * r : row ? 0.85 : 0.08;

@@ -339,4 +339,6 @@ export default [
   ['滑り落ちた一揆勢', 'The rebels who slid down'],   // u10 行き先の▼の札（.gs-tag）に任務の一行から切り出される語
   ['景勝方の将', 'Kagekatsu’s captain'], ['景虎方の将', 'Kagetora’s captain'],
   ['東の丘へ回り、別働隊の手を坂の脇へ向けさせる', 'Circle to the eastern hill and turn the flanking force onto the side of the slope'],
+  // K661（11/29 stall_kick 係）：u04 に h02 と同じ城の内の北条の備
+  ['北条氏政の旗本', 'Hojo Ujimasa’s guard'], ['北条氏政', 'Hojo Ujimasa'], ['蓮池門の足軽', 'Hasuike Gate foot soldiers'], ['門の鉄砲衆', 'Gate musketeers'], ['狼煙番', 'Beacon watch'], ['門の鉄砲衆の加勢', 'Gate musketeer reinforcements'],
 ];

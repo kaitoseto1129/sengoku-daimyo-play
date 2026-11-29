@@ -13,7 +13,8 @@ import * as THREE from 'three';
 import { withCastle } from './light_castle.js';
 import { ODAWARA1561_PLAN } from './castles/odawara1561.js';
 import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
-import { allyGroup } from './bhelp.js';
+import { allyGroup, enemyGroup } from './bhelp.js';
+import { uView } from './u_view.js';
 import { dress } from './b_k_help.js';
 import { sfx } from './audio.js';
 
@@ -123,6 +124,48 @@ export const ODAWARA1561_LAND = {
   trees: 400, tufts: 1800,
 };
 
+// K661（kaito 11/25「立場を交換している戦は全部、兵の布陣も仕組みも全部コピー」・家どうし u04=h02 小田原）：
+//   永禄四年の小田原の両軍の備（同じ所・同じ数）と遠くの陣。上杉編 u04 も同じ表を使う（自分の側は味方、相手の側は敵として立つ）
+export const ODAWARA1561_VIEW = {
+  // 南の酒匂川の向こうに、関東中の旗が集まる上杉の大軍（u04 の K723 の遠景と同じ）
+  armies: [[-110, -170, 'kanto', 0, 220], [110, -170, 'kanto', 0, 220], [-190, -130, 'kanto', 0, 180], [190, -130, 'kanto', 0, 180], [0, -200, 'uesugi', 0, 220]],
+  banners: [[-60, -180, 'uesugi'], [60, -180, 'uesugi'], [-150, -150, 'uesugi'], [150, -150, 'uesugi']],
+};
+export const ODAWARA1561_ARMY = {
+  // 北条の城の内（h02 は味方の持ち場・u04 は門の内に立つ敵）
+  hojo: () => [
+    { key: 'hon', name: '北条氏政の旗本', at: { x: GATE.x, z: GATE.z + 12 }, fixed: true, list: [busho('北条氏政'), uS(4), uA(6)] },
+    { key: 'ashigaru', name: '蓮池門の足軽', at: { x: GATE.x - 10, z: GATE.z + 2 }, face: Math.PI, list: [uS(2), uA(12)] },
+    { key: 'gun', name: '門の鉄砲衆', at: { x: GATE.x + 12, z: GATE.z + 4 }, face: Math.PI, list: [uS(1), uG(8)] },
+    { key: 'noroshi', name: '狼煙番', at: { x: BEACON.x - 4, z: BEACON.z + 4 }, face: Math.PI, list: [uS(1), uA(5)] },
+  ],
+  // 上杉の本陣（u04 は味方・h02 は酒匂川の向こうに立つ敵の本陣）と、u04 で本人について門へ寄せる鉄砲衆
+  uesugi: () => [
+    { key: 'hon', name: '長尾景虎の旗本', at: { x: -16, z: -160 }, fixed: true, list: [busho('長尾景虎'), uS(6), uA(10)] },
+    { key: 'kanto', name: '関東の諸将の手', at: { x: -24, z: -140 }, list: [uS(3), uA(20)] },
+    { key: 'saki', name: '先手の足軽', at: { x: 12, z: -144 }, list: [uS(2), uA(20)] },
+    { key: 'gun', name: '鉄砲衆', at: { x: 24, z: -150 }, list: [uS(1), uG(8)] },
+  ],
+};
+// 相手の側の備を、持ち場に立ったまま（動かず・討てない）置く。wake で戦える組に戻す（light_battle.js の寝返りの備と同じ形）
+export function odawaraStand(rt, defs, look) {
+  const out = {};
+  for (const a of defs) {
+    const list = a.list.map((u) => (u.type === 'busho' ? { ...u, o: { ...u.o, mustLive: false } } : u));
+    const g = enemyGroup(rt, { name: a.name, flag: look.flag, anchor: { ...a.at }, facing: a.face || 0, fixed: true, noAI: true, aggro: 0, noRout: true, order: 'hold', fullStrength: true }, dress(list, look));
+    for (const u of g.units) { u._k661inv = !!u.invuln; u.invuln = true; u.noTarget = true; }
+    out[a.key] = g;
+  }
+  return out;
+}
+export function odawaraWake(g, o = {}) {
+  if (!g || g._k661woke) return;
+  g._k661woke = true;
+  g.noAI = false; g.fixed = false; g.aggro = o.aggro ?? 18; g.seekRange = o.seek ?? 30; g.stay = !!o.stay; g.lbStay = !!o.stay;
+  if (o.dmgP != null) g.dmgMultPlayer = o.dmgP;
+  for (const u of g.units) { u.invuln = u._k661inv; u.noTarget = false; u.aiT = 0; }
+}
+
 export const h02_odawara_k = withCastle(lightBattle({
   id: 'h02_odawara_k',
   date: '永禄四年（1561）三月　春・霞　相模国 小田原',
@@ -136,12 +179,7 @@ export const h02_odawara_k = withCastle(lightBattle({
   minutes: 6,
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI },
   world: ODAWARA1561_LAND,
-  allies: [
-    { name: '北条氏政の旗本', at: { x: GATE.x, z: GATE.z + 12 }, fixed: true, list: [busho('北条氏政'), uS(4), uA(6)] },
-    { name: '蓮池門の足軽', at: { x: GATE.x - 10, z: GATE.z + 2 }, face: Math.PI, list: [uS(2), uA(12)] },
-    { name: '門の鉄砲衆', at: { x: GATE.x + 12, z: GATE.z + 4 }, face: Math.PI, list: [uS(1), uG(8)] },
-    { name: '狼煙番', at: { x: BEACON.x - 4, z: BEACON.z + 4 }, face: Math.PI, list: [uS(1), uA(5)] },   // 台の番（本人が来るまで台のそばで待つ）
-  ],
+  allies: ODAWARA1561_ARMY.hojo(),   // K661：u04 の門の内の北条と同じ表（狼煙番は本人が来るまで台のそばで待つ）
   steps: [
     { kind: 'rest', dur: 12, heal: 0, say: [
       ['北条氏政', '城壁から見よ。関東の諸将を従えた景虎の陣が、野を埋めておる。十万と号しておる', 3.6],
@@ -181,6 +219,7 @@ export const h02_odawara_k = withCastle(lightBattle({
       say: [['北条氏政', '大寄せじゃ！　門を守り抜け！', 3]],
       waves: [
         { t: 4, foes: [{ name: '関東の諸将の手', from: { x: GATE.x - 10, z: GATE.z - 42 }, list: [uS(3), uA(14)] }] },
+        { t: 14, say: ['見張り', '上杉の鉄砲衆じゃ！　塀の陰へ！'], foes: [{ name: '上杉の鉄砲衆', from: { x: GATE.x + 28, z: GATE.z - 50 }, list: ODAWARA1561_ARMY.uesugi().find((a) => a.key === 'gun').list }] },   // K661：u04 で本人について門へ寄せる上杉の鉄砲衆（同じ八挺）
         { t: 30, say: ['見張り', '新手じゃ！　竹に雀の旗も見える！'], foes: [{ name: '上杉の新手', from: { x: GATE.x + 16, z: GATE.z - 46 }, list: [uS(2), uA(12)] }] },
         { t: 44, foes: [{ name: '上杉の三の手', from: { x: GATE.x - 2, z: GATE.z - 48 }, list: [uS(1), uA(8)] }] }],
       reward: '門で上杉の大寄せを受け止めた' },
@@ -227,6 +266,9 @@ export const h02_odawara_k = withCastle(lightBattle({
   ],
   setup(rt) {
     const F = rt.flags, W = rt.world;
+    // K661：u04 と同じ南の上杉・関東の大軍の遠景（敵味方を入れ替え）と、酒匂川の向こうの景虎の本陣（u04 の本人の側の備・動かない）
+    uView(rt, ODAWARA1561_VIEW.armies, ODAWARA1561_VIEW.banners, { flip: true });
+    F.k661 = odawaraStand(rt, ODAWARA1561_ARMY.uesugi().filter((a) => a.key === 'hon'), UESUGI);
     const tower = beaconTower(rt);
     F.hj = { prog: 0, harm: 0, lit: false, fallen: false, relief: false, tower,
       near: column(rt, BEACON.x, BEACON.z, tower.y + 6, 50),

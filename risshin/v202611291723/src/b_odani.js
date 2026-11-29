@@ -6416,7 +6416,7 @@ html:root body #hud[data-odani] #battle-notices:not(.choosing) {
     // 11/17 クラウド kaito2 K365：小丸の攻めの段で本人が京極丸 (-6,-52) に立ったまま小丸へ入らず千二百秒の時切れ（小丸の落ちる判定はどれも小丸の内の処理の中）。
     //   小丸の攻めから百八十秒たてば、本人が外でも小丸は落ちる
     if (rt.flags.komaAttack && !rt.flags.komaDown && !rt.flags.ending && !rt.over && rt.player.u.alive && rt.flags.komaStartT !== undefined && rt.t - rt.flags.komaStartT > 180) { rt.flags.komaForce = true; this.komaFall(rt); }
-    odaniLive = rt; { const _r = odaniLive; _r?.cleanupTasks?.add?.(() => { if (odaniLive === _r) odaniLive = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
+    if (odaniLive !== rt) { odaniLive = rt; const _r = rt; _r?.cleanupTasks?.add?.(() => { if (odaniLive === _r) odaniLive = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
     rt.cleanupTasks?.add(() => { if (odaniLive === rt) odaniLive = null; });   // 閉じた戦を持ち続けない（11/17 記憶の測り）
     const F = rt.flags;
     // 谷の口に忍んで集まる間と、谷道の下の方を登る間は撃たれない（出曲輪の櫓門から七十メートル余り。夜で見えない。11/6）。
