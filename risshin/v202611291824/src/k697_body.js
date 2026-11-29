@@ -174,6 +174,19 @@ async function prepRig(scene, K697, lodName) {
     K697.lod.push(g);
   }
   K697.tris = K697.lod.map((g) => g.index.count / 3);
+  // K697 手順2の残り（iMac・11/27）：侍が裸足に見えた（草鞋は足の裏の殻だけで、足の甲が肌のまま）。足の骨に付く肌の頂点に印を付け、材質で足袋の色にする
+  if (K697.samurai) {
+    const uv = base.attributes.uv, si = base.attributes.skinIndex, sw = base.attributes.skinWeight;
+    const ft = new Set(K697.names.map((n, i) => /^(Left|Right)(Foot|ToeBase|Toe_End)/.test(n) ? i : -1).filter((i) => i >= 0));
+    const a = new Float32Array(uv.count);
+    if (si && sw) for (let i = 0; i < uv.count; i++) {
+      const x = uv.getX(i), y = uv.getY(i); if (!(x >= 0.5 && x < 0.75 && y < 0.25)) continue;
+      let w = 0; for (let c = 0; c < 4; c++) if (ft.has(si.getComponent(i, c))) w += sw.getComponent(i, c);
+      if (w > 0.5) a[i] = 1;
+    }
+    const at = new THREE.BufferAttribute(a, 1); for (const g of K697.lod) g.setAttribute('k6ft', at);
+    K697.footV = a.reduce((n, x) => n + x, 0);
+  }
   K697.baseMat = sm.material;
   // 携帯（MEM_TIGHT）は色の絵を 1024 角に（GPU で 2048 角は mip 込み約 21MB・1024 角は約 5MB。顔の升は 512px のまま＝携帯の画で顔は 60px ほど）。粗さの絵は 512 角のまま
   const map = sm.material.map, img = map && map.image;
@@ -212,6 +225,42 @@ export function monCell(kind) {   // K705：武将の陣羽織の背の紋も同
   return i;
 }
 const lin = (hex) => new THREE.Color(hex);   // three の色は線形（ColorManagement）
+// K705 足軽の具足（二人目・11/29 iMac）草鞋と足袋：Blender の草鞋は足の裏だけの殻で、上や横から見ると全員が裸足に見えた
+//   （手本 docs/kaito_refs_all/20261126/ashigaru_ref_figure_yari.png＝生成りの足袋に草鞋・ekaki_zouhyou.md の足半と草鞋）。
+//   足の肌の升（2,0）のうち、立ち姿（bind）の座標で足首より下を足袋に、藁の底の縁・踵の返し・鼻緒の V・足首の緒を描く。形は増やさない（材質の中だけ）。
+//   座標は量った値（tools/_g2_foot_probe.mjs）：足の中 |x|≈0.131・爪先 z=-0.16・踵 z=+0.12・底 y=-0.024・足の甲の上 y≈0.146。11/27 の案は爪先と踵が逆だった
+const K6FOOT_V = `#ifdef USE_SKINNING
+  vK6 = (bindMatrix * vec4(position, 1.0)).xyz;
+#else
+  vK6 = vec3(0.0, 9.0, 0.0);
+#endif`;
+// 0 肌のまま・1 藁（底の縁・返し）・2 緒（鼻緒・足首の緒）・3 足袋
+export function k6Foot(x, y, z) {
+  if (y > 0.2) return 0;
+  const dx = Math.abs(x) - 0.131;
+  if (y < 0.02 || z > 0.085 && y < 0.055) return 1;
+  if (y > 0.085 && y < 0.104) return 2;
+  if (z > -0.118 && z < -0.02 && y > 0.008 && Math.abs(Math.abs(dx + 0.012) - 0.58 * (z + 0.118)) < 0.009) return 2;
+  return 3;
+}
+const K6FOOT_F = `
+  if (vK6.y < 0.2) {
+    vec2 fti = floor(vMapUv * 4.0);
+    if (fti.x == 2.0 && fti.y == 0.0) {
+      float Y = vK6.y, dx = abs(vK6.x) - 0.131, z = vK6.z;
+      float straw = (Y < 0.02 || z > 0.085 && Y < 0.055) ? 1.0 : 0.0;
+      float cord = (Y > 0.085 && Y < 0.104 || z > -0.118 && z < -0.02 && Y > 0.008 && abs(abs(dx + 0.012) - 0.58 * (z + 0.118)) < 0.009) ? 1.0 : 0.0;
+      // 藁の編み目（爪先へ向かう筋）・緒の撚り・足袋の土の汚れ（地に近いほど）
+      float wv = 0.82 + 0.18 * sin(z * 520.0 + sin(vK6.x * 300.0) * 1.5);
+      if (straw > 0.5) diffuseColor.rgb = vec3(0.46, 0.36, 0.18) * wv;
+      else if (cord > 0.5) diffuseColor.rgb = vec3(0.36, 0.27, 0.13) * (0.85 + 0.15 * sin((vK6.y + vK6.z) * 900.0));
+      else diffuseColor.rgb = mix(vec3(0.30, 0.26, 0.21), vec3(0.60, 0.57, 0.49), smoothstep(0.0, 0.09, Y)) * (0.92 + 0.08 * sin(Y * 260.0));
+    }
+  }`;
+const k6FootHook = (sh) => {
+  sh.vertexShader = 'varying vec3 vK6;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + K6FOOT_V);
+  sh.fragmentShader = 'varying vec3 vK6;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + K6FOOT_F);
+};
 const MATS = new Map();
 // tint：humans_dress.js の soldierTint（遠い兵の束と同じ家の色）{ lac, lace, hat, cloth }。mon：陣笠の紋の鍵（L.mon）。gold：紋を金か朱か
 export function k697Material(tint, mon, shu = false) {
@@ -257,6 +306,7 @@ export function k697Material(tint, mon, shu = false) {
         }
       }`);
     sh.fragmentShader = 'uniform vec3 uLac, uLace, uHat, uCloth, uMonCol; uniform vec3 uMonCell; uniform sampler2D uMon;\n' + sh.fragmentShader;
+    k6FootHook(sh);
   };
   m.customProgramCacheKey = () => 'k697';
   MATS.set(key, m);
@@ -276,14 +326,17 @@ export function k697SMaterial(tint) {
   m.userData.k697U = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.fragmentShader = 'uniform vec3 uLac, uOdo, uCloth;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+    // 足袋（裸足に見えた足の甲）：足の骨の肌に印 k6ft（prepRig）。生成りの木綿の足袋
+    sh.vertexShader = 'attribute float k6ft;\nvarying float vK6ft;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vK6ft = k6ft;');
+    sh.fragmentShader = 'uniform vec3 uLac, uOdo, uCloth;\nvarying float vK6ft;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       // K705①：漆の板は艶（今の具足 gusokuMaterial と同じ 0.34）、威の糸は艶なし。前は升の粗さ 0.6 の一色で、具足が黒い布に見えた
       if (k6Odo >= 0.0) roughnessFactor = mix(0.34, 0.86, k6Odo);`).replace('#include <map_fragment>', `#include <map_fragment>
       float k6Odo = -1.0;
       {
         vec2 ti = floor(vMapUv * 4.0);
         vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        if (ti.x == 2.0 && ti.y == 1.0) diffuseColor.rgb = uCloth * (l / 0.13);
+        if (vK6ft > 0.5) diffuseColor.rgb = vec3(0.50, 0.46, 0.38) * (0.75 + 0.5 * fract(sin(dot(floor(vMapUv * 512.0), vec2(12.9898, 78.233))) * 43758.5453) * 0.3);
+        else if (ti.x == 2.0 && ti.y == 1.0) diffuseColor.rgb = uCloth * (l / 0.13);
         else if (ti.x == 3.0 && ti.y == 1.0 || ti.x == 3.0 && ti.y == 2.0 && c.b > c.r * 1.3) diffuseColor.rgb = uCloth * 0.45 * (l / 0.042);
         else if (ti.x < 2.0 && ti.y >= 2.0 || ti.x == 2.0 && ti.y == 3.0) {
           float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 1e-3);
@@ -295,8 +348,9 @@ export function k697SMaterial(tint) {
           k6Odo = isOdo;
         }
       }`);
+    k6FootHook(sh);
   };
-  m.customProgramCacheKey = () => 'k697s';
+  m.customProgramCacheKey = () => 'k697s2';
   MATS.set(key, m);
   return m;
 }
@@ -346,7 +400,10 @@ export function k697ZWant(u, L) {
   if (!K697_ON.za || K697Z.err || !u || u.isPlayer || u.mounted || u.bakeRig) return false;
   if (!L || !L.kosode || L.kazuki || L.kato || L.nanban || L.hero || L.hero9 || L.hat && L.hat !== 'none') return false;
   if (WOMAN.test(u.name || '') || u.porterLoad || L.porterLoad) return false;
-  if (!(L.honnoCloth || L.bozu || u.name || L.zaKosode)) return false;
+  // 11/29 stall_kick 係（K697 手順5 の残り）：名の無い小袖の男（有岡の町衆・城下の商人など、武器も旗も持たない町人・百姓）も同じ体へ。
+  //   前は手組みの人形のままだった。人夫（porter・荷）・鉢巻や陣笠の門徒（戦う小袖）・女は今のまま。肩衣は着ない（zaTint は侍と武将だけ）
+  const folk = !u.name && u.type !== 'porter' && L.weapon === 'none' && !L.flag;
+  if (!(L.honnoCloth || L.bozu || u.name || L.zaKosode || folk)) return false;
   if (!K697Z.ready) { loadK697Z(); return false; }
   return true;
 }
@@ -502,7 +559,7 @@ function vatBase(lv = 1, K697 = K697A) {
   const base = K697.lod[lv + (K697.samurai ? 1 : 0)], idx = base.index.array, A = base.attributes;   // 侍は段が一つ多い（4m 内の細かい兜）
   const used = new Map(), list = [];
   for (let i = 0; i < idx.length; i++) if (!used.has(idx[i])) { used.set(idx[i], list.length); list.push(idx[i]); }
-  const n = list.length, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uvO = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  const n = list.length, ft = new Uint8Array(n), pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uvO = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   const M = {}; const v = new THREE.Vector3(), w = new THREE.Vector3(), nv = new THREE.Vector3(), nm3 = new THREE.Matrix3();
   const mat = (cb) => { if (M[cb]) return M[cb]; const k = K697.names.indexOf(cb); const m = restMatrix(cb).clone().multiply(K697.inv[k]); return (M[cb] = { m, n: new THREE.Matrix3().getNormalMatrix(m), ai: ALLB.indexOf(cb) }); };
   for (let o = 0; o < n; o++) {
@@ -516,6 +573,7 @@ function vatBase(lv = 1, K697 = K697A) {
     nv.normalize();
     pos.set([w.x, w.y, w.z], o * 3); nrm.set([nv.x, nv.y, nv.z], o * 3);
     uvO[o * 2] = A.uv.getX(i); uvO[o * 2 + 1] = A.uv.getY(i);
+    v.fromBufferAttribute(A.position, i).applyMatrix4(K697.bind); ft[o] = k6Foot(v.x, v.y, v.z);   // K705 草鞋（中の段も同じ）
   }
   // 面の向き：束の材質は携帯で片面（K697 の材質は両面）。写した先は前後が返る（restMatrix の z が負）うえ、陣笠・草鞋・草摺の薄い殻は面の巻きが揃っていない。
   //   面ごとに、巻きの向き（外積）を頂点の法線の和へそろえる（陣笠のつばの上・草鞋の上が消えて裸足・笠なしに見えた）
@@ -527,7 +585,7 @@ function vatBase(lv = 1, K697 = K697A) {
     const d = cr.x * (nrm[a * 3] + nrm[b * 3] + nrm[c2 * 3]) + cr.y * (nrm[a * 3 + 1] + nrm[b * 3 + 1] + nrm[c2 * 3 + 1]) + cr.z * (nrm[a * 3 + 2] + nrm[b * 3 + 2] + nrm[c2 * 3 + 2]);
     ix[t] = a; if (d >= 0) { ix[t + 1] = b; ix[t + 2] = c2; } else { ix[t + 1] = c2; ix[t + 2] = b; }
   }
-  VBASES[lv] = { n, pos, nrm, uvO, si, sw, ix };
+  VBASES[lv] = { n, pos, nrm, uvO, si, sw, ix, ft };
   return VBASES[lv];
 }
 const VGEO = new Map();
@@ -544,7 +602,7 @@ export function k697VatGeo(tint, plainUv, lv = 1, K = K697) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(B.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(B.sw, 4));
   const col = new Float32Array(n * 3), mtl = new Float32Array(n), c = [0, 0, 0];
-  for (let i = 0; i < n; i++) { const mk = vatColor(B.uvO[i * 2], B.uvO[i * 2 + 1], T, c, K); col.set(c, i * 3); mtl[i] = mk + mk * 8 + 0.35 * 0.9; }
+  for (let i = 0; i < n; i++) { let mk = vatColor(B.uvO[i * 2], B.uvO[i * 2 + 1], T, c, K); if (mk === 2 && B.ft[i]) { const f = B.ft[i]; if (f === 3) { c[0] = 0.55; c[1] = 0.52; c[2] = 0.45; } else { const k = f === 1 ? 1 : 0.8; c[0] = 0.46 * k; c[1] = 0.36 * k; c[2] = 0.18 * k; } mk = f === 3 ? 0 : 6; } col.set(c, i * 3); mtl[i] = mk + mk * 8 + 0.35 * 0.9; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('col2', new THREE.BufferAttribute(col, 3)); g.setAttribute('mtl', new THREE.BufferAttribute(mtl, 1));
   g.setIndex(new THREE.BufferAttribute(B.ix, 1));
   g.userData.shapeKey = (K.samurai ? 'k697s_' : 'k697_') + lv; g.userData.k697 = true;

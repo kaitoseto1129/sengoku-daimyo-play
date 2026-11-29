@@ -98,9 +98,9 @@ function pullStart(rt, B) {
   cand.sort((a, b) => Math.hypot(a.pos.x - x0, a.pos.z - BZ) - Math.hypot(b.pos.x - x0, b.pos.z - BZ));
   const men = cand.slice(0, ROPE_N);
   const P = B.pull = { t: rt.t, segs, ropes: [], tilted: false, mesh: null };
-  // 引く者は今いる所（柵の外の四〜十三m）で足を止めて引く。遠い者は十三m まで寄る（縄が長すぎない）
+  // 引く者は柵の外の四〜七m へ寄って足を止めて引く（11/29 描いて撮ると、十三m までの所では引く者が十六〜二十七m 先にいて縄が長く細く、見えなかった）
   men.forEach((u, i) => {
-    const bx = Math.max(x0 + 4, Math.min(x0 + 13, u.pos.x)), bz = Math.max(BZ - 14, Math.min(BZ + 14, u.pos.z));
+    const bx = Math.max(x0 + 4, Math.min(x0 + 7, u.pos.x)), bz = Math.max(BZ - 14, Math.min(BZ + 14, u.pos.z));
     const fx = x0 + 0.2, fz = bz + (i % 2 ? 0.8 : -0.8), fy = (W.heightAt?.(fx, fz) || 0) + 1.25;
     P.ropes.push({ u, fx, fy, fz, bx, bz });
     u.cover = { t: rt.army.time + 7, x: bx, z: bz };
@@ -131,8 +131,9 @@ function pullTick(rt, B) {
   const P = B.pull, W = rt.world, el = rt.t - P.t;
   let pulling = 0;
   P.ropes.forEach((r, i) => {
-    const u = r.u, ok = u.alive && !u.fleeing && !u.gone && Math.hypot(u.pos.x - r.bx, u.pos.z - r.bz) < 3.5;
-    if (ok) { pulling++; if (u.cover) u.cover.t = rt.army.time + 1; }
+    const u = r.u, live = u.alive && !u.fleeing && !u.gone, ok = live && Math.hypot(u.pos.x - r.bx, u.pos.z - r.bz) < 2.2;
+    if (ok) pulling++;
+    if (live && u.cover) u.cover.t = rt.army.time + 1;   // 着くまで持ち場を保つ
     if (!P.mesh) return;
     if (!ok) { _m.makeScale(0, 0, 0); P.mesh.setMatrixAt(i * 2, _m); P.mesh.setMatrixAt(i * 2 + 1, _m); return; }
     // 柵の横木から手まで、真ん中が少したるむ。引く者が増えるほど張る
@@ -143,14 +144,17 @@ function pullTick(rt, B) {
     ropePiece(P.mesh, i * 2, a, mid); ropePiece(P.mesh, i * 2 + 1, mid, c);
   });
   if (P.mesh) P.mesh.instanceMatrix.needsUpdate = true;
+  // 引く刻は、引く者が持ち場に着いてから数える（歩いて寄る間は引いていない）
+  if (pulling && P.t0 == null) P.t0 = rt.t;
+  const pe = P.t0 == null ? 0 : rt.t - P.t0;
   // 一度だけ柵が引かれてきしみ、傾く（束の書き直しは一区画一度）
-  if (!P.tilted && el > 2.4 && pulling) {
+  if (!P.tilted && pe > 2.4 && pulling) {
     P.tilted = true;
     for (const s of P.segs) { if (!s.alive) continue; s.hitFrom = { x: s.seg[0] + 6, z: (s.seg[1] + s.seg[3]) / 2 }; try { rt.army.structTilt(s, 0.1); } catch (e) { /* なし */ } }
     try { sfx('wood', 0.5); } catch (e) { /* なし */ }
   }
-  // 引く者が二人以上なら五秒、一人なら八秒で倒れる。皆撃たれれば十二秒で取り付いた兵が押し倒す（段は止めない）
-  return el > (pulling >= 2 ? 5 : pulling ? 8 : 12);
+  // 着いてから、引く者が二人以上なら五秒、一人なら八秒で倒れる。皆撃たれる・着かなければ二十二秒で（引く者は一・五m/秒ほどで寄る）取り付いた兵が押し倒す（段は止めない）
+  return pe > (pulling >= 2 ? 5 : 8) || el > 22;
 }
 function pullEnd(rt, B) {
   const P = B.pull;

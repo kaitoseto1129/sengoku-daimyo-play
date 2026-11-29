@@ -4127,9 +4127,12 @@ const saika = {
     // 11/28 07:40 UTC クラウド 雑賀の持ち主（K564）：記憶4GB の携帯（?mem=4・予算205）の描かずの数えで 30秒 285・60秒 278・300秒 229 と予算を越えた。
     //   天王寺砦と同じ手：三秒ごとに、本人とカメラから百m 外・持ち場で待つ・斬り合っていない組の名の無い徒の兵を、遠い組から外す（一組六人・三百m 外は四人まで残す。記憶3GB は三人・四人）。
     //   まだ越える時は百五十m 外へ逃げ去った組の名の無い兵を外す。名のある将・旗持ち・馬・本人の組・前線の兵と斬り合いは減らさない。記憶の多い端末とパソコンは今まで通り
-    if (SAIKA_TOUCH && MEM_BUDGET.real && rt.player?.u && (rt.flags._capT = (rt.flags._capT || 0) - dt) <= 0) {
+    // 11/29 18:55 UTC stall_kick 係（K659）：記憶の量を返さない iPhone の WebView（MEM_BUDGET.real が空）ではこの手が働かず、iPhone の見なし（874×402・描かず）で
+    //   15〜300秒ずっと 257〜292人（上限 250 越え）だった。山中城と同じく、空の時は def.realCap と同じ 250 を上限にする（予算のある端末は今まで通り）
+    const capN = MEM_BUDGET.real || 250;
+    if (SAIKA_TOUCH && capN && rt.player?.u && (rt.flags._capT = (rt.flags._capT || 0) - dt) <= 0) {
       rt.flags._capT = 3;
-      let over = -MEM_BUDGET.real; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
+      let over = -capN; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
       if (over > 0) {
         const me = rt.player.u.pos, cam = rt.camera?.position;
         const farR = (p, R) => Math.hypot(p.x - me.x, p.z - me.z) > R && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > R);
@@ -4140,7 +4143,7 @@ const saika = {
           const us = g.units.filter((u) => u.alive && !u.gone);
           //   雑賀の野は狭く、多くの組が百m 内に居る＝狙いの無い（誰も的を持たない）後ろの組は七十m 外から外す。百m 外は四人・三百m 外は三人まで（記憶3GB は一人少なく）
           const idle = !us.some((u) => u.target && u.target.alive);
-          const lo = (us.every((u) => farR(u.pos, 300)) ? 3 : us.every((u) => farR(u.pos, 100)) ? 4 : 6) - (MEM_BUDGET.real <= 180 ? 1 : 0);
+          const lo = (us.every((u) => farR(u.pos, 300)) ? 3 : us.every((u) => farR(u.pos, 100)) ? 4 : 6) - (capN <= 180 ? 1 : 0);
           if (us.length <= lo || us.some((u) => u.atk || u.fleeing || u.isPlayer || (u.target && u.target.alive && Math.hypot(u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z) < 30) || !farR(u.pos, idle ? 70 : 100))) continue;
           const c = g.center ? g.center() : us[0].pos;
           gs.push({ us, lo, d: Math.hypot(c.x - me.x, c.z - me.z) });
@@ -4168,7 +4171,7 @@ const saika = {
           for (const g of rt.army.groups) {
             if (g.isPlayerSquad || g.routed || g.civ || !g.units || !['hold', 'move', 'attack'].includes(g.order)) continue;
             const us = g.units.filter((u) => u.alive && !u.gone);
-            const lo = MEM_BUDGET.real <= 180 ? 2 : 3;
+            const lo = capN <= 180 ? 2 : 3;
             if (us.length <= lo || us.some((u) => u.atk || u.fleeing || u.isPlayer || (u.target && u.target.alive) || !farR(u.pos, 100))) continue;
             const c = g.center ? g.center() : us[0].pos;
             gs2.push({ us, lo, d: Math.hypot(c.x - me.x, c.z - me.z) });

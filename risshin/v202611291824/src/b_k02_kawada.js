@@ -1169,7 +1169,7 @@ function goalNow(rt) {
   return q;
 }
 function guideTick(rt) {
-  k02Live = rt; { const _r = k02Live; _r?.cleanupTasks?.add?.(() => { if (k02Live === _r) k02Live = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
+  if (k02Live !== rt) { k02Live = rt; const _r = rt; _r?.cleanupTasks?.add?.(() => { if (k02Live === _r) k02Live = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
   // 一騎打ちの後、本人の手でだけ討てる間の飯沼に赤い印（頭上の印。字は将の名だけ）
   {
     const F = rt.flags, iu = F.otsukaDone && !F.iinumaDown && !F._k02IiFree && rt.army.units.find((q) => q.alive && q.name === '飯沼長資');

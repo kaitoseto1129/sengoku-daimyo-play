@@ -666,31 +666,62 @@ function gaitWeight(h, B, dt, wWalk, wRun, st) {
   const left = Math.max(0, Math.cos(ph)) * wWalk + Math.max(0, Math.cos(rph)) * wRun;
   const right = Math.max(0, -Math.cos(ph)) * wWalk + Math.max(0, -Math.cos(rph)) * wRun;
   const tired = 1 - clamp01(h.heavy || 0) * 0.3;
-  rotWorld(B.Hips, _up, sway * 0.055 * tired); rotWorld(B.Spine1, _up, -sway * 0.07 * tired);
-  rotWorld(B.Hips, _fwd, sway * 0.025); rotWorld(B.Spine2, _fwd, -sway * 0.02);
+  // K705「皆同じ硬い歩き方」：人ごとの歩きの癖を一度だけ決める（腰の揺れ・弾み・前屈み・腕の振り・片足をかばう癖）。
+  // 侍と武将は胸を起こして揺れを抑え、足軽は少し前へ屈んで腰で歩く。骨の数と描く回数は増やさない。
+  const g = h.gaitK || (h.gaitK = gaitHabit(h));
+  const wk = wWalk + wRun * 0.6;
+  rotWorld(B.Hips, _up, sway * 0.055 * tired * g.sway); rotWorld(B.Spine1, _up, -sway * 0.07 * tired * g.sway);
+  rotWorld(B.Hips, _fwd, sway * 0.025 * g.sway); rotWorld(B.Spine2, _fwd, -sway * 0.02 * g.sway);
+  // 胸は腰と逆へ少しひねり返し、首は頭を前へ保つ（体の中で揺れが受け渡され、棒が回る様にならない）
+  rotWorld(B.Spine2, _up, -sway * 0.03 * g.sway * tired * wk);
+  if (B.Neck) { rotWorld(B.Neck, _up, sway * 0.045 * g.sway * wk); rotWorld(B.Neck, _fwd, sway * 0.015 * wk); }
+  // 前屈みの癖と、足を着く度に胸がわずかに前へ預けられる拍子（疲れると深くなる）
+  const step = Math.abs(Math.cos(ph)) * wWalk + Math.abs(Math.cos(rph)) * wRun;
+  rotWorld(B.Spine1, _right, (g.lean + 0.03 * clamp01(h.heavy || 0)) * wk + (step - 0.6) * 0.03 * g.bounce * (1 - st * 0.5));
+  if (B.Head) rotWorld(B.Head, _right, -g.lean * 0.6 * wk);
   rotWorld(B.LeftUpLeg, _right, -0.025 * left); rotWorld(B.LeftLeg, _right, 0.065 * left);
   rotWorld(B.RightUpLeg, _right, -0.025 * right); rotWorld(B.RightLeg, _right, 0.065 * right);
   // 足を着く側へ腰を預け、反対の膝を送り出す。棒立ちの脚と胸を別々に動かさない。
   // 既存の接地の拍子を使い、当たり・移動・攻撃の時計は変えない。
   const support = (left + right) * (1 - st * 0.6);
-  rotWorld(B.LeftUpLeg, _right, -0.035 * left * tired);
-  rotWorld(B.LeftLeg, _right, 0.075 * left * tired);
-  rotWorld(B.RightUpLeg, _right, -0.035 * right * tired);
-  rotWorld(B.RightLeg, _right, 0.075 * right * tired);
+  const lK = 1 + g.limp, rK = 1 - g.limp;   // かばう足は膝を浅く、支える足は深く受ける
+  rotWorld(B.LeftUpLeg, _right, -0.035 * left * tired * lK);
+  rotWorld(B.LeftLeg, _right, 0.075 * left * tired * lK);
+  rotWorld(B.RightUpLeg, _right, -0.035 * right * tired * rK);
+  rotWorld(B.RightLeg, _right, 0.075 * right * tired * rK);
   rotWorld(B.Spine, _right, 0.025 * support);
   h.model.position.y -= 0.012 * support;
   // 二歩に二度の重心移動。走りの弾みは歩きより大きく、疲れると小さくなる。
-  h.model.position.x += sway * (0.012 * wWalk + 0.007 * wRun) * tired;
+  h.model.position.x += sway * (0.012 * wWalk + 0.007 * wRun) * tired * g.sway;
   // 空いた腕は脚と逆に振り、肘は少し遅れる。槍と両手の武器は握り合わせに任せる。
   const w = h.u.wpnKind || h.u.lookWeapon;
   const free = !h.u.wpn || !h.u.wpn.parent || !w || w === 'none';
-  const swing = (Math.sin(ph) * 0.045 * wWalk + Math.sin(rph) * 0.07 * wRun) * tired;
+  const swing = (Math.sin(ph) * 0.045 * wWalk + Math.sin(rph) * 0.07 * wRun) * tired * g.arm;
   if (free && !h.u.look?.standard) rotWorld(B.RightArm, _right, -swing);
   if (free && !h.u.look?.standard) {
     rotWorld(B.LeftArm, _right, swing);
     rotWorld(B.LeftForeArm, _right, -Math.max(0, Math.sin(ph - 0.4)) * 0.035 * wWalk);
   }
-  h.model.position.y += ((Math.abs(Math.sin(ph)) - 0.64) * 0.018 * wWalk + (Math.abs(Math.sin(rph)) - 0.64) * 0.032 * wRun) * tired;
+  h.model.position.y += ((Math.abs(Math.sin(ph)) - 0.64) * 0.018 * wWalk + (Math.abs(Math.sin(rph)) - 0.64) * 0.032 * wRun) * tired * g.bounce;
+  // 肩の揺れ：得物を持つ腕も、足と逆の肩が少し前へ出る（腕の振りが無い槍持ちも上体が生きる）
+  if (B.LeftShoulder && B.RightShoulder) {
+    const sr = Math.sin(ph) * wWalk * 0.03 * g.arm * tired;
+    rotWorld(B.LeftShoulder, _up, sr); rotWorld(B.RightShoulder, _up, sr);
+  }
+}
+
+// 人ごとの歩きの癖（seed から一度だけ）。値の幅は録った歩みを壊さない小ささに留める。
+function gaitHabit(h) {
+  const s = h.seed || 0.5, r = (k) => ((s * k) % 1 + 1) % 1;
+  const u = h.u || {};
+  const upright = u.isGeneral || u.isOfficer || u.isPlayer ? 1 : 0;
+  return {
+    sway: (0.7 + r(31.7) * 0.65) * (upright ? 0.8 : 1),
+    bounce: 0.7 + r(47.3) * 0.7,
+    arm: 0.6 + r(59.9) * 0.9,
+    lean: upright ? -0.02 + r(71.1) * 0.03 : 0.0 + r(71.1) * 0.08,
+    limp: r(83.3) < 0.2 ? (r(97.7) - 0.5) * 0.5 : 0,
+  };
 }
 
 // 息・疲れ・傷：胸が息で上下し、駆けた後や疲れた者は肩で息をして背を丸める。深手の者は片足をかばって歩き、背を丸める

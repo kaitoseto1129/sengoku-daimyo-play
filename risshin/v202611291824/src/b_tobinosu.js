@@ -2070,7 +2070,7 @@ const crowdSteer = (b, p, u) => {
 };
 tobinosu.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
   const p = b.player, u = p.u, F = b.flags;
-  tobiLive = b; { const _r = tobiLive; _r?.cleanupTasks?.add?.(() => { if (tobiLive === _r) tobiLive = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
+  if (tobiLive !== b) { tobiLive = b; const _r = b; _r?.cleanupTasks?.add?.(() => { if (tobiLive === _r) tobiLive = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
   inp.k.delete('KeyW'); inp.k.delete('KeyE');
   inp.guardHold = false;
   if (!u.alive) return;
