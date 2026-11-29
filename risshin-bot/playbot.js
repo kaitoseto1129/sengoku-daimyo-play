@@ -2433,6 +2433,31 @@ async function campaignTown(game, c, aud, spec) {
   // 1. 戦のあとの画面：次へ進む釦を押し続けて、城下（施設の札）が出るまで
   // 戦の終わりの引いていく場面は、混んだ機械では長くかかる。画面（#screen）が出るまでは数えずに待つ（2分まで）
   const tEnd = performance.now() + 120000;
+  // K728（11/29 iMac）：?nextbtn=1 は、勝った後の結果の札の「次の戦へ」を遊ぶ人と同じに押し、始まる戦が筋書きの次（spec）かを照らす
+  if (Q.get('nextbtn') && c.lastWin) {
+    let nb = null;
+    for (let k = 0; k < 120 && !nb; k++) { nb = [...document.querySelectorAll('#screen button, #screen .btn')].filter(vis).find((x) => /^次の戦へ/.test(x.textContent.trim())); if (!nb) await wait(1000); }
+    if (!nb) {
+      c.add('camp-nonext', '勝った後に「次の戦へ」が出ない', `結果の札の釦：${[...document.querySelectorAll('#screen button')].filter(vis).map((x) => x.textContent.trim().slice(0, 8)).join('・') || '無し'}`, 3, { cat: '進めない', shot: true, fix: 'K728：結果の札に次の戦へを出す' });
+      await shot(game, '次の戦へが無い');
+    } else {
+      await shot(game, '勝った後の結果の札');
+      pad.cache.clear(); pad.tap(nb, '次の戦へ');
+      c.nextBtn = (c.nextBtn || 0) + 1;
+      for (let k = 0; k < 90; k++) {
+        await wait(1000);
+        const bn = document.getElementById('b-next');
+        if (bn && vis(bn) && /この支度で出陣/.test(bn.textContent)) { pad.cache.clear(); pad.tap(bn, '支度で出陣'); continue; }
+        if ((bn && vis(bn)) || document.querySelector('#screen [data-tab]') || (game.battle && !document.getElementById('loading').hidden)) break;
+      }
+      const at = BATTLES[G().battle]?.id;
+      c.nextGot = at;
+      console.log(`[K728] 次の戦へ→${at}（筋書きの次 ${spec.id}）`);
+      if (at !== spec.id) c.add('camp-nextwrong', '「次の戦へ」で筋書きの次の戦が始まらない', `始まった戦：${BATTLES[G().battle]?.name || '無し'}（次は${spec.name}）`, 3, { cat: '進めない', shot: true, fix: 'K728：openIndex が勝った印を見る' });
+      await shot(game, `次の戦へ→${BATTLES[G().battle]?.name || '?'}`);
+      if (!document.querySelector('#screen [data-tab]')) return true;   // 陣中・城下を挟む戦は下の城下の道へ
+    }
+  }
   for (let k = 0; k < 30; k++) {
     if (document.querySelector('#screen [data-tab]')) break;
     const scr = document.getElementById('screen');
