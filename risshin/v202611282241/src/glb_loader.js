@@ -1,0 +1,83 @@
+// 同梱の形（assets/battle/*.glb）の読み口（11/1 ex_assets_v2）。
+// tools/bootload_glb.mjs が gltfpack の meshopt（EXT_meshopt_compression）で縮めた形を戻す。縮めていない形もそのまま読める。
+// 戻す道具は three の同じ版の物（中に wasm を持つ。読み込みの時にほかの所へ取りに行かない）。
+import * as THREE from 'three';
+import { GLTFLoader as BaseLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { ASSET_OF, compressedTex } from './bin_assets.js';
+
+// K736・K737（11/29 重さ）：GLB の中の絵（jpg・png・webp）を、tools/k736_glb_astc.py が作った ASTC（src/bin/tex/<素材>_i<絵の番号>.astc.bin・Arm の astcenc）で読む。
+//   GLB の絵は戻さず（生の絵 4 byte/px を GPU と JS に持たない）、ASTC を送る（4x4＝1 byte/px・6x6＝0.44 byte/px）。兜四つ・鞍・清洲・小物・建物で生 約33MB → 約7MB。
+//   表：素材 → { 絵の番号: 'c'（色）・'l'（線形）・'n'（法線）・末尾 a（透けあり） }。ASTC の無い機械・?k736=0・読めない時は今のまま GLB の絵
+const ASTC_IMG = {
+  lupa_kabuto_kuro: { 0: 'c', 1: 'l', 2: 'n' }, rodin_busho_kabuto: { 0: 'c' }, tsg_kabuto_zunari: { 0: 'c' }, tsg_kabuto_hoshi: { 0: 'c' }, meshy_kura: { 0: 'c' },
+  kiyosu: { 0: 'c', 1: 'c', 2: 'c', 3: 'c', 4: 'c', 5: 'c', 6: 'c', 7: 'c', 8: 'c' },
+  props_ext: { 0: 'c', 1: 'c', 2: 'c', 3: 'ca', 4: 'c', 5: 'c', 6: 'c', 7: 'c' }, bldg: { 0: 'c', 1: 'c' },
+  // K697・K705 の人：粗さの絵（512 角）だけ。色の絵（2048 角）は k697_body.js の parseAstcCol（<名>_col・6x6）
+  k697_ashigaru: { 1: 'l' }, k697_samurai: { 1: 'l' }, k697_kosode: { 1: 'l' }, k705_bushou: { 1: 'l' },
+};
+// 指紋（GLB の中の絵の bytes の長さと間引いた FNV）。見た目の係が GLB を作り直して絵が替わったら、古い ASTC を使わず GLB の絵へ戻る
+//   （作り直したら tools/k736_glb_astc.py を流し、出た指紋をここへ写す。k697_body.js の K697 の色の絵も同じ）
+export const ASTC_FP = {
+  k697_ashigaru: ['eeqa.i83n3h', '3xh.15e36q7'], k697_samurai: ['g4p2.1cbfthg', '3wz.1te6fr9'], k697_kosode: ['e0a9.cju9du', '3xu.rlmco0'], k705_bushou: ['hykl.qhpf55', '3xn.zav16s'],
+  lupa_kabuto_kuro: ['1c6j.1crnpda', '1ak6.f7920q', '4fsb.we7nlh'], rodin_busho_kabuto: ['7rys.16y99cl'], tsg_kabuto_zunari: ['5wo7.1psuozu'], tsg_kabuto_hoshi: ['43o6.1jme6ok'], meshy_kura: ['2zld.63738v'],
+  kiyosu: ['5bs.8qpc21', '5j2.wcjjlu', '1we.g92occ', 'hk.1g9pz0k', 'u2.1svuam1', '1te.1idjs1g', '3dq.10mgayo', 'eog.qe88k', '7ei.1xs9mg'],
+  props_ext: ['52a.1ha1ia5', '7e6.11u10cm', '9lw.56pwzz', 'p1m.51wor7', '62i.150hh23', '4q2.14m16og', '6gs.ywl2fo', '1gs.qw8hn1'], bldg: ['852.1x976y2', '4v7.14qammu'],
+};
+export function imageFP(u8) {
+  let h = 0x811c9dc5; const st = Math.max(1, Math.floor(u8.length / 256));
+  for (let i = 0; i < u8.length; i += st) { h ^= u8[i]; h = Math.imul(h, 16777619) >>> 0; }
+  return u8.length.toString(36) + '.' + h.toString(36);
+}
+const ASTC_OFF = typeof location !== 'undefined' && /[?&]k736=0/.test(location.search);
+const WRAP = { 33071: THREE.ClampToEdgeWrapping, 33648: THREE.MirroredRepeatWrapping, 10497: THREE.RepeatWrapping };
+function astcImagePlugin(name) {
+  const table = ASTC_IMG[name];
+  return (parser) => {
+    const bySrc = new Map();
+    const self = {
+      name: 'K736_astc_img',
+      loadTexture(ti) {
+        const def = parser.json.textures?.[ti];
+        const src = def && (def.extensions?.EXT_texture_webp?.source ?? def.source);
+        if (src == null || !table[src]) return null;
+        // 指紋が合わない（GLB の絵が作り直された）時は ASTC を使わない
+        if (!bySrc.has('fp' + src)) {
+          let ok = false;
+          try { const im = parser.json.images[src], bv = parser.json.bufferViews[im.bufferView], body = parser.extensions.KHR_binary_glTF?.body;
+            ok = !!body && bv.buffer === 0 && imageFP(new Uint8Array(body, bv.byteOffset || 0, bv.byteLength)) === ASTC_FP[name]?.[src]; } catch (e) { ok = false; }
+          bySrc.set('fp' + src, ok);
+        }
+        if (!bySrc.get('fp' + src)) return null;
+        let p = bySrc.get(src);
+        if (!p) bySrc.set(src, p = compressedTex(name + '_i' + src, { srgb: table[src][0] === 'c', anisotropy: 4 }).catch(() => null));
+        return p.then((t) => {
+          if (!t) {   // 読めない時は、この口を飛ばして元の読み方（webp の口・既定）へ
+            for (const pl of Object.values(parser.plugins)) { if (pl !== self && pl.loadTexture) { const r = pl.loadTexture(ti); if (r) return r; } }
+            return parser.loadTexture(ti);
+          }
+          const sp = parser.json.samplers?.[def.sampler] || {};
+          const tex = t.clone(); tex.mipmaps = t.mipmaps;   // 同じ絵を別の口（sampler）で使う時も中身は一つ（mipmaps は同じ配列＝送った後の手放しも効く）
+          tex.wrapS = WRAP[sp.wrapS] ?? THREE.RepeatWrapping; tex.wrapT = WRAP[sp.wrapT] ?? THREE.RepeatWrapping;
+          if (sp.magFilter === 9728) tex.magFilter = THREE.NearestFilter;
+          tex.name = parser.json.images?.[src]?.name || name + '_i' + src;
+          tex.userData.k736 = true; tex.needsUpdate = true;
+          return tex;
+        });
+      },
+    };
+    return self;
+  };
+}
+
+export class GLTFLoader extends BaseLoader {
+  constructor(manager) {
+    super(manager);
+    this.setMeshoptDecoder(MeshoptDecoder);
+  }
+  parse(data, path, onLoad, onError) {
+    const name = !ASTC_OFF && data && typeof data === 'object' && ASSET_OF.get(data);
+    if (name && ASTC_IMG[name] && !this._k736) { this._k736 = true; this.pluginCallbacks.unshift(astcImagePlugin(name)); }
+    return super.parse(data, path, onLoad, onError);
+  }
+}
