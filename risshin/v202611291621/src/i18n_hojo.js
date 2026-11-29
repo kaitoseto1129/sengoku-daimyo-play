@@ -1170,4 +1170,6 @@ export default [
   ["支城はみな落ちた。後詰は来ぬ。和を乞うべきでござる", "Every branch castle has fallen. No relief will come. We must sue for peace."],
   ["評定の間の声は、庭までは届かぬ。待つしかない", "The voices in the council hall don't reach the garden. All we can do is wait."],
   ["……開城と決まった。氏直様が城を出られる", "...They've decided to open the castle. Lord Ujinao will leave it."],
+  // K661（11/29 stall_kick 係）：h02 に u04 と同じ上杉の本陣・鉄砲衆
+  ['上杉の鉄砲衆じゃ！　塀の陰へ！', 'Uesugi gunners! Get behind the wall!'], ['上杉の鉄砲衆', 'Uesugi gunners'], ['長尾景虎の旗本', 'Nagao Kagetora\'s bodyguards'], ['長尾景虎', 'Nagao Kagetora'],
 ];

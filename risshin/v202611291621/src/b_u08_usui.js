@@ -34,6 +34,16 @@ export const USUI_LAND = {
   trees: 500, tufts: 2000,
 };
 
+// K661（kaito 11/25「立場を交換している戦は全部、兵の布陣も仕組みも全部コピー」）：臼井の遠くの陣と幟は北条編 h13 も同じ物を同じ所に置く（敵味方だけ入れ替え）
+export const USUI_VIEW = {
+  armies: [[-80, 190, 'kanto', Math.PI, 180], [90, 190, 'uesugi', Math.PI, 180]],   // 南の上杉・関東の攻城の陣
+  banners: [[-8, -112, 'hojo'], [8, -116, 'hojo']],   // 北の印旛沼の側の北条の加勢の旗
+};
+// K661：上杉の鉄砲衆・弓衆（u08 は味方・h13 は木戸へ寄せる敵）。木戸の鉄砲衆（u08 は敵・h13 は味方）は同じ数・同じ所
+export const USUI_GUNS = { list: () => [uS(1), uG(8)] };
+export const USUI_BOWS = { list: () => [uS(1), { type: 'bow', n: 8 }] };
+export const USUI_KIDO_GUNS = { at: { x: 12, z: -12 }, list: () => [uS(1), uG(8)] };
+
 export const u08_usui = withCastle(lightBattle({
   id: 'u08_usui',
   date: '永禄九年（1566）三月　春・曇り　下総国 臼井城',
@@ -48,13 +58,13 @@ export const u08_usui = withCastle(lightBattle({
   stepLimit: 160,   // K652②：一つの段は百六十秒で次へ（light_battle.js）
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI },
   // K723 二回目：南に上杉・関東の攻城の陣、北の印旛沼の側から北条の加勢の旗（⑤北条方が反撃）
-  setup(rt) { uView(rt, [[-80, 190, 'kanto', Math.PI, 180], [90, 190, 'uesugi', Math.PI, 180]], [[-8, -112, 'hojo'], [8, -116, 'hojo']]); },
+  setup(rt) { uView(rt, USUI_VIEW.armies, USUI_VIEW.banners); },
   world: USUI_LAND,
   allies: [
     { name: '上杉輝虎の旗本', at: { x: SPAWN.x - 18, z: SPAWN.z + 12 }, fixed: true, list: [busho('上杉輝虎'), uS(6), uA(10)] },
     { name: '関東の諸将の手', at: { x: SPAWN.x + 14, z: SPAWN.z - 6 }, list: [uS(2), uA(20)] },
-    { name: '鉄砲衆', at: { x: SPAWN.x - 10, z: SPAWN.z - 10 }, list: [uS(1), uG(8)] },
-    { name: '弓衆', at: { x: SPAWN.x + 26, z: SPAWN.z }, list: [uS(1), { type: 'bow', n: 8 }] },
+    { name: '鉄砲衆', at: { x: SPAWN.x - 10, z: SPAWN.z - 10 }, list: USUI_GUNS.list() },
+    { name: '弓衆', at: { x: SPAWN.x + 26, z: SPAWN.z }, list: USUI_BOWS.list() },
   ],
   steps: [
     { kind: 'rest', dur: 12, heal: 0, say: [
@@ -77,7 +87,7 @@ export const u08_usui = withCastle(lightBattle({
       say: [['上杉輝虎の使番', '殿より。木戸を破れ。城の内へ押し込め', 3.2]],
       foes: [
         { name: '木戸の守り', from: { x: KIDO.x, z: KIDO.z - 10 }, list: [uS(2), uA(18)] },
-        { name: '木戸の鉄砲', from: { x: KIDO.x + 16, z: KIDO.z - 16 }, list: [uS(1), uG(6)] }],
+        { name: '木戸の鉄砲衆', from: { ...USUI_KIDO_GUNS.at }, list: USUI_KIDO_GUNS.list() }],   // K661：h13 の木戸の鉄砲衆と同じ数（八挺）・同じ所
       later: [{ t: 35, say: ['組頭', '城の内から加勢が出てくる！'], foes: [{ name: '城の内の加勢', from: { x: KIDO.x - 24, z: KIDO.z - 18 }, list: [uS(2), uA(12)] }] }],
       reward: '外の木戸の守りを崩した' },
     // K674 足した段（11/26 Sanae・一戦10任務）

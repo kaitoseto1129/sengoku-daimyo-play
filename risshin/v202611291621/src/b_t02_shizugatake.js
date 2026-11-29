@@ -1638,7 +1638,7 @@ const t02_shizugatake = {
     // 11/19 06:10 クラウド持ち主（K324 の残り）：act bot 582秒、前を埋める味方の新手が (9,-42) から (71,2) の敵へ attack のまま隊速0で20秒止まった。
     //   大岩山を取り返した後の段で、味方の新手が八秒で一m も動かず六m 内に敵が居なければ、本人の脇まで道で歩かせる（そこで持ち場を守る）
     if (F.phase >= 3) {
-      for (const g of rt.army.groups || []) if (g && g.team === 0 && g.name === '味方の新手' && live(g) && g.order !== 'path') {
+      for (const g of rt.army.groups || []) if (g && g.team === 0 && g.name === '味方の新手' && live(g) && g.order === 'attack') {
         const c = g.center(), w = g._stW;
         if (!w || Math.hypot(c.x - w.x, c.z - w.z) > 1) { g._stW = { x: c.x, z: c.z, t: rt.t }; continue; }
         if (rt.t - w.t < 8) continue;
@@ -1777,7 +1777,7 @@ const t02_shizugatake = {
         if (!F.hideArrived && hide?.dest && hide.onArrive && lord?.alive && !lord.gone && !lord.downed &&
             dist(lord.pos, hide.dest) < 8 && hide.units.reduce((n, u) => n + (u.alive && !u.gone && !u.downed && !u.woundOut && dist(u.pos, hide.dest) < 12 ? 1 : 0), 0) >= 4) hide.onArrive(hide);
         // 11/19 03:10 クラウド持ち主（act bot 0254 段9 が100〜107秒・肩の下で追手と斬り合う間に秀吉の旗本が着かない）：五十五秒で着いたとし、七十五秒で場所を問わず迎える
-        if (!F.hideArrived && st > 55 && hide?.onArrive && lord && dist(lord.pos, hide.dest) < 30) hide.onArrive(hide);
+        if (!F.hideArrived && st > 55 && hide?.dest && hide.onArrive && lord?.alive && !lord.gone && !lord.downed && dist(lord.pos, hide.dest) < 30) hide.onArrive(hide);
         const came = F.hideArrived || st > 55;
         // 夜の光へ移る秒と、秀吉本人の到着を待って迎える。
         // 11/18 23:10 クラウド持ち主（一戦が10分を超える・4〜7分の決まり）：台詞は22.6秒で済むので、待ちを四十五→三十秒に（act bot 段9 49秒）

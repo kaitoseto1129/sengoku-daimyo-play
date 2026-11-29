@@ -6,7 +6,7 @@ import { withCastle } from './light_castle.js';
 import { ODAWARA1561_PLAN } from './castles/odawara1561.js';
 import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
 import { uView } from './u_view.js';
-import { ODAWARA1561_LAND } from './b_h02_odawara_k.js';   // K651：北条編 h02 の永禄四年の小田原の地面をそのまま使う（同じ戦は一つの戦場に。城も同じ所）
+import { ODAWARA1561_LAND, ODAWARA1561_VIEW, ODAWARA1561_ARMY, odawaraStand, odawaraWake } from './b_h02_odawara_k.js';   // K651：北条編 h02 の永禄四年の小田原の地面をそのまま使う（同じ戦は一つの戦場に。城も同じ所）
 
 const UESUGI = { flag: 'uesugi', armor: 0x24221f };
 const HOJO = { flag: 'hojo', armor: 0x2a2f3a };
@@ -38,14 +38,17 @@ export const u04_odawara = withCastle(lightBattle({
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: { ...ODAWARA1561_LAND },
   // K723 二回目：関東中の旗が集まる巨大な上杉軍（左右と後ろに関東諸将の大軍）。それでも城は落ちない
-  setup(rt) { uView(rt, [[-110, -170, 'kanto', 0, 220], [110, -170, 'kanto', 0, 220], [-190, -130, 'kanto', 0, 180], [190, -130, 'kanto', 0, 180], [0, -200, 'uesugi', 0, 220]], [[-60, -180, 'uesugi'], [60, -180, 'uesugi'], [-150, -150, 'uesugi'], [150, -150, 'uesugi']]); },
+  // K661：h02 の城の内の北条の備（氏政の旗本・蓮池門の足軽・門の鉄砲衆・狼煙番）を同じ所に立てる。門の段で足軽と鉄砲衆が持ち場で戦い、打って出の段で門から出る
+  setup(rt) { uView(rt, ODAWARA1561_VIEW.armies, ODAWARA1561_VIEW.banners); rt.flags.k661 = odawaraStand(rt, ODAWARA1561_ARMY.hojo(), HOJO); },
+  update(rt) {
+    const F = rt.flags, K = F.k661; if (!K) return;
+    const st = F.step || 0;
+    if (st >= 4) { odawaraWake(K.ashigaru, { stay: true, dmgP: 0.35 }); odawaraWake(K.gun, { stay: true, dmgP: 0.35 }); }   // 蓮池門の段（四つ目）から門の持ち場で戦う
+    if (st >= 6 && K.ashigaru && !K.ashigaru._k661out) { K.ashigaru._k661out = true; K.ashigaru.stay = K.ashigaru.lbStay = false; K.ashigaru.seekRange = 60; K.ashigaru.order = 'attack'; }   // 酒の段から門を出て寄せる
+  },
 
-  allies: [
-    { name: '長尾景虎の旗本', at: { x: SPAWN.x - 16, z: SPAWN.z - 10 }, fixed: true, list: [busho('長尾景虎'), uS(6), uA(10)] },
-    { name: '関東の諸将の手', at: { x: SPAWN.x - 24, z: SPAWN.z + 10 }, list: [uS(3), uA(20)] },
-    { name: '先手の足軽', at: { x: SPAWN.x + 12, z: SPAWN.z + 6 }, list: [uS(2), uA(20)] },
-    { name: '鉄砲衆', at: { x: SPAWN.x + 24, z: SPAWN.z }, list: [uS(1), uG(8)] },
-  ],
+  allies: ODAWARA1561_ARMY.uesugi(),   // K661：h02 の酒匂川の向こうの景虎の本陣と同じ表
+
   steps: [
     { kind: 'rest', dur: 12, heal: 0, say: [
       ['長尾景虎', '関東の者が皆ここに集うた。氏康を城から引きずり出す', 3.4],
@@ -73,7 +76,7 @@ export const u04_odawara = withCastle(lightBattle({
     { kind: 'fight', at: GATE, obj: '蓮池門の前まで寄せる', title: '蓮池門', sub: '門の前に北条の兵が出ている',
       say: [['長尾景虎', '門の前まで寄せよ。氏康に越後の槍を見せてやれ', 3.2]],
       foes: [{ name: '蓮池門の守り', from: { x: GATE.x, z: GATE.z + 8 }, list: [uS(4), uA(18)] },
-        { name: '門の上の鉄砲', from: { x: GATE.x + 14, z: GATE.z + 14 }, list: [uS(1), uG(6)] }],
+        { name: '門の鉄砲衆の加勢', from: { x: GATE.x + 14, z: GATE.z + 14 }, list: [uS(1), uG(6)] }],   // K661：門の鉄砲衆（h02 と同じ八挺）は持ち場に立つ。これは門の上からの加勢
       reward: '蓮池門の前まで寄せた' },
     // K674 足した段（11/26 Sanae・一戦10任務）
     { kind: 'fight', at: { x: GATE.x + 14, z: GATE.z + -12 }, obj: '蓮池門の前の堀端で、門を守る北条の足軽を討て', limit: 90,

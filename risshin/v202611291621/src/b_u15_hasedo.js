@@ -11,6 +11,7 @@ import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
 import { distToPolyline } from './world_common.js';
 import { allyGroup } from './bhelp.js';
 import { hush } from './audio.js';
+import { flagTexture } from './textures.js';
 
 const UESUGI = { flag: 'uesugi', armor: 0x24221f };
 const MOGAMI = { flag: 'ichimonji', armor: 0x3a3632 };
@@ -104,6 +105,26 @@ function tsukaiCome(rt) {
 }
 
 export const HASEDO_CASTLE_AT = { x: -34, z: 20 };   // 長谷堂城の置き場（e15 も同じ所）
+// K661（kaito 11/25「立場を交換している戦は全部、兵の布陣も仕組みも全部コピー」）：家どうしの同じ戦 u15=e15 長谷堂。
+//   次の備は両方の戦で同じ所・同じ数（u15 は上杉が味方・e15 は上杉が敵。側だけ入れ替え）
+//   ①上杉の鉄砲衆十挺・弓衆八張（u15 は本人の脇の味方・e15 は長谷堂の手前へ寄せる敵。菅沢山の陣の同じ所から）
+//   ②志村光安の城兵（大手口の外へ打って出た城兵。e15 は味方・u15 は麓の田の敵）　③最上の後詰（山形の側。e15 は味方・u15 は山形街道の敵）
+//   ④遠くの陣（菅沢山の上杉の囲み・山形の側の最上と伊達の旗。軽い作り＝本物の兵は増やさない）
+export const HASEDO_UESUGI_GUNS = { at: { x: SPAWN.x - 10, z: SPAWN.z + 10 }, list: () => [uS(1), uG(10)] };
+export const HASEDO_UESUGI_BOWS = { at: { x: SPAWN.x + 24, z: SPAWN.z }, list: () => [uS(1), { type: 'bow', n: 8 }] };
+export const HASEDO_SHIMURA = { at: { x: HASEDO_CASTLE_AT.x + 4, z: HASEDO_CASTLE_AT.z - 38 }, list: () => [uS(2), uA(10), uG(4)] };
+export const HASEDO_MOGAMI_GOZUME = { at: { x: 32, z: -38 }, list: () => [uS(3), uA(14)] };
+const HASEDO_VIEW = [
+  [-24, -186, 'uesugi', 0, 200], [34, -180, 'uesugi', 0, 160],                // 菅沢山の上杉の囲み（城の南）
+  [150, -30, 'ichimonji', -Math.PI / 2, 140], [150, 10, 'date', -Math.PI / 2, 120],   // 山形の側（東）の最上と伊達
+];
+const VIEW_ARMOR = { uesugi: 0x24221f, ichimonji: 0x3a3632, date: 0x1c1a18 };
+export function hasedoView(rt, uesugiTeam) {
+  const W = rt.world;
+  if (!W.addDistantArmy) return;
+  HASEDO_VIEW.forEach(([x, z, flag, facing, count], i) => W.addDistantArmy({ x, z, w: 26, d: 12, count, facing, armor: VIEW_ARMOR[flag],
+    flagTex: flagTexture(flag), flag, team: flag === 'uesugi' ? uesugiTeam : 1 - uesugiTeam, seed: 1600 + i }));
+}
 // 11/21 クラウド35（K563 ③の質）：長谷堂城（長谷堂城山の山城）を置く（castles/hasedo.js・出所 docs/battle_refs/hasedo.md）。遠景の軽い形
 export const u15_hasedo = withCastle(lightBattle({
   id: 'u15_hasedo',
@@ -119,14 +140,14 @@ export const u15_hasedo = withCastle(lightBattle({
   stepLimit: 160,   // K652②：一つの段は百六十秒で次へ（light_battle.js）
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: HASEDO_LAND,
-  setup: hasedoPaddy,
+  setup(rt) { hasedoPaddy(rt); hasedoView(rt, 0); },   // K661：遠くの陣は e15 と同じ
   allies: [
     { name: '直江兼続の旗本', at: { x: SPAWN.x - 18, z: SPAWN.z - 12 }, fixed: true, list: [busho('直江兼続'), uS(6), uA(10)] },
     { name: '先手の足軽', at: { x: SPAWN.x + 12, z: SPAWN.z + 6 }, list: [uS(2), uA(20)] },
     // 11/21 クラウド42（司令塔「倒れは本人の側で直す」）：章の通しで麓の守り・伊達の援け・最上の鉄砲と受け続けて217秒で倒れた。本人の脇に付く槍の組を足す（敵は変えない）
     { name: '槍の組頭の手', at: { x: SPAWN.x + 4, z: SPAWN.z + 10 }, list: [uS(2), uA(12)] },
-    { name: '鉄砲衆', at: { x: SPAWN.x - 10, z: SPAWN.z + 10 }, list: [uS(1), uG(10)] },
-    { name: '弓衆', at: { x: SPAWN.x + 24, z: SPAWN.z }, list: [uS(1), { type: 'bow', n: 8 }] },
+    { name: '鉄砲衆', at: { ...HASEDO_UESUGI_GUNS.at }, list: HASEDO_UESUGI_GUNS.list() },   // K661：e15 の上杉の鉄砲衆と同じ所・同じ数
+    { name: '弓衆', at: { ...HASEDO_UESUGI_BOWS.at }, list: HASEDO_UESUGI_BOWS.list() },
   ],
   steps: [
     { kind: 'rest', dur: 12, heal: 0, say: [
@@ -153,7 +174,8 @@ export const u15_hasedo = withCastle(lightBattle({
       reward: '忍び寄る最上の足軽を破った' },
     { kind: 'fight', at: FOOT, obj: '長谷堂城の麓の田で、城方の守りを崩す', title: '麓の田', sub: '深い田の向こうに城方が構える',
       say: [['直江兼続の使番', '殿より。田に足を取られるな。畦を伝って寄せよ', 3.2]],
-      foes: [{ name: '麓の守り', from: { x: FOOT.x, z: FOOT.z + 12 }, list: [uS(3), uA(27)] },
+      foes: [{ name: '麓の守り', from: { x: FOOT.x, z: FOOT.z + 12 }, list: [uS(2), uA(12)] },
+        { name: '志村光安の城兵', from: { ...HASEDO_SHIMURA.at }, list: HASEDO_SHIMURA.list() },   // K661：e15 の城兵と同じ所・同じ数（麓の守りの三十から分けた）
         { name: '伊達の援け 留守政景の手', from: { x: FOOT.x + 24, z: FOOT.z + 22 }, list: [uS(3), uA(15)] }],
       later: [{ t: 40, say: ['組頭', '新手が来るぞ！　構え直せ！'], foes: [{ name: '新手', from: { x: FOOT.x + 30, z: FOOT.z + 30 }, list: [uS(2), uA(15)] }] }],
       reward: '長谷堂城の麓の守りを崩した' },
@@ -177,7 +199,7 @@ export const u15_hasedo = withCastle(lightBattle({
     // K723 二回目（要件書⑥山形城方面へ圧力）：長谷堂を囲んだまま、山形へ通じる街道へ手を伸ばす。ここが勝ちそうな所の頂
     { kind: 'fight', at: YAMAGATA, obj: '山形城へ通じる街道へ出て、最上の後詰を押し返せ', title: '山形街道', sub: '長谷堂は追い詰めた。山形城の最上義光の喉元まで、あと一息',
       say: [['直江兼続', '長谷堂は落ちる寸前じゃ。街道を押せば、山形の義光も動けまい', 3.4]],
-      foes: [{ name: '最上の後詰', from: { x: YAMAGATA.x + 8, z: YAMAGATA.z - 20 }, list: [uS(2), uA(22)] },
+      foes: [{ name: '最上の後詰', from: { ...HASEDO_MOGAMI_GOZUME.at }, list: HASEDO_MOGAMI_GOZUME.list() },   // K661：e15 の最上の後詰と同じ所・同じ数
         { name: '最上の鉄砲', from: { x: YAMAGATA.x + 24, z: YAMAGATA.z - 26 }, list: [uS(1), uG(5)] }],
       later: [{ t: 35, say: ['組頭', '山形から新手が出た！'], foes: [{ name: '山形の新手', from: { x: YAMAGATA.x + 30, z: YAMAGATA.z - 34 }, list: [uS(2), uA(12)] }] }],
       reward: '山形街道で最上の後詰を押し返した' },

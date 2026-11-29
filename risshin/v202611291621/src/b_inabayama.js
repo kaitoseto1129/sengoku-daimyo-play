@@ -775,12 +775,23 @@ function inabaPlayerBackToRoad(rt, way, far = 12) {
     const d = Math.hypot(p.x - x, p.z - z) + Math.abs(p.y - rt.world.heightAt(x, z));
     if (d < best) { best = d; bx = x; bz = z; }
   }
-  if (best > 3 && best < far) {
-    p.x = bx; p.z = bz; p.y = rt.world.heightAt(bx, bz);
-    rt.player.u.mesh?.position.copy(p);
-    if (rt.player.u.mv) rt.player.u.mv.x = rt.player.u.mv.z = 0;
+  // K667（kaito 11/25「ワープは全部禁止」）：一息に移さず、道の上まで毎コマ少しずつ滑らせて戻す（act bot --mobile 835秒 本丸で 11〜13m 飛んだ）
+  if (best > 3 && best < far && !rt.flags.backGlide) {
+    rt.flags.backGlide = { x: bx, z: bz, t: rt.t };
     rt.player.blockedWalkT = 0;
   }
+}
+// 道へ戻す滑り（毎コマ。一秒に四歩まで・六秒で打ち切り）
+function inabaBackGlideTick(rt, dt) {
+  const G = rt.flags.backGlide; if (!G) return;
+  const u = rt.player.u, p = u.pos;
+  const d = Math.hypot(G.x - p.x, G.z - p.z);
+  if (!u.alive || rt.over || rt.flags.ending || d < 0.3 || rt.t - G.t > 6) { rt.flags.backGlide = null; return; }
+  const k = Math.min(1, 4 * Math.min(dt, 0.1) / d);
+  p.x += (G.x - p.x) * k; p.z += (G.z - p.z) * k; p.y = rt.world.heightAt(p.x, p.z);
+  u.mesh?.position.copy(p);
+  if (u.mv) u.mv.x = u.mv.z = 0;
+  rt.player.blockedWalkT = 0;
 }
 // 救済で配下を崖へ散らさず、通ってきた道の中央へ縦に戻す。
 // 救済の時だけ使い、毎コマの計算や兵の数は増やさない。
@@ -5832,6 +5843,7 @@ const inabayama = {
     F.SP = siegePath(rt, rt.def.siegePath); rt.cleanupTasks?.add(() => F.SP?.dispose());
     INABA_TSUKE.on = false; INABA_TSUKE.gate = false;
     buildKaraTrail(rt);
+    yield;   // K626（stall_kick 係 iMac 11/29）：重い段を割る（一コマ返す）
     timeslipField(rt);   // 身の回りの踏み荒らした地面・倒れた槍と旗・季節の草（def.timeslip）
     // 城下の使われた往来。足跡の個数や戦う兵には触れず、初期の踏み跡だけを敷く。
     W.stampTrail([[36, 122], [28, 104], [26, 92], [20, 74], [26, 52], [24, 30]], 1.6, 32);
@@ -6081,10 +6093,13 @@ const inabayama = {
     Object.assign(solidSeg(eastX, TSUKE.z - TSUKE.half, eastX, TSUKE.z + TSUKE.half, 0.25), { missileH: 2.3, missileType: 'wood' });
     noT(wallLine(rt, [[20, TSUKE.z - TSUKE.half], [eastX, TSUKE.z - TSUKE.half]], { team: 1, hp: 1e9, name: '小曲輪の柵' }));
     noT(wallLine(rt, [[20, TSUKE.z + TSUKE.half], [eastX, TSUKE.z + TSUKE.half]], { team: 1, hp: 1e9, name: '小曲輪の柵' }));
+    yield;   // K626（stall_kick 係 iMac 11/29）：重い段を割る（一コマ返す）
     buildInabayamaSteps(rt);
+    yield;   // K626（stall_kick 係 iMac 11/29）：重い段を割る（一コマ返す）
     buildKaraRoadWorks(rt);
     // 同館の発掘成果では二ノ門は信長期の新設。斎藤期へ先取りせず、
     // 遊びの道筋は保ち、ここは篝火のある通路として描く。
+    yield;   // K626（stall_kick 係 iMac 11/29）：重い段を割る（一コマ返す）
     for (const [x, z] of [[NIMON.x - 2.6, NIMON.z + 1.6], [NIMON.x + 2.6, NIMON.z - 1.6]]) { rt.scene.add(kagaribi(W, x, z)); W.addFire(x, z, { h: 1.2 }); }
     rt.scene.add(saitoNobori(W, IRI.x + 5, IRI.z - 3, 5.5), saitoNobori(W, NAKA.x - 4, NAKA.z + 3, 5.5));
     // 城の見栄え：木戸に篝火（大手の前の逆茂木は def.siegeKit）
@@ -6343,6 +6358,7 @@ const inabayama = {
     F.attackTotal = F.attackers.reduce((s, b) => s + b.nominal, 0);
     for (const b of [...F.attackers, ...F.defenders]) b.order({ id: 'hold' });
     // ---- 区域（siege_zones.js）：大手（三の丸）・腰曲輪・二の丸・本丸、と長良川の舟着き（龍興の退路） ----
+    yield;   // K626（stall_kick 係 iMac 11/29）：重い段を割る（一コマ返す）
     buildInabaBoats(rt);
     // 本丸は、自分が合図の段（step 4）に入るまで数えない（物語より先に味方が本丸を取ってしまわないように）
     const C = F.castle;
@@ -6442,6 +6458,7 @@ const inabayama = {
       return v;
     });
     for (const v of F.farTown) rt.scene.add(v);
+    yield;   // K626（stall_kick 係 iMac 11/29）：重い段を割る（一コマ返す）
     buildInabaFieldLife(rt);
     // 寺・町の戸口と村の脇道を、民が実際に逃げる道へつなぐ。
     // 圧縮地形に合わせた推定の生活道。既存の踏み跡へ設営時だけ描き、面と材質は増やさない。
@@ -6481,6 +6498,7 @@ const inabayama = {
     // 藤吉郎の周りは手の兵が囲み、輪（8m）の縁で人垣に止められる。話せる間合いを人垣の外まで広げる（10/28 bot が 8 分止まった）。
     // 人垣の外まで届く共通の「話す」釦から、本人の意思で話を聞く。
     rt.addInteract('talk', () => F.kinoU.alive ? F.kinoU.pos : null, '話す', F.talkKino, { r: 12, prio: 10 });
+    yield;   // K626（stall_kick 係 iMac 11/29）：重い段を割る（一コマ返す）
     buildBattleJin(rt);
     farSummit(rt);
     // 11/14 クラウドし（K096）：山の上の出丸・櫓・塀は霧の端（九十二歩）より先で霞の色に溶け切り、町から見上げると
@@ -7906,6 +7924,7 @@ const inabayama = {
       if (!rt.over && !rt.retryOpen && !F.ending) rt.playerDown();
       return;
     }
+    inabaBackGlideTick(rt, dt);
     if (F.step >= 1) F.SP?.tick(dt);
     INABA_FOOT.step = F.step || 0;
     // 11/18 クラウドせ（act bot 261〜351秒）：登りの段で待つ備の敵は畳まれる（reserveFold）が、放たれた味方の新手は麓 (35,57) で
@@ -8113,7 +8132,14 @@ const inabayama = {
       const p = rt.player.u.pos, q = F.kinoU.pos;
       const d = Math.hypot(q.x - p.x, q.z - p.z);
       // 旗へ戻すのは麓の守りだけ。家の火付けや本丸の任務から呼び戻さない。
+      const wasRegroup = F.regroup;
       F.regroup = F.step === 2 && !inabaInsideHoldLine(rt) && d > (F.regroup ? 24 : 40);
+      // 11/29 クラウドか（act bot --mobile 190秒★★：「藤吉郎の旗・鹿垣の内」の印に着いても、任務札も台詞も変わらず6秒）。
+      //   旗へ戻ったら、藤吉郎が一声かけ、旗の脇まで来ていれば持ち場に着いた事にする（鹿垣の旗の印を二度歩かせない）
+      if (wasRegroup && !F.regroup && F.step === 2 && !F.ending) {
+        if (d < 10 && !F.holdArrived) { F.holdArrived = true; rt.unmark('holdFlag'); }
+        if (rt.t - (F.holdSaidAt ?? -Infinity) >= 8) { F.holdSaidAt = rt.t; rt.say(officer(rt), '戻ったか。ここで仲間と並べ。坂へは追うな', 3); }
+      }
       if (F.regroup && !F.sig && F.clearT === undefined && !F.ending && !F.regroupSaid) {
         F.regroupSaid = true;
         rt.bark('味方から離れた。藤吉郎の旗へ戻り、鹿垣の内で備えよ', true);

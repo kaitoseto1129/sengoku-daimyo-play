@@ -17,6 +17,7 @@ import { tedoField, TEDO_WORLD, TEDO_TIMESLIP, TEDO_AT, TEDO_ARMY } from './b_te
 import { shSide } from './tedorigawa/side.js';
 import { tedoIdleFar, tedoMemCap } from './tedorigawa/yasumi.js';
 import { realCapOf } from './device_tier.js';
+import { isTouch } from './touch.js';
 import { u12TorchInit, u12TorchTick } from './tedorigawa/u12_torch.js';   // K723 見せ場：無数の松明が川へ集まる（光る点の束一つ）   // K661・K643：織田編と同じ重さの決まり（遠くで待つ組を休ませ・記憶の少ない携帯は遠い名の無い兵を外す）
 
 const UESUGI = { flag: 'uesugi', armor: 0x24221f };
@@ -136,6 +137,7 @@ export const u12_tedorigawa = lightBattle({
     u12TorchTick(rt, dt || 0.05, !!rt.flags.u12Cross);
     if ((rt.flags._u12WakeT = (rt.flags._u12WakeT || 0) - (dt || 0.05)) <= 0) { rt.flags._u12WakeT = 0.5; TEDO_ARMY.wake(rt); }   // 織田編と同じ遠景の兵の替え方
     tedoIdleFar(rt); tedoMemCap(rt, dt || 0.05, realCapOf(rt.def));   // K659：記憶の多い携帯でも本物の兵を上限（250）の内へ
+    u12GuardCap(rt, dt || 0.05);   // K659（11/29 kaito2 毎時二）：間引きの後に足される将の旗本の輪を、上限を越える間だけ遠い所から外す
     for (const g of rt.army.groups) if (g.routed && g.team !== P.team) for (const u of g.units) {
       if (u.alive && !u.fleeing) { if (u.target || u.atk) { u.target = null; u.atk = null; u.aiT = 0; } u.cornerUntil = 0; u._fsT = rt.army.time; }
     }
@@ -166,6 +168,34 @@ u12_tedorigawa.sideFlip = true;   // K661：織田方 team 1・上杉方 team 0�
   yield;
   s0.call(this, rt);
 }; }
+// K659（11/29 kaito2 毎時二）：携帯の描かずの数え（記憶の多い iPhone の見なし）で 15〜60秒に本物の兵が 250 を越えた（最大 268）。
+//   元＝tedoMemCap が遠くで待つ上杉の将の組を三人まで間引くと、共通の taisho_guard.js が「将が独り」と見て、上限を見ずに
+//   名の無い侍四人の輪（keep 付きで間引かれない）を足す。上杉の侍大将・後備え・連絡役・脇備え・謙信など九人の将で三十六人。
+//   上限を越えている間だけ、本人とカメラから四十五m 外で斬り合っていない将の輪を遠い順に外す（輪の組は残るので作り直さない。
+//   本人が百四十m 離れて戻れば共通の決まりで作り直し、また越えればここで外す）。遠い将の周りは軽い作りの輪（lightRing）が今まで通り描く。
+//   将・組の兵・名のある者は触らない。携帯だけ（パソコンは今まで通り）
+function u12GuardCap(rt, dt) {
+  const F = rt.flags;
+  if (!isTouch || (F._u12GcT = (F._u12GcT || 0) - dt) > 0) return;
+  F._u12GcT = 1;
+  const cap = realCapOf(rt.def), me = rt.player?.u?.pos, cam = rt.camera?.position;
+  if (!me || !rt.army) return;
+  let over = -cap; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
+  if (over <= 0) return;
+  const far = (p) => Math.hypot(p.x - me.x, p.z - me.z) > 45 && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > 45);
+  const gs = [];
+  for (const g of rt.army.groups) {
+    if (!g.taishoGuard || !g.units) continue;
+    const us = g.units.filter((u) => u.alive && !u.gone);
+    if (!us.length || !far(g.taishoGuard.pos) || us.some((u) => u.atk || (u.target && u.target.alive) || !far(u.pos))) continue;
+    gs.push({ us, d: Math.hypot(g.taishoGuard.pos.x - me.x, g.taishoGuard.pos.z - me.z) });
+  }
+  gs.sort((a, b) => b.d - a.d);
+  for (const { us } of gs) {
+    if (over <= 0) break;
+    for (const u of us) { try { rt.army.despawn(u); over--; } catch (e) { /* そのまま */ } }
+  }
+}
 // 織田編の仕組みの写し（K661）：段（F.step＝済んだ斬り合いの数）に合わせて、闇で待つ上杉の追手の列を寄せ、織田の手を浅瀬へ退かせる
 function pursuitTick(rt) {
   const F = rt.flags, n = F.step || 0;
