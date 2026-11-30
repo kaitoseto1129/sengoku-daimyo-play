@@ -511,6 +511,9 @@ async function playOne(game, i, r, progress, started = false, firstInou = false,
     r.thermal = thermalSummary(r.power, sec);
     Object.assign(r, {
       ok: true, error: '', realSec: +sec.toFixed(1), battleSec: +(b.t - bt0).toFixed(1), ended: !!(b.ended || b.over), frames: dts.length,
+      // 11/29 K630③：実機の流しをクリアまで（x_sec1200）遊ぶ時に、勝ったか・倒れたか・落とした訳を残す
+      won: b.tracker?.main === true && !(b.result && b.result.down), down: !!(b.result && b.result.down) || !(b.player?.u?.hp > 0),
+      why: String(b.result?.failureReason || b.result?.outcomeReason || '').slice(0, 80),
       slowFrames: slow,
       fps: +(dts.length / Math.max(1, sec)).toFixed(1), tapMs: { n: lat.length, median: pct(lat, 0.5), max: pct(lat, 1) },
       // コマ間隔ではなく更新と描画命令の実働。各コマを足してから分位点を取る。

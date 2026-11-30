@@ -14,7 +14,8 @@ import { TOKUGAWA_LINE } from './tokugawa_line.js';
 import { TOKUGAWA_PLAN } from './tokugawa_plan.js';
 import { secretOpen, secretLeft, tokuWon } from './tokugawa_secret.js';
 import { addEn } from './i18n.js';
-addEn([['二人で出陣', 'Play together'], ['名前で仲間を招く', 'Invite a friend by name'], ['二人で出陣・名前で仲間を招く', 'Play together. Invite a friend by name']]);   // K735
+import { myId, copyId } from './net_invite.js';   // K740 ホームの足軽の上の自分の ID（押すと写す）・戦の札の［友達を招待する］
+addEn([['友達を招待する', 'Invite a friend'], ['ID（押すと写す）', 'ID (tap to copy)'], ['自分の ID・押すと写す', 'Your ID. Tap to copy'], ['ID で仲間を招く', 'Invite a friend by ID'], ['二人で出陣・ID で仲間を招く', 'Play together. Invite a friend by ID'], ['二人で出陣', 'Play together'], ['名前で仲間を招く', 'Invite a friend by name'], ['二人で出陣・名前で仲間を招く', 'Play together. Invite a friend by name']]);   // K735
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 同じ戦の絵がある家の戦は、自前の絵ができるまでその絵を使う（K652・kaito 11/25 サムネが無い）
@@ -97,6 +98,9 @@ const CSS = `<style>
   .hub-daily:focus-visible, .hub-daily:hover { border-color: #e6c77a; outline: none; }
   .hub-me canvas { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - var(--stair-h, 92px)); touch-action: pan-y; cursor: grab; }
   .hub-rank { position: absolute; z-index: 1; left: 12px; top: 8px; display: flex; flex-direction: column; pointer-events: none; font: 800 max(18px, calc(28px * var(--text-scale, 1))) var(--display); letter-spacing: .14em; line-height: 1.25; text-shadow: 0 1px 4px #000; }
+  .hub-id { position: absolute; z-index: 2; top: 6px; right: 6px; min-height: 44px; padding: 4px 10px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; background: rgba(20,18,15,.72); border: 1px solid rgba(236,228,210,.3); border-radius: 6px; color: #f1e9d8; font: 600 12px var(--ui); cursor: pointer; }
+  .hub-id b { font: 800 16px var(--ui); letter-spacing: .12em; color: var(--kin); }
+  .hub-id:focus-visible, .hub-id:hover { border-color: #e6c77a; outline: none; }
   .hub-rank small { font: 700 max(13px, calc(15px * var(--text-scale, 1))) var(--ui); letter-spacing: .12em; color: var(--kin); }
   .hub-stairs { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 0; height: var(--stair-h, 92px); padding: 0 6px 4px; pointer-events: none; }
   .hub-stairs i { position: relative; flex: 1; min-width: 0; height: calc(54px + var(--n) * 4px); background: #2b2620; border-top: 2px solid rgba(236,228,210,.35); display: flex; justify-content: center; align-items: flex-start; padding-top: 6px; font: 700 max(12px, calc(13px * var(--text-scale, 1))) var(--ui); font-style: normal; color: rgba(236,228,210,.62); writing-mode: horizontal-tb; letter-spacing: 0; overflow: hidden; white-space: normal; text-align: center; line-height: 1.15; }   /* K516 英語：段の名（Ashigaru captain など）が一行で切れていた。二行まで折る */
@@ -322,10 +326,10 @@ export function hubScreen(G, game, o) {
       <button type="button" class="hub-c on2" data-k="match" aria-label="オンライン対戦・他のプレイヤーと戦う">${ICON.match}<span class="tx">オンライン対戦<small>他のプレイヤーと戦う</small></span></button>
       <button type="button" class="hub-c on2" data-k="gundan" aria-label="軍団・登用した武将を組み替えて布陣">${ICON.gundan}<span class="tx">軍団<small>組み替え・布陣</small></span></button>
       ${card('tonya', 'toiya', '問屋').replace('class="hub-c"', 'class="hub-c half"')}
-      <button type="button" class="hub-c half" data-k="tomo" aria-label="二人で出陣・名前で仲間を招く">${ICON.tomo}<span class="tx">二人で出陣<small>名前で仲間を招く</small></span></button>
+      <button type="button" class="hub-c half" data-k="tomo" aria-label="二人で出陣・ID で仲間を招く">${ICON.tomo}<span class="tx">二人で出陣<small>ID で仲間を招く</small></span></button>
       ${['town', 'zukan', 'extra'].map((k) => card(k, { town: 'town', zukan: 'zukan', extra: 'set' }[k], { town: '城下町', zukan: '武将図鑑', extra: '設定' }[k]).replace('class="hub-c"', 'class="hub-c lowrow"')).join('')}
     </div>
-    <div class="hub-me"><canvas id="hub-pv" aria-hidden="true"></canvas><div class="hub-rank"><small>${esc(rankLabel(G) || cur.name)}</small>${esc(G.name || '')}</div>
+    <div class="hub-me"><canvas id="hub-pv" aria-hidden="true"></canvas><button type="button" class="hub-id" id="hub-id" aria-label="自分の ID・押すと写す">ID（押すと写す）<b>${esc(myId())}</b></button><div class="hub-rank"><small>${esc(rankLabel(G) || cur.name)}</small>${esc(G.name || '')}</div>
       <p class="hub-growth">${pointNext ? `<b>次の位「${esc(pointNext.name)}」まで あと${Math.max(0, pointNext.pt - points)}点</b>` : '<b>手柄の位は最高に到達</b>'}</p>
       <div class="hub-bar" aria-hidden="true">${ICON.merit}<i><b style="width:${fill * 100}%"></b></i></div>
       <div class="hub-stairs" role="img" aria-label="出世の階段。今は${esc(LADDER[st]?.name || '')}">${stairs}</div></div>
@@ -340,6 +344,8 @@ export function hubScreen(G, game, o) {
   const dly = $q('#hub-daily');
   if (dly) dly.onclick = out(() => (o.on.daily || o.on.extra)());
   purseFill(G);
+  const hid = $q('#hub-id');
+  if (hid) hid.onclick = () => { sfx('ui'); copyId(hid); };
   const noads = $q('#hub-noads');
   if (noads) noads.onclick = async () => { if (noads.disabled) return; noads.disabled = true; const ok = await buyNoAds(); if (ok) noads.remove(); else noads.disabled = false; };
   for (const b of s.querySelectorAll('button.hub-c')) b.onclick = b.classList.contains('lock') ? () => sfx('ui') : out(() => o.on[b.dataset.k]());
@@ -483,11 +489,14 @@ export function preCard(G, game, o, r, scrollX) {
       ${lore.slice(0, 2).map((t) => `<p>${esc(t)}。</p>`).join('')}
       ${tonyaKitHtml(G)}
       ${playWays()}
-      <button type="button" class="btn primary go" id="pc-go">戦いを始める</button></div>
+      <div style="display:flex;gap:8px;align-items:flex-end"><button type="button" class="btn primary go" id="pc-go" style="flex:1 1 0;min-width:0">戦いを始める</button>${o.on?.tomo ? '<button type="button" class="btn" id="pc-tomo" style="flex:1 1 0;min-width:0;min-height:48px;padding-left:8px;padding-right:8px">友達を招待する</button>' : ''}</div></div>
   </div>`, false, (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } else if (e.key === 'Escape') { e.preventDefault(); back(); } });
   held = s.querySelector('.pc');
   topBack(back, '本陣へ戻る');
   $q('#pc-go').onclick = go;
+  // K740（kaito 11/29「各ステージを押した時に〈友達を招待する〉」）：この戦へ友達の ID で招く。戻るはこの一枚
+  const tm = $q('#pc-tomo');
+  if (tm) tm.onclick = () => { if (done) return; done = true; release(); sfx('ui'); o.on.tomo(r.b, () => preCard(G, game, o, r, scrollX)); };
   // K598：出陣の前の支度から問屋へ。閉じたらこの一枚を描き直す（装備と直属兵の数を新しく）
   const tb = $q('#pc-tonya');
   if (tb) tb.onclick = () => { if (done) return; sfx('ui'); openTonya(G, { onClose: () => { if (!done) preCard(G, game, o, r, scrollX); } }); };

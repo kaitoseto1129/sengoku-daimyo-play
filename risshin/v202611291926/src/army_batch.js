@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLAT, flatFogFar } from './flat_rule.js';
 import { MEM_TIGHT } from './settings.js';
-import { MID_NEAR } from './world_army_shader.js';
+import { MID_NEAR, CORE_DEF, LITE_DEF, LAC_DEF } from './world_army_shader.js';
 import { armyGeometryBorrow } from './world_army_geometry.js';
 
 // 霧の手前の軽い大軍は、立体の人（脚・胴・頭・笠・槍・背の旗を一つにまとめた形。world_army_geometry.js）だけで描く（10/29）。
@@ -19,7 +19,10 @@ const PARAMS = [
 ];
 const ALIAS = { uArmyNear: 'uNear', uArmyRealR: 'uRealNear', uArmySplitR: 'uSplitR' };
 const CHANNEL = 'xyzw';
-const HEAD = 5, BLOCKS = 40;
+// 表の一行：0〜4 は動きの値、5〜13 は家の布と漆の色（芯・袖の板・胴の漆・六組の漆）。14〜 は乱戦の塊。
+//   11/29 クラウドし（K564 関ヶ原）：家の色は材質の鍵に入れていたので、同じ形・同じ絵の束が家の数だけ割れて描く回数が増えた（寝返りの段で 9〜13 回）。表から読み、一つの束にまとめる
+const PHEAD = 5, COLOR0 = 5, HEAD = 14, BLOCKS = 40;
+const CLOTH_DECL = 'uniform vec3 uACloth[4], uACore, uAArm, uALeg, uALite, uALac, uALacT[6];';
 
 class MotionTable {
   constructor(clash, defaults) {
@@ -48,7 +51,7 @@ class MotionTable {
     if (row === this.height) this.resize(this.height * 2);
     const refs = PARAMS.map((name) => U[ALIAS[name] || name] || this.defaults[name] || { value: 0 });
     refs.push(U.uSplitR || this.defaults.uArmySplitR);
-    this.rows.push({ U, refs });
+    this.rows.push({ U, refs, colors: [U.uACore || CORE_DEF, U.uALite || LITE_DEF, U.uALac || LITE_DEF, U.uALacT || LAC_DEF] });
     this.ids.set(U, row);
     return row;
   }
@@ -64,6 +67,13 @@ class MotionTable {
       const split = entry.refs[PARAMS.length].value;
       if (data[base + 18] !== Math.fround(split.x) || data[base + 19] !== Math.fround(split.y)) {
         data[base + 18] = split.x; data[base + 19] = split.y; changed = true;
+      }
+      for (let c = 0; c < 9; c++) {
+        const color = c < 3 ? entry.colors[c].value : entry.colors[3].value[c - 3], offset = base + (COLOR0 + c) * 4;
+        const r = color?.isColor ? color.r : 0, g = color?.isColor ? color.g : 0, bl = color?.isColor ? color.b : 0;
+        if (data[offset] !== Math.fround(r) || data[offset + 1] !== Math.fround(g) || data[offset + 2] !== Math.fround(bl)) {
+          data[offset] = r; data[offset + 1] = g; data[offset + 2] = bl; changed = true;
+        }
       }
       if (this.width === HEAD) continue;
       for (let side = 0; side < 2; side++) {
@@ -89,7 +99,7 @@ class MotionTable {
     });
     let declarations = 'uniform sampler2D uArmyTable;\nattribute float aArmyRow;\n';
     let init = '';
-    for (let i = 0; i < HEAD; i++) {
+    for (let i = 0; i < PHEAD; i++) {
       declarations += `vec4 armyRow${i};\n`;
       init += `armyRow${i} = texelFetch(uArmyTable, ivec2(${i}, int(aArmyRow)), 0);\n`;
     }
@@ -99,6 +109,12 @@ class MotionTable {
       declarations += `#define ${PARAMS[i]} armyRow${Math.floor(i / 4)}.${CHANNEL[i % 4]}\n`;
     }
     declarations += '#define uArmySplitR armyRow4.zw\n';
+    if (source.includes(CLOTH_DECL)) {
+      source = source.replace(CLOTH_DECL, 'uniform vec3 uACloth[4], uAArm, uALeg;');
+      declarations += 'vec3 armyCore, armyLite, armyLac;\n#define uACore armyCore\n#define uALite armyLite\n#define uALac armyLac\n';
+      init += `armyCore = texelFetch(uArmyTable, ivec2(${COLOR0}, int(aArmyRow)), 0).rgb;\narmyLite = texelFetch(uArmyTable, ivec2(${COLOR0 + 1}, int(aArmyRow)), 0).rgb;\narmyLac = texelFetch(uArmyTable, ivec2(${COLOR0 + 2}, int(aArmyRow)), 0).rgb;\n`;
+      source = source.replace(/uALacT\s*\[([^\]]+)\]/g, (expression, index) => `texelFetch(uArmyTable, ivec2(${COLOR0 + 3} + int(${index}), int(aArmyRow)), 0).rgb`);
+    }
     source = source.replace(/uBlk2?\s*\[([^\]]+)\]/g, (expression, index) =>
       `texelFetch(uArmyTable, ivec2(${expression.startsWith('uBlk2') ? HEAD + BLOCKS : HEAD} + int(${index}), int(aArmyRow)), 0)`);
     shader.uniforms.uSolidNear = SOLID_NEAR;
@@ -194,11 +210,10 @@ export class ArmyBatch {
     const original = source.material;
     // 家の布と漆の色（uACore・uALite・uALac・uALacT）は隊の uniform で、元の材質の色には出ない。鍵に入れないと
     //   先に束ねた隊の色を別の家が借りる（11/5 三方ヶ原：武田の赤備えの朱が織田・徳川の胴と袖に写った）
-    const U = original.userData.armyU, hex = (u) => u?.value?.getHex?.() ?? '';
+    //   11/29：家の色は表（MotionTable の 5〜13）から一人ずつ読むので、鍵には入れない
     const key = [table.width, original.map?.uuid || '', original.customProgramCacheKey(), original.side,
       original.vertexColors, original.opacity, original.transparent, original.depthWrite, original.depthTest,
-      original.color.getHex(), original.fog, original.blending,
-      hex(U?.uACore), hex(U?.uALite), hex(U?.uALac), U?.uALacT?.value?.map?.((c) => c?.getHex?.() ?? c?.toArray?.().join(':') ?? String(c)).join(',') ?? ''].join('|');
+      original.color.getHex(), original.fog, original.blending].join('|');
     let material = this.materials.get(key);
     if (!material) {
       material = new THREE.MeshLambertMaterial({

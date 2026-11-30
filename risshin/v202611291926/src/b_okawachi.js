@@ -3836,15 +3836,32 @@ function blockRoad(g, end) {
     way.slice(Math.floor(to.s) + 1, Math.floor(from.s) + 1).reverse();
   return [[from.x, from.z], ...road, [end.x, end.z]];
 }
+// 11/29 クラウド Sanae（重さ・大河内 9fps）：坂の道の通れる調べは、兵ごと・区間ごとに 0.5m 刻みで歩けるか（川の深さ・斜面の急さ）を調べ、
+//   1コマに千回を超えていた。地形と川は戦の間変わらないので、25cm 升の答えを升ごとに一度だけ求めて覚える（16m 四方の札を要る所だけ作る）。
+//   升の真ん中で調べるので、切岸の縁は 18cm まで前とずれる（0.5m 刻みの調べより細かい）。?okwgrid=0 で前の調べ
+const OKW_OFF = typeof location !== 'undefined' && /[?&]okwgrid=0\b/.test(location.search);
+const OKW_CELL = 0.25, OKW_T = 64;
+function okWalkable(W, x, z) {
+  if (OKW_OFF || globalThis.__okwOff) return W.walkable(x, z);
+  const tiles = W._okWalkTiles || (W._okWalkTiles = new Map());
+  const ix = Math.floor(x / OKW_CELL), iz = Math.floor(z / OKW_CELL);
+  const tx = Math.floor(ix / OKW_T), tz = Math.floor(iz / OKW_T), key = (tx + 2048) * 4096 + tz + 2048;
+  let t = tiles.get(key);
+  if (!t) { t = new Int8Array(OKW_T * OKW_T); tiles.set(key, t); }
+  const k = (iz - tz * OKW_T) * OKW_T + (ix - tx * OKW_T);
+  let v = t[k];
+  if (!v) { v = t[k] = W.walkable((ix + 0.5) * OKW_CELL, (iz + 0.5) * OKW_CELL) ? 1 : 2; }
+  return v === 1;
+}
 function karameteClear(army, u, a, b) {
   if (army.wallBetween(a, u.team, b, false)) return false;
   // 切り通しの縁を飛ばして調べると、道の角を横切る行き先を返してしまう。
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5);
   const W = army.world;
-  let y = W.heightAt(a.x, a.z), escaping = !W.walkable(a.x, a.z);
+  let y = W.heightAt(a.x, a.z), escaping = !W.walkable(a.x, a.z);   // 今立つ所は升でなく、その場で調べる
   for (let i = 1; i <= n; i++) {
     const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n;
-    const nextY = W.heightAt(x, z), clear = W.walkable(x, z);
+    const nextY = W.heightAt(x, z), clear = okWalkable(W, x, z);
     // 押し合いで切岸へ出た兵だけ、低い側の道へ復帰できる。道からの崖越えは通さない。
     if (!clear && !(escaping && nextY <= y + .02)) return false;
     if (clear) escaping = false;
@@ -3853,8 +3870,30 @@ function karameteClear(army, u, a, b) {
   if (escaping) return false;
   return true;
 }
+// 11/29 クラウド Sanae（重さ・大河内 9fps）：兵の判定つきの時は、近い区間から順に一つずつ通れるか調べ、最初に通れた所で止める。
+//   答えは前と同じ（通れる区間の内で一番近い所・同じ近さなら前の区間）。前は近い区間が見つかるたびに 0.5m 刻みで歩けるかを調べ直し、1コマに歩ける調べが二千回を超えていた。
+const byWayD = (a, b) => a.d - b.d || a.i - b.i;
 function karametePoint(p, out, army, u, way = KARAMETE_WAY) {
   out.d = Infinity;
+  if (army) {
+    const L = way._cand || (way._cand = []);   // 道ごとに区間の数だけ使い回す（毎コマ new しない）
+    let n = 0;
+    for (let i = 1; i < way.length; i++) {
+      const a = way[i - 1], b = way[i], dx = b[0] - a[0], dz = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      const x = a[0] + dx * t, z = a[1] + dz * t, c = L[n] || (L[n] = { x: 0, z: 0, s: 0, d: 0, i: 0 });
+      c.x = x; c.z = z; c.s = i - 1 + t; c.d = Math.hypot(p.x - x, p.z - z); c.i = i; n++;
+    }
+    L.sort(byWayD);
+    for (let k = 0; k < n; k++) {
+      const c = L[k];
+      WAY_TEST.x = c.x; WAY_TEST.z = c.z;
+      if (!karameteClear(army, u, p, WAY_TEST)) continue;
+      out.x = c.x; out.z = c.z; out.s = c.s; out.d = c.d;
+      break;
+    }
+    return;
+  }
   for (let i = 1; i < way.length; i++) {
     const a = way[i - 1], b = way[i], dx = b[0] - a[0], dz = b[1] - a[1];
     const t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (dx * dx + dz * dz || 1)));

@@ -2421,6 +2421,21 @@ async function gunbaiTry(game, b, pad, c, aud, name, rep) {
   game.paused = false;
 }
 
+// 章の通し：始まった戦が、勝ち負けから見た次（勝てば一つ先・負ければ同じ戦。c.campExpect）でなければ、飛んだ・前に戻ったとして記録する。
+// 11/29 K728：前は bot の並び（plan）の次と照らしたため、負けて取り直すと並びが一つずれ、正しく進んでも「前の戦に戻った」「次の戦が始まらない」と数えていた。
+//   並びの名（spec）は、始まった戦に合わせ直す（記録の戦の名がずれないように）
+function campAlign(game, c, spec, viaNext) {
+  const exp = c.campExpect ?? spec.i, at = BATTLES[game.G.battle];
+  if (game.G.battle !== exp && !viaNext) {
+    const hj = game.G.history?.[game.G.battle] || {}, gj = (game.G.grades || [])[game.G.battle];
+    let clr = '?'; try { clr = JSON.parse(localStorage.getItem('risshin_cleared') || '[]').includes(at?.id) ? '有' : '無'; } catch (e) { /* 読めなくても続ける */ }
+    const why = `（始まった戦の印：won=${hj.won}・評定=${gj || '無'}・攻略済み=${clr}）`;
+    console.log(`[K728] 戦の並びのずれ ${exp}→${game.G.battle} ${why} history=${JSON.stringify((game.G.history || []).map((h, j) => j + ':' + (h ? (h.won === true ? 'W' : h.won === false ? 'L' : '-') + (game.G.grades?.[j] || '') : '_')))}`);
+    c.add(`camp-order:${BATTLES[exp]?.id}`, game.G.battle < exp ? '勝った後、前の戦に戻った' : '勝った後、戦を飛ばした', `次は${exp + 1}番「${BATTLES[exp]?.name || '無し'}」なのに、城下から出たのは${game.G.battle + 1}番「${at ? at.name : '無し'}」${why}`, 3, { cat: '辻褄' });
+  } else if (c.lastWin === false && game.G.battle === exp) c.add(`camp-retry:${at?.id}`, '負けたので同じ戦をもう一度', `${game.G.battle + 1}番「${at?.name}」`, 1, { cat: '辻褄' });
+  if (at && game.G.battle !== spec.i) { spec.i = game.G.battle; spec.id = at.id; spec.name = at.name; }
+}
+
 // 織田家編：戦のあとの画面を指で進めて城下へ行き、問屋で買い（馬・鉄砲・供）、出陣を押して次の戦の前の札まで
 const BUY_WANT = { chu: /./, reki: /鉄砲|具足|弓/, act: /馬|刀|槍/, sen: /供|中間|若党|鉄砲|足軽/, sek: /馬/ };
 // 変わり目の「問屋で何を買うか」（nashi は買わない＝見るだけ）
@@ -2436,7 +2451,14 @@ async function campaignTown(game, c, aud, spec) {
   // K728（11/29 iMac）：?nextbtn=1 は、勝った後の結果の札の「次の戦へ」を遊ぶ人と同じに押し、始まる戦が筋書きの次（spec）かを照らす
   if (Q.get('nextbtn') && c.lastWin) {
     let nb = null;
-    for (let k = 0; k < 120 && !nb; k++) { nb = [...document.querySelectorAll('#screen button, #screen .btn')].filter(vis).find((x) => /^次の戦へ/.test(x.textContent.trim())); if (!nb) await wait(1000); }
+    // 11/29 K728：桶狭間・稲生・山崎は結果の札の前に戦の後の頁（『次の場面へ進む』『戦功の評定へ進む』）がある。人と同じく押して進める（押さずに「次の戦へが出ない」と数えていた）
+    for (let k = 0; k < 120 && !nb; k++) {
+      nb = [...document.querySelectorAll('#screen button, #screen .btn')].filter(vis).find((x) => /^次の戦へ/.test(x.textContent.trim()));
+      if (nb) break;
+      const pg = [...document.querySelectorAll('button')].filter(vis).find((x) => /^(戦功の評定へ進む|次の場面へ進む)/.test(x.textContent.trim()));
+      if (pg) { pad.cache.clear(); pad.tap(pg, `戦の後：${pg.textContent.trim().slice(0, 8)}`); }
+      await wait(1000);
+    }
     if (!nb) {
       c.add('camp-nonext', '勝った後に「次の戦へ」が出ない', `結果の札の釦：${[...document.querySelectorAll('#screen button')].filter(vis).map((x) => x.textContent.trim().slice(0, 8)).join('・') || '無し'}`, 3, { cat: '進めない', shot: true, fix: 'K728：結果の札に次の戦へを出す' });
       await shot(game, '次の戦へが無い');
@@ -2450,12 +2472,12 @@ async function campaignTown(game, c, aud, spec) {
         if (bn && vis(bn) && /この支度で出陣/.test(bn.textContent)) { pad.cache.clear(); pad.tap(bn, '支度で出陣'); continue; }
         if ((bn && vis(bn)) || document.querySelector('#screen [data-tab]') || (game.battle && !document.getElementById('loading').hidden)) break;
       }
-      const at = BATTLES[G().battle]?.id;
+      const at = BATTLES[G().battle]?.id, ex = BATTLES[c.campExpect ?? spec.i];
       c.nextGot = at;
-      console.log(`[K728] 次の戦へ→${at}（筋書きの次 ${spec.id}）`);
-      if (at !== spec.id) c.add('camp-nextwrong', '「次の戦へ」で筋書きの次の戦が始まらない', `始まった戦：${BATTLES[G().battle]?.name || '無し'}（次は${spec.name}）`, 3, { cat: '進めない', shot: true, fix: 'K728：openIndex が勝った印を見る' });
+      console.log(`[K728] 次の戦へ→${at}（勝ち負けから見た次 ${ex?.id}）`);
+      if (at !== ex?.id) c.add('camp-nextwrong', '「次の戦へ」で筋書きの次の戦が始まらない', `始まった戦：${BATTLES[G().battle]?.name || '無し'}（次は${ex?.name}）`, 3, { cat: '進めない', shot: true, fix: 'K728：openIndex が勝った印を見る' });
       await shot(game, `次の戦へ→${BATTLES[G().battle]?.name || '?'}`);
-      if (!document.querySelector('#screen [data-tab]')) return true;   // 陣中・城下を挟む戦は下の城下の道へ
+      if (!document.querySelector('#screen [data-tab]')) { campAlign(game, c, spec, true); return true; }   // 陣中・城下を挟む戦は下の城下の道へ
     }
   }
   for (let k = 0; k < 30; k++) {
@@ -2524,13 +2546,7 @@ async function campaignTown(game, c, aud, spec) {
     c.add('camp-nogo', '城下から出陣できなかった', '「出陣」の釦が見つからない・押しても戦の前の札が出ない', 3, { cat: '使いづらい', shot: true });
     return false;
   }
-  // 章の通し：城下から出た戦が並びの次（spec.i）でなければ、飛んだ・前に戻ったとして記録する
-  if (game.G.battle !== spec.i) {
-    const at = BATTLES[game.G.battle];
-    if (c.lastWin === false && game.G.battle === spec.i - 1) c.add(`camp-retry:${spec.id}`, '負けたので同じ戦をもう一度', `${game.G.battle + 1}番「${BATTLES[game.G.battle]?.name}」`, 1, { cat: '辻褄' });
-    else c.add(`camp-order:${spec.id}`, game.G.battle < spec.i ? '勝った後、前の戦に戻った' : '勝った後、戦を飛ばした', `並びの次は${spec.i + 1}番「${spec.name}」なのに、城下から出たのは${game.G.battle + 1}番「${at ? at.name : '無し'}」`, 3, { cat: '辻褄' });
-    spec.i = game.G.battle; if (at) { spec.id = at.id; spec.name = at.name; }
-  }
+  campAlign(game, c, spec, false);
   return true;
 }
 
@@ -3051,6 +3067,7 @@ async function runPersona(game, key) {
     let r;
     try { r = await playPersona(game, spec, aud, c); } catch (e) { r = { battle: spec.name, key: spec.id, errors: [String(e && e.stack || e).split('\n').slice(0, 3).join(' ')], stuck: [], waits: [], flow: [], named: [], time: 0, merit: 0, main: false, squad: '—', down: false, shots: [] }; if (game.battle) game.stopBattle(); }
     reports.push(r); c.lastWin = r.main === true;
+    if (spec.kind === 'camp') c.campExpect = r.main === true ? spec.i + 1 : spec.i;   // K728：勝てば次・負ければ同じ戦（openIndex）
     say(`${spec.name}：${r.time}秒・任務${r.main === true ? '達成' : '失敗'}${r.down ? '・倒れた' : ''}・重なり止まり${r.stackN || 0}・重なり最大${r.stackMax || 0}・動かない敵${Math.round((r.idleAvg || 0) * 100)}%`);
     partial();
   }

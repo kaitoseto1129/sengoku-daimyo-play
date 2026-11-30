@@ -3956,6 +3956,10 @@ const odani = {
       return s && !s.isStruct && !m && d > 0 ? d * k : d; }; }   // 11/1：刃の一太刀を def.cutFloor 倍に（共通の一太刀五割・六割は変えず、この戦だけ）
     // 夜襲の闇（11/8 鉄砲の当たりの強化の後、bot が谷の下で撃たれ続けて倒れた）：十歩より遠くからの弾と矢は、闇で狙いが甘く主人公には六割で通す（味方の兵はそのまま倒れる）
     { const P = rt.player, td = P.takeDamage; P.takeDamage = function (a, s) { const r = this.u.hitKind === 'gun' || this.u.hitKind === 'arrow'; const far = s?.pos && Math.hypot(s.pos.x - this.u.pos.x, s.pos.z - this.u.pos.z) > 10; return td.call(this, r && far ? a * 0.6 : a, s); }; }
+    // 11/29 kaito2 毎時（K582 通しの身分 campfrom=14・act bot --mobile 3本に2本倒れ：京極丸の段 378秒・cut の段 465秒＝命二割を切ってから山王丸の控え・京極丸の守りの一太刀十九ずつで倒れた）：
+    //   京極丸・小丸の段（step 2・3）は、命五割を切った間だけ敵の刃をさらに半分に（数・囲む動き・矢玉・味方への刃は変えない。本丸の攻めは別）
+    { const P = rt.player, td = P.takeDamage; P.takeDamage = function (a, s) { const m = this.u.hitKind === 'gun' || this.u.hitKind === 'arrow'; const d = td.call(this, a, s); const st = rt.flags.step;
+      return d > 0 && !m && s && !s.isStruct && s.team !== this.u.team && (st === 2 || st === 3 && !rt.flags.honAttack) && this.u.hp < this.u.maxHp * .5 ? d * .5 : d; }; }
     const W = rt.world;
     const F = rt.flags;
     // 小六は自動の通しが仮に付けた名。小谷では蜂須賀正勝と紛れない名にする。
@@ -6359,6 +6363,18 @@ html:root body #hud[data-odani] #battle-notices:not(.choosing) {
     //   先手・後続が一・二人まで減り、待つ備の味方の新手（二十余人）は本人の後ろ五十m 余りで立ったまま（近くの固めの組を数えて出す目安に届かない）。
     //   本人が敵二人以上と斬り合い始めたら、待っている味方の新手を本人の前の敵へ駆けさせる（味方を出すだけ。敵は弱めない。字は出さない）
     //   11/19 段2（京極丸の前）にも広げる（司令塔：京極の段で味方が二人まで減り本人一人・斬る相手が少ない）
+    // 11/29 kaito2 毎時（K582 通しの身分の act bot：cut の段で命一割を切って退く本人を山王丸の控え・小丸の守りが一分余り囲み続け倒れた・6本に2本）：
+    //   本丸の段の一度きりの手当て（honRescued）と同じ形を小丸の段にも一度だけ。囲む組の狙いを外す（数と強さは変えない・字は出さない）
+    { const F = rt.flags, u = rt.player.u;
+      if (F.step === 3 && !F.honAttack && !F.ending && !F.cutRescued && u.alive && u.hp < u.maxHp * 0.25) {
+        F.cutRescued = true; u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.15);   // treatWounds は斬り合いの中では効かない（treatmentSafe）ので、布二枚の一割五分を直に
+        for (const g of [F.sanno, F.koma, F.north, F.nakaGate]) if (g) g.focus = null;
+      }
+      // 11/29 クラウドせ（K582 通しの身分の act bot：京極丸の段 304秒に西の口の門兵に囲まれ八秒で命108→6）：京極丸の段（step 2）にも同じ一度きりの手当て
+      if (F.step === 2 && !F.ending && !F.kyoRescued && u.alive && u.hp < u.maxHp * 0.25) {
+        F.kyoRescued = true; u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.15);
+        for (const g of [F.kyoGate, F.kyo, F.westSally, F.ono, F.relief]) if (g) g.focus = null;
+      } }
     if ((rt.flags.step === 3 || rt.flags.step === 2) && !rt.flags.ending && rt.t >= (rt.flags._odNewT || 0)) {
       rt.flags._odNewT = rt.t + 2;
       const P = rt.player.u;
@@ -6416,7 +6432,7 @@ html:root body #hud[data-odani] #battle-notices:not(.choosing) {
     // 11/17 クラウド kaito2 K365：小丸の攻めの段で本人が京極丸 (-6,-52) に立ったまま小丸へ入らず千二百秒の時切れ（小丸の落ちる判定はどれも小丸の内の処理の中）。
     //   小丸の攻めから百八十秒たてば、本人が外でも小丸は落ちる
     if (rt.flags.komaAttack && !rt.flags.komaDown && !rt.flags.ending && !rt.over && rt.player.u.alive && rt.flags.komaStartT !== undefined && rt.t - rt.flags.komaStartT > 180) { rt.flags.komaForce = true; this.komaFall(rt); }
-    odaniLive = rt; { const _r = odaniLive; _r?.cleanupTasks?.add?.(() => { if (odaniLive === _r) odaniLive = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
+    if (odaniLive !== rt) { odaniLive = rt; const _r = rt; _r?.cleanupTasks?.add?.(() => { if (odaniLive === _r) odaniLive = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
     rt.cleanupTasks?.add(() => { if (odaniLive === rt) odaniLive = null; });   // 閉じた戦を持ち続けない（11/17 記憶の測り）
     const F = rt.flags;
     // 谷の口に忍んで集まる間と、谷道の下の方を登る間は撃たれない（出曲輪の櫓門から七十メートル余り。夜で見えない。11/6）。

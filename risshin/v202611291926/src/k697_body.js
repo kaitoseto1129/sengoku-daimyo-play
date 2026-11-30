@@ -400,7 +400,10 @@ export function k697ZWant(u, L) {
   if (!K697_ON.za || K697Z.err || !u || u.isPlayer || u.mounted || u.bakeRig) return false;
   if (!L || !L.kosode || L.kazuki || L.kato || L.nanban || L.hero || L.hero9 || L.hat && L.hat !== 'none') return false;
   if (WOMAN.test(u.name || '') || u.porterLoad || L.porterLoad) return false;
-  if (!(L.honnoCloth || L.bozu || u.name || L.zaKosode)) return false;
+  // 11/29 stall_kick 係（K697 手順5 の残り）：名の無い小袖の男（有岡の町衆・城下の商人など、武器も旗も持たない町人・百姓）も同じ体へ。
+  //   前は手組みの人形のままだった。人夫（porter・荷）・鉢巻や陣笠の門徒（戦う小袖）・女は今のまま。肩衣は着ない（zaTint は侍と武将だけ）
+  const folk = !u.name && u.type !== 'porter' && L.weapon === 'none' && !L.flag;
+  if (!(L.honnoCloth || L.bozu || u.name || L.zaKosode || folk)) return false;
   if (!K697Z.ready) { loadK697Z(); return false; }
   return true;
 }

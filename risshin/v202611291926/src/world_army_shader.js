@@ -501,8 +501,8 @@ const CLOTH_U = {
   uACloth: { value: [0x3a3632, 0x54443a, 0x2e2b28, 0x4a4540].map((h) => new THREE.Color(h)) },   // 11/2 夕：生成り・柿渋をやめ、手本の黒い小袖と茶の袴（lacquer_kind.js の CLOTH_PLAIN）
   uAArm: { value: new THREE.Color(0x5a4e3e) }, uALeg: { value: new THREE.Color(0x4c4438) },
 };
-const CORE_DEF = { value: new THREE.Color(0x5e4c3c) }, LITE_DEF = { value: new THREE.Color(0, 0, 0) };
-const LAC_DEF = { value: Array.from({ length: 6 }, () => new THREE.Color(0, 0, 0)) };
+export const CORE_DEF = { value: new THREE.Color(0x5e4c3c) }, LITE_DEF = { value: new THREE.Color(0, 0, 0) };
+export const LAC_DEF = { value: Array.from({ length: 6 }, () => new THREE.Color(0, 0, 0)) };
 function armyCloth(sh, U) {
   sh.uniforms.uACore = U.uACore || CORE_DEF; sh.uniforms.uALite = U.uALite || LITE_DEF;
   sh.uniforms.uALac = U.uALac || LITE_DEF; sh.uniforms.uALacT = U.uALacT || LAC_DEF;

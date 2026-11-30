@@ -1746,7 +1746,7 @@ k09_imafuku.botDuel = (b) => {
 };
 k09_imafuku.botSteer = (b, inp) => {
   const F = b.flags, u = b.player?.u, p = u?.pos;
-  k09Live = b; { const _r = k09Live; _r?.cleanupTasks?.add?.(() => { if (k09Live === _r) k09Live = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
+  if (k09Live !== b) { k09Live = b; const _r = b; _r?.cleanupTasks?.add?.(() => { if (k09Live === _r) k09Live = null; }); }   // K481 cloud-28：戦を閉じたら手放す（残ると次の戦の間も兵・地形が丸ごと残った）
   // 11/18 POSLOG：④の殿の段で act bot が東へ百歩（+18）歩き去り、殿と一度も当たらなかった。④で砦より東へ出たら西の堤（殿の所）へ戻る
   if (k09GoTo && p && u.alive && !F.ending && F.step === 4 && F.dp?.cur?.s.kind === 'fight' && p.x > FORT.x + 12 && !b.botSurviving && !b.player.catching) {
     inp.quickCmd = null; inp.axis = null; inp.k.delete('KeyS'); inp.k.delete('KeyA'); inp.k.delete('KeyD');

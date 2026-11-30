@@ -15,6 +15,8 @@ import base from './b_k15_tennoji_okayama.js';
 import { allyGroup } from './bhelp.js';
 import { revealName } from './battle_intel.js';
 import { isEn, addEn } from './i18n.js';
+import { isTouch } from './touch.js';   // 11/29 K659：rt.game.touch はどこでも立たず、携帯の上限 290/280 が使われずパソコンの 360/340 で足していた
+import { takatoMemCap } from './takato/memcap.js';   // 11/29 stall_kick 係（K659）：携帯で本物の兵を上限 250 の内へ
 if (isEn()) { try { addEn((await import('./i18n_x15_sanada.js')).default); } catch (e) { /* 表が無ければ日本語のまま */ } }   // K516：英語の時だけ読む
 
 BATTLE_ASSETS.x15_sanada = BATTLE_ASSETS.k15_tennoji_okayama;
@@ -174,12 +176,13 @@ const x15_sanada = Object.assign(D, {
       const g = F.gd[i];
       if (alive(g)) { g.anchor = { x: sl.x, z: sl.z }; if (g.order !== 'move') { g.order = 'hold'; g.stay = true; } this.unstack(rt, g); }
       let k = 0; for (const o of rt.army.units) if (o.alive && o.team === 1 && !o.fleeing && Math.hypot(o.pos.x - sl.x, o.pos.z - sl.z) < 13) k++;
-      if (k >= 6 || (alive(g) && g.count >= 5) || (F.gdN || 0) >= 14 || n > (rt.game?.touch ? 290 : 360)) return;
+      if (k >= 6 || (alive(g) && g.count >= 5) || (F.gdN || 0) >= 14 || (isTouch ? n + 14 > 250 : n > 360)) return;
       F.gdN = (F.gdN || 0) + 1;
       const TK = { armor: 0x48443e, flag: 'tokugawa' };
       const ng = allyGroup(rt, { faction: 'tokugawa', name: '旗本の新手', anchor: { x: at.x + (i - 1) * 10, z: Math.min(232, at.z + 30) }, facing: Math.PI, width: 10, aggro: 10, seekRange: 14, order: 'hold', fixed: true, noRout: true, fullStrength: true, formation: 'yari' },
         [{ type: 'samurai', n: 4, o: { ...TK } }, { type: 'ashigaru', n: 10, o: { ...TK } }]);
       if (!ng) return;
+      n += ng.count || 14;   // 11/29 stall_kick 係（K659）：三つの持ち場を一度に埋めると 42人が上限の数えの外で足された（携帯 70秒 280）。足す度に数え直す
       ng.team = 1; ng.defMult = 1.2; ng.dmgMult = 0.6; ng.stay = true; ng.allOutRun = true; F.gd[i] = ng;
       ng.order = 'move'; ng.anchor = { x: sl.x, z: sl.z }; ng.dest = { x: sl.x, z: sl.z }; ng.onArrive = (q) => { q.onArrive = null; q.order = 'hold'; };
     });
@@ -193,7 +196,7 @@ const x15_sanada = Object.assign(D, {
     const F = rt.flags, P = rt.player?.u; if (F.xs < 1 || !P?.alive) return;
     let n = 0; for (const g of this.sGroups(rt)) for (const u of g.units) if (u.alive && !u.fleeing && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 25) n++;
     let all = 0; for (const o of rt.army.units) if (o.alive) all++;
-    if (n >= 16 || (F.srN || 0) >= 14 || rt.t - (F.srT || -99) < 18 || all > (rt.game?.touch ? 280 : 340)) return;
+    if (n >= 16 || (F.srN || 0) >= 14 || rt.t - (F.srT || -99) < 18 || (isTouch ? all + 20 > 250 : all > 340)) return;
     const h = rt.player.travelH ?? P.heading ?? 0;
     const at = { x: P.pos.x - Math.sin(h) * 18, z: Math.max(-20, P.pos.z - Math.cos(h) * 18) };
     const R = { armor: SANADA.armor, lace: SANADA.lace, hatColor: SANADA.armor, helm: SANADA.armor, flag: SANADA.flag };
@@ -211,7 +214,7 @@ const x15_sanada = Object.assign(D, {
     let g = F.esc;
     if (!alive(g) || g.count < 4) {
       let all = 0; for (const o of rt.army.units) if (o.alive) all++;
-      if ((F.escN || 0) >= 8 || rt.t - (F.escT || -99) < 20 || all > (rt.game?.touch ? 290 : 350)) { if (!alive(g)) return; }
+      if ((F.escN || 0) >= 8 || rt.t - (F.escT || -99) < 20 || (isTouch ? all + 8 > 250 : all > 350)) { if (!alive(g)) return; }
       else {
         const h = rt.player.travelH ?? P.heading ?? 0, at = { x: P.pos.x - Math.sin(h) * 10, z: P.pos.z - Math.cos(h) * 10 };
         const R = { armor: SANADA.armor, lace: SANADA.lace, hatColor: SANADA.armor, helm: SANADA.armor, flag: SANADA.flag };
@@ -248,6 +251,9 @@ const x15_sanada = Object.assign(D, {
     const F = rt.flags;
     if (F.ending) return;
     this.makuSlide(rt, dt); this.fenceSlide(rt, dt); this.unstick(rt, dt);
+    // 11/29 stall_kick 係（K659・mem_budget --mobile 240秒で本物の兵の山 329＝上限 250 越え）：増援三つ（旗本の新手・真田の新手・馬廻）を携帯では足した後も 250 の内に収め、
+    //   見えない所で待つ組の名の無い徒の兵だけ外す（本人の組・真田の備・家康の旗本と守り・名のある将・斬り合いは減らさない。パソコンは今まで通り）
+    try { takatoMemCap(rt, dt, { cap: 250, skip: (g) => g === F.hon || (F.gd || []).includes(g) || this.sGroups(rt).includes(g) || g === F.esc }); } catch (e) { /* そのまま */ }
     const P = rt.player?.u, I = F.ieyasu;
     // 天王寺の増援（refill：徳川の先手・二陣・旗本の新手、②の毛利の新手、③の明石の別働隊）も天王寺と同じに回す。側は addGroup の包みで入れ替わる。
     //   本人のまわりへ置く二つ（本人の前の「毛利の新手」・後ろの「徳川の新手」）は徳川方の本人向けで、側を入れ替えると本人の味方が減るたびに敵が湧き、

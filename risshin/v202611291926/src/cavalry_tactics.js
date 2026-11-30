@@ -104,6 +104,9 @@ function remountTick(army, u, dt) {
     for (const q of L) {
       if (q.kept || q.held > 0 || !q.from || q.from.team !== u.team || q.h.userData.horse?.dead) continue;
       const d = Math.hypot(q.h.position.x - u.pos.x, q.h.position.z - u.pos.z);
+      // 11/29 K715：本人（馬を降りている）が先に寄っている空き馬は兵が横取りしない
+      const pu = army.playerUnit;
+      if (pu && pu.alive && !pu.mounted && pu.team === u.team && Math.hypot(q.h.position.x - pu.pos.x, q.h.position.z - pu.pos.z) < Math.min(d, 6)) continue;
       if (d < bd) { bd = d; o = q; }
     }
     if (!o) return false;

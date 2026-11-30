@@ -52,6 +52,16 @@ function anchorStart(s, i) {
   }
   return 0;
 }
+// i より前で、まだ閉じていない一番内の開き括弧の位置（無ければ -1）
+function openBefore(s, i) {
+  let d = 0;
+  for (let k = i - 1; k >= 0; k--) {
+    const c = s[k];
+    if (c === ')' || c === ']') d++;
+    else if (c === '(' || c === '[') { if (d === 0) return c === '(' ? k : -1; d--; }
+  }
+  return -1;
+}
 // 複合の選び方から、要素を探すための軽い形（要素名・#id・.クラス・[属性]。:疑似は外す）
 function liteOf(seg) {
   let out = '', d = 0;
@@ -120,7 +130,14 @@ function convert(sel) {
     if (j < 0) return null;
     const inner = sel.slice(i + 5, j).trim();
     if (inner.includes(':has(')) return null;
-    const a = anchorStart(sel, i);
+    let a = anchorStart(sel, i);
+    // 11/29 クラウド Sanae（重さ）：「body:is(:has(A),:has(B))」の二つ目から後の :has は、カンマの後ろが空なので「*」（頁の全ての要素）を調べていた。
+    //   :is( / :where( / :not( の中の項は外の要素と同じ要素を指すので、外の複合（body）を的にする（当たる要素と見た目は前と同じ）。
+    //   前は hidden が一つ変わるたびに、全430要素の中を querySelector で調べ、箕作で1コマに千三百回ほど呼んでいた
+    if (!sel.slice(a, i).trim()) {
+      const k = openBefore(sel, i), m = k > 0 ? /:(is|where|not|matches)$/.exec(sel.slice(0, k)) : null;
+      if (m) a = anchorStart(sel, m.index);
+    }
     const r = ruleOf(liteOf(sel.slice(a, i)), inner);
     sel = sel.slice(0, i) + '.' + r.cls + sel.slice(j + 1);
     i = sel.indexOf(':has(');

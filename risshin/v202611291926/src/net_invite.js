@@ -17,6 +17,25 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 export const cleanName = (s) => String(s || '').normalize('NFKC').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
 export function myName() { try { return cleanName(localStorage.getItem(NAME_KEY)); } catch (e) { return ''; } }
 function saveName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* 覚えられない端末でも、この回は招ける */ } }
+// K740（kaito 11/29「自分の ID は、ホーム画面の右の足軽の上に出し、押したらコピーできる」）：
+//   ID は受け口の名そのもの。名前を一度決めた人はその名前、まだの人は紛れない字（0/O・1/I を外す）六つを一度だけ作って覚える
+const ID_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let tmpId = '';
+export function myId() {
+  const n = myName(); if (n) return n;
+  if (!tmpId) { const a = new Uint32Array(6); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < 6; i++) a[i] = Math.random() * 1e9; } tmpId = Array.from(a, (v) => ID_ABC[v % ID_ABC.length]).join(''); }
+  saveName(tmpId);
+  return myName() || tmpId;
+}
+// 押したら写す。写せた時は釦の字を一秒半だけ「写しました」に（字の変わりで分かる）
+export async function copyId(btn) {
+  const id = myId(); let ok = false;
+  try { await navigator.clipboard.writeText(id); ok = true; } catch (e) {
+    try { const ta = document.createElement('textarea'); ta.value = id; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-99px;opacity:0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); } catch (e2) { /* 写せない端末：ID は見えている */ }
+  }
+  if (btn && ok) { const b = btn.querySelector('b') || btn, was = b.textContent; b.textContent = T('写しました', 'Copied'); setTimeout(() => { b.textContent = was; }, 1500); }
+  return ok;
+}
 // 名前 → 受け口の名。大文字・小文字・全角半角の違いは同じ人に
 export function boxId(name) {
   const s = cleanName(name).toLowerCase();
@@ -96,7 +115,7 @@ export async function sendInvite(box, toName, battle) {
 let inbox = null, inboxHooks = null;
 export function listenInvites(hooks) {
   inboxHooks = hooks;
-  const n = myName();
+  const n = myId();
   if (!n) return null;
   if (inbox && inbox.name === n && !inbox.closed && !inbox.err) return inbox;
   inbox?.close();
@@ -134,9 +153,9 @@ const WHY = {
   no: () => T('断られました。', 'They said no.'),
   busy: () => T('相手は今、戦の中です。', 'They are in a battle now.'),
   nobattle: () => T('相手はこの戦をまだ選べません。相手と同じ家の編で招いてください。', 'They cannot pick this battle yet. Invite them from the same campaign.'),
-  taken: () => T('その名前は使われています。別の名前にしてください。', 'That name is in use. Choose another.'),
+  taken: () => T('この ID は別の画面で開いています。そちらを閉じてください。', 'This ID is open on another screen. Close it first.'),
   net: () => T('つながりません。通信を確かめてください。', 'Cannot connect. Check your network.'),
-  self: () => T('自分の名前は招けません。', 'You cannot invite yourself.'),
+  self: () => T('自分の ID は招けません。', 'You cannot invite yourself.'),
   closed: () => T('やめました。', 'Stopped.'),
 };
 
@@ -156,20 +175,20 @@ function invitedCard(m, answer) {
 // ホームの［二人で出陣］：自分の名前と相手の名前を入れて招く。battle：{ id, name, index }。start(i, coop)・back()
 export function inviteScreen({ battle, start, back, hooks }) {
   const el = card(`<h2>${T(`二人で出陣「${esc(battle.name)}」`, `Play "${esc(battle.name)}" together`)}</h2>
-    <label for="tomo-me">${T('自分の名前', 'Your name')}</label><input id="tomo-me" maxlength="16" autocomplete="nickname" value="${esc(myName())}">
-    <label for="tomo-to">${T('招く仲間の名前', "Friend's name")}</label><input id="tomo-to" maxlength="16" autocomplete="off">
+    <label>${T('自分の ID（押すと写す）', 'Your ID (tap to copy)')}</label><button type="button" id="tomo-me" style="width:100%;margin:0 0 12px;font-weight:bold;letter-spacing:.12em"><b>${esc(myId())}</b></button>
+    <label for="tomo-to">${T('友達の ID', "Friend's ID")}</label><input id="tomo-to" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <p class="why" aria-live="polite"></p>
     <div class="row"><button type="button" class="go" data-k="send">${T('招きを送る', 'Send invite')}</button><button type="button" data-k="back">${T('戻る', 'Back')}</button></div>`);
   const $ = (s) => el.querySelector(s), why = $('.why'), go = $('[data-k=send]');
   let sending = false, cancelled = false;
   $('[data-k=back]').onclick = () => { cancelled = true; el.remove(); back?.(); };
-  if (!myName()) $('#tomo-me').focus(); else $('#tomo-to').focus();
+  $('#tomo-me').onclick = () => copyId($('#tomo-me'));
+  $('#tomo-to').focus();
   go.onclick = async () => {
     if (sending) return;
-    const me = cleanName($('#tomo-me').value), to = cleanName($('#tomo-to').value);
-    if (!me) { why.textContent = T('自分の名前を入れてください。', 'Enter your name.'); return; }
-    if (!to) { why.textContent = T('仲間の名前を入れてください。', "Enter your friend's name."); return; }
-    if (me !== myName()) { saveName(me); }
+    const to = cleanName($('#tomo-to').value);
+    if (!to) { why.textContent = T('友達の ID を入れてください。', "Enter your friend's ID."); return; }
+    myId();
     const box = listenInvites(hooks);
     if (!box) { why.textContent = WHY.net(); return; }
     sending = true; go.disabled = true;

@@ -3368,7 +3368,8 @@ const game = {
         gundan: () => import('./online/index.js').then((m) => (m.openGundan ? m.openGundan(this, () => this.hub()) : m.openOnline(this, 'match', () => this.hub()))).catch(() => this.hub()),   // 長 11/21（kaito）：ホームの［軍団］＝組み替え→布陣
         // 問屋の画面は k598-tonya の tonya.js（openTonya）。まだ無い時は今の問屋の札へ
         // K735：ホームの［二人で出陣］。次に遊ぶ戦へ、名前で仲間を招く
-        tomo: () => import('./net_invite.js').then((m) => { const i = openIndex(G), b = BATTLES[i]; m.inviteScreen({ battle: { id: b?.id, name: b?.name, index: i }, hooks: this.tomoHooks(), start: (j, coop) => { window.__coop = coop; this.startBattle(j); }, back: () => this.hub() }); }).catch(() => this.hub()),
+        // K740：戦の札の［友達を招待する］からは、その戦（pb）へ招き、戻るはその札（pback）
+        tomo: (pb, pback) => import('./net_invite.js').then((m) => { const pi = pb ? BATTLES.findIndex((x) => x.id === pb.id) : -1, i = pi >= 0 ? pi : openIndex(G), b = BATTLES[i]; m.inviteScreen({ battle: { id: b?.id, name: b?.name, index: i }, hooks: this.tomoHooks(), start: (j, coop) => { window.__coop = coop; this.startBattle(j); }, back: () => (pback ? pback() : this.hub()) }); }).catch(() => this.hub()),
         tonya: () => import('./tonya.js').then((m) => m.openTonya(this, { onBack: () => this.hub() })).catch(() => cards('toiya')),
       },
     };

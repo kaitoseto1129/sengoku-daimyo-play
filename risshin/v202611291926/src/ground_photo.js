@@ -133,6 +133,8 @@ const GROUND_FEAT = {
   t12_odawara: { stone: 0.35, tuft: 0.6, puddle: 0.4, paddy: 0.6, sc: 0x9a9488 },
   u15_hasedo: { stone: 0.2, tuft: 0.5, puddle: 0.8, paddy: 1, sc: 0x9a9488 },   // K657②（クラウドか）：長谷堂城の前の深田（山形盆地の田と水の抜けない泥田）
   e15_hasedo: { stone: 0.2, tuft: 0.5, puddle: 0.8, paddy: 1, sc: 0x9a9488 },   // 同じ戦場（K651）
+  // 11/29 iMac 見た目の続き：稲生は尾張の平らな田と畦道。既定の灰の丸い小石が道一面に水玉のように散って描いた斑に見えた。石はわずかに、草の株を少し
+  inou: { stone: 0.06, tuft: 0.5, puddle: 0.15, paddy: 0, sc: 0x8a8274 },
   // 11/14 iMac八 K110：杉林の山腹。白い小石を一面に散らさず、苔の付いた灰緑の石を少し・下草の株を多めに
   hieizan: { stone: 0.12, tuft: 0.55, puddle: 0.08, paddy: 0, sc: 0x6c6c5a },
   hiei_mtn: { stone: 0.12, tuft: 0.55, puddle: 0.08, paddy: 0, sc: 0x6c6c5a },
