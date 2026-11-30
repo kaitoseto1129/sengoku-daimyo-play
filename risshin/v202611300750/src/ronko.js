@@ -18,7 +18,7 @@ export function ronkoDeeds(r) {
   if (first) deeds.push(`${first.label === '副任務達成' ? first.detail : first.label}。先頭で槍をつけた。`);
   const firstHead = good.find((l) => /一番首/.test(l.label));
   if (firstHead) deeds.push(`${firstHead.label}。`);
-  for (const l of r.lines || []) if (l.label.startsWith('討ち取りの証：')) deeds.push(`${l.label}。`);
+  for (const l of r.lines || []) if ((l.label || '').startsWith('討ち取りの証：')) deeds.push(`${l.label}。`);
   // 敵のしんがりを崩した手柄とは分ける。
   const rear = good.find((l) => /(?:しんがり|殿軍).*(?:務め|守|果た|生き延び)|殿を務め/.test(`${l.label} ${l.detail || ''}`));
   if (rear) deeds.push('しんがりを務め、味方の退く道を守った。');

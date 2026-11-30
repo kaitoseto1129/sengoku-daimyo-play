@@ -392,13 +392,16 @@ export const K697_ON = { on: typeof location === 'undefined' || !/[?&]k697=0/.te
   // 手順3（11/27）：鉄砲・弓足軽：?k697g=0 で前の形
   gun: typeof location === 'undefined' || !/[?&]k697g=0/.test(location.search),
   // 手順5 座る人（小袖姿）：?k697z=0 で前の作り
-  za: typeof location === 'undefined' || !/[?&]k697z=0/.test(location.search) && !/[?&]k697=0/.test(location.search) };
+  za: typeof location === 'undefined' || !/[?&]k697z=0/.test(location.search) && !/[?&]k697=0/.test(location.search),
+  kz: typeof location === 'undefined' || !/[?&]k697kz=0/.test(location.search) };
 // 座る人をこの形にするか：小袖姿の男（茶会・能・寺・軍議の座の人。名のある人も）。女（被衣・名）・子・本人・馬上・南蛮・鉢巻や陣笠の門徒（戦う小袖）・荷を担ぐ人夫は今のまま
 const WOMAN = /夫人|の方|姫|御前|局|尼|女房|侍女|^お市|^茶々$|^初$|^江$|三法師/;
 //   形は座る人のいる戦でだけ読む（初めて当てはまる人が出た時に読み始め、読めるまでは今の作り。読めた後に一度だけ作り直す＝humans_runtime.js）
 export function k697ZWant(u, L) {
   if (!K697_ON.za || K697Z.err || !u || u.isPlayer || u.mounted || u.bakeRig) return false;
-  if (!L || !L.kosode || L.kazuki || L.kato || L.nanban || L.hero || L.hero9 || L.hat && L.hat !== 'none') return false;
+  // 11/30 stall_kick 係 iMac（K697 手順5 の残り）：名の無い被衣の女（本能寺の女房衆）も同じ体へ。被衣は頭の骨へ別に付ける（humans_runtime.js k697Kazuki）。?k697kz=0 で前の人形
+  const kz = !!L?.kazuki && !u.name && K697_ON.kz;
+  if (!L || !L.kosode || L.kazuki && !kz || L.kato && !kz || L.nanban || L.hero || L.hero9 || L.hat && L.hat !== 'none' && !kz) return false;
   if (WOMAN.test(u.name || '') || u.porterLoad || L.porterLoad) return false;
   // 11/29 stall_kick 係（K697 手順5 の残り）：名の無い小袖の男（有岡の町衆・城下の商人など、武器も旗も持たない町人・百姓）も同じ体へ。
   //   前は手組みの人形のままだった。人夫（porter・荷）・鉢巻や陣笠の門徒（戦う小袖）・女は今のまま。肩衣は着ない（zaTint は侍と武将だけ）
@@ -488,6 +491,17 @@ function helmless(K) {
 }
 // 毎コマ、録った動き（骨の位置も書く）の後で骨の位置を K697 の比へ戻す（humans_animate.js）
 export function k697HelmBox(K = K697S) { helmless(K); return K.helmBox || null; }
+// 頭の骨の座標での頭の箱（頭の骨に重みの大半が乗る頂点）：被衣を K697Z の頭へ合わせる（11/30 stall_kick 係 iMac・K697 手順5 の残り）
+export function k697HeadBox(K = K697Z) {
+  if (K.headBox !== undefined) return K.headBox;
+  try {
+    const k = K.names.indexOf('Head'), M = K.inv[k].clone().multiply(K.bind), g = K.lod[0], P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, v = new THREE.Vector3();
+    const box = new THREE.Box3();
+    for (let i = 0; i < P.count; i++) { let w = 0; for (let c = 0; c < 4; c++) if (SI.getComponent(i, c) === k) w += SW.getComponent(i, c); if (w > 0.6) box.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(M)); }
+    K.headBox = box.isEmpty() ? null : box;
+  } catch (e) { K.headBox = null; K.headErr = String(e).slice(0, 120); }
+  return K.headBox;
+}
 export function k697HelmIdx(K = K697S) { helmless(K); return K.helmIdx || null; }
 export function k697Pose(h) {
   const T = h.k697T;

@@ -137,7 +137,44 @@ function fallenBody(src, direction) {
   if (MEM_TIGHT) dropLazyGeo(src);
   return g;
 }
-function bendFallen(src, direction) {
+// 11/30 K662 stall_kick 係 Mac（手取川 14分で倒れた兵の写し 491・80MB）：兵の体は形（位置・法線・uv・index）を同じ形の兵どうしで共有し
+//   （units_model.js shareShape の _unitShape）、色だけが兵ごと。倒れた写しは形ごと丸写ししていたので、曲げた位置と法線は
+//   「元の共有の位置・倒れた向き・布の印の並び」が同じなら一つを共用し、uv・index も元の共有の物を使う。兵ごとの色などだけ写す（見た目は同じ）
+const bentShapes = new Map();
+let bentSets = 0;
+export const BENT_STAT = { made: 0, shared: 0 };
+if (typeof window !== 'undefined') window.__bentStat = BENT_STAT;
+function bentShared(src, direction) {
+  const sp = src.attributes.position, shape = sp && sp._unitShape;
+  if (!shape || shape.position !== sp || shape.index !== src.index || !sp._bentId && !(sp._bentId = ++bentSets)) return null;
+  const m = src.attributes.mtl;
+  let h = 2166136261;
+  if (m) for (let i = 0; i < sp.count; i++) h = Math.imul(h ^ (Math.floor(m.getX(i)) % 8 === 0 ? 1 : 2), 16777619);
+  const key = sp._bentId + ':' + direction + ':' + (h >>> 0).toString(36);
+  let e = bentShapes.get(key)?.deref();
+  if (!e) {
+    const g = bendFallen(src, direction, true);
+    e = { position: g.attributes.position, normal: g.attributes.normal, box: g.boundingBox, sphere: g.boundingSphere };
+    e.position._unitShared = e.normal._unitShared = true;
+    e.position._bentEntry = e;   // 写しが生きている間は表の弱い参照も生きる
+    bentShapes.set(key, new WeakRef(e));
+    if (bentShapes.size % 256 === 0) for (const [k, r] of bentShapes) if (!r.deref()) bentShapes.delete(k);
+    BENT_STAT.made++;
+  } else BENT_STAT.shared++;
+  const g = new THREE.BufferGeometry();
+  for (const k in src.attributes) {
+    const a = src.attributes[k];
+    g.setAttribute(k, k === 'position' ? e.position : k === 'normal' ? e.normal : a._unitShared ? a : a.clone());
+  }
+  if (!g.attributes.normal) g.setAttribute('normal', e.normal);
+  g.setIndex(src.index);
+  for (const gr of src.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  g.userData = { ...src.userData }; delete g.userData.ck; delete g.userData.cpuUse; delete g.userData.gpuUse;
+  g.boundingBox = e.box.clone(); g.boundingSphere = e.sphere.clone();
+  return g;
+}
+function bendFallen(src, direction, plain = false) {
+  if (!plain && typeof WeakRef === 'function') { const s = bentShared(src, direction); if (s) return s; }
   const g = src.clone(), p = g.attributes.position, m = g.attributes.mtl;
   // 元の形の表の鍵（ck）を写さない（作り直した時に元の鍵の表へ倒れた形を入れてしまう）
   delete g.userData.ck; delete g.userData.cpuUse; delete g.userData.gpuUse;
@@ -297,6 +334,7 @@ let clashHat, clashArrow, clashHatMat, clashArrowMat;
 // 元の共有素材が残ると弱参照の写しも残る。場面から外れた薄さの途中段階まで返す。
 export function disposeBattleGround(resources) {
   fallenBodies = new WeakMap();
+  bentShapes.clear();
   for (const cache of [fallenMade, fadeMats, groundFlagMats, fallenMats, groundFlagGeos, crumpledFlagGeos]) {
     for (const value of cache.values()) resources.add(value);
     cache.clear();

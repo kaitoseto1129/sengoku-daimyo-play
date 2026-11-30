@@ -1621,7 +1621,8 @@ export const FUJIN = {   // 置き場の行（本物の備を並べる）。docs
   ]) },
   // 11/19 iMac army-03（kaito「天王寺レベルの軍勢」・docs/fujin/tonezaka.md）：織田の後続（佐久間・丹羽・羽柴・滝川の先手＝遅れて追い付く）を本人の南の野（z 118〜162・峠道の南）に家ごとの塊で、
   //   朝倉の本隊の後備え・荷駄の守りを東北の空き地（z −110〜−146・道から離れた野）に置く。坂（傾き 0.7 超）・道（x 北西へ z≒0.27x 付近）・川には置かない。持ち場で待つだけ（noEngage）
-  tonezaka: { pcCap: 2100, pcReach: 480, withEmpty: true, deep: true, lazy: true, keep: true, idleFar: true, noboriAll: true, nbTouch: [4, 2], rows: [
+  // 11/30 クラウドせ（K659）：携帯は兵を外して空いた分へ本人の八十m 内の後続の備が上限＋12 まで立ち、開戦 266 になった→携帯の上乗せを −22 に（近い備も 240 まで。パソコンは pcCap のまま）
+  tonezaka: { tRoom: -22, pcCap: 2100, pcReach: 480, withEmpty: true, deep: true, lazy: true, keep: true, idleFar: true, noboriAll: true, nbTouch: [4, 2], rows: [
     blk('toO1', '佐久間信盛の後続の先手', 0, -10, 118, 3, -S / 2, 'oda', '織田 後続の先手'),
     blk('toO2', '丹羽長秀の後続の先手', 0, 36, 118, 3, -S / 2, 'oda', '織田 後続の先手'),
     blk('toO3', '羽柴秀吉の後続の先手', 0, 82, 118, 3, -S / 2, 'oda', '織田 後続の先手'),

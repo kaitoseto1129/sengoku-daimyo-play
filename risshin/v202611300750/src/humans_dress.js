@@ -643,4 +643,4 @@ function naginata(u) {
   u.wpn.userData.tip = 1.8; u.wpn.userData.butt = -0.95;
 }
 
-export { soldierTint, soldierVar, nearArmorGeos, nearArmorParts, layParts, kzSplit, splitKusazuri, NAMED_KEEP, CREST_OFF, crestGeos, crestOnly, PLAIN_UV, yokeGeos, sleeveGeos, soheiCache, SOHEI_HEAD, NAGINATA, naginata };
+export { soldierTint, soldierVar, nearArmorGeos, nearArmorParts, layParts, kzSplit, splitKusazuri, NAMED_KEEP, CREST_OFF, crestGeos, crestOnly, PLAIN_UV, yokeGeos, sleeveGeos, soheiCache, SOHEI_HEAD, NAGINATA, naginata, soheiKato };

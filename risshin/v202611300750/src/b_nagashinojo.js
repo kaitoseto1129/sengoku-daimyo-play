@@ -31,7 +31,7 @@ import { SH, shSide, allyGroup, enemyGroup, shPos, shGhostTick } from './nagashi
 import { sideGuard } from './guard_refill.js';   // 深手で囲まれたら近くの味方の組が横へ（設楽原・長久手と同じ共通の形）
 import { isEn, addEn } from './i18n.js';
 import { tedoMemCap } from './tedorigawa/yasumi.js';
-import { MEM_BUDGET } from './device_tier.js';   // K564：記憶4GB 以下の携帯で本物の兵を記憶の予算（205）に収める共通の手
+import { MEM_BUDGET, realCapOf } from './device_tier.js';   // K564：記憶4GB 以下の携帯で本物の兵を記憶の予算（205）に収める共通の手
 // K516 英語の時だけ長篠城の字の表を読む（日本語の時は読まない・重さ0）
 if (isEn()) import('./i18n_nagashinojo.js').then((m) => addEn(m.default)).catch(() => {});
 
@@ -1540,7 +1540,8 @@ export const nagashinojo = {
     if (SH.flip) shGhostTick(rt, dt, this.ghostPin?.(rt), 5);   // K661：d10 は元の本人（城兵）の代わりが持ち場を歩く
     // K564（11/22 12:10 UTC クラウド 長篠城の持ち主）：mem=4 の描かずの数え（携帯の見なし）で 30秒 218・45秒 227・60秒 217 と予算205を越えた（布陣の厚みの備が始めに立った上に大手・北の塀の寄せが足される）。
     //   手取川・関ヶ原と同じく、三秒ごとに本人とカメラから百m 外で待つだけの組の名の無い兵を遠い組から外す。城の中の兵・寄せの前線・名のある将は減らさない。記憶の多い端末とパソコンは今まで通り
-    tedoMemCap(rt, dt);
+    // 11/30 stall_kick 係 Mac（K659）：記憶の量を返さない iPhone の Safari では MEM_BUDGET.real が無く、上の手が一度も効かず mem_budget --mobile の山 264〜287（大河内・小谷と同じ）→ realCapOf の 250 を渡す
+    tedoMemCap(rt, dt, realCapOf(rt.def));
     // 11/21 クラウド17（司令塔）：act bot 305秒・最後の段（final）で大手の外の遠くの備の鉄砲と寄せ手に囲まれて倒れた。深手で三人以上に囲まれたら、近くの味方の組が本人の横へ寄る（敵は弱めない・兵は足さない）
     // 11/21 続き（司令塔：敵は弱めない）：final は深手の手前（命の六割）から、十五秒おきに近くの味方の組を本人の横へ
     if (SH.flip) { /* K661：城兵の本人を助ける所（d10 の本人は寄せ手） */ } else if (rt.phase === 'final') sideGuard(rt, { hp: 0.6, cd: 15 }); else if (rt.phase === 'news') sideGuard(rt);

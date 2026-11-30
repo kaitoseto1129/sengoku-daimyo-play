@@ -30,7 +30,10 @@ import { sfx } from './audio.js';
 import { timeslipField } from './timeslip_field.js';
 import { revealName } from './battle_intel.js';
 import { goalsTick } from './hud_goals.js';
-import { fujinRealN } from './fujin_layout.js';
+import { fujinRealN, FUJIN } from './fujin_layout.js';
+// 11/30 クラウドせ（K659・mem_budget 300 --mobile 描かず 一秒ごと：開戦〜27秒 261〜268・62秒 265・136秒 290・179秒 268＞上限250）：
+//   開戦は本人の四〜四十m に布陣の表の後備え・後詰が上限＋十二まで立ち、近いので外せなかった → 伊賀・真田丸と同じく携帯だけ表の空きを二十引く（パソコンは tRoomPC 0＝今まで通り）
+if (isTouch && FUJIN.k10_shigino) Object.assign(FUJIN.k10_shigino, { tRoom: -20, tRoomPC: 0 });
 import { isTouch } from './touch.js';
 import { MEM_BUDGET } from './device_tier.js';   // K564 記憶の予算（3GB は180・4GB は205）
 import { sightScreenUnit, sightPoint } from './battle_sight.js';
@@ -176,6 +179,9 @@ const SHIG_REAL = MEM_BUDGET.real || (isTouch ? 225 : 0);
 const memList = (list, k = 1.5) => (!isTouch || !SHIG_REAL ? list : list.map((e) => (e.type === 'busho' ? e : { ...e, n: Math.max(1, Math.round(e.n * Math.min(1, SHIG_REAL / 250) ** k)) })));
 function shigiMemCap(rt, dt) {
   const F = rt.flags, P = rt.player?.u;
+  //   11/30 クラウドせ（K659）：外す手は三秒に一度で、段の来援（136秒に竹田・榊原ら）を足した直後の二秒は 290 まで越えたままだった。
+  //   携帯は半秒ごとに数え、250 を越えていればそのコマで外す（外す相手・残す数は今まで通り。番外真田と同じ手）
+  if (isTouch && P && (F._smcN = (F._smcN || 0) - dt) <= 0) { F._smcN = 0.5; let k = 0; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') k++; if (k > 250) F._smcT = 0; }
   if (!isTouch || !SHIG_REAL || !P || (F._smcT = (F._smcT || 0) - dt) > 0) return;
   F._smcT = 3;
   let n = 0; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') n++;
@@ -241,6 +247,18 @@ function shigiMemCap(rt, dt) {
     for (const u of us.slice().reverse()) {
       if (over <= 0 || left <= floor3) break;
       if (!plain(u) || !offView(u.pos) || Math.hypot(u.pos.x - me.x, u.pos.z - me.z) < 60) continue;
+      try { rt.army.despawn(u); over--; left--; } catch (e) { /* そのまま */ }
+    }
+  }
+  //   11/30 クラウドせ（K659・mem_budget 300 --mobile 一秒ごと：54〜59秒 265〜254）：来援の渡辺・木村の隊（筋書きで keep）が二百m 先に立つ間は外せる者が無かった。
+  //   携帯だけ、まだ本人とカメラから百五十m 外にいる間は、名の無い兵を上限の内まで外す（一隊十二人は残す・将と旗持ちは残す。寄ってからは減らさない）
+  for (const g of F.step >= 5 ? [] : [F.wata, F.kimu]) {
+    if (over <= 0) break;
+    if (!g || !g.units) continue;
+    let left = g.units.filter((u) => u.alive && !u.gone).length;
+    for (const u of g.units.slice().reverse()) {
+      if (over <= 0 || left <= 12) break;
+      if (!plain(u) || u.atk || Math.hypot(u.pos.x - me.x, u.pos.z - me.z) < 150 || cam && Math.hypot(u.pos.x - cam.x, u.pos.z - cam.z) < 150) continue;
       try { rt.army.despawn(u); over--; left--; } catch (e) { /* そのまま */ }
     }
   }

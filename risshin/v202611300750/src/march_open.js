@@ -28,7 +28,8 @@ export function marchOpen(rt) {
   // 列は本人の九歩前から歩き出す（始めの一枚から列の中にいる。11/20 森部：二十六歩前だと霞で見えず一人に見えた）
   const lead = Math.min(9, Math.hypot(x1 - x0, z1 - z0) * 0.5);
   const ax = x0 + Math.sin(h) * lead, az = z0 + Math.cos(h) * lead;
-  const list = M.column || [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 16 }];
+  // 11/30 クラウドせ（K659）：def.marchColumn＝自動の進軍の列の中身（携帯の兵の上限が足りない戦だけ短く。無ければ今まで通り）
+  const list = M.column || rt.def?.marchColumn || [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 16 }];
   let g;
   try {
     g = allyGroup(rt, { fixed: true, name: M.name || '行軍の列', fullStrength: true, anchor: { x: ax, z: az }, facing: h, width: 3, aggro: 0, seekRange: 0, order: 'hold', noAI: true, noRout: true }, list);

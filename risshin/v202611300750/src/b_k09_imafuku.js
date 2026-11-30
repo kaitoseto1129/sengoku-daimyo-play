@@ -37,6 +37,7 @@ import { timeslipField } from './timeslip_field.js';
 import { stageNow, KILLS } from './stages.js';
 import { revealName } from './battle_intel.js';
 import { localPoint } from './army_local_way.js';
+import { takatoMemCap as memCapK09 } from './takato/memcap.js';   // 11/30 stall_kick 係 iMac（K659）：携帯で本物の兵を上限 250 の内へ
 
 const FORT = { x: -78, z: 0 };                 // 今福の砦（堤の西の端）
 const BANK = 7;                                // 堤の半幅
@@ -1048,6 +1049,9 @@ const k09_imafuku = {
   update(rt, dt) {
     const F = rt.flags;
     KIT.backTick(rt);
+    // 11/30 stall_kick 係 iMac（K659）：携帯の見なし（mem_budget --mobile 描かず）で 85〜135秒に本物の兵 280〜296（上限 250 越え・持ち場で待つ上杉の鉄砲の備・佐竹の旗本・行軍の列が残る）。
+    //   見えない所で持ち場に待つ名の無い兵だけを外す（舟の鉄砲衆は舟ごと動くので外さない。パソコンと記憶の多い端末は今まで通り）
+    try { memCapK09(rt, dt, { cap: 250, skip: (g) => !!(F.boats && F.boats.some((b) => b.us[0]?.group === g)) }); } catch (e) { /* そのまま */ }
     // 舟の上の鉄砲に逃げの下知が出ると（段の総退き・共通の崩れ）、足場から堤へ一息に飛んだ（11/28 act bot：(-164,23)→(-164,14)）。
     //   舟の者は舟ごと漕ぎ戻るので、逃げは取り消して舟に乗せたまま撃つのを止める
     if (F.boats && F.boats.length) {

@@ -7,7 +7,7 @@ import { fallenVariant, fadedVariant } from './army_ground.js';
 import { fieldSignsPrepare } from './field_signs.js';
 import { armorProgramSamples } from './armor_wear.js';
 import { hasMultiDraw } from './world.js';
-import { MEM_TIGHT } from './settings.js';
+import { MEM_TIGHT, S } from './settings.js';
 
 import { compileBattleSlice } from './compile_wait.js';
 import { vatProgramSamples } from './crowd_vat.js';
@@ -113,6 +113,9 @@ export async function prepareBattlePrograms(renderer, battle, camera, current = 
   for (const o of battle.world.battleProgramSamples()) walk(o);
   walk(battle.army.contactProgramSample?.());
   for (const o of vatProgramSamples()) walk(o);
+  // K626③ 11/30 stall_kick 係 iMac：霧の中の光の筋（world_haze.js buildShafts・独自の描き方）は最初のコマの updateShafts で初めて作られ、読み込みの終わりに組んでいた（稲葉山）。
+  //   同じ条件で支度の内に作っておく（見えないまま場に置く。板三枚なので軽い）
+  try { const W = battle.world; if (W.buildShafts && !W.shafts && !W.def?.noShafts && !S.reduceMotion && W.timeKey !== 'night' && W.timeKey !== 'storm') W.buildShafts(); } catch (e) { /* 作れなければ戦の中で作る */ }
   walk(battle.scene);
   walk(new THREE.Mesh(arrowGeometry(), MAT));
   walk(new THREE.Mesh(EMBER_GEO, EMBER_MAT));

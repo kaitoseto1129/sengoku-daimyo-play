@@ -30,6 +30,8 @@ import { woodTex, leafTex, dirtTex } from './nature.js';
 import { rockShape, groundRocks } from './rock_shape.js';
 import { RANKS } from './state.js';
 import { isTouch } from './touch.js';
+import { tedoMemCap } from './tedorigawa/yasumi.js';   // K659 携帯の本物の兵の間引き（共通・上限を越える時だけ）
+import { realCapOf } from './device_tier.js';
 import { signal, sfx, withPan, farNext } from './audio.js';
 import { battleEvent, EVENT_RETREAT, EVENT_FIRE_START, EVENT_REINFORCEMENT, EVENT_VOLLEY } from './battle_events.js';
 import { sightPoint, sightUnit } from './battle_sight.js';
@@ -4113,6 +4115,8 @@ const shiga = {
 
   update(rt, dt) {
     const F = rt.flags;
+    // 11/30 stall_kick 係 Mac（K659）：携帯だけ、本人とカメラから遠く待つ名の無い兵から上限250まで外す（箕作・小谷と同じ・mem_budget --mobile の山 295→）
+    tedoMemCap(rt, dt, realCapOf(rt.def));
     shigaFarHosts(rt);
     F.shigaMonomi?.tick?.();
     // 11/18 夜50-17（act bot「簡単すぎる」・受けた傷0・討ち取り5）：町口の段で、朝倉の先手の侍大将・山崎吉家が隊ごと本人へ寄せて名乗り、一騎打ちを挑む。

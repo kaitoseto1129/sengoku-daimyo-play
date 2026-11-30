@@ -240,16 +240,22 @@ function otsukaTick(rt, C) {
   if (!F.iinumaOut || F.otsukaDone) return;
   const ig = C.groups.find((q) => q.name === '飯沼長資の手');
   const iu = ig && ig.units.find((q) => q.alive && q.name === '飯沼長資');
+  // 新手の組が作られる途中は、将がまだ見つからなくても一騎打ちを終わらせない。
+  if (!ig || (ig._dpFill && !iu)) return;
   const end = () => {
     F.otsukaDone = true; F._k02IiT = rt.t;
-    if (u) u.onWound = null;
+    if (u) { u.onWound = null; u.invuln = false; }
     if (iu) { iu.onWound = null; iinumaTick(rt, C); }
     for (const g of [ig, H]) if (g && g._k02Duel) {
       g.noAI = g._k02Duel.noAI; g.focus = g._k02Duel.focus;
       g._k02Duel = null; g.order = 'attack'; g.dest = null;
     }
   };
-  if (!u || !u.alive || !iu) { end(); return; }
+  if (!u || !u.alive || !iu) {
+    // 将が既に倒れていた場合も、討死を待つ米野の段を止めない。
+    if (!iu && ig.units.some((q) => q.name === '飯沼長資' && !q.alive)) F.iinumaDown = true;
+    end(); return;
+  }
   iu.invuln = true; iu.onWound = waitForDuel;
   const gap = Math.hypot(u.pos.x - iu.pos.x, u.pos.z - iu.pos.z);
   // 家並みや柵を挟んだ近さだけでは討ち取らない。互いに刃が届く側へ出てから決着する。
@@ -928,7 +934,8 @@ const k02_kawada = {
       } }
     if (F.ending) return;
     // 11/30 stall_kick 係 iMac（K659）：mem_budget 300 --mobile 描かずで携帯の本物の兵の山 270（上限 250 越え）。長島・森部と同じ共通の手で、見えない所で待つ名の無い兵だけ外す
-    tedoMemCap(rt, dt, realCapOf(rt.def));
+    // 11/30 stall_kick 係 iMac（K659）：上の直しの後も peak.mjs で 45〜50秒に 252〜257（一秒ごとの見の間に段の兵が立つ分）。八人の余りを残して見る
+    tedoMemCap(rt, dt, realCapOf(rt.def) - 8);
     // 11/28 クラウド（持ち主 k02・K564 重さ）：一コマが温めた後 39.2ms（35ms 越え・k582_gate_all.md）。道の始めの行軍の列（飾りの味方十八人・march_open.js）が
     //   着いた後 (-69,77) に立ち続け、本人の六十〜百三十m 後ろで画面の外のまま戦の終わりまで残っていた（描かずの足跡 35〜111秒）。
     //   鳶ヶ巣・天王寺と同じ手：30秒より後、列の誰もが本人の六十m の外で画面の外なら列ごと外す（前線の兵と斬り合いは触らない）

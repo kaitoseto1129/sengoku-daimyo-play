@@ -36,6 +36,8 @@ import { makeRockTraps } from './siege_rocks.js';
 import { timeslipField } from './timeslip_field.js';
 import { install as installKaijo, depthPlan as gifuDepth } from './k03_gifu/kaijo.js';   // 東軍の厚み・連続の知らせ・木瓜の旗が下りる（toku15 の 3）
 import { isEn, addEn } from './i18n.js';
+import { tedoMemCap } from './tedorigawa/yasumi.js';   // K659 携帯の本物の兵の間引き（共通・上限を越える時だけ・パソコンは今まで通り）
+import { realCapOf } from './device_tier.js';
 // K516 英語版：英語の時だけ戦の字の英訳を読む（日本語の時は読まない・重さ0）
 if (isEn()) { try { addEn((await import('./i18n_k03_gifu.js')).default); } catch (e) {} }
 
@@ -1083,6 +1085,8 @@ const k03_gifu = {
     const F = rt.flags;
     // 締めの間も、既に落ちた石は転がし終える（空中に止めない）。新しい落石は active で止める。
     if (F.rocks) F.rocks.tick(dt);
+    // 11/30 stall_kick 係 Mac（K659）：携帯の本物の兵の山 286（5〜165秒 252〜285・両軍の hold の備が上限まで立つ）→ 見えない所で待つ名の無い兵だけ外して 250 の内へ
+    tedoMemCap(rt, dt, realCapOf(rt.def) - 8);
     { const P = rt.player; if (!F._k471Off && P?.mounted && P.u.pos.x > OTE.x - 6) { F._k471Off = true; P.mountT = 0; P.toggleMount(true); P.autoMountAt = Infinity; } }
     if (F.ending || !F.step) return;
     const P = rt.player.u;
@@ -1117,6 +1121,31 @@ const k03_gifu = {
         if (g.order !== 'attack' || n - act < 3) { g._k652IdleT = 0; continue; }
         g._k652IdleT = (g._k652IdleT || 0) + 2;
         if (g._k652IdleT >= 10) { const c = g.center(); g.order = 'hold'; g.anchor = { x: c.x, z: c.z }; g._gfTo = null; g.onArrive = null; g._k652IdleT = 0; }
+      }
+    }
+    // 続きの段で浅野勢の間引かれた兵が上台所に重なり、共通の散らしの後も押し合えず止まる。
+    // 重なった徒歩だけを歩ける同じ曲輪の中へ少しずつ広げ、戦っている兵は動かさない。
+    if (F.k652m === 'on' && !(F._asanoSpreadAt > rt.t)) {
+      F._asanoSpreadAt = rt.t + 2;
+      const g = F.asano;
+      if (live(g) && !g.routed) {
+        const us = g.units.filter((u) => u.alive && !u.gone && !u.fleeing && !u.downed && !u.mounted && !u.perch && !u.climb && !u.atk && (u.qualityAbstract || u.farSim));
+        let close = 0, cx = 0, cz = 0;
+        for (let i = 0; i < us.length; i++) {
+          cx += us[i].pos.x; cz += us[i].pos.z;
+          for (let j = 0; j < i; j++) if (dist(us[i].pos, us[j].pos) < 0.5) close++;
+        }
+        if (us.length >= 4 && close * 2 >= us.length) {
+          cx /= us.length; cz /= us.length;
+          for (let i = 0; i < us.length; i++) {
+            const u = us[i], r = 1.3 * Math.sqrt(i + 0.5), a = i * 2.4;
+            const dx = cx + Math.cos(a) * r - u.pos.x, dz = cz + Math.sin(a) * r - u.pos.z;
+            const d = Math.hypot(dx, dz), k = d > 0.6 ? 0.6 / d : 1;
+            const x = u.pos.x + dx * k, z = u.pos.z + dz * k, y = rt.world.heightAt(x, z);
+            if (rt.world.walkable?.(x, z) === false || Math.abs(y - u.pos.y) > 0.7 || rt.army.wallBetween(u.pos, -1, { x, y, z })) continue;
+            u.pos.set(x, y, z); u._farWant = null;
+          }
+        }
       }
     }
     tickTabas(rt, dt);

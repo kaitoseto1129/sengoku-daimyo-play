@@ -12,7 +12,7 @@ import { sfx, stopMusic } from './audio.js';
 import { isEn } from './i18n.js';
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { uB } from './light_battle.js';
-import { sekiField, SEKI_WORLD, SEKI_TIMESLIP, SEKI_AT } from './b_k06_sekigahara.js';   // K651：徳川編の関ヶ原の戦場をそのまま使う（素材は写さない）
+import { sekiField, SEKI_WORLD, SEKI_TIMESLIP, SEKI_AT, SEKI_ARMY } from './b_k06_sekigahara.js';   // K651：徳川編の関ヶ原の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：前は k06 の標高・川・道を手で写した軽い地形だった。
 //   今は徳川編 k06 の world（標高・藤古川・中山道と伊勢街道・田・林・秋の色・日の移り）と各家の本陣の幕・陣・幟を sekiField で建てる。
@@ -30,7 +30,9 @@ const II = { flag: 'ii', armor: 0x8e1f16 };        // 追う東軍は井伊の�
 const FACE_N = Math.PI;                            // 北（追ってくる東軍）へ向く
 
 const red = (n) => ({ type: 'cavalry', n });
-const sute = (name, at, extra = []) => ({ name, at, face: FACE_N, fixed: true, dmg: 0.55, list: [...extra, uG(6), uS(1)] });
+// K661（kaito 11/25「立場を交換している戦は兵の布陣とか仕組みを全部コピー」）：捨て奸の一手・義弘の本隊・追う井伊と本多の手は、
+//   徳川編 k06 の退き口と同じ表（SEKI_ARMY）の数と並びで立てる（前は捨て奸が鉄砲六・侍一の七人＝k06 の十八人より少なかった）
+const sute = (name, at, extra = []) => ({ name, at, face: FACE_N, fixed: true, dmg: 0.55, list: [...extra, ...SEKI_ARMY.sute()] });
 
 export const s08_sekigahara = lightBattle({
   id: 's08_sekigahara',
@@ -73,15 +75,16 @@ export const s08_sekigahara = lightBattle({
       say: [['島津豊久', '止まるな！　家康の本陣の前を駆け抜けよ！', 3], ['組頭', '振り向くな。南の道へ走れ', 2.8]] },
     { kind: 'hold', at: SUTE1, label: '捨て奸', obj: '道に座って撃ち、赤備えの追手を止める', r: 16, dur: 70, title: '捨て奸', sub: '座って撃ち、残る',
       say: [['組頭', 'ここに座れ。火縄を構えよ。わしらが残って、殿を逃がす', 3.6], ['井伊の侍', '島津を逃がすな！　赤備え、かかれ！', 3]],
-      waves: [{ t: 4, foes: [{ name: '井伊の赤備え', from: { x: SUTE1.x - 10, z: SUTE1.z - 52 }, list: [uS(2), red(4), uA(8)] }] },
-        { t: 34, say: ['松平の侍', '下野守様に続け！　島津を討て！'], foes: [{ name: '松平忠吉の手', from: { x: SUTE1.x + 14, z: SUTE1.z - 50 }, list: [uS(3), uA(10)] }] }],
+      // K661：k06 の⑫で一の手へ寄せる井伊直政の手（侍・騎馬・足軽）と井伊の鉄砲衆（十四丁・一の手の東の脇＝k06 と同じ x+14）
+      waves: [{ t: 4, foes: [{ name: '井伊直政の手', from: { x: SUTE1.x - 10, z: SUTE1.z - 52 }, list: SEKI_ARMY.ii() }] },
+        { t: 34, say: ['松平の侍', '下野守様に続け！　島津を討て！'], foes: [{ name: '井伊の鉄砲衆', from: { x: SUTE1.x + 14, z: SUTE1.z - 50 }, dmg: 0.45, list: SEKI_ARMY.iiGun() }] }],
       reward: '一の手で赤備えを止めた' },
     { kind: 'move', at: { x: SUTE2.x, z: SUTE2.z - 6 }, label: '二の手', obj: '二の手の所まで退く', r: 12, max: 70,
       say: [['組頭', '豊久様が烏頭坂で討たれた……。走れ、二の手まで退け', 3.4]] },
     { kind: 'hold', at: SUTE2, label: '捨て奸', obj: '最後の殿として、井伊の追撃を止める', r: 16, dur: 75, title: '殿', sub: '殿様が伊勢へ抜けるまで',
       say: [['長寿院盛淳', 'わしが兵庫頭じゃ！　ここで討ち取れるものなら討ってみよ', 3.6], ['井伊直政', '島津兵庫を逃がすな！　わしが自ら討つ！', 3.2]],
       waves: [{ t: 4, foes: [{ name: '井伊直政の旗本', from: { x: SUTE2.x - 6, z: SUTE2.z - 56 }, list: [uS(4), red(4), uA(6)] }] },
-        { t: 36, say: ['本多の侍', '本多の手も続け！　坂を押し上げよ！'], foes: [{ name: '本多忠勝の手', from: { x: SUTE2.x + 16, z: SUTE2.z - 50 }, list: [uS(2), red(3), uA(8)] }] }],
+        { t: 36, say: ['本多の侍', '本多の手も続け！　坂を押し上げよ！'], foes: [{ name: '本多忠勝の手', from: { x: SUTE2.x + 16, z: SUTE2.z - 50 }, list: [uS(2), ...SEKI_ARMY.honda(), uA(8)] }] }],   // K661：騎馬は k06 の本多の隊と同じ三騎
       reward: '殿として最後まで残った' },
     // K674（11/26 kaito「一戦10任務」）：二の手の後に、柏木源藤が井伊直政を撃った一発を本人の段に（『惟新公御自記』・追手が鈍った元）。段の番号は後ろに足すので上の F.step の判定は変わらない
     fightS({ x: SUTE2.x, z: SUTE2.z + 4 }, '柏木源藤様と並び、馬上の井伊直政を撃ち落とす', '井伊直政', '赤備えの大将が馬で迫る',
@@ -111,7 +114,7 @@ export const s08_sekigahara = lightBattle({
     // 先に南へ走る島津義弘の本隊（退き道 SHIMA_PATH の上を、本人より先に伊勢街道へ）。殿の者が止めている間に見えなくなる
     const F = rt.flags;
     F.s8Main = allyGroup(rt, { name: '島津義弘の本隊', flag: SHIMAZU.flag, anchor: { x: SPAWN.x + 22, z: SPAWN.z + 4 }, facing: Math.PI / 2, fullStrength: true, noRout: true, aggro: 0, seekRange: 0, morale: 100, dmgMult: 0.4, order: 'hold' },
-      dress([busho('島津義弘'), uS(4), uA(6)], SHIMAZU));
+      dress([busho('島津義弘'), ...SEKI_ARMY.shima()], SHIMAZU));   // K661：k06 の島津義弘の隊と同じ数（侍六・鉄砲八・足軽十四。豊久は本人の組の頭）
     F.s8I = 0;
   },
   update(rt, dt) {

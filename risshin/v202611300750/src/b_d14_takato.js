@@ -18,6 +18,7 @@ import { SH } from './takato/side.js';
 import { FUJIN } from './fujin_layout.js';
 import { RANKS } from './state.js';
 import { isEn, addEn } from './i18n.js';
+import { isTouch } from './touch.js';   // 11/30 stall_kick 係（K659）：携帯の兵の上限の越えを半秒ごとに見る
 if (isEn()) import('./i18n_en_takeda.js').then((m) => addEn(m.default)).catch(() => {});   // K516 英語の時だけ武田編の字の表を読む
 
 // 布陣の表（fujin_layout.js の takato）も側を入れ替えて同じ所に立てる（表は戦の key で引く）
@@ -202,6 +203,13 @@ export const d14_takato = Object.assign(D, {
   win() {},
   update(rt, dt) {
     const F = rt.flags;
+    // 11/30 stall_kick 係（K659・mem_budget 300 --mobile 描かずの一秒ごとの数え：297秒 254＝寄せ手の新手が出た直後の一瞬だけ 250 越え。直した後 251〜252）：
+    //   根白坂と同じく半秒ごとに数え、越えていれば三秒を待たずにこのコマで元の戦の間引き（takatoMemCap）を回す（外す組と外し方は今まで通り）
+    if (isTouch && (F._d14OvT = (F._d14OvT || 0) - dt) <= 0) {
+      F._d14OvT = 0.5;
+      let n = 0; for (const u of rt.army?.units || []) if (u.alive && !u.gone && u.type !== 'porter') n++;
+      if (n > 250) F._tkCapT = 0;
+    }
     base.update.call(this, rt, dt);
     if (F.dWon || !rt.player?.u?.alive) return;
     this.dGo(rt, this.stageOf(rt));

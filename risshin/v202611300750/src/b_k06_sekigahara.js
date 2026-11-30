@@ -114,6 +114,15 @@ const HOLD_S = 90;   // 11/15 クラウドさ K129：32→90（30分の大きさ
 // 11/14 クラウドさ K127：一の手が本陣の前から百五十m 先で、坂まで歩くだけで四十〜八十秒かかり act bot が⑫の半ばで1260秒の時切れ。
 //   同じ退き道の上で一つずつ手前へ（一の手＝道の二つ目の角の先・二の手＝元の一の手の坂）
 const SUTE1 = { x: -66, z: 34 }, SUTE2 = { x: -36, z: 98 };   // 捨て奸の一の手・二の手（島津の退き道 SHIMA_PATH の上）
+// K661（kaito 11/25「立場を交換している戦は兵の布陣とか仕組みを全部コピー」）：退き口の兵の組（名の無い兵の数と並び）。
+//   徳川編のこの戦と島津家編 s08（b_s08_sekigahara.js）が同じ表を使う。名のある将（頭）は各戦が前に足す
+export const SEKI_ARMY = {
+  shima: () => [{ type: 'samurai', n: 6 }, { type: 'gun', n: 8 }, { type: 'ashigaru', n: 14 }],   // 島津義弘の隊（義弘・豊久の後ろ）
+  sute: () => [{ type: 'gun', n: 7 }, { type: 'samurai', n: 3 }, { type: 'ashigaru', n: 8 }],     // 捨て奸の一手
+  ii: () => [{ type: 'samurai', n: 8 }, { type: 'cavalry', n: 4 }, { type: 'ashigaru', n: 9 }],   // 井伊直政の手（直政・忠吉の後ろ）
+  iiGun: () => [{ type: 'gun', n: 14 }],                                                          // 井伊の鉄砲衆
+  honda: () => [{ type: 'cavalry', n: 3 }],                                                       // 本多忠勝の隊（忠勝の後ろ）
+};
 const S12_MIN = 130, S12_MAX = 190;   // ⑫ 一手ごとに押し合う秒（11/14 クラウドさ：70/150 では坂への道を含め⑫が二百五十秒を越え、act bot が1260秒で時切れ）
 // 11/9 kaito（docs/sekigahara_spec_1109.md）：前半十分は西軍が強い。寝返りは十分半ごろ。主人公は福島隊のそばから右翼へ、最後に島津の進路へ
 const HOLD5S = 100;      // ⑤ 宇喜多の押し返しを福島隊のそばで持ちこたえる秒
@@ -702,8 +711,8 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     F.ii = ally(rt, '井伊直政の手', iiAt(16, -8), [
       // 島津を追う前に共通の手傷で退場させない。直政の負傷は退き口の台本で解く。
       { type: 'busho', n: 1, o: { name: '井伊直政', invuln: true, mustLive: true, onWound: keepCommander, horse: true } }, { type: 'busho', n: 1, o: { name: '松平忠吉', invuln: true, mustLive: true, onWound: keepCommander, horse: true, flag: 'tokugawa', armor: TK } },
-      { type: 'samurai', n: 8 }, { type: 'cavalry', n: 4 }, { type: 'ashigaru', n: 9 }], II, { fullStrength: true, formation: 'yari' });
-    F.iiGun = ally(rt, '井伊の鉄砲衆', iiAt(12, 8), [{ type: 'gun', n: 14 }], II, { fullStrength: true, width: 16, aggro: 10, seekRange: 12 });
+      ...SEKI_ARMY.ii()], II, { fullStrength: true, formation: 'yari' });
+    F.iiGun = ally(rt, '井伊の鉄砲衆', iiAt(12, 8), SEKI_ARMY.iiGun(), II, { fullStrength: true, width: 16, aggro: 10, seekRange: 12 });
     F.fuku = ally(rt, '福島正則の隊', FUKU, [
       { type: 'busho', n: 1, o: { name: '福島正則', invuln: true, horse: true } }, { type: 'samurai', n: 1, o: { name: '可児才蔵', invuln: true, horse: false } },
       { type: 'samurai', n: 7 }, { type: 'gun', n: 8 }, { type: 'ashigaru', n: 16 }], FUKUSHIMA, { fullStrength: true, order: 'hold', formation: 'yari', width: 20, facing: -Math.PI / 2 });
@@ -717,7 +726,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     F.kanamori = ally(rt, '金森長近の隊', { x: -236, z: -26 }, [{ type: 'busho', n: 1, o: { name: '金森長近', invuln: true, horse: true } }, { type: 'samurai', n: 2 }, { type: 'gun', n: 3 }, { type: 'ashigaru', n: 8 }], { flag: 'kanamori', armor: TK }, { order: 'hold', formation: 'yari', width: 14, aggro: 10 });
     F.kato = ally(rt, '加藤嘉明の隊', KATO_P, [{ type: 'busho', n: 1, o: { name: '加藤嘉明', invuln: true, horse: true } }, { type: 'samurai', n: 2 }, { type: 'gun', n: 3 }, { type: 'ashigaru', n: 8 }], KATO, { order: 'hold', formation: 'yari', width: 14, aggro: 10 });
     yield;   // K626：読み込みの一続きの止まりを割る（描く支度はここで一コマ返す・K112 の段分け）
-    F.honda = ally(rt, '本多忠勝の隊', HONDA, [{ type: 'busho', n: 1, o: { name: '本多忠勝', invuln: true, horse: true, flag: 'honda' } }, { type: 'cavalry', n: 3 }], { flag: 'honda', armor: TK }, { order: 'hold', aggro: 8 });
+    F.honda = ally(rt, '本多忠勝の隊', HONDA, [{ type: 'busho', n: 1, o: { name: '本多忠勝', invuln: true, horse: true, flag: 'honda' } }, ...SEKI_ARMY.honda()], { flag: 'honda', armor: TK }, { order: 'hold', aggro: 8 });
     F.todo = ally(rt, '藤堂高虎・京極高知の隊', TODO_P, [{ type: 'busho', n: 1, o: { name: '藤堂高虎', invuln: true, horse: true } }, { type: 'busho', n: 1, o: { name: '京極高知', invuln: true, horse: true, flag: 'kyogoku' } },
       { type: 'gun', n: 2 }, { type: 'ashigaru', n: 5 }], TODO, { facing: Math.PI * 0.7, aggro: 20, seekRange: 30 });
     const n = RANKS[rt.G.rank]?.squad;
@@ -1340,7 +1349,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       // 11/8：林の陰から野へ出た所で現す（林の奥から歩かせると、本陣の前に来るまでに三分かかった）
       // 義弘は退き口の下知で脱出する。共通の手傷退場で一人だけ先に消えないようにする。
       F.shima = foe(rt, '島津義弘の隊', { x: SHIMAZU.x + 106, z: SHIMAZU.z + 32 }, [{ type: 'busho', n: 1, o: { name: '島津義弘', invuln: true, mustLive: true, onWound: () => {}, horse: true } }, { type: 'busho', n: 1, o: { name: '島津豊久', horse: true } },
-        { type: 'samurai', n: 6 }, { type: 'gun', n: 8 }, { type: 'ashigaru', n: 14 }], SHIMA, { order: 'move', aggro: 10, seekRange: 12, morale: 100, noRout: true, width: 10 });
+        ...SEKI_ARMY.shima()], SHIMA, { order: 'move', aggro: 10, seekRange: 12, morale: 100, noRout: true, width: 10 });
       F.shiN = F.shima.count; F.shiK = 0;
       F.shima.speed = 4.6;   // 11/8 流し：歩みが遅く（一秒に一歩足らず）、本陣の前に来るまで四分かかっていた。駆け抜ける速さに
       // 11/8 critic60（九2・三2）：道の途中で主人公とぶつかって減り切り、陣場野へ来ないまま勝っていた。本陣の前に着くまでは討たれにくい
@@ -1429,7 +1438,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     rt.after(16, () => rt.say(nm(rt), '道に座り込んで撃ってくる……退く兵の構えではない', 3));
   },
   suteGroup(rt, name, at, head = []) {
-    return foe(rt, name, at, [...head, { type: 'gun', n: 7 }, { type: 'samurai', n: 3 }, { type: 'ashigaru', n: 8 }], SHIMA,
+    return foe(rt, name, at, [...head, ...SEKI_ARMY.sute()], SHIMA,
       { order: 'hold', morale: 100, noRout: true, aggro: 22, seekRange: 26, width: 12, facing: Math.PI, stay: true, noAI: true, historicalOrders: true, dmgMultPlayer: 0.55 });   // 11/28 クラウド k06 持ち主（act bot 1248 携帯：⑫の二の手の鉄砲だけで119を受け1587秒に倒れた・最後の四十秒に十〜四十m から八発）→七割を五割五分に。// 11/19 cloud-10 act bot 1604秒：捨て奸の鉄砲28と騎馬48二度で倒れた（三十分の終わりで一度の負け）→本人に当たる時だけ七割
   },
   skirmishFire(rt) {

@@ -1027,6 +1027,30 @@ const ino = {
     const F = rt.flags, P = rt.player.u;
     // 11/30 stall_kick 係 Mac（K659）：携帯だけ、本物の兵が 250 を越える間は本人とカメラから遠く待つ名の無い兵から外す（森部・小谷と同じ共通の手・パソコンは動かない）
     tedoMemCap(rt, dt, 250);
+    // 11/30 stall_kick 係 iMac（K659）：上の手の後も peak.mjs 300 --mobile で 220〜225秒に 260〜264（山 265）。越えていたのは attack の『信長方の備 N 一・二』（布陣の表の味方・各十二人）で、
+    //   共通の手は斬り合う組を外さない。携帯だけ、まだ越える時は、本人とカメラの五十五m 外にいるこの備の名の無い兵を、遠い組から四人まで外す（名のある将・旗・組頭は残す）
+    if (TOUCH && ((F._inCapT = (F._inCapT || 0) - dt) <= 0)) {
+      F._inCapT = 1;
+      let over = -242; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
+      const me = P?.pos, cam = rt.camera?.position;
+      if (over > 0 && me) {
+        const far = (q) => Math.hypot(q.x - me.x, q.z - me.z) > 55 && (!cam || Math.hypot(q.x - cam.x, q.z - cam.z) > 55);
+        const gs = [];
+        for (const g of rt.army.groups) {
+          if (g.team !== 0 || g.isPlayerSquad || !g.units || !String(g.name || '').startsWith('信長方の備')) continue;
+          const us = g.units.filter((u) => u.alive && !u.gone);
+          if (us.length <= 4 || !us.every((u) => far(u.pos))) continue;
+          const c = g.center ? g.center() : us[0].pos;
+          gs.push({ us, d: Math.hypot(c.x - me.x, c.z - me.z) });
+        }
+        gs.sort((a, b) => b.d - a.d);
+        for (const { us } of gs) {
+          if (over <= 0) break;
+          const cut = us.filter((u) => !(u.name || u.isPlayer || u.isSub || u.invuln || u.mustLive || u.stdHeld || u.isStandard || u.keep || u.type === 'busho' || u.leader || u.isLeader)).reverse();
+          for (let k = 0; k < cut.length && over > 0 && us.length - k > 4; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+        }
+      }
+    }
     // 11/18 k365-cloud-50（中学生 bot 5回中4回倒れ：突きを押すたびに共通の『戦っていない間』が立ち直し、命が一度も戻らず121秒の40のまま尽きた）：
     //   稲生だけ、五秒刃を受けない間は突いていても命がゆっくり戻る（共通の一番遅い戻り・一秒に命の六厘。尽きかけから満タンまで三分足らず）
     if (P?.alive && !rt.over && P.hp < P.maxHp && P.lastHitT > 5 && rt.player.inCombatT > 0) P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.006 * dt);

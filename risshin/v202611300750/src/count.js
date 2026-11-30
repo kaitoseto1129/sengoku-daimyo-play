@@ -5,6 +5,7 @@
 // 管理画面：https://kaitoseto1129.github.io/sengoku-daimyo-play/admin/?game=risshin
 import { BATTLES, RANKS, SCENARIOS, scenarioKey } from './state.js';
 import { takeUnsentCrash } from './crash_note.js';
+import { bugPost } from './online/bug_post.js';   // K212 11/30：落ち・エラーを受け渡し所へも（GoatCounter の鍵を待たない）
 import { VIEW } from './viewport.js';
 import { S } from './settings.js';   // 11/18 k365-cloud-45（審査 5.1.1）：設定「遊びの記録を送る」を切ったら、この数えも送らない（規約の文の通り）   // 11/17 K365：innerWidth を毎コマ読まない（札を書き換えた後の配置のやり直しを避ける）
 
@@ -42,6 +43,7 @@ function send(p, pageview) {
   const path = PREFIX + p;
   LOG.push(path); if (LOG.length > 300) LOG.shift();
   if (OFF || S.sendMetrics === false) return;
+  bugPost(p);
   const arg = pageview ? { path, title: '戦国立身' } : { path, title: p.replace(/^ev\//, ''), event: true };
   if (APP) { pixel(arg); return; }
   loadScript();

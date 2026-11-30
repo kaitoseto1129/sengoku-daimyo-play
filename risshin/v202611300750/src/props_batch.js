@@ -3,6 +3,15 @@ import * as THREE from 'three';
 import { S, MEM_TIGHT } from './settings.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const partBox = new THREE.Box3(), partSphere = new THREE.Sphere();
+function packColor8(g) {
+  const a = g && g.attributes.color;
+  if (!a || a.normalized || a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array)) return;
+  const src = a.array;
+  for (let i = 0; i < src.length; i++) if (!(src[i] >= 0 && src[i] <= 1)) return;
+  const out = new Uint8Array(src.length);
+  for (let i = 0; i < src.length; i++) out[i] = Math.round(src[i] * 255);
+  g.setAttribute('color', new THREE.BufferAttribute(out, a.itemSize, true));
+}
 
 export function mergeFenceBatch(scene, list, mat, cam = true, near = false, world = null) {
   const meshes = [];
@@ -26,6 +35,9 @@ export function mergeFenceBatch(scene, list, mat, cam = true, near = false, worl
     // 索引のある形と無い形が混じると mergeGeometries が null を返すので、混じった区画は索引を外してそろえる
     if (cell.some((e) => e.geo.index) && cell.some((e) => !e.geo.index)) for (const e of cell) if (e.geo.index) { const q = e.geo.toNonIndexed(); e.geo.dispose(); e.geo = q; }
     const geo = mergeGeometries(cell.map((e) => e.geo));
+    // K455（11/30 クラウド kaito2 毎時・携帯で一番重い小谷の城の束＝頂点色が Float32 で約百万頂点）：iPhone（MEM_TIGHT）は頂点の色を 8 ビットで持つ
+    //   （城の kit の束 props.js packAttr と同じ決まり。色は 0〜1 の時だけ。位置・法線は壊れの書き換えが配列を直に読むので触らない）
+    if (MEM_TIGHT) packColor8(geo);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.camBlock = cam; mesh.userData.camNear = near;
     mesh.userData.noFreeze = true;   // 静止物の再結合で、壊れる区画の窓口を失わない。

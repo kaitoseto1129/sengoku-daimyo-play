@@ -326,6 +326,19 @@ function mikataCombatSpace(army, u) {
   u.charging = false;
   if (u.bind?.o === p && p.bind?.o === u) p.bind = null;
   const q = u._mkWait || (u._mkWait = { x: 0, z: 0 });
+  // 11/30 kaito2 毎時二（K466 kaito「内藤隊が行くなら隊の全部が内藤を守って一緒に行く。武将と数人だけ前に出て討たれるのを無くす」）：
+  //   本人へかかる先頭は名のある将から選ぶので、将が先頭に入ると旗本は本人から十四〜十七m の待ちの輪に散り、将だけが本人の前に立った
+  //   （描かずの数え 240秒：小山田信茂・内藤昌豊が本人の三〜八m で斬り合い、組の兵は十三〜二十九m の輪に残る＝『一人で前』の大半）。
+  //   将が先頭でなく本人から二十m で別の相手と斬り合う時も、旗本は本人の輪へ引かれて将から離れていた（待つ兵4/9）。
+  //   自分の組の将（四十五m 内）がいる兵は、輪でなく将のすぐ後ろ（本人から見て将の奥・三〜六m・左右に散らす）で待つ（かかる数は四人のまま）。退けの後は前の輪のまま
+  const FL = !army.mikataRetreatGoal && !(typeof window !== 'undefined' && window.__mkFLOff) && u.group && !u.name && u.type !== 'busho' &&
+    u.group.units.find((o) => o !== u && o.alive && !o.gone && !o.fleeing && (o.name || o.type === 'busho') && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < 45);
+  if (FL) {
+    let bx = FL.pos.x - p.pos.x, bz = FL.pos.z - p.pos.z; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+    const back = Math.max(3 + (u.id % 3) * 1.3, 7 - bl), side = ((u.id % 5) - 2) * 1.5;
+    q.x = FL.pos.x + bx * back - bz * side; q.z = FL.pos.z + bz * back + bx * side;
+    return q;
+  }
   let a = d > 0.1 ? Math.atan2(dx, dz) : u.heading;
   // 退けの後は下知の道を空ける。北に残る味方へ向かう輪には戻さない。
   const goal = army.mikataRetreatGoal;

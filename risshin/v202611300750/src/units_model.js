@@ -1097,6 +1097,8 @@ export class LruMap extends Map {
     if (v && v.isBufferGeometry && v.userData) v.userData.ck = k;   // 作り直す時に表から外す鍵（dropLazyGeo）
     if (this.sizes) { const b = LruMap.bytesOf(v); this.sizes.set(k, b); this.bytes += b; }
     while (this.size > this.maxN || (this.maxBytes && this.bytes > this.maxBytes && this.size > 1)) { const old = this.keys().next().value; if (this.weak) { const ov = super.get(old); if (ov && typeof ov === 'object') this.weak.set(old, new WeakRef(ov)); } this.delete(old); }
+    // K738 手2（11/30 stall_kick 係 Mac）：弱い参照の表は get で外れた時しか消えず、死んだ参照と鍵の字が続けて遊ぶほど溜まった（5戦で 4164 件・鍵 67万字）。上限を越えたら死んだ物だけ掃く
+    if (this.weak && this.weak.size > (this.wcap || this.maxN)) { for (const [wk, r] of this.weak) if (!r.deref()) this.weak.delete(wk); this.wcap = Math.max(this.maxN, this.weak.size * 2); }
     return this;
   }
   delete(k) { if (this.refs) { const v = super.get(k); if (v && v.isBufferGeometry) { const n = this.refs.get(v) - 1; if (n) this.refs.set(v, n); else this.refs.delete(v); } } if (this.sizes && this.sizes.has(k)) { this.bytes -= this.sizes.get(k); this.sizes.delete(k); } return super.delete(k); }
