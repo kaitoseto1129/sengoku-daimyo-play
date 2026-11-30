@@ -2150,7 +2150,7 @@ function watchStep(b, dt, c) {
     if (near && mkKey && !A.seen.has(mkKey) && b.phase !== 'brief' && !(mk && (mk.waitAction || mk.waitGuide))) {   // 「ここで待て」の印は着いて待つのが仕様なので数えない（11/18 姉川の森の槍列）
       //   // 戦の前の説明（brief）の間は着いても何も起きない作りなので数えない（11/17）
       A.seen.add(mkKey); A.n++;
-      A.pend = { t, key: mkKey, label: mkLab, objKey, phase: b.phase || '', say: c.lastSayT || 0, foe: !!b.army.nearestEnemy(u, 20) };
+      A.pend = { t, key: mkKey, label: mkLab, objKey, phase: b.phase || '', say: c.lastSayT || 0, foe: !!b.army.nearestEnemy(u, 20), note: (() => { try { return b.def.arriveNote?.(b) || ''; } catch (e) { return ''; } })() };
     }
     if (A.pend && t - A.pend.t >= 6) {
       const q = A.pend; A.pend = null;
@@ -2158,7 +2158,7 @@ function watchStep(b, dt, c) {
         || (c.lastSayT || 0) > q.say || (c.lastSayT || 0) >= q.t - 2 || q.foe || !!b.army.nearestEnemy(u, 20);   // 着いた時にもう敵が20m内なら斬り合いが起きている（天王寺の本陣の前・馬印は敵と戦う持ち場で、偽の「何も起きず」だった）
       if (!happened) {
         A.empty++; A.list.push(`${Math.round(q.t)}秒 ${q.label}（段 ${q.phase || '―'}）`);
-        c.add(`arrive-empty:${c.bid}:${q.key}`, '行き先の印に着いても、6秒なにも起きない', `${Math.round(q.t)}秒・印「${q.label}」・段「${q.phase || '―'}」：任務札も段も台詞も変わらず、敵も寄って来ない`, 2, { cat: '使いづらい', shot: true, fix: '着いたら台詞・段送り・敵の出現など、必ず一つ起こす（K175）' });
+        c.add(`arrive-empty:${c.bid}:${q.key}`, '行き先の印に着いても、6秒なにも起きない', `${Math.round(q.t)}秒・印「${q.label}」・段「${q.phase || '―'}」：任務札も段も台詞も変わらず、敵も寄って来ない${q.note ? '（着いた時：' + q.note + '／六秒後：' + (() => { try { return b.def.arriveNote?.(b) || ''; } catch (e) { return ''; } })() + '）' : ''}`, 2, { cat: '使いづらい', shot: true, fix: '着いたら台詞・段送り・敵の出現など、必ず一つ起こす（K175）' });
       }
     }
   }

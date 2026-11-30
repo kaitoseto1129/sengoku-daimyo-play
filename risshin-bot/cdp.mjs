@@ -161,8 +161,11 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
       if (!ws) await sleep(200);
     }
     if (!ws) throw new Error('Chrome が起きませんでした');
-    await new Promise((r) => ws.addEventListener('open', r));
+    // 11/30 stall_kick 係（K659）：つなぎが開かずに閉じると、前は open を永遠に待ち、node が「unsettled top-level await」で黙って終わった（結果0行・rc=0）。閉じ・誤りは投げる
+    await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', () => j(new Error('Chrome につながりませんでした'))); ws.addEventListener('close', () => j(new Error('Chrome へのつなぎが開く前に閉じました'))); });
     let id = 0; const pend = new Map();
+    // 11/30 stall_kick 係（K659）：頁のつなぎが閉じたら（Chrome が落ちた・消された）、待っている便りを20分待たずにすぐ投げる
+    ws.addEventListener('close', () => { for (const [k, f] of pend) { pend.delete(k); f({ error: { code: 'closed', message: 'Chrome へのつなぎが閉じました（Chrome が落ちたか消された）' } }); } });
     const evs = new Set();   // 知らせ（method のある便り）を受ける（Tracing など）
     ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method) for (const f of evs) f(d); });
     // Chrome の頁が答えなくなると（描画側の固まり・落ち）、前は永遠に待って 0% のまま何時間も止まった（11/12 桶狭間の PV で三度）。
@@ -223,6 +226,7 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
       async goto(url, wait = 6000) { await send('Page.navigate', { url }); await sleep(wait); },
       async ev(expr) {
         const r = await send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
+        if (r.error?.code === 'closed') throw new Error(r.error.message);   // つなぎが閉じた時だけ投げる（ほかの誤りは前と同じく undefined を返す）
         if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description?.slice(0, 300));
         return r.result?.result?.value;
       },
