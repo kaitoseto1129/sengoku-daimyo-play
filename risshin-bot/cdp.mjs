@@ -212,7 +212,13 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
         } catch (e) { send('Fetch.failRequest', { requestId: d.params.requestId, errorReason: 'Failed' }); }
       });
     }
-    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    // IPHONE=1：家の iPhone 16 Pro の真似（UA・倍率3・指）。device_tier の記憶の予算・MEM_TIGHT が実機と同じ作りになる（K386 携帯の兵の数）
+    const IPH = process.env.IPHONE === '1';
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: IPH ? 3 : 1, mobile: IPH });
+    if (IPH) {
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', platform: 'iPhone' });
+    }
     // K388・K475：戦の前の話は『出陣する』を押すまで待つ。道具（bot・写真・見張り）は押さずに進める（MANUAL_DEPART=1 で人と同じく待つ）
     if (process.env.MANUAL_DEPART !== '1') await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__autoDepart = 1;' });
     // TOUCH=1：iPad の真似（指の当たり・iPad の UA）。画面の決まりを iPad の大きさで照らす時だけ（11/18 クラウド11・K374）
