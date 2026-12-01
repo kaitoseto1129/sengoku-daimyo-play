@@ -12557,6 +12557,8 @@ export function nakaPrepare(rt) {
   const p = rt.player.u.pos;
   for (const I of NAKA.list) if (!I.disabled && !I.built && Math.hypot(p.x - I.x, p.z - I.z) < I.R + 16) buildInside(rt, I);
 }
+// 12/01 K738（6章の手3）：nakaTick の毎コマの巡りは for…of でなく番号で読む・見分けの並びは一度だけ作る（入れ物を作らない・同じ順・同じ値）
+const NAKA_TICK_KINDS = ['yagura', 'gate'];
 export function nakaTick(rt, dt) {
   if (!NAKA.list.length || !rt.player) return;
   if (MAT) { const time = rt.world.timeKey || rt.world.def.time; MAT.shaft.opacity = time === 'night' ? 0 : time === 'dusk' ? .015 : .07; }
@@ -12567,7 +12569,7 @@ export function nakaTick(rt, dt) {
   NAKA.t += dt;
   if (!NAKA.guardsReady && rt.ready && rt.army) {
     NAKA.guardsReady = true;
-    for (const I of NAKA.list) {
+    for (let _a = NAKA.list, _k = 0, I; _k < _a.length && (I = _a[_k], true); _k++) {
       if (I.disabled || I.profile !== 'yagura' || I.guards) continue;
       let ref = null, closest = 35;
       for (const g of rt.army.groups) {
@@ -12613,10 +12615,10 @@ export function nakaTick(rt, dt) {
     NAKA.hidden = [];
     for (const mesh of [rt.world.nearGrass, rt.world.birds]) if (mesh) NAKA.hidden.push({ mesh, visible: mesh.visible });
   }
-  if (C && NAKA.hidden) for (const v of NAKA.hidden) v.mesh.visible = false;
-  if (!C && NAKA.hidden) { for (const v of NAKA.hidden) v.mesh.visible = v.visible; NAKA.hidden = null; }
+  if (C && NAKA.hidden) for (let _a = NAKA.hidden, _k = 0, v; _k < _a.length && (v = _a[_k], true); _k++) v.mesh.visible = false;
+  if (!C && NAKA.hidden) { for (let _a = NAKA.hidden, _k = 0, v; _k < _a.length && (v = _a[_k], true); _k++) v.mesh.visible = v.visible; NAKA.hidden = null; }
   let prepare = null, prepareD = Infinity;
-  for (const I of NAKA.list) {
+  for (let _a = NAKA.list, _k = 0, I; _k < _a.length && (I = _a[_k], true); _k++) {
     if (I.disabled) { if (I.mesh) I.mesh.visible = false; continue; }
     if (!I.actions) entryActions(rt, I);
     if (rt.player.mounted && !rt.over && !rt.choice && !(NAKA.horseHintAt > NAKA.t)) {
@@ -12639,7 +12641,7 @@ export function nakaTick(rt, dt) {
     //   主殿の作りは描く回数44・三角形五万あるので、外回りを描くのは本人から keepExterior 歩の内だけ（本能寺の境内から二条は見えない遠さ）
     // 12/1 クラウドす K564：外にいる時は、戸口の側か壁ぎわ（R+3 の内）の時だけ中を描く（長島の願証寺で、外の本人の脇の本堂と僧坊の中 160 個が描かれ 377〜456 回に跳ねた）
     let show = near;
-    if (show && !C && I.profile !== 'yagura' && !['yagura', 'gate'].includes(I.kind) && !(I.keepExterior > 0) && d >= I.R + 3 && I.door && I.levels?.[0]) {
+    if (show && !C && I.profile !== 'yagura' && !NAKA_TICK_KINDS.includes(I.kind) && !(I.keepExterior > 0) && d >= I.R + 3 && I.door && I.levels?.[0]) {
       const lz = ((p.x - I.x) * I.s + (p.z - I.z) * I.c) * (I.door.side || 1);
       if (lz < I.levels[0].d / 2 - 1) show = false;
     }
@@ -12658,7 +12660,7 @@ export function nakaTick(rt, dt) {
     if (!I.seen[k]) { I.seen[k] = true; if (I.onLevel) I.onLevel(rt, I, k); }
   }
   // 灯明のゆらぎ
-  for (const I of NAKA.list) {
+  for (let _a = NAKA.list, _k = 0, I; _k < _a.length && (I = _a[_k], true); _k++) {
     if (I.disabled) { if (I.mesh) I.mesh.visible = false; continue; }
     if (!I.mesh || !I.mesh.visible) continue;
     for (let i = 0; i < I.glows.length; i++) {
@@ -12685,7 +12687,7 @@ export function nakaTick(rt, dt) {
   }
   nakaDoorTick(rt, dt, NAKA.flagged);
   // 登録済みの兵は階段を渡ったコマに更新。未登録の近い兵だけ間引いて探す。
-  for (const o of rt.army?.units || NAKA.flagged) {
+  for (let _a = rt.army?.units || NAKA.flagged, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
     if (!o.naka && !o._innerStair && !o._interiorGuard) continue;
     const r = o.alive ? nakaRoomAt(o.pos.x, o.pos.z, o.pos.y) : null;
     o.naka = r ? r.I.id + 1 : null; o.nakaLevel = r ? r.lv.k : null;
@@ -12695,12 +12697,12 @@ export function nakaTick(rt, dt) {
   if (NAKA.ft > 0 || !rt.army) return;
   NAKA.ft = 0.2;
   if (rt.squad) for (let j = 0; j < rt.squad.length; j++) rt.squad[j]._innerRank = j;
-  for (const o of NAKA.flagged) { o.naka = null; o.nakaLevel = null; }
+  for (let _a = NAKA.flagged, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) { o.naka = null; o.nakaLevel = null; }
   NAKA.flagged.length = 0;
   u.naka = C ? C.I.id + 1 : null;
   u.nakaLevel = C ? C.lv.k : null;
   roomScanPass++;
-  for (const I of NAKA.list) {
+  for (let _a = NAKA.list, _k = 0, I; _k < _a.length && (I = _a[_k], true); _k++) {
     if (I.disabled) { if (I.mesh) I.mesh.visible = false; continue; }
     rt.army.forNear(I.x, I.z, I.R, I.scanUnit);
   }

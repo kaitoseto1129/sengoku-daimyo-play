@@ -1205,7 +1205,8 @@ export class Player {
       // 勝手に刀へ持ち替えない（kaito 11/3 BG：持ち替えは本人が選んだ時だけ）
       this.closeT = 0;
     }
-    if ((!simpleControls(rt) || kumiOnly) && hasSquad) for (const [k, id] of QUICK_ENTRIES) if (input.pressed(k) && cmdAllowed(rt, id)) this.command(id);
+    // 12/01 K738（6章の手3）：毎コマの組の早い号令の巡りは、for…of と [k, id] の分け取り（入れ物を作る）でなく番号で読む（同じ順・同じ値）
+    if ((!simpleControls(rt) || kumiOnly) && hasSquad) for (let qi = 0; qi < QUICK_ENTRIES.length; qi++) { const k = QUICK_ENTRIES[qi][0], id = QUICK_ENTRIES[qi][1]; if (input.pressed(k) && cmdAllowed(rt, id)) this.command(id); }
     if (!simpleControls(rt) && input.quickCmd && hasSquad) this.command(input.quickCmd);
     // 鼓舞のキーは無くした（kaito 10/23 稲生 55）。
     if (!treating && input.pressed('KeyE')) rt.interact();
@@ -1252,7 +1253,7 @@ export class Player {
         const dx = tx - u.pos.x, dz = tz - u.pos.z, d = Math.hypot(dx, dz);
         let foe = false;
         // 敵が12m 内なら足を止めるが、九十秒を過ぎても止まったままなら構わず歩く（新手に囲まれた本人が立ち尽くし、稲葉山・大滝寺・岩村で段が止まった 11/14）
-        if (this.idleIn < 90) for (const o of rt.army.units) if (o.alive && o.team !== u.team && !o.civ && !o.isStruct && o.team <= 1 && Math.abs(o.pos.x - u.pos.x) < 12 && Math.abs(o.pos.z - u.pos.z) < 12) { foe = true; break; }
+        if (this.idleIn < 90) for (let _a = rt.army.units, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) if (o.alive && o.team !== u.team && !o.civ && !o.isStruct && o.team <= 1 && Math.abs(o.pos.x - u.pos.x) < 12 && Math.abs(o.pos.z - u.pos.z) < 12) { foe = true; break; }
         // 2.5m まで寄る（5m で止めると、半径5m の着き判定の段の境目で立ち止まり、段が進まなかった。長島の堤の口 11/14）
         if (LT?.intoFight) foe = false;   // 本人が居ないと進まない段は、敵がいても味方と持ち場へ寄る
         // 1.2m まで寄る（2.5m では鳥取の幕の口の印＝1.8m 内で次へ、に入れず段が止まった 11/14）
@@ -1557,7 +1558,7 @@ export class Player {
 
     // 11/19 cloud-08（山中城 look 150秒：倒れた馬の胴に本人の足が埋まって見えた）：倒れた馬（army.fallenHorses）の胴の上に立たず、ゆるく外へ寄る。
     //   馬の胴は向きに沿った長さ二m余り・幅一m余りの棒と見なす。馬上・登り・運び中は除く。数は戦に数頭なので毎コマ回しても軽い
-    if (!this.mounted && !u.climb && rt.army.fallenHorses?.length) for (const o of rt.army.fallenHorses) {
+    if (!this.mounted && !u.climb && rt.army.fallenHorses?.length) for (let _a = rt.army.fallenHorses, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
       const h = o.h; if (!h?.parent) continue;
       const hx = h.position.x, hz = h.position.z, dx0 = u.pos.x - hx, dz0 = u.pos.z - hz;
       if (dx0 * dx0 + dz0 * dz0 > 9 || Math.abs(h.position.y - u.pos.y) > 1.2) continue;

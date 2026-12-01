@@ -85,6 +85,15 @@ function arrowHitCandidate(o, c) {
 
 // Army の手法（units.js の class Army に足す）
 // 画質「低」の煙：粒ごとの Sprite（一粒一回の描き）をやめ、カメラに向く板を一つの束で描く
+// 12/01 K738：煙の粒の様子は始めから全部の欄を数で持つ形にする（{ sp } に後から二十余りの欄を足す形をやめ、どの粒も同じ形に）
+class SmokeState {
+  constructor(sp) {
+    this.sp = sp;
+    this.x = 0.5; this.y = 0.5; this.z = 0.5; this.px = 0.5; this.py = 0.5; this.pz = 0.5;
+    this.vx = 0.5; this.vy = 0.5; this.vz = 0.5; this.t = 0.5; this.life = 0.5; this.spin = 0.5;
+    this.s0 = 0.5; this.s1 = 0.5; this.scale0 = 0.5; this.scale1 = 0.5; this.alpha0 = 0.5; this.alpha1 = 0.5; this.turn0 = 0.5; this.turn1 = 0.5;
+  }
+}
 class SmokeP {
   constructor() { this.isSmokeP = true; this.position = new THREE.Vector3(); this.s = 1; this.scale = { setScalar: (v) => { this.s = v; } }; this.material = { opacity: 0, rotation: 0, color: new THREE.Color() }; }
 }
@@ -592,7 +601,7 @@ export const ArmyRanged = {
       const p = new SmokeP(); p.flashState = { sp: p, poolKey: 'flashBatchPool' }; fp.push(p);
     }
     while (sp.length + smoke.list.length < smoke.cap) {
-      const p = new SmokeP(); p.smokeState = { sp: p }; sp.push(p);
+      const p = new SmokeP(); p.smokeState = new SmokeState(p); sp.push(p);
     }
   },
 
@@ -658,7 +667,7 @@ export const ArmyRanged = {
       const burst = amt < 0.5 ? 0.3 : 2 + (k / n) * 9 * (0.7 + Math.random() * 0.5);
       // 凪（風が弱い）ほど煙は長く残って隊の前に溜まる。風が強ければ早く流れて薄れる
       const calm = 1 + 0.9 * Math.max(0, Math.min(1, 1.15 - (WIND_STATE.gust ?? 1)));
-      const o = sp.smokeState || (sp.smokeState = { sp });
+      const o = sp.smokeState || (sp.smokeState = new SmokeState(sp));
       o.x = o.px = sp.position.x; o.y = o.py = sp.position.y; o.z = o.pz = sp.position.z;
       o.t = 0; o.life = amt < 0.5 ? 2.5 : ((vol ? 15 : 11) + Math.random() * 5) * calm;
       o.vx = fx * burst + (Math.random() - 0.5) * 0.6; o.vz = fz * burst + (Math.random() - 0.5) * 0.6;
@@ -712,7 +721,8 @@ export const ArmyRanged = {
       this.stepSmoke(tick);
     }
     const blend = this.smokeAcc / tick;
-    for (const s of this.smokes) {
+    for (let i = 0, L = this.smokes; i < L.length; i++) {
+      const s = L[i];
       s.sp.position.set(s.px + (s.x - s.px) * blend, s.py + (s.y - s.py) * blend, s.pz + (s.z - s.pz) * blend);
       s.sp.scale.setScalar(s.scale0 + (s.scale1 - s.scale0) * blend);
       s.sp.material.opacity = s.alpha0 + (s.alpha1 - s.alpha0) * blend;
@@ -726,6 +736,9 @@ export const ArmyRanged = {
     // 風：煙は野の風（旗・草と同じ向き）で流れる。突風の時は速く、凪では隊の前に溜まる
     const ws = 0.9 * Math.max(0.3, Math.min(1.8, WIND_STATE.gust ?? 1));
     const wx = WIND_STATE.dirX * ws, wz = WIND_STATE.dirZ * ws;
+    // 12/01 K738：刻みの長さで決まる値（引きの減り二つ・カメラ）は粒ごとでなく一度だけ求める（同じ値）
+    const drag = Math.exp(-dt * 3.2), riseDrag = Math.exp(-dt * 0.45);
+    const cm = this.world && this.world.camRef, cp = cm && cm.position;
     for (let i = this.smokes.length - 1; i >= 0; i--) {
       const s = this.smokes[i];
       s.px = s.x; s.py = s.y; s.pz = s.z;
@@ -735,18 +748,16 @@ export const ArmyRanged = {
       if (k >= 1) { this.smokeOut(s.sp); (this.smokePool || (this.smokePool = [])).push(s.sp); removeAt(this.smokes, i); continue; }
       // 吹き出した直後にすぐ膨らみ、そのあとゆっくり広がる（11/5 長篠の演武の写真：撃った瞬間に人の背ほどの白い塊が筒先に出る）
       s.scale1 = SET.reduceMotion ? s.s0 + s.s1 * 0.65 : s.s0 + Math.min(1, s.t * 3) * s.s1 * 0.28 + Math.sqrt(k) * s.s1 * 0.72;
-      const drag = Math.exp(-dt * 3.2);
       s.vx *= drag; s.vz *= drag;
       const wk = Math.min(1, s.t * 0.8);
       if (!SET.reduceMotion) { s.x += (s.vx + wx * wk) * dt; s.z += (s.vz + wz * wk) * dt; }
       // 硝煙は重く、昇る勢いはすぐ衰えて、人の背の少し上に溜まって横へ広がる
-      s.vy *= Math.exp(-dt * 0.45);
+      s.vy *= riseDrag;
       if (!SET.reduceMotion) s.y += (s.vy + 0.12 * Math.min(1, s.t * 0.3)) * dt;
       if (!SET.reduceMotion) s.turn1 += s.spin * dt;
       // 上へ流れて薄れる灰色の煙。近いカメラでは消す（白い板が顔の前を覆わない）
-      const cm = this.world && this.world.camRef;
       let nearK = 1;
-      if (cm) { const ddx = s.x - cm.position.x, ddy = s.y - cm.position.y, ddz = s.z - cm.position.z; nearK = Math.max(0, Math.min(1, (Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz) - 2.5) / 5)); }   // 11/17 K365：横 9m で撃った六挺の煙が薄れて写らなかった。消すのは顔の前（七歩半の内）だけに
+      if (cp) { const ddx = s.x - cp.x, ddy = s.y - cp.y, ddz = s.z - cp.z; nearK = Math.max(0, Math.min(1, (Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz) - 2.5) / 5)); }   // 11/17 K365：横 9m で撃った六挺の煙が薄れて写らなかった。消すのは顔の前（七歩半の内）だけに
       // 10/29 kaito（鉄砲の煙を入れる）：撃った直後は濃い白煙、流れながら長くかけて薄れる（はじめの三割はあまり薄れない）
       s.alpha1 = 0.62 * scale * nearK * (SET.reduceMotion ? 1 : Math.min(1, s.t * 10)) * (k < 0.3 ? 1 - k * 0.5 : 0.85 * Math.pow((1 - k) / 0.7, 1.4));
     }

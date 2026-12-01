@@ -830,6 +830,10 @@ function realPoints(units, cx, cz) {
     V[k].set(a < n ? _rpX[a] : 1e5, a < n ? _rpZ[a] : 1e5, b < n ? _rpX[b] : 1e5, b < n ? _rpZ[b] : 1e5);
   }
 }
+// 12/01 K738（6章の手3）：毎コマの巡りは for…of（入れ物）でなく番号で読む。馬の Map は [h, u] の分け取りでなく外に置いた関数を forEach に渡す（同じ順・同じ値）
+function placeExtrasEach(u, h) {
+  if (h.userData.horse.real && h.userData.horse.real.on && !(u && u.offscreen && !u.isPlayer && !window.__apx?.notack0)) placeHorseExtras(h, u);
+}
 function updateHumans(rt, dt) {
   liveFrame = dt > 0;
   madeThisFrame = 0; madeFaces = 0; frameT0 = performance.now(); frameNo++; if (makeCool > 0) makeCool--;
@@ -843,7 +847,7 @@ function updateHumans(rt, dt) {
   // 軽い兵を隠す輪は手前の LIGHT_HIDE_R だけ（11/2 夕。本物の人の輪 realNear と分ける）
   if (player) { ARMY_REAL_P.value.set(player.pos.x, player.pos.z); ARMY_REAL_R.value = Math.min(realNear(), LIGHT_HIDE_R); }
   // 前の描画で作成待ちになった兵は、出来るまで既存の軽い姿へ戻す。
-  for (const u of rt.army.units) if (u.humanPending && u.mesh) { u.mesh.visible = !u.gone && !u.camHidden && !u.imp; u.humanPending = false; }
+  for (let _a = rt.army.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) if (u.humanPending && u.mesh) { u.mesh.visible = !u.gone && !u.camHidden && !u.imp; u.humanPending = false; }
   // 軽い兵を押し出す輪の中心（カメラの場所）
   if (rt.camera) ARMY_P.value.set(rt.camera.position.x, rt.camera.position.z);
   if (MID_NEAR && rt.camera) realPoints(rt.army.units, rt.camera.position.x, rt.camera.position.z);
@@ -884,7 +888,7 @@ function updateHumans(rt, dt) {
     if (creationLeft > 0 && madeThisFrame === 0 && madeFaces === 0 && cam && HUM.primed && (preTick = (preTick + 1) & 1) === 0)
       prefetchLook(army.units, cam.position.x, cam.position.z, memTight() ? SKIN_OUT + 10 : HUM_Q.high.near + 14);   // iPhone は絵札の境の少し外まで（その先の兵は人にしない）
   } finally {
-    if (player) for (const u of army.units) {
+    if (player) for (let _a = army.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) {
       if (u.gone || !u.mesh || u.type === 'dummy' || (u.human && u.human.root.visible)) continue;
       if (hyp2(u.pos.x - player.pos.x, u.pos.z - player.pos.z) <= realNear() ||
           (cam && hyp2(u.pos.x - cam.position.x, u.pos.z - cam.position.z) <= realNear())) {
@@ -897,7 +901,7 @@ function updateHumans(rt, dt) {
     //   画面の外（乗り手の囲み 6m の球が視野に掛からない）の馬の手綱・鐙は置き直さない。画面に入ったコマで置く（10/27）
     ropeFrameStart();   // 紐の束（全頭で材質ごとに一つ）を毎コマ数え直す
     if (cam) rankHorseEyes(horses, cam);
-    for (const [h, u] of horses) if (h.userData.horse.real && h.userData.horse.real.on && !(u && u.offscreen && !u.isPlayer && !window.__apx?.notack0)) placeHorseExtras(h, u);
+    horses.forEach(placeExtrasEach);
     // K697 手順3 の残り（11/28 クラウド騎馬）：骨の人にならない遠い騎馬の乗り手を、近くの K697 の騎馬から焼き付けた形へ（k697_kiba_far.js・?k697kf=0 で前）
     if (cam) kibaFar(rt, soldierTint);
   }
