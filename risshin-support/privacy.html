@@ -12,19 +12,23 @@
   h2 { font-size: 18px; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin: 32px 0 10px; }
   a { color: var(--accent); }
   small { color: var(--sub); }
+  .en { margin-top: 48px; padding-top: 8px; border-top: 2px solid var(--line); font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
 </style>
 </head>
 <body>
 <main>
   <h1>戦国立身 プライバシーポリシー</h1>
   <h2>集める情報</h2>
-  <p>iPhone のアプリ『戦国立身』は、お名前・メールアドレス・位置・連絡先などの個人の情報を集めません。</p>
+  <p>iPhone のアプリ『戦国立身』は、お名前・メールアドレス・位置・連絡先などの個人の情報を集めません（オンライン対戦で送る物は下の「オンライン対戦」に書きます）。</p>
   <h2>端末の中の保存</h2>
-  <p>ゲームの進み具合と設定は、お使いの端末の中にだけ保存します。外へは送りません。</p>
+  <p>ゲームの進み具合と設定は、お使いの端末の中に保存します。iCloud にサインインしている iPhone では、端末を替えても続けられるよう、あなたの iCloud にも写します（このゲームの作り手には届きません）。</p>
   <h2>広告</h2>
-  <p>アプリの中に広告はありません。</p>
+  <p>iPhone のアプリでは、戦に勝った後にだけ広告が出ます（戦の中・負けた後・題の画面には出ません）。広告は Google 社の AdMob で出します。AdMob は、広告を出し、数を数え、不正を防ぐために、端末の広告用の番号（IDFA）とおおまかな使い方の記録を使う事があります。広告用の番号を使わせるかは、初めに出る問い（App Tracking Transparency）と端末の設定でいつでも選べます。『広告を消す』（月額）を買うと広告は出なくなります。Google のプライバシーポリシー：<a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a></p>
+  <h2>買い物</h2>
+  <p>支払いは App Store で行い、カードの番号などはこのゲームに届きません。買った品は「購入を復元する」で戻せます。『広告を消す』は1か月ごとに自動で更新し、端末の設定の「サブスクリプション」でいつでも止められます。利用の約束は Apple の標準の利用規約（<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">https://www.apple.com/legal/internet-services/itunes/dev/stdeula/</a>）に従います。</p>
   <h2>遊びの記録（名前なし）</h2>
-  <p>ゲームをより良くし、不具合を直すために、次の記録を Google アナリティクス（Google 社）へ送ります。だれが遊んだかは分かりません。</p>
+  <p>ゲームをより良くし、不具合を直すために、次の記録を Google アナリティクス（Google 社）と GoatCounter（数えるだけの集計。開いた回数と、どの戦を始めた・勝ったかの数）へ送ります。だれが遊んだかは分かりません。</p>
+  <p>設定の「問い合わせ」で「作り手へ送る」を押した時だけ、あなたが書いた不具合・ひとこと（240字まで。数字の並び・メールの宛名・記号は落として送ります）を GoatCounter へ送ります。名前や連絡先は書かないでください。返事は出せません。返事がほしい時は、同じ札のメールの釦を使ってください。</p>
   <ul>
     <li>遊び方：起動した、どの戦を始めた・勝った・負けた・途中でやめた、遊んだ秒数、倒れた回数、変えた設定の項目（値は送りません）。</li>
     <li>重さ：戦の間、30秒ごとに一コマの時間（中央と重い時）、熱さの段、画質、兵の数。一つの戦で6回までです。</li>
@@ -32,12 +36,58 @@
     <li>誤り：ゲームの中の誤りの文（初めの100字）と、起きたファイルと行。</li>
     <li>端末のおおまかな種類（アイフォン・アイパッド・パソコンなど、画面の大きさの段）と、アプリか Web か。</li>
   </ul>
-  <p>お名前・メールアドレス・位置・連絡先・保存の中身・端末の番号は送りません。広告には使わず、ほかのアプリやサイトをまたいだ追跡もしません（Google シグナルと広告の個人化は切っています）。</p>
+  <p>この遊びの記録には、お名前・メールアドレス・位置・連絡先・保存の中身・端末の番号は入れません。広告には使わず、ほかのアプリやサイトをまたいだ追跡もしません（Google シグナルと広告の個人化は切っています）。</p>
   <p>設定の「遊びの記録を送る」を切ると、何も送りません。</p>
+  <h2>オンライン対戦（腕比べ・武将登用）</h2>
+  <p>オンラインの遊び（腕比べ・名前で招く・武将登用）を使った時だけ、次の物を作り手の受け渡し所（Cloudflare 社の Workers）へ送り、持ちます。ソロの戦だけで遊ぶ時は送りません。</p>
+  <ul>
+    <li>遊び手の印：端末の中で作った乱数の番号（Apple ID・端末の番号・広告用の番号とは結び付けません）。</li>
+    <li>対戦の名前：あなたが付けた16字までの名前。相手の画面に出ます。本当の名前は付けないでください。180日使われない名前は放します。</li>
+    <li>段位・試合の結果・選んだ武将と布陣。</li>
+    <li>武将登用の持ち物：小判の数・天井までの数・引いた武将と手持ちの武将（率をサーバーで決めるため）。</li>
+  </ul>
+  <p>試合の中の動き・文字（40字まで）・声は、相手の端末へ直に送り（WebRTC）、作り手の受け渡し所には残しません。つながりの合図は PeerJS の受け渡し所を通ります。直のつながりでは、相手の端末にあなたのネットの番号（IP アドレス）が届く事があります。声はオンライン対戦の中で声を入れた時だけマイクを使い、消音の釦でいつでも止められます。</p>
+  <p>落ち・誤り・遅さの記録（上の「遊びの記録」と同じ物）も、同じ受け渡し所へ送ります。遊び手の印は頭の8字の数だけを使い、そのものは残しません。設定の「遊びの記録を送る」を切ると送りません。</p>
   <h2>お問い合わせ</h2>
   <p>kaitoseto1129@gmail.com</p>
-  <p><small>2026年9月29日 制定・2026年10月21日 改定（遊びの記録）</small></p>
-  <p><a href="index.html">サポートへ戻る</a></p>
+  <p><small>2026年9月29日 制定・2026年10月21日 改定（遊びの記録）・2026年11月17日 改定（勝った後の広告・買い物）・2026年11月18日 改定（数えの送り先）・2026年12月1日 改定（オンライン対戦）</small></p>
+
+  <div class="en" lang="en">
+  <h1>Sengoku Risshin Privacy Policy</h1>
+  <h2>Information we collect</h2>
+  <p>The iPhone app “Sengoku Risshin” does not collect personal information such as your name, email address, location or contacts (what online play sends is listed under “Online play” below).</p>
+  <h2>Storage on your device</h2>
+  <p>Your progress and settings are saved on your device. On iPhones signed in to iCloud, they are also copied to your own iCloud so you can continue on another device (they do not reach the developer).</p>
+  <h2>Ads</h2>
+  <p>In the iPhone app, ads appear only after you win a battle (never during a battle, after a defeat, or on the title screen). Ads are served by Google AdMob, which may use your device’s advertising identifier (IDFA) and general usage data to serve and count ads and prevent fraud. You can choose whether to allow the advertising identifier in the first App Tracking Transparency prompt and in your device settings at any time. Buying “Remove Ads” (monthly) stops ads. Google’s privacy policy: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a></p>
+  <h2>Purchases</h2>
+  <p>Payments are made through the App Store; card numbers never reach the game. Purchases can be restored with “Restore purchases”. “Remove Ads” renews automatically every month and can be cancelled any time in your device’s Settings &gt; Subscriptions. The terms of use are Apple’s standard EULA (<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">https://www.apple.com/legal/internet-services/itunes/dev/stdeula/</a>). See also the <a href="tokushoho.html">commercial transactions notice</a> and the <a href="shikin.html">prepaid payment instrument notice</a>.</p>
+  <h2>Play records (anonymous)</h2>
+  <p>To improve the game and fix bugs, we send the records below to Google Analytics (Google) and GoatCounter (a simple count of opens and of which battles were started or won). We cannot tell who played.</p>
+  <p>Only when you press “Send to the developer” under “Contact” in Settings, the bug report or comment you wrote (up to 240 characters; digit sequences, email-like text and symbols are removed) is sent to GoatCounter. Please do not write your name or contact details. We cannot reply to it; if you want a reply, use the email button on the same screen.</p>
+  <ul>
+    <li>How you play: app launches, which battles were started / won / lost / abandoned, play time, number of defeats, which settings were changed (not their values).</li>
+    <li>Performance: during a battle, every 30 seconds the frame time (median and worst), heat level, quality setting and number of soldiers, up to 6 times per battle.</li>
+    <li>Crashes: which battle and second the previous session stopped at, and how often.</li>
+    <li>Errors: the first 100 characters of an in-game error message, with the file and line.</li>
+    <li>General device type (iPhone, iPad, computer; screen-size class) and whether it is the app or the web.</li>
+  </ul>
+  <p>These records never include your name, email address, location, contacts, saved data contents or device number. They are not used for advertising and are not used to track you across other apps or sites (Google signals and ad personalization are off).</p>
+  <p>If you turn off “Send play records” in Settings, nothing is sent.</p>
+  <h2>Online play (duels and general recruiting)</h2>
+  <p>Only when you use online features (duels, inviting by name, recruiting generals), the following is sent to and kept on the developer’s relay server (Cloudflare Workers). Nothing is sent when you play solo battles only.</p>
+  <ul>
+    <li>Player ID: a random number created on your device (not linked to your Apple ID, device number or advertising identifier).</li>
+    <li>Duel name: the name you choose (up to 16 characters), shown to your opponent. Please do not use your real name. Names unused for 180 days are released.</li>
+    <li>Rating, match results, and the generals and formation you chose.</li>
+    <li>Recruiting items: your koban count, pity count, and the generals you drew and own (so rates are decided on the server).</li>
+  </ul>
+  <p>In-match moves, text messages (up to 40 characters) and voice are sent directly to your opponent’s device (WebRTC) and are not kept on the developer’s server. The connection signal passes through a PeerJS relay. With a direct connection, your opponent’s device may receive your network address (IP address). The microphone is used only when you turn on voice in an online match, and the mute button stops it at any time.</p>
+  <p>Crash, error and slowness records (the same as “Play records” above) are also sent to the same relay server. Only a short hash of the player ID is used; the ID itself is not kept. If you turn off “Send play records” in Settings, nothing is sent.</p>
+  <h2>Contact</h2>
+  <p>kaitoseto1129@gmail.com</p>
+  </div>
+  <p><a href="index.html">サポートへ戻る</a>　<a href="tokushoho.html">特定商取引法に基づく表記</a>　<a href="shikin.html">資金決済法に基づく表示</a></p>
 </main>
 </body>
 </html>
