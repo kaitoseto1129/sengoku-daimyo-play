@@ -1347,7 +1347,7 @@ function zaTint(u, L) {
 //   前の人形の頭に合わせて作った形なので、頭の骨の座標で被衣の頂の帽の箱を K697Z の頭の箱（k697HeadBox）へ合わせる（幅で縮め、頂を頭の頂の少し上へ）
 let KZ_C = null;
 function k697Kazuki(h, L) {
-  const geo = soheiKato({ kato: L.kazuki, vi: (h.u?.id || 0) % 6 }), hb = k697HeadBox(K697Z);
+  const geo = soheiKato({ kato: L.kazuki, vi: (h.u?.id || 0) % 6, open: 1 }), hb = k697HeadBox(K697Z);
   const m = attachBody(h, 'Head', geo, SRC.fitH, UNIT_MAT); if (!m) return;
   if (hb) {
     if (!KZ_C) {

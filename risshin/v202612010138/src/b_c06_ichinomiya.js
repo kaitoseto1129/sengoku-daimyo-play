@@ -5,6 +5,7 @@
 import { chosoBattle, ICHIRYO, uS, uA, uB, uG, busho } from './chosokabe_kit.js';
 import { ichiField, ICHI_WORLD, ICHI_AT, ICHI_ARMY, ICHI_DEPTH, ichiSide, t05_ichinomiya } from './b_t05_ichinomiya.js';   // K651：豊臣編の一宮城の戦場をそのまま使う（素材は写さない）
 import { BATTLE_ASSETS } from './asset_manifest.js';
+import { takatoMemCap } from './takato/memcap.js';   // K659：携帯の本物の兵の上限
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：
@@ -83,8 +84,27 @@ export const c06_ichinomiya = chosoBattle({
       [wave(2, '羽柴の侍', '城は目の前ぞ！', [foe('羽柴の最後の寄せ', 0, 40, [uS(2), uA(12)])])], { dur: 40, limit: 90, reward: '最後の寄せを受け止めた' }),
   ],
   // 城は味方の持ち：搦手の門と本丸の門を開けて置く（追われた兵が城の内へ退ける）
-  update(rt) {
+  update(rt, dt) {
     const F = rt.flags;
+    // 12/01 stall_kick 係 Mac（K659：長宗我部編の携帯 mem_budget 300 描かずで本物の兵の山 289＝豊臣編の羽柴の手を側を入れ替えて置いた分）：
+    //   豊臣編の一宮城（b_t05）・島津の戸次川（s05）と同じく、携帯で上限を越える間は見えない所で待つ名の無い徒の兵を共通の上限で外す。
+    //   越えたコマは待ちを〇にしてその場で回す。名のある将・旗・馬・本人の組・斬り合う組は減らさない。パソコンは今まで通り
+    if (F._tkCapT != null) { let n = 0; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') n++; if (n > 250) F._tkCapT = 0; }
+    try { takatoMemCap(rt, dt, { cap: 250, loFar: 100, behindR: 25, fill: /^羽柴の備 /, fillLo: 4 }); } catch (e) { /* そのまま */ }
+    //   一秒ごとの数えで、それでも 70〜230秒に 251〜273 が残った（本人と城から二百m 外の麓で待つ羽柴の備・旗本の後備え二十余りが四人ずつ）。
+    //   上限の手が回ったコマにまだ越えていれば、本人とカメラから二百m 外で待つ（hold）羽柴の組の名の無い徒の兵を二人まで外す（遠い組から）
+    if (F._tkCapT === 3 && !F._c6Far) { F._c6Far = 1; try {
+      let over = -250; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
+      const me = rt.player?.u?.pos, cam = rt.camera?.position;
+      const far = (p) => me && Math.hypot(p.x - me.x, p.z - me.z) > 200 && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > 200);
+      const gs = over > 0 ? rt.army.groups.filter((g) => g.team === 1 && g.order === 'hold' && !g.routed && g.units?.length > 2 && g.units.every((u) => !u.alive || u.gone || (far(u.pos) && !u.atk))) : [];
+      gs.sort((a, b) => { const c = (g) => { const p = g.units[0].pos; return Math.hypot(p.x - me.x, p.z - me.z); }; return c(b) - c(a); });
+      for (const g of gs) {
+        if (over <= 0) break;
+        const us = g.units.filter((u) => u.alive && !u.gone), cut = us.filter((u) => !(u.name || u.isSub || u.invuln || u.mustLive || u.mounted || u.stdHeld || u.isStandard || u.keep || u.type === 'busho')).reverse();
+        for (let k = 0; k < cut.length && over > 0 && us.length - k > 2; k++) { rt.army.despawn(cut[k]); over--; }
+      }
+    } catch (e) { /* そのまま */ } } else if (F._tkCapT !== 3) F._c6Far = 0;
     if (F.c6Gates || !F.C?.gateObjs) return;
     F.c6Gates = true;
     for (const id of ['karamete', 'hon']) { const g = F.C.gateObjs[id]; if (g && g.struct) { g.open && g.open(); Object.assign(g.struct, { solidR: 0, passable: true, opened: true, noTarget: true, fireProof: true }); } }
