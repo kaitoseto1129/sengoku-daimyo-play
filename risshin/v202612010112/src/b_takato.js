@@ -2339,6 +2339,18 @@ takato.update = function (rt, dt) {
   const sallyAt = sallyMk && (typeof sallyMk.pos === 'function' ? sallyMk.pos() : sallyMk.pos);
   const pp = rt.player.u.pos;
   if (sallyAt && Math.hypot(sallyAt.x - pp.x, sallyAt.z - pp.z) < 10) {
+    // 門前に城兵が見えていても、味方との押し合いや障害物で刃が届かない場合がある。
+    // 交戦の進みが九十秒止まった時は、打って出た組を退かせて城攻めを続ける。
+    if (!receivedSally(F)) {
+      const contact = F.sallyContact || 0;
+      if (F.tkSallyLastContact !== contact) { F.tkSallyLastContact = contact; F.tkSallyStallT = rt.t; }
+      F.tkSallyStallT ??= rt.t;
+      if (F.sallyBegun && rt.t - F.tkSallyStallT >= 90) {
+        F.sallyContact = 4;
+        if (F.sallyOut) { F.sallyOut = false; F.sallyUntil = rt.t; }
+        rt.say('森長可', '城兵が退くぞ！　大手門へ続け！', 4);
+      }
+    }
     let foe = false;
     for (const o of rt.army.units) {
       if (o.team === rt.player.u.team || !takatoFighter(o) || o.fleeing || o.isStruct || o.noTarget) continue;
@@ -2381,7 +2393,7 @@ takato.update = function (rt, dt) {
       }
     }
     if (!foe) F.tkSallyWait = (F.tkSallyWait || 0) + dt;
-  } else { F.tkSallyIdle = 0; F.tkSallyHere = 0; F.tkSallyHereCall = false; }
+  } else { F.tkSallyIdle = 0; F.tkSallyHere = 0; F.tkSallyHereCall = false; F.tkSallyStallT = null; }
   // 11/18 05:40 持ち主（act bot 717秒「主殿の守りを崩す」の印に着いても6秒なにも起きない・K175）：⑤の印から十m内に着いて
   //   二秒半、二十m内に城兵がいなければ、本丸に残る近習・城兵を四人まで本人の前へ寄せて声を掛ける。寄せる者が一人もいなければ、
   //   盛信と対面した事にして（はなも出す）最期の場面へ進める。人は足さない。

@@ -4,6 +4,8 @@
 //   支城が次々と落ち、七月五日に北条氏直は城を出て降った（小田原市の解説 C・『北条五代記』B。夜討ちの細部は推）。
 //   主人公は氏直の使番の組。①惣構えの早川口で受ける ②太田氏房と夜討ち ③惣構えの大寄せを受ける。終わりは開城（降る場面）
 import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
+import { tedoMemCap } from './tedorigawa/yasumi.js';   // 12/01 stall_kick 係 iMac（K659）：携帯の本物の兵の間引き（共通・上限を越える時だけ）
+import { realCapOf } from './device_tier.js';
 import { odawaraField, ODAWARA_FIELD, ODAWARA_WORLD, ODAWARA_AT, ODAWARA_ARMY, ODAWARA_DEPTH, odawaraSide, t12_odawara } from './b_t12_odawara.js';   // K651：豊臣編の小田原の陣の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：前の別の戦場（手書きの丘と 1561 年の城の絵）をやめ、
@@ -151,6 +153,8 @@ h10_odawara_h.lateUpdate = t12_odawara.lateUpdate;
 // 夜討ちの段は夜、戻ったら朝。石垣山の段で一夜城が林の陰から現れる（豊臣編と同じ一夜城・遠い眺めの写し）
 { const u0 = h10_odawara_h.update; h10_odawara_h.update = function (rt, dt) {
   u0?.call(this, rt, dt);
+  // 12/01 stall_kick 係 iMac（K659）：豊臣編の両軍の布陣（ODAWARA_ARMY）を写したので携帯の本物の兵の山 275。豊臣編 t12 と同じく見えない所で待つ名の無い兵だけ外す（携帯だけ）
+  tedoMemCap(rt, dt, realCapOf(rt.def));
   const F = rt.flags, n = F.step || 0;
   if (!F.h10Night && n >= 1) { F.h10Night = true; rt.world.setTime('night'); }
   // 早川口へ戻ったら、総構えの外に残った蒲生の兵は追って来ない（夜討ちの後の陣に残る）

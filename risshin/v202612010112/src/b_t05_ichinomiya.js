@@ -18,6 +18,11 @@
 // ======================================================================
 import * as THREE from 'three';
 import { takatoMemCap } from './takato/memcap.js';   // 11/30 K659 携帯で本物の兵を上限 250 の内へ（高遠・樫井と同じ手）
+import { FUJIN as FUJIN_T05 } from './fujin_layout.js';
+import { isTouch as TOUCH_T05 } from './touch.js';
+//   11/30 stall_kick 係 Mac（K659）：携帯の描かずの数え（十五秒刻み）で開けの十五秒 278・段5 の入り 275＝布陣の表の備が上限まで立った上に旗本・後続が湧いて越えた
+//   →箕作・鴫野と同じく携帯だけ布陣の表の空きを五十引く（パソコンは tRoomPC 0＝今まで通り）
+if (TOUCH_T05 && FUJIN_T05.t05_ichinomiya) Object.assign(FUJIN_T05.t05_ichinomiya, { tRoom: -50, tRoomPC: 0 });
 import { useTerrain, BATTLE_ASSETS, assetsForBattle } from './asset_manifest.js';
 import { demDetail } from './dem.js';
 import { distToPolyline } from './world.js';
@@ -318,7 +323,8 @@ function ctxOf(rt) {
   // 段の直後に付く軽い控えも出さない。近づくと本物へ替わり、定義した兵数を超えて本人を囲んでいた。
   return { faction: 'oda', flag: 'chosokabe', armor: CHOSO.armor, look, dmg: 0.6, scale: 1, backing: false, fixedSpawn: true,
     friends: () => F.allies.filter((g) => g && g.count && !g.routed),
-    aid: { name: '秀長の手の後続', faction: 'oda', flag: 'toyotomi', list: [uS(1), uA(9)] }, aidSaid: '秀長の手の後続が加わった', aidBacking: false,
+    //   11/30 stall_kick 係 Mac（K659）：段の入りに湧く後続が本人の二十m 内で重なり、携帯の本物の兵が 262 に跳ねた→携帯だけ足軽を九→五
+    aid: { name: '秀長の手の後続', faction: 'oda', flag: 'toyotomi', list: [uS(1), uA(TOUCH_T05 ? 5 : 9)] }, aidSaid: '秀長の手の後続が加わった', aidBacking: false,
     // 湧き水を守る段は、味方を湧き水の前に留める（止まって二十秒で味方が坂の上へ攻め上がり、湧き水の前が空になった。11/6 遊び）
     idleWait: (r, C) => C.s.kind === 'hold',
     // bot：付け入りの段は門の正面（北）へ回ってから門をくぐる（敵の組の真ん中へ真っ直ぐ向かい、門の西の切岸の裾で立ち往生した。11/6 流し）
@@ -407,8 +413,9 @@ function steps(rt) {
           [{ type: 'busho', n: 1, o: { name: '黒田官兵衛', invuln: true, horse: true, flag: 'kuroda' } }, uS(2)]);
         allyGroup(r, { name: '蜂須賀家政の旗本', flag: 'hachisuka', anchor: { x: WATER.x + 24, z: WATER.z - 12 }, facing: 0, noAI: true, order: 'hold', noRout: true, aggro: 4, fullStrength: true },
           [{ type: 'busho', n: 1, o: { name: '蜂須賀家政', invuln: true, horse: true, flag: 'hachisuka' } }, uS(2)]);
-        F.kanbei = allyGroup(r, { name: '黒田の手', flag: 'kuroda', anchor: { x: WATER.x + 18, z: WATER.z - 20 }, facing: 0, noRout: true, aggro: 10, fullStrength: true }, [uS(2), uA(12)]);
-        F.iemasa = allyGroup(r, { name: '蜂須賀家政の手', flag: 'hachisuka', anchor: { x: WATER.x + 28, z: WATER.z - 16 }, facing: 0, noRout: true, aggro: 10, fullStrength: true }, [uS(2), uA(12)]);
+        //   11/30 stall_kick 係 Mac（K659）：段5 の入りに五十五人が一度に湧き携帯の本物の兵が 288 に跳ねた→携帯だけ二つの手の足軽を十二→七に
+        F.kanbei = allyGroup(r, { name: '黒田の手', flag: 'kuroda', anchor: { x: WATER.x + 18, z: WATER.z - 20 }, facing: 0, noRout: true, aggro: 10, fullStrength: true }, [uS(2), uA(TOUCH_T05 ? 7 : 12)]);
+        F.iemasa = allyGroup(r, { name: '蜂須賀家政の手', flag: 'hachisuka', anchor: { x: WATER.x + 28, z: WATER.z - 16 }, facing: 0, noRout: true, aggro: 10, fullStrength: true }, [uS(2), uA(TOUCH_T05 ? 7 : 12)]);
         // 二つの手の兵は付け入りの段の味方の組に入れ、搦手の門へ一緒に攻め上らせる（前は湧き水に残り、門の前で本人が一人になった。11/6 遊び・十3）
         F.allies.push(F.kanbei, F.iemasa);
         // 二つの手は少し後ろ（谷の下）から上って来る（押し戻しの段で加わる）
@@ -717,12 +724,26 @@ function t05CampCap(rt) {
   let over = -250; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
   if (over <= 0) return;
   const far = (p) => Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > 100 && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > 100);
+  //   11/30 23:40 UTC stall_kick 係 Mac（K659・段5 の入り 326秒 259：逃げ散った城方の新手 十一人が百五十m 先に残っていた）：
+  //   逃げ散った敵の組の名の無い兵は、本人とカメラから百五十m 外なら先に外す（逃げ去った者で、もう戦わない）
+  for (const g of rt.army.groups) {
+    if (over <= 0) break;
+    if (g.team === 0 || !g.routed || !g.units) continue;
+    for (const u of g.units) {
+      if (over <= 0) break;
+      if (!u.alive || u.gone || u.name || u.mounted || u.stdHeld || u.isStandard || u.keep || u.invuln || u.mustLive || u.type === 'busho') continue;
+      if (Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) > 150 && (!cam || Math.hypot(u.pos.x - cam.x, u.pos.z - cam.z) > 150)) { try { rt.army.despawn(u); over--; } catch (e) { /* そのまま */ } }
+    }
+  }
   for (const g of [F.masakatsu, F.honjin]) {
     if (over <= 0 || !g || !g.units) continue;
     const us = g.units.filter((u) => u.alive && !u.gone);
     if (us.some((u) => u.atk || u.target || !far(u.pos))) continue;
     const cut = us.filter((u) => !(u.name || u.mounted || u.stdHeld || u.isStandard || u.keep || u.invuln || u.type === 'busho')).reverse();
-    for (let k = 0; k < cut.length && over > 0 && us.length - k > 12; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+    //   11/30 23:20 UTC stall_kick 係 Mac（K659・一コマごとの数えで段4 の入り 284秒 262：秀長の旗本は本人から二百五十m 先で十二人のまま）：
+    //   誰もが本人とカメラから二百m 外の時は六人まで（秀長・旗・馬は残す）
+    const lo = us.every((u) => Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) > 200 && (!cam || Math.hypot(u.pos.x - cam.x, u.pos.z - cam.z) > 200)) ? 6 : 12;
+    for (let k = 0; k < cut.length && over > 0 && us.length - k > lo; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
   }
 }
 function wallStuckAllies(rt) {
@@ -1200,7 +1221,12 @@ export const t05_ichinomiya = {
     // 11/30 stall_kick 係 iMac（K659：k564_mem_mobile の表で携帯の本物の兵 286・描かずの数え 30秒 278・300〜390秒 317〜322・ほぼずっと 250 越え）：
     //   元は本人から百m 外で持ち場に待つ味方（布陣の表の備・行軍の列）。携帯だけ、上限を越える間は見えない所で待つ味方の名の無い徒の兵を外す。
     //   敵・秀長の旗本・正勝の旗本（本陣と話す相手）は減らさない。パソコンは今まで通り
-    try { takatoMemCap(rt, dt, { cap: 250, skip: (g) => g.team !== 0 || g === F.honjin || g === F.masakatsu }); } catch (e) { /* そのまま */ }
+    //   11/30 stall_kick 係 Mac（K659 の残り：携帯 mem_budget 330 描かずで山 309）：百m 外で見えない持ち場の組は四人まで（loFar 100）、
+    //   寄せ（move・attack）の途中でも狙いが無く見えない所の『羽柴の備』の小組は四人まで（fill）。前に見えている組と斬り合う組は減らさない
+    //   11/30 22:50 UTC stall_kick 係 Mac（K659 の残り：上の直しの後も mem_budget 300 --mobile 描かずで山 274・五秒ごとの数えで 40秒 262＝備が一コマで立ち、三秒ごとの間引きを待つ間だけ越える）：
+    //   天王寺・岡山と同じく、携帯で上限を越えたコマは待ちを〇にしてその場で下の二つの間引きを回す（外す兵の選び方は今まで通り）
+    if (TOUCH_T05 && F._tkCapT != null) { let n = 0; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') n++; if (n > 250) { F._tkCapT = 0; F._t05CapT = -9; } }
+    try { takatoMemCap(rt, dt, { cap: 250, loFar: 100, fill: /^羽柴の備 /, fillLo: 4, skip: (g) => g.team !== 0 || g === F.honjin || g === F.masakatsu }); } catch (e) { /* そのまま */ }
     //   それでも越える間は、秀長の旗本・正勝の旗本も本人とカメラから百m 外の時だけ名の無い徒の兵を十二人まで外す（秀長・正勝・旗・馬は残す）
     if (F._tkCapT != null && !(rt.t - (F._t05CapT ?? -9) < 3)) { F._t05CapT = rt.t; try { t05CampCap(rt); } catch (e) { /* そのまま */ } }   // _tkCapT は携帯の時だけ立つ
     // 11/21 クラウド k365-cloud-07（司令塔：act 521秒の終いの段で、城山の備の刃と鉄砲に囲まれて倒れた）：搦手から小倉丸・本丸の段（step 4 から）は、

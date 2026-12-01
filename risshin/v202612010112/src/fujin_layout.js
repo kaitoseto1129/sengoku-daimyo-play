@@ -1774,6 +1774,7 @@ FUJIN.c15_yao = { ...FUJIN.k14_yao_wakae, rows: FUJIN.k14_yao_wakae.rows.map((r)
 FUJIN.c06_ichinomiya = { ...FUJIN.t05_ichinomiya, rows: FUJIN.t05_ichinomiya.rows.map((r) => ({ ...r, side: 1 - (r.side || 0) })) };   // K661：長宗我部編 一宮城（b_c06_ichinomiya.js が豊臣編の布陣を側を入れ替えて置く）＝備は同じ・側だけ入れ替え
 FUJIN.h08_hachioji = { ...FUJIN.t11_hachioji, rows: FUJIN.t11_hachioji.rows.map((r) => ({ ...r, side: 1 - (r.side || 0) })) };   // K661：北条編 八王子城（b_h08_hachioji.js が豊臣編の布陣を側を入れ替えて置く）
 FUJIN.s06_nejirozaka = { ...FUJIN.t08_nejirozaka, rows: FUJIN.t08_nejirozaka.rows.map((r) => ({ ...r, side: 1 - (r.side || 0) })) };   // K661：島津編 根白坂（b_s06_nejirozaka.js が豊臣編の布陣を側を入れ替えて置く）
+FUJIN.m14_tottori = { ...FUJIN.tottori, rows: FUJIN.tottori.rows.map((r) => ({ ...r, side: 1 - (r.side || 0) })) };   // K661：毛利家編 鳥取城救援（b_m14_tottori.js が織田家編の鳥取の布陣を側を入れ替えて置く）＝備は同じ・側だけ入れ替え
 FUJIN.h15_yamanaka = { ...FUJIN.t09_yamanaka, rows: FUJIN.t09_yamanaka.rows.map((r) => ({ ...r, side: 1 - (r.side || 0) })) };   // K661：北条編 山中城（b_h15_yamanaka.js が豊臣編の布陣を側を入れ替えて置く）
 FUJIN.s05_hetsugi = { ...FUJIN.t06_hetsugi, cross: undefined, noAttach: [0], rows: FUJIN.t06_hetsugi.rows.map((r) => ({ ...r, side: 1 - (r.side || 0), moves: undefined })) };   // K661：島津家編 戸次川（b_s05_hetsugi.js が豊臣編の布陣を側を入れ替えて置く）。段ごとの行き先（moves・渡り）は豊臣編の段の番号で動くので外し、持ち場で待つ
 // 11/22 クラウド 上杉編 u13（K563「兵数が要件書の 8,000vs7,000 より少ない」・開戦60秒の本物 96vs28）：景勝方（春日山の本人の陣の後ろと両脇・北＝−z）と景虎方（府内へ向かう南の野）に家ごとの塊（一塊44人）を足す。

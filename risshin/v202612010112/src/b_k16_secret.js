@@ -14,7 +14,7 @@
 // ======================================================================
 import * as THREE from 'three';
 import { isTouch as isTouchK16 } from './touch.js';
-import { fujinRealN } from './fujin_layout.js';
+import { fujinRealN, FUJIN } from './fujin_layout.js';
 import { nobori, tawara, umajirushi, bobosaku } from './props.js';
 import { stopMusic, setScene } from './audio.js';
 import { RANKS } from './state.js';
@@ -334,13 +334,17 @@ function goalBoard(rt) {
 //   初めから並ぶ徳川方の段の組（後の段で百m 外に待つ）だけで二百二十を越えていた。携帯だけ、上限 250 を越える間は三秒ごとに
 //   ①着いた後の行軍の列（飾りの味方十八人）のうち見えない者を外す ②後の段で持ち場に待つ・見えない組の名の無い徒の兵を、遠い組から七割まで外す
 //   （秀忠の陣は段に入らないので六人まで）。今と次の段の組・家康の本陣・高虎の本陣・名のある将・旗・馬は減らさない。パソコンは今まで通り
+// 11/30 stall_kick 係 Mac（K659 続き）：上の外しの後も --mobile 描かずの数えで開戦から 271・長宗我部の着到（69秒）で 294。
+//   残りは布陣の表の塊（本人の 80m 内なら上限＋十二まで立つ）と段の外の味方。携帯だけ表の空きを −16 にし、近い行も上限を越えるなら立てない（tHard・三木と同じ）。
+//   あわせて見えない遠い待ちの組は七割→半分まで外す。パソコンは今まで通り
+if (isTouchK16 && FUJIN.k16_secret) Object.assign(FUJIN.k16_secret, { tRoom: -16, tRoomPC: 0, tHard: true });
 const _k16Fw = new THREE.Vector3();
 function k16MemCap(rt, dt) {
   const F = rt.flags, P = rt.player?.u;
   if (!isTouchK16 || !P || !rt.army) return;
   if ((F._k16CapT = (F._k16CapT || 0) - dt) > 0) return;
   F._k16CapT = 3;
-  let over = -250; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
+  let over = -250 + (F._k16Pre || 0); for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
   if (over <= 0) return;
   const cam = rt.camera?.position, fw = cam && rt.camera.getWorldDirection ? rt.camera.getWorldDirection(_k16Fw) : null;
   const farR = (p, R) => dist(p, P.pos) > R && (!cam || dist(p, cam) > R);
@@ -361,7 +365,7 @@ function k16MemCap(rt, dt) {
     if (!g || guard.has(g) || g.routed || g.order !== 'hold' || !g.units) continue;
     const us = g.units.filter((u) => u.alive && !u.gone);
     g._k16N0 ??= us.length;
-    const lo = g === F.hide ? 6 : Math.max(10, Math.ceil(g._k16N0 * 0.7));
+    const lo = g === F.hide ? 6 : Math.max(8, Math.ceil(g._k16N0 * 0.5));   // 11/30 Mac：七割では開戦から 21 越え・長宗我部の着到で 44 越えが残った→見えない遠い組は半分まで
     if (us.length <= lo || us.some((u) => u.atk || u.fleeing || u.target || !unseen(u.pos))) continue;
     gs.push({ us, lo, d: dist(g.center ? g.center() : us[0].pos, P.pos) });
   }
@@ -720,10 +724,12 @@ const k16_secret = {
     const aid = (name, list, flag) => {
       if (F.aidPending || (live(F.aid) && aliveN(F.aid) > 8)) return;
       F.aidPending = true;
+      F._k16Pre = list.length; F._k16CapT = 0;   // K659 携帯：着く三秒前に着く人数の分だけ先に空ける（着いた三秒の間 270 になっていた）
       rt.say(ADV, `${name}が京街道を駆け上がって参ります！`, 2.6);
       sfx('horagai', 0.7);
       rt.after(3, () => {
         F.aidPending = false;
+        F._k16Pre = 0; F._k16CapT = 0;
         if (F.ending) return;
         // 後詰は南の京街道から追いつく。主人公の居場所で出発点を動かすと、
         // 北へ進んだ時や退いた時に、既に通った戦場の途中へ兵が突然現れる。

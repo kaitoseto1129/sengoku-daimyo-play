@@ -6,6 +6,7 @@ import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
 import { tsuriNobuse } from './tsuri_nobuse.js';
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { uB } from './light_battle.js';
+import { takatoMemCap } from './takato/memcap.js';   // K659：携帯の本物の兵の上限
 import { hetsugiField, HETSUGI_WORLD, HETSUGI_TIMESLIP, HETSUGI_AT, HETSUGI_ARMY, hetsugiSide, t06_hetsugi } from './b_t06_hetsugi.js';   // K651：豊臣編の戸次川の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「長宗我部の戸次川…既存のやつの立場を入れ替えるだけでできるやつはそうしよう」）：
@@ -127,5 +128,7 @@ s05_hetsugi.sideFlip = true;
   s0.call(this, rt);
 }; }
 // K661・K659：豊臣編の布陣を足した分、携帯で本物の兵が 250 を越える（描かず 開戦 362）→豊臣編と同じ間引きを一秒ごとに
-{ const u0 = s05_hetsugi.update; s05_hetsugi.update = function (rt, dt) { u0?.call(this, rt, dt); try { HETSUGI_ARMY.trim(rt, dt); } catch (e) { /* そのまま */ } }; }
+// K659（11/30 stall_kick 係 Mac）：豊臣編の間引き（memTrim）は t06 の段を前に作った物で、s05 の携帯の一秒ごとの数えで 1〜159秒 257〜289 が残った
+//   （本人から百m 外で持ち場に待つ四国の旗本・手勢・統常の手 14〜16人ずつ）。共通の上限（takatoMemCap）も重ね、見えない所で待つ名の無い兵を外して 250 の内へ
+{ const u0 = s05_hetsugi.update; s05_hetsugi.update = function (rt, dt) { u0?.call(this, rt, dt); try { HETSUGI_ARMY.trim(rt, dt); } catch (e) { /* そのまま */ } try { takatoMemCap(rt, dt, { cap: 250, loFar: 100, behindR: 25 }); } catch (e) { /* そのまま */ } }; }
 export default s05_hetsugi;

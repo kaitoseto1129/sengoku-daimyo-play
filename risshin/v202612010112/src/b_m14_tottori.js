@@ -4,7 +4,7 @@
 //   仕組み：毛利が「負ける側」の戦（第二次木津川口・第一次月山と同じ）。海から着いて城へ荷駄を通そうとする→羽柴の囲みに阻まれ→荷駄を守り→退く。勝ちは「生きて退く」。字・札・ボタンは足さない
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { lightBattle, uS, uA, uB, busho } from './light_battle.js';
-import { tottoriField, TOTTORI_WORLD, TOTTORI_TIMESLIP, TOTTORI_AT, TOTTORI_HF } from './b_tottori.js';   // K651：織田家編の鳥取城の戦場をそのまま使う（素材は写さない）
+import { tottoriField, TOTTORI_WORLD, TOTTORI_TIMESLIP, TOTTORI_AT, TOTTORI_HF, TOTTORI_ARMY, tottoriSide, tottoriMobileCap, tottori } from './b_tottori.js';   // K651：織田家編の鳥取城の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：前の別の戦場（手書きの丘と柵一本）をやめ、織田家編の鳥取城
 //   （千代川・岸の兵糧舟・囲みの柵と付城・久松山の木戸と曲輪・太閤ヶ平・秋の夜の色）を tottoriField で建てる。同じ天正九年秋・同じ因幡の鳥取城。
@@ -100,10 +100,23 @@ export const m14_tottori = lightBattle({
 m14_tottori.world = Object.defineProperties({}, Object.getOwnPropertyDescriptors(TOTTORI_WORLD));
 m14_tottori.timeslip = TOTTORI_TIMESLIP;
 // 戦場を建てる（織田家編の鳥取城と同じ所）→ 軽い型の setup（毛利の組・段）
-{ const s0 = m14_tottori.setup; m14_tottori.setup = function* (rt) { const f = yield* tottoriField(rt); rt.flags.m14Boats = f.boats; s0.call(this, rt); }; }
+// 11/30 K661（kaito 11/25「戦場は交換できているが、兵の布陣とか仕組みを全部コピーしないと」・docs/k651_howto.md の六の型）：
+//   織田家編の鳥取の両軍の布陣（TOTTORI_ARMY）を側を入れ替えて同じ所・同じ数で置く＝川岸と柵の羽柴の組（蜂須賀）・太閤ヶ平の秀吉の本陣・
+//   山上の経家の本陣・丸山の奈佐・秀長・城将と近習・西岸の浅野の手・岸の舟の番・木戸の城兵・柵の内の鉄砲組、と布陣の表（FUJIN.m14_tottori）。
+//   織田家編の筋（羽柴の足軽の本人の舟焼き・柵の守り・使い）は使わず、毛利の本人の段はこの紙の段
+m14_tottori.sideFlip = true;
+{ const P = { x: tottori.spawn.x, z: tottori.spawn.z }; m14_tottori.lazyFrom = () => P; }   // 布陣の表の備は織田家編の本人の出る所から測って立てる＝織田家編と同じ時に同じ備
+{ const s0 = m14_tottori.setup; m14_tottori.setup = function* (rt) {
+  tottoriSide(true);   // K661：羽柴方 team 1・毛利方 team 0
+  const f = yield* tottoriField(rt); rt.flags.m14Boats = f.boats;
+  yield* TOTTORI_ARMY.all(rt);
+  yield;
+  s0.call(this, rt);
+}; }
 // K652⑥：荷駄の段が尽きたら、岸の米舟二艘に羽柴の火がかかる（織田家編で羽柴の足軽が焼いた舟と同じ舟）
 { const u0 = m14_tottori.update; m14_tottori.update = function (rt, dt) {
   u0?.call(this, rt, dt);
+  try { tottoriMobileCap(rt, dt); } catch (e) { /* そのまま */ }   // K659：携帯で本物の兵が上限を越える間だけ、遠い名の無い味方から外す（織田家編と同じ手）
   const F = rt.flags, W = rt.world;
   if (F.m14Burnt || !F.m14Boats || (F.step || 0) < 2) return;
   F.m14Burnt = true;

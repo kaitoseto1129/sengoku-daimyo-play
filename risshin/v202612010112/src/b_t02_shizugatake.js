@@ -445,7 +445,7 @@ function shizuMemTrim(rt, dt, add = 0) {
   const cap = Math.min(MEM_BUDGET.real ?? Infinity, 250);
   if (!SZ_TOUCH || !rt.player?.u) return;
   if (!add && (F._capT = (F._capT || 0) - dt) > 0) return;
-  if (!add) F._capT = SZ_MEMLO ? 0.5 : (MEM_BUDGET.real ? 3 : 1);   // 11/28 K564：記憶3GB は半秒ごと（30秒 187＝三秒の間に柴田の備・羽柴の後備えが立った越えを待たずに外す）・予算なしは一秒ごと
+  if (!add) F._capT = SZ_MEMLO || !MEM_BUDGET.real ? 0.5 : 3;   // 11/30 K659：予算なしの携帯も半秒ごと（一秒の間に立った新手の越えを待たずに外す）   // 11/28 K564：記憶3GB は半秒ごと（30秒 187＝三秒の間に柴田の備・羽柴の後備えが立った越えを待たずに外す）・予算なしは一秒ごと
   let over = add - cap; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
   if (over <= 0) return;
   const me = rt.player.u.pos, cam = rt.camera?.position;
@@ -496,6 +496,26 @@ function shizuMemTrim(rt, dt, add = 0) {
       if (over <= 0) break;
       if (!u.alive || u.gone || keep(u) || !(farR(u.pos, 150) || (behind(u.pos) && farR(u.pos, 40)))) continue;
       try { rt.army.despawn(u); over--; } catch (e) { /* そのまま */ }
+    }
+  }
+  //   11/30 stall_kick 係 Mac（K659・一秒ごとの数え 300 --mobile：41秒 252・64秒 269・101秒 256）：越えの時は佐久間の本隊・旗本（149〜158m を寄せる）・
+  //   佐久間の先手（196m）・中川清秀の本陣（228m）・前田利家の隊（333m）が皆 百五十m 外なのに、寄せ（move）や狙いのある組で上の手では外せなかった。
+  //   まだ越える時だけ、本人とカメラから百八十m 外に全員が居る組を、遠い組から名の無い徒・侍を八人まで残して外す（将・馬・旗持ちは残す。寄って来てからは減らさない）
+  if (over > 0) {
+    const keep3 = (u) => u.name || u.isPlayer || u.isSub || u.invuln || u.mustLive || u.mounted || u.stdHeld || u.isStandard || u.keep || u.type === 'busho';
+    const fs = [];
+    for (const g of rt.army.groups) {
+      if (g.isPlayerSquad || !g.units) continue;
+      const us = g.units.filter((u) => u.alive && !u.gone);
+      if (us.length <= 8 || us.some((u) => u.isPlayer || !farR(u.pos, 180))) continue;
+      const c = g.center ? g.center() : us[0].pos;
+      fs.push({ us, d: Math.hypot(c.x - me.x, c.z - me.z) });
+    }
+    fs.sort((a, b) => b.d - a.d);
+    for (const { us } of fs) {
+      if (over <= 0) break;
+      const cut = us.filter((u) => !keep3(u)).reverse();
+      for (let k = 0; k < cut.length && over > 0 && us.length - k > 8; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
     }
   }
 }

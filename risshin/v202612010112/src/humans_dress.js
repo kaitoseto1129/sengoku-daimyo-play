@@ -51,13 +51,31 @@ function soldierVar(L) {
 }
 // 遠い軽い兵の束（world_army.js の makeImpostor）へ渡す、近い兵と同じ作り分けの色（胴の漆・威糸・笠）。
 //   同じ soldierVar（同じ種と色の表）から、近い形の塗り替え（nearArmorParts・recolorGeo）と同じ混ぜ方で出す。作り分けの無い者は null
+// K705 家ごとの色（12/1 iMac 家の係）：足軽の家の縅（units.js が旗の名から一色選ぶ look.odoshi）が、K697 の体（近くの骨の人と
+//   焼いた動きの束）には届かず、どの家も同じ茶の縅（lace 0x5a4d3e）に並んだ（docs/status/k705/ie_*）。足軽は家の縅を体の縅へ。
+//   一つの家は一色（kaito 11/3「一つの家の足軽は全員同じ姿」）：人ごとの明るさの差（六通り）は家の基の色へ寄せ、形の数を増やしすぎない。?ieodo=0 で前
+const ODO_BASE = [0x86963e, 0xb23a2a, 0xa67238, 0xc8be9e, 0x86507a, 0x3a5c98, 0x62a2aa].map((c) => new THREE.Color(c));
+const ODO_ON = typeof location === 'undefined' || !/[?&]ieodo=0/.test(location.search);
+const _odo = new Map(), _oc = new THREE.Color();
+function houseOdo(L) {
+  if (!ODO_ON || L.odoshi == null || (L.tier ?? 0) > 0) return null;
+  let v = _odo.get(L.odoshi);
+  if (v === undefined) {
+    _oc.set(L.odoshi); const s = _oc.r + _oc.g + _oc.b || 1;
+    let best = 0, bd = Infinity;
+    ODO_BASE.forEach((b, i) => { const t = b.r + b.g + b.b, d = Math.abs(_oc.r / s - b.r / t) + Math.abs(_oc.g / s - b.g / t) + Math.abs(_oc.b / s - b.b / t); if (d < bd) { bd = d; best = i; } });
+    v = _oc.copy(ODO_BASE[best]).multiplyScalar(0.84).getHex(); _odo.set(L.odoshi, v);
+  }
+  return v;
+}
 function soldierTint(look0) {
   const L = humanLook(look0), V = soldierVar(L);
   if (L.sohei || L.nanban || L.kosode || L.hero) return null;
+  const ho = houseOdo(L);
   // 作り分けの無い者（名のある具足など）も、近い形と同じ漆・笠の色（humanLook の後の色）にそろえる
-  if (!V) return { lac: L.armor ?? 0x24221f, lace: L.lace ?? 0x5a4630, hat: L.hatColor ?? L.armor ?? 0x24221f, cloth: L.cloth ?? null, i: -1 };
+  if (!V) return { lac: L.armor ?? 0x24221f, lace: ho ?? L.lace ?? 0x5a4630, hat: L.hatColor ?? L.armor ?? 0x24221f, cloth: L.cloth ?? null, i: -1 };
   const armor = L.armor ?? 0x24221f;
-  let lac = armor, lace = L.lace ?? 0x5a4630;
+  let lac = armor, lace = ho ?? L.lace ?? 0x5a4630;
   if (V.lac[0] != null) lac = varCol.set(armor).lerp(varTmp.set(V.lac[0]), V.lac[1]).getHex();
   else if (V.iL) lac = varCol.set(armor).multiplyScalar(0.8).getHex();
   if (V.lace[0] != null) lace = varCol.set(lace).lerp(varTmp.set(V.lace[0]), V.lace[1] * (V.T === 0 ? 0.8 : 1)).getHex();
@@ -576,10 +594,12 @@ function soheiHead() {
 }
 function soheiKato(L) {
   const vi = (L.vi || 0) % 6;
-  const k = (L.kato || 0) + '|' + vi + (HEAD ? '|s' : '');
+  const k = (L.kato || 0) + '|' + vi + (HEAD ? '|s' : '') + (L.open ? '|o' : '');
   if (soheiCache.has(k)) return soheiCache.get(k);
   const { C, R } = soheiHead();
-  const g = katoGeometry(R, C, { col: L.kato || 0xe2dccf, vi, hi: true, win: { x: -0.005, y: 1.607, hw: 0.078, hh: 0.038 + 0.002 * (vi % 3) }, drop: [1, 1.15, 0.9, 1.25, 1.05, 0.95][vi] });
+  // L.open（11/30 K697 被衣の女）：被衣は頭から掛けた布で顔は出る。目の細い窓でなく、眉から顎までの楕円を開ける（前は顔ごと袋に包まれて見えた）
+  const win = L.open ? { x: -0.005, y: 1.578, hw: 0.074, hh: 0.078 } : { x: -0.005, y: 1.607, hw: 0.078, hh: 0.038 + 0.002 * (vi % 3) };
+  const g = katoGeometry(R, C, { col: L.kato || 0xe2dccf, vi, hi: true, win, drop: [1, 1.15, 0.9, 1.25, 1.05, 0.95][vi] });
   soheiCache.set(k, g);
   return g;
 }

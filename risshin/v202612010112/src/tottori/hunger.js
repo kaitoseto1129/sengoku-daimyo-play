@@ -37,7 +37,7 @@ const k15Go = (rt, id, pos, r, text, label, fn, o = {}) => {
     if (p) { const at = { x: p.x, z: p.z }; rt.marker('k15', () => at, label, { h: o.h || 3, guideAlways: true }); }
     fn(r2);
   };
-  rt.flags.ttGo = { id, pos, r, t0: rt.t, near: null, go };
+  rt.flags.ttGo = { id, pos, r, t0: rt.t, near: null, go, canArrive: o.canArrive };
   timedGo(rt, id, pos, r, text, label, go, { ...o, limit: Infinity });
 };
 
@@ -59,7 +59,9 @@ export function wrap(def, K) {
       // 11/19 07:40 UTC クラウド持ち主（中学生の bot 499秒：印「東の柵」の十m 内に立ったまま六秒なにも起きない）：
       //   着きの輪が六m で、印の手前八〜十m で止まる人には九十秒何も起きなかった。十m 内に二秒立てば着いた事にする
       if (d < 10) { if (TG.near10 == null) TG.near10 = r.t; } else TG.near10 = null;
-      if (!p || d < TG.r || (TG.near10 != null && r.t - TG.near10 > 2) || (TG.near != null && r.t - TG.near > 90) || r.t - TG.t0 > 200) {
+      // 使者の迎えなどは、本人だけ印に着いても相手の到着を待つ。
+      const near = d < TG.r || (TG.near10 != null && r.t - TG.near10 > 2) || (TG.near != null && r.t - TG.near > 90);
+      if (!p || near && (!TG.canArrive || TG.canArrive()) || r.t - TG.t0 > 200) {
         if (r.flags.k15at?.id === TG.id || !r.flags.k15at) { r.flags.k15at = null; r.unmark('k15'); }
         TG.go(r);
       }
