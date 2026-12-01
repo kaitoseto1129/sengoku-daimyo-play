@@ -132,6 +132,14 @@ float nfN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   nearFlagMats.set(m0, m);
   return m;
 }
+const SASHI_POLE = typeof location === 'undefined' || !/[?&]sashipole=0/.test(location.search);
+const SASHI_POLE_MAT = new THREE.MeshLambertMaterial({ color: 0x1e1a16 }); SASHI_POLE_MAT.userData.humanBatch = true;   // 黒漆の竿（骨の人の部品の束へ）
+let _sashiPoleGeo = null;
+// 旗の座標で、布の上（y 0.42）から背の受筒（y -1.38）まで。布の竿側の縁（x=0）
+function sashiPoleGeo() {
+  if (!_sashiPoleGeo) { _sashiPoleGeo = new THREE.CylinderGeometry(0.011, 0.014, 1.8, 5); _sashiPoleGeo.translate(0, 0.42 - 0.9, 0); }
+  return _sashiPoleGeo;
+}
 function carryFlag(h, on) {
   const u = h.u, f = u.flag;
   // 外した兵（unit_shed.js）の旗は皆で一つの空の置き物。旗の骨へ付けると木が輪になり、辿る所で落ちる（11/27 オンラインの練習）
@@ -166,6 +174,13 @@ function carryFlag(h, on) {
       h.flagHolder = g;
     }
     const followPole = !!f.userData.followPole;
+    // K705 背の旗（12/1 iMac 家の係）：竿の部品を持たない体（K697 の騎馬武者・k705 の武将の具足）は、旗の布だけが頭の上に浮いていた
+    //   （docs/status/k744/busho_kiba_naname.jpg）。布の竿側（x=0）に、布の上から背の受筒の高さまで細い竿を一本足す（形と材質は全員で一つ）。?sashipole=0 で前
+    if (!followPole && SASHI_POLE && !h.parts.pole && !h.xb?.swPole) {
+      let pm = f.userData.sashiPole;
+      if (!pm) { pm = f.userData.sashiPole = new THREE.Mesh(sashiPoleGeo(), SASHI_POLE_MAT); pm.castShadow = true; f.add(pm); }
+      pm.visible = true;
+    }
     if (f.parent === h.flagHolder && h.flagMounted === !!u.mounted && h.flagFollowPole === followPole) return;
     h.flagHolder.add(f);
     h.flagMounted = !!u.mounted;
@@ -173,6 +188,7 @@ function carryFlag(h, on) {
     // 刀根坂では布と竿を同じ体の座標に置く。鞍の高さは親の骨から既に受ける。
     f.position.y = base + (u.mounted && !followPole ? SRC.rest.Hips.y - 0.79 : 0);
   } else if (h.flagHolder && f.parent === h.flagHolder) {
+    if (f.userData.sashiPole) f.userData.sashiPole.visible = false;   // 軽い体には元の竿がある
     (u.mounted && u.seat ? u.seat : u.mesh).add(f);
     f.position.y = base + (u.mounted ? RIDE.y : 0);
     unbindHumanBounds(f);

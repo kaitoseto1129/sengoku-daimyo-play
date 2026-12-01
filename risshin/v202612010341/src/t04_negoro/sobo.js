@@ -178,9 +178,9 @@ export function soboStep(NG) {
       // 三組の増援を出し切り、守りを崩して合流したら進む。済んだ後の四十秒待ちは置かない。
       // 11/18 クラウド k365-cloud-07（main と合わせた act bot）：路地の段で244秒から1080秒の時間切れまで進まなかった。
       //   守りが退いた後も合流場所の十八歩に入れない時があるので、退いてから六十秒で輪を三十六歩へ広げ、二百秒で段を締める
-      const wideT = C.withdraw ? (C.wdT ??= el) : null;
+      const wideT = cleared ? (C.wdT ??= el) : (C.wdT = null);
       const r = wideT != null && el - wideT > 60 ? 36 : 18;
-      if (cleared && wideT != null && el - wideT > 200) return true;
+      if (cleared && wideT != null && el - wideT > 200 && u.alive && !u.downed && !u.dying && !u.fleeing && !rt.retryOpen) return true;
       return cleared && u.alive && !u.downed && !u.dying && !u.fleeing && !rt.retryOpen
         && Math.hypot(u.pos.x - at.x, u.pos.z - at.z) < r;
     },

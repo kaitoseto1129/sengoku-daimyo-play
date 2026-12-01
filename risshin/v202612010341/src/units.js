@@ -33,7 +33,7 @@ import { buildModel, modelBuilt, finalLook } from './units_look.js';
 import { batchHumanParts, batchHorseTack, batchHumanBody, humanBatchBegin } from './army_human_batch.js';
 import { groundAt } from './floors.js';
 import { palOf } from './unit_pal.js';
-import { horseStyleFor, coatOf, buildHorse, paint, at, MAT, MAT_I, MAT_P, P, merge, RIDE, seatLegs, rng, EMBER_GEO, dropLazyGeo } from './units_model.js';
+import { horseStyleFor, coatOf, buildHorse, paint, at, MAT, MAT_I, MAT_P, P, merge, MK, RIDE, seatLegs, rng, EMBER_GEO, dropLazyGeo } from './units_model.js';
 import { numberedFlag, FLAG_T, FLAG_W, FLAG_FOCUS, flagBlocksView, fadedWeapon, fadeViewFlag, IMP, BATCH, LOD, flagArrLayer, flagArrayMaterial, flagArrGeo, flagArrReset } from './units_flags.js';
 import { ArmyCombat } from './army_combat.js';
 import { ArmyFx } from './army_fx.js';
@@ -1120,13 +1120,35 @@ export class Army {
   //   戦の定義から o: { tatake: true } で。討たれれば束は倒れる（体と一緒に）
   giveTatake(u) {
     if (!TATAKE_GEO) {
+      // K742⑦（kaito 11/29 写真「柵は黄色く綺麗すぎる竹の筒」）：前は同じ太さ・同じ色の筒九本を一列の板に並べ、平たい黒い板二枚で留めていた。
+      //   本物の竹束（『図解 武器と甲冑』の仕寄り）は、細い竹を何十本も丸く束ね、藁縄で三か所を巻いた太い束を三つ並べた物。
+      //   竹は一本ずつ太さ・高さ・傾きが違い、乾いて白茶けた枯れ色と青みの残る色がまじる。切り口は筒の口（中は空）。
+      //   形は一度だけ作って皆で使い回す（描く回数は前と同じ一つ）。中の見えない芯は作らない。
       const parts = [];
-      for (let i = 0; i < 9; i++) {
-        const c = new THREE.CylinderGeometry(0.045, 0.05, 1.75 + (i % 3) * 0.05, 6);
-        parts.push(P(at(c, -0.36 + i * 0.09, 0.9, (i % 2) * 0.03), i % 4 ? 0x8a7a4a : 0x6f6238, { reg: 'wood' }));
+      let s = 9173; const r = () => ((s = (Math.imul(s, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+      const culm = [0x7d7454, 0x6c6c4a, 0x857c5e, 0x625e42, 0x76704e];
+      for (let b = 0; b < 3; b++) {
+        const bx = (b - 1) * 0.29, bz = (b % 2) * 0.025, br = 0.13;
+        const rings = [[11, br], [5, br * 0.48]];
+        let k = 0;
+        for (const [cnt, rr] of rings) for (let i = 0; i < cnt; i++, k++) {
+          const a = (i + (rr < br ? 0.5 : 0) + r() * 0.3) / cnt * Math.PI * 2;
+          const rad = 0.021 + r() * 0.011, h = 1.66 + r() * 0.2 + (rr < br ? 0.06 : 0);
+          const c = new THREE.CylinderGeometry(rad * 0.88, rad, h, 6, 1, true);
+          const x = bx + Math.cos(a) * rr, z = bz + Math.sin(a) * rr * 0.8;
+          parts.push(P(at(c, x, h / 2 + 0.02, z, (r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.05), culm[(b * 7 + k * 3) % culm.length], { reg: 'wood', mk: MK.wood }));
+        }
+        // 藁縄の三巻き（裾・中・上）。束の太さに合わせ、少し傾けて手で巻いたように
+        for (const y of [0.32, 0.92, 1.46]) {
+          const t = new THREE.TorusGeometry(br + 0.022, 0.017, 4, 10);
+          parts.push(P(at(t, bx, y + (r() - 0.5) * 0.06, bz, Math.PI / 2 + (r() - 0.5) * 0.12, 0, (r() - 0.5) * 0.1), 0x55482f, { reg: 'straw', mk: MK.straw }));
+        }
       }
-      // 束ねる縄（二か所）
-      for (const y of [0.55, 1.35]) parts.push(P(at(new THREE.BoxGeometry(0.84, 0.05, 0.14), 0, y, 0.015), 0x4a3a24, { reg: 'wood' }));
+      // 三つの束を後ろで繋ぐ横木一本と、担ぐ手の掛かる縦の控え（持つ者の側）
+      const bar = new THREE.CylinderGeometry(0.026, 0.028, 0.9, 5);
+      parts.push(P(at(bar, 0, 1.02, -0.17, 0, 0, Math.PI / 2), 0x5a4030, { reg: 'wood' }));
+      const brace = new THREE.CylinderGeometry(0.022, 0.026, 1.1, 5);
+      parts.push(P(at(brace, 0, 0.6, -0.2, 0.12, 0, 0), 0x5a4030, { reg: 'wood' }));
       TATAKE_GEO = merge(parts);
     }
     const m = new THREE.Mesh(TATAKE_GEO, MAT);
@@ -1783,7 +1805,7 @@ export class Army {
     // 自動計測だけ。生成済みの兵の数と姿を保ち、判断・移動・押し合い・攻撃の当たりを進めない。
     if (window.__apx?.noai) {
       this.time += dt;
-      for (const u of this.units) {
+      for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu];   // K738：番号で読む（for…of の入れ物を作らない・同じ順）
         if (!u.isPlayer) { u.vel.x = u.vel.z = u.mv.x = u.mv.z = 0; }
         this.animate(u, dt, Math.hypot(u.pos.x - focus.x, u.pos.z - focus.z) < 45);
       }
@@ -1804,7 +1826,7 @@ export class Army {
     this.midPose = !(window.__apx && (window.__apx.nogate || window.__apx.nomid));   // 実機の試し x_nomid：18m 先の手足の二コマに一度を切って比べる
     const hot = (window.__heatBackgroundLevel || 0) >= 2;   // 端末がかなり熱い（画面外の兵の判断だけ粗くする）   // 実機の試し x_nogate：コマ数の間引きを切って比べる
     this._viewFrustum = frustum;
-    for (const u of this.units) {
+    for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu];
       if (draw) updateWaterBody(u, this.world, dt);
       if (!this.aftermath && u.alive) {
         gunWeather(this, u, dt);
@@ -1813,7 +1835,7 @@ export class Army {
     }
     if (this.aftermath) {
       // 判断・攻撃・増援は進めず、既にある兵と煙だけを動かす。
-      for (const u of this.units) {
+      for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu];
         const near = Math.hypot(u.pos.x - focus.x, u.pos.z - focus.z) < 45;
         this.animate(u, dt, near);
       }
@@ -1836,8 +1858,8 @@ export class Army {
     this.playerAttackers = 0;
     // 支度から振り切るまでを数える。射撃は近接の二人枠を塞がない。全員をたどるのは一度だけ。
     // 一人の敵へ向かう徒歩の数（_tgtN）も数える：群がらないよう crowdOk が見る（kaito 10/24）。
-    for (const u of this.units) u._tgtN = 0;
-    for (const u of this.units) {
+    for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu]; u._tgtN = 0; }
+    for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu];
       if (!u.alive) continue;
       const tg = u.target;
       if (tg && !tg.isStruct && !u.mounted && (u.sidearm || u.type !== 'gun' && u.type !== 'bow')) tg._tgtN++;
@@ -1850,7 +1872,7 @@ export class Army {
     {
       const crowded = this._crowdList || (this._crowdList = []);
       crowded.length = 0;
-      for (const u of this.units) {
+      for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu];
         const tg = u.target;
         if (!u.alive || !tg || !(tg._tgtN > 3) || tg.isPlayer || tg.isStruct || u.mounted || u.isPlayer || !(u.sidearm || u.type !== 'gun' && u.type !== 'bow')) continue;
         u._crowdD = (u.pos.x - tg.pos.x) ** 2 + (u.pos.z - tg.pos.z) ** 2;
@@ -1859,7 +1881,7 @@ export class Army {
       if (crowded.length) {
         crowded.sort(byCrowdTarget);
         let last = null, k = 0;
-        for (const u of crowded) {
+        for (let iu = 0, UA = crowded; iu < UA.length; iu++) { const u = UA[iu];
           const tg = u.target;
           if (tg !== last) { last = tg; k = 0; }
           if (++k <= 3 || u.atk || u.swing || u.bind || u._crowdD < 4.84) continue;
@@ -1898,7 +1920,7 @@ export class Army {
     if (this.world.yieldArmies && (this.yieldT = (this.yieldT || 0) - dt) <= 0 && !this.world.yieldWork?.pending) {
       const pts = this.yieldPoints;
       pts.length = 0;
-      for (const u of this.units) if (u.alive && !u.gone && u.type !== 'dummy') pts.push(u.pos);
+      for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu]; if (u.alive && !u.gone && u.type !== 'dummy') pts.push(u.pos); }
       this.world.yieldArmies(pts, 0.7 - this.yieldT);
       this.yieldT = 0.7;
     }
@@ -1908,7 +1930,7 @@ export class Army {
     if (doLod) this.lodT = 0.4;
     // 11/21 K590②（cloud-32）：手綱（一騎一本の線＝一騎ごとに一回描く）は、三十 m より遠い騎馬では描かない（一画素の線でほぼ見えない）。
     //   遠い兵は腕の構え（units_model.js poseArms）が間引かれて、そこで消す決まりが届かないので、ここで 0.4 秒ごとに消す。近づけば poseArms が戻す
-    if (doLod) for (const u of this.units) { const R = u.riderModel?.reins; if (R && R.visible && !u.isPlayer && u.camD > 30) R.visible = false; }
+    if (doLod) for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu]; const R = u.riderModel?.reins; if (R && R.visible && !u.isPlayer && u.camD > 30) R.visible = false; }
     this.groundTick(dt, focus, cam);
     // 本物の兵（AI・当たり・動きを毎コマ計算する者）の上限：画質「低」は約120・「中」は約180（戦の数に関わらず）。
     // 本人から60m以内は必ず動かし、その外で近い者（camD が小さい）から選ぶ。あふれた分は u.farSim を立てて、遠い軽い軍勢と同じ GPU 任せの扱いへ回す
@@ -1919,7 +1941,7 @@ export class Army {
       if (cap) {
         const cand = this.lodCandidates;
         cand.length = 0;
-        for (const u of this.units) {
+        for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu];
           if (!u.alive || u.type === 'dummy') { u.farSim = false; continue; }
           if (u.isPlayer || u.isSub || u.name) { u.farSim = false; protectedCount++; continue; }
           // 近くの兵は画質によらず戦わせる。遠い兵だけを従来の枠で間引く。
@@ -1940,11 +1962,11 @@ export class Army {
         cand.sort(byCameraDistance);
         for (let i = 0; i < cand.length; i++) cand[i].farSim = i >= Math.max(0, cap - protectedCount);
       } else {
-        for (const u of this.units) u.farSim = false;
+        for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu]; u.farSim = false; }
       }
     }
     // 影を落とすのは「影が画面に落ちる兵」だけ（光から見た向きで、画面に映る地面の範囲に重なる兵）。見た目は同じで影の描き込みが減る（10/21 熱）
-    for (const u of this.units) {
+    for (let iu = 0, UA = this.units; iu < UA.length; iu++) { const u = UA[iu];
       // 救助・足止め・遠景の更新を省く前に、倒れた相手への狙いを外す（使番も。戦の筋書きが将へ掛からせた後、倒れた将を狙い続けていた）。
       if (u.alive && u.target && !u.target.isStruct && (!u.target.alive || u.target.dying || u.target.gone || u.target.noTarget)) {
         const target = u.target;
@@ -2206,7 +2228,7 @@ export class Army {
             // 11/18 クラウド 長篠城の持ち主（act bot 96秒 w1：梯子の寄せ6人＝皆遠い兵が、狙いの塀（seg だけで x・z の無い物）へ歩けず、出た所 (-11,-42) で一点に重なる★★）：
             //   塀の線が狙いなら、線の上の一番近い点から自分の側へ一・五m 手前を行き先にする
             if (st && st.seg && !Number.isFinite(sx)) {
-              const [ax, az, bx, bz] = st.seg, ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1;
+              const sg = st.seg, ax = sg[0], az = sg[1], bx = sg[2], bz = sg[3], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1;
               const t = Math.max(0, Math.min(1, ((u.pos.x - ax) * ex + (u.pos.z - az) * ez) / l2)), px = ax + ex * t, pz = az + ez * t;
               const dx = u.pos.x - px, dz = u.pos.z - pz, d = Math.hypot(dx, dz) || 1;
               sx = px + dx / d * 1.5; sz = pz + dz / d * 1.5;

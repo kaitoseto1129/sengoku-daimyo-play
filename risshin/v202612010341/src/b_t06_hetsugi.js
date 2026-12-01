@@ -1803,7 +1803,11 @@ const t06_hetsugi = {
       // 本人が先手と当たるか、味方が崩した先手の持ち場を押さえてから退く。
       // 敵が残らない時も pressed の滞在判定で進め、遠くで待つだけの自動達成はしない。
       // 11/18 15:00 持ち主（長さ：act bot 648秒・司令塔の決め 600秒以内）：先手と当たる間を六十秒→四十五秒
-      if (!F.feigned && el > 45 && tsuigeki.pressed(rt, K)) this.feign(rt);
+      // 刃の結果はすぐ消えるため、四十五秒を待つ間も先手との交戦を記録する。
+      if (!F.feigned) {
+        const pressed = tsuigeki.pressed(rt, K);
+        if (el > 45 && pressed) this.feign(rt);
+      }
       if (F.feigned) tsuigeki.update(rt, K);
       if (F.feigned && !F.haltT && tsuigeki.ready(rt, K)) this.halt(rt);
       if (F.haltT && rt.t - F.haltT > 6.5) this.toStep(rt, 3);

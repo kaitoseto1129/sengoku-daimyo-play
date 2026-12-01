@@ -1747,8 +1747,10 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]) #center-call .cc { 
             const P = rt.player.u.pos;
             for (const u of g.units) {
               if (!cnt(u) || u.gone || Math.hypot(u.pos.x - P.x, u.pos.z - P.z) <= 110) { if (u) u._farIdleN = 0; continue; }
-              const lp = u._farIdleP; u._farIdleP = { x: u.pos.x, z: u.pos.z };
+              const lp = u._farIdleP;
               u._farIdleN = lp && Math.hypot(u.pos.x - lp.x, u.pos.z - lp.z) < 0.8 && !rt.army.nearestEnemy(u, 30) ? (u._farIdleN || 0) + 1 : 0;
+              if (lp) { lp.x = u.pos.x; lp.z = u.pos.z; }
+              else u._farIdleP = { x: u.pos.x, z: u.pos.z };
               if (u._farIdleN >= 2) rt.army.despawn(u);
             }
           }

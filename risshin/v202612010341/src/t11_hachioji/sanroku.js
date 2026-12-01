@@ -70,6 +70,8 @@ export function step(H) {
       // 11/28 17:35 UTC クラウド 八王子の持ち主（歴史好き bot ★★ 50秒「前田の二の手[path]5 が止まったまま」・3戦に1回）：伏兵の四十五m の外にいた組は
       //   縦列のまま前の組の背に詰まり、退く伏兵の脇で立っていた→縦列で六秒一m も進めず、三十m 内に敵がいれば、列を解いてその場で槍を揃えて構える（hold）。
       //   本人が木戸へ着いて次の段に入れば、今まで通り道を歩かせ直す（数・強さは同じ）
+      if (el >= (C.jamCheckAt || 0)) {
+      C.jamCheckAt = el + 0.5;
       for (const g of C.friends()) {
         if (!g?.count || g.routed || g.order !== 'path') { if (g) g._t11Jam = null; continue; }
         const c = g.center(); if (!c) continue;
@@ -79,6 +81,7 @@ export function step(H) {
         // 11/28 19:35 UTC（歴史好き bot ★★ 115秒「前田の二の手[path]12 が止まったまま」）：先頭だけを見て、列の後ろの兵の三十m 内の敵（木戸の鉄砲）を見落としていた→列の誰かの三十m 内で数える
         if (!g.units.some((u) => u.alive && rt.army.nearestEnemy(u, 30))) continue;
         g.order = 'hold'; g.path = null; g.roadColumn = false; g.followColumnRoad = false; g.formation = 'yari'; g.anchor = { x: c.x, z: c.z }; g.seekRange = 14; g._t11Jam = null;
+      }
       }
       if (C.ambushDone) {
         // 11/28 19:20 UTC クラウド 八王子の持ち主（K582 携帯 歴史好き bot ★★「霧の谷を進み、大手の木戸へ」のまま45秒なにも起きない＝伏兵の後の台詞が尽き、ゆっくり歩く人は木戸まで七十余秒黙って歩いた）：

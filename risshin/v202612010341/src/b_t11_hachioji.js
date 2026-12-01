@@ -704,7 +704,6 @@ function kuruwaFight(o) {
     if (rt.player.u?.alive && rt.player.u.hp > 0 && hb && hb.alive && !hb.dying && !hb.fleeing && hb.group && !hb.group.routed && hb.group.order !== 'flee' && Math.hypot(hb.pos.x - p.x, hb.pos.z - p.z) < 20) {
       hb.group.focus = rt.player.u;   // 崩れて退く組は引き留めない（act bot「崩れた部隊が、また戦っている」）
       hb.poiseVsP = true; hb.officerBackUntil = 0; hb.target = rt.player.u; hb.aiT = 0;
-      tick(rt, C, m, ctx, el); bind(C); C.goal = C.at;
       return false;
     }
     if (!C.withdrawn && !C.later?.length && el >= s.max && k &&

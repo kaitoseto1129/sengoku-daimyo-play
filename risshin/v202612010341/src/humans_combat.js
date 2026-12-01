@@ -254,6 +254,9 @@ function gripReset(h) {
   if (h.grip0 && u.hand) { u.hand.position.x = h.grip0.x; u.hand.position.y = h.grip0.y; h.upK = 0; }
   h.gset[0] = NaN;
 }
+const RIDE_LEG = typeof location === 'undefined' || !/[?&]rideleg=0/.test(location.search);
+const RIDE_LEGS = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'];
+const _legR = new THREE.Vector3(), _legF = new THREE.Vector3();
 function rideHuman(h, dt) {
   const u = h.u, B = h.bones;
   const H = u.horse && u.horse.userData.horse;
@@ -265,13 +268,25 @@ function rideHuman(h, dt) {
   const st = h.stand;
   // 脚（11/1 手本 ref7_kiba）：腰を鞍に落とし、腿は前へ出して馬の腹を挟み、膝を曲げて脛は鐙へ真下に下ろす。
   //   突っ立った棒の脚（腿が縦・膝が伸びる）にしない。駆ける時は膝をもう一段曲げて弾みを吸う
+  // K742 騎馬武者（12/1 iMac 家の係）：乗っている間も下には待つ動き（重さを片足へ移す立ち姿）が流れていて、その上に馬上の曲げを足していたので、
+  //   左右の足がそろわず、片足が馬の腹の真下（鞍の中心から 2cm）・もう片足が 54cm 後ろへ出た（docs/status/k744/kiba_ashi_*）。脚の四つの骨を立ち姿へ戻してから曲げる。?rideleg=0 で前（脚の向きも前へ）
+  if (RIDE_LEG && SRC.restQ) for (const nm of RIDE_LEGS) { const b = B[nm], r = SRC.restQ[nm]; if (b && r) { b.quaternion.copy(r); b.updateMatrix(); } }
+  // 脚の曲げの向きは鞍（u.seat）から取る：humans_animate.js の _right・_fwd は兵の根元（u.mesh）から取っていて、乗っている間は鞍とずれ、
+  //   「腿を前へ・外へ」が横・後ろへの曲げになった（上体の曲げはその向きで合わせてあるので、そのまま使う）
+  let LR = _right, LF = _fwd;
+  if (RIDE_LEG && u.seat) {
+    const se = u.seat.matrixWorld.elements, mir = u.mesh.matrixWorld.determinant() < 0 ? -1 : 1, sm = u.seat.matrixWorld.determinant() < 0 ? -1 : 1;
+    LR = _legR.set(se[0], se[1], se[2]).normalize().multiplyScalar(mir); LF = _legF.set(se[8], se[9], se[10]).normalize().multiplyScalar(sm);
+  }
   const thF = -0.92 - 0.12 * st, kn = 1.12 + 0.28 * st;
-  rotWorld(B.RightUpLeg, _right, thF); rotWorld(B.LeftUpLeg, _right, thF);
-  rotWorld(B.RightUpLeg, _fwd, 0.55); rotWorld(B.LeftUpLeg, _fwd, -0.55);
-  rotWorld(B.RightLeg, _right, kn); rotWorld(B.LeftLeg, _right, kn);
-  rotWorld(B.RightLeg, _fwd, -0.55); rotWorld(B.LeftLeg, _fwd, 0.55);
+  rotWorld(B.RightUpLeg, LR, thF); rotWorld(B.LeftUpLeg, LR, thF);
+  rotWorld(B.RightUpLeg, LF, 0.55); rotWorld(B.LeftUpLeg, LF, -0.55);
+  rotWorld(B.RightLeg, LR, kn); rotWorld(B.LeftLeg, LR, kn);
+  // K742：脛の内への戻しは、鞍の向きで曲げると足が馬の腹の内（鞍の中心から 10cm）へ入ったので弱める（足は馬の腹の外、膝の下の鐙へ）
+  const shinIn = RIDE_LEG ? 0.2 : 0.55;
+  rotWorld(B.RightLeg, LF, -shinIn); rotWorld(B.LeftLeg, LF, shinIn);
   // 鐙に踏ん張る：踵を下げ、足裏を鐙の舌に平らに乗せる
-  if (B.RightFoot) { rotWorld(B.RightFoot, _right, -0.3 - 0.1 * st); rotWorld(B.LeftFoot, _right, -0.3 - 0.1 * st); }
+  if (B.RightFoot) { rotWorld(B.RightFoot, LR, -0.3 - 0.1 * st); rotWorld(B.LeftFoot, LR, -0.3 - 0.1 * st); }
   // 腰の高さを鞍へ（鞍の上に浮かさず、腰を落として座る）。馬の背の上下・前後の揺れは、乗り手の入れ物（u.seat）が鞍の骨からそのまま受ける
   h.model.position.y = RIDE.y + 0.71 - SRC.rest.Hips.y - 0.05;
   h.model.position.z = 0;
@@ -286,8 +301,8 @@ function rideHuman(h, dt) {
   // 鞍の弾みは腰と膝でも受け、胴だけが折れる乗り方を避ける
   const absorb = Math.max(-.06, Math.min(.06, sy - R.y));
   h.model.position.y -= absorb * .45;
-  rotWorld(B.RightLeg, _right, bob * .12); rotWorld(B.LeftLeg, _right, bob * .12);
-  rotWorld(B.RightUpLeg, _right, -bob * .06); rotWorld(B.LeftUpLeg, _right, -bob * .06);
+  rotWorld(B.RightLeg, LR, bob * .12); rotWorld(B.LeftLeg, LR, bob * .12);
+  rotWorld(B.RightUpLeg, LR, -bob * .06); rotWorld(B.LeftUpLeg, LR, -bob * .06);
   // 駆ける時：鐙に踏ん張って腰を鞍から少し浮かせ、上体を前へ乗り出す。馬の一完歩ごとに上体が沈んで起きる（揺れに乗る）
   if (st > 0.01) {
     // 拍子：鞍の上下そのものから取る（K043 kaito 11/9「馬と人の動きが合っていない」）。
