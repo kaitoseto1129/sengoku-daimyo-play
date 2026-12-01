@@ -4,6 +4,7 @@
 //   岱崎出丸の間宮康俊、城将の松田康長は討死し、北条氏勝は囲みを抜けて玉縄城へ退いた（三島市の解説 C・『北条五代記』B）。
 //   主人公は氏勝の組。①岱崎出丸で寄せ手を受ける ②三の丸の門で受ける ③氏勝の退き道を開く（負け戦・落城）
 import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
+import { tedoMemCap } from './tedorigawa/yasumi.js';   // 12/01 stall_kick 係 iMac（K659）：携帯の本物の兵の間引き（共通・上限を越える時だけ）
 import { yamanakaField, YAMA_WORLD, YAMA_AT, YAMA_ARMY, YAMA_DEPTH, yamaSide, t09_yamanaka } from './b_t09_yamanaka.js';   // K651：豊臣編の山中城の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：前の別の戦場（手書きの丘）をやめ、豊臣編 t09 の山中城
@@ -135,6 +136,8 @@ if (t09_yamanaka.realCap) h15_yamanaka.realCap = t09_yamanaka.realCap;
 // 三の丸の段に入ったら大手の門と枡形の内の門を開ける（破られた形。寄せ手が門から入る）
 { const u0 = h15_yamanaka.update; h15_yamanaka.update = function (rt, dt) {
   u0?.call(this, rt, dt);
+  // 12/01 stall_kick 係 iMac（K659）：豊臣編の布陣（YAMA_ARMY）を写したので携帯の本物の兵の山 326。見えない所で待つ名の無い兵だけ外して 250 の内へ（携帯だけ）
+  tedoMemCap(rt, dt, 250);
   const F = rt.flags, K2 = F.K;
   // 出丸の段が済んだら、東の柵（土橋の正面）が破られる（間宮の段の寄せ手が柵を越えて来る）
   if (!F.h15Break && (F.step || 0) >= 2 && F.daiWall) {
