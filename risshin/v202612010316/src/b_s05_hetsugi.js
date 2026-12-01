@@ -130,5 +130,28 @@ s05_hetsugi.sideFlip = true;
 // K661・K659：豊臣編の布陣を足した分、携帯で本物の兵が 250 を越える（描かず 開戦 362）→豊臣編と同じ間引きを一秒ごとに
 // K659（11/30 stall_kick 係 Mac）：豊臣編の間引き（memTrim）は t06 の段を前に作った物で、s05 の携帯の一秒ごとの数えで 1〜159秒 257〜289 が残った
 //   （本人から百m 外で持ち場に待つ四国の旗本・手勢・統常の手 14〜16人ずつ）。共通の上限（takatoMemCap）も重ね、見えない所で待つ名の無い兵を外して 250 の内へ
-{ const u0 = s05_hetsugi.update; s05_hetsugi.update = function (rt, dt) { u0?.call(this, rt, dt); try { HETSUGI_ARMY.trim(rt, dt); } catch (e) { /* そのまま */ } try { takatoMemCap(rt, dt, { cap: 250, loFar: 100, behindR: 25 }); } catch (e) { /* そのまま */ } }; }
+// K661（12/01 stall_kick 係 iMac）：六の型に分けた後、信親・十河の組は北の岸の持ち場（段の場所から川を挟んで 150〜180m）で待ち、
+//   その段が来て初めて歩き出すので、段の敵が着くまで一分ほど空き、400秒で段4（分ける前 段5）に遅れた。
+//   一つ前の段のうちに、下の浅瀬（FORD2）を渡って段の場所の手前まで歩かせておく（史実も信親・十河は川を渡って来た）。段が来たら adopt が起こす
+const PRE = [
+  { key: 'nobu', at: 2, to: { x: TAISHO.x, z: TAISHO.z + 10 } },   // 林の間で待つ段の間に、信親の段の場所へ
+  { key: 'sogo', at: 3, to: { x: -30, z: -44 } },                    // 信親の段の間に、十河の段の場所へ
+];
+const FORD2_P = { x: HETSUGI_AT.ford2.x, z: AT.riverZ(HETSUGI_AT.ford2.x) };
+function preMarch(rt) {
+  const F = rt.flags;
+  for (const p of PRE) {
+    const g = F[p.key];
+    if (!g || !g.count || g.routed || (F.step ?? 0) < p.at || g.order === 'attack') continue;
+    const c = g.anchor || g.center(); if (!c) continue;
+    const st = g._k661pre || (g._k661pre = { leg: c.z > FORD2_P.z + 4 ? 0 : 1 });
+    if (st.leg === 2) continue;
+    if (st.leg === 0 && Math.hypot(c.x - FORD2_P.x, c.z - FORD2_P.z) < 6) st.leg = 1;
+    if (st.leg === 1 && Math.hypot(c.x - p.to.x, c.z - p.to.z) < 6) { st.leg = 2; g.order = 'hold'; g.dest = null; g.stay = true; continue; }
+    const to = st.leg === 0 ? FORD2_P : p.to;
+    g.fixed = false; g.stay = false; g.guard = false; g.noHunt = true; g.order = 'move'; g.march = false;
+    if (!g.dest || g.dest.x !== to.x || g.dest.z !== to.z) g.dest = { x: to.x, z: to.z };
+  }
+}
+{ const u0 = s05_hetsugi.update; s05_hetsugi.update = function (rt, dt) { u0?.call(this, rt, dt); try { preMarch(rt); } catch (e) { /* そのまま */ } try { HETSUGI_ARMY.trim(rt, dt); } catch (e) { /* そのまま */ } try { takatoMemCap(rt, dt, { cap: 250, loFar: 100, behindR: 25 }); } catch (e) { /* そのまま */ } }; }
 export default s05_hetsugi;

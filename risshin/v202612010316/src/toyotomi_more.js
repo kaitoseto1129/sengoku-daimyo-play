@@ -137,15 +137,17 @@ MORE.t05_ichinomiya.dmg = 0.07;   // 0.12 でも三回に一回「渡しの番�
 //   城兵の立っていた所から出て、本人が堀切の縁 (-32,96) で詰まった（541秒・行き先 (-70,102)）。岩石城と同じく本人と同じ高さ・塀を挟まない所から、
 //   しかも間に堀切・谷（本人より三m 深い所）を挟まない所から寄せる（段の数・敵の数は同じ）
 MORE.t05_ichinomiya.fromAt = (rt, P, d) => {
+  // 続きの段ごとに移動した現在地から、届く寄せ口を探す。
+  P = rt.player?.u?.pos || P;
   const H = (x, z) => rt.world.heightAt(x, z), y0 = rt.player?.u?.pos?.y ?? H(P.x, P.z), wb = rt.army?.wallBetween?.bind(rt.army);
   const dip = (x, z) => { for (let k = 1; k < 8; k++) { const t = k / 8; if (H(P.x + (x - P.x) * t, P.z + (z - P.z) * t) < y0 - 3) return true; } return false; };
-  for (let r = 30; r >= 12; r -= 3) for (const da of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, Math.PI]) {
+  for (let r = 30; r >= 6; r -= 3) for (const da of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, Math.PI]) {
     const x = P.x + Math.sin(d + da) * r, z = P.z + Math.cos(d + da) * r;
-    if (Math.abs(H(x, z) - y0) >= 4 || dip(x, z)) continue;
+    if (Math.abs(H(x, z) - y0) >= 4 || dip(x, z) || rt.world.walkable(x, z) === false) continue;
     if (wb && wb(P, 0, { x, z })) continue;
     return { x, z };
   }
-  return { x: P.x + Math.sin(d) * 12, z: P.z + Math.cos(d) * 12 };
+  return { x: P.x, z: P.z };
 };
 // 11/28 13:05 クラウド 一宮の持ち主（K582）：act bot --mobile 639秒、続きの段の終わり「北の落ち道」が96秒続き、601秒に本人が本丸の堀切の縁 (-32,98) で
 //   西の堀切の向こう (-97,103) へ進めず詰まった（寄せた組を崩した後、段の決めの数まで新手が百二十 m 先に湧いて歩く）。岩石城・千石堀と同じく

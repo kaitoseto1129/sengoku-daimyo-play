@@ -26,7 +26,22 @@ function fortShooters(rt, P, plan, n, until) {
   const k = (x, z) => { const d = Math.hypot(x - cx, z - cz) || 1, f = (d - 0.7) / d; return [cx + (x - cx) * f, cz + (z - cz) * f]; };
   const segs = pts.map((q, i) => { const r = pts[(i + 1) % pts.length]; return [...k(P.x + q[0], P.z + q[1]), ...k(P.x + r[0], P.z + r[1])]; });
   const gaps = (hon.gapAt || []).map(([x, z]) => [P.x + x, P.z + z]);
+  // K499 12/01 kaito2 毎時二：板塀の狭間（castleBoardFence の i 奇数＝縦長の矢狭間・腰から頭の高さ）の真後ろ〇・四m に一人ずつ据え、
+  //   狭間ごしに姿と筒先が見えるようにする（柵の内〇・七m の地では外から一人も見えなかった・11/29 の写真）。狭間が足りなければ前のまま線の上に散らす
+  const R = Math.max(...pts.map((q) => Math.hypot(P.x + q[0] - cx, P.z + q[1] - cz))) + 2, slits = [];
+  for (const s of rt.army.structs || []) {
+    if (!s.alive || !s.seg || !s.samaStep || s.gate !== undefined) continue;
+    if (Math.hypot((s.seg[0] + s.seg[2]) / 2 - cx, (s.seg[1] + s.seg[3]) / 2 - cz) > R) continue;
+    rt.army.samasOf(s).forEach((m, i) => {
+      if (i % 2 !== 1 || gaps.some(([gx, gz]) => Math.hypot(m.x - gx, m.z - gz) < 4.5)) return;
+      const d = Math.hypot(m.x - cx, m.z - cz) || 1, f = (d - 0.4) / d;
+      slits.push([cx + (m.x - cx) * f, cz + (m.z - cz) * f, Math.atan2(m.x - cx, m.z - cz)]);
+    });
+  }
+  slits.sort((a, b) => a[2] - b[2]);
+  const spots = slits.length >= n ? Array.from({ length: n }, (_, k) => slits[Math.floor((k + 0.5) * slits.length / n)]) : null;
   return wallShooters(rt, {
+    spots,
     team: 1, faction: 'oda', name: plan.name + 'の鉄砲と弓', n, bow: 0.4, segs,
     top: (x, z) => W.heightAt(x, z), face: (x, z) => Math.atan2(x - cx, z - cz),
     skip: (x, z) => gaps.some(([gx, gz]) => Math.hypot(x - gx, z - gz) < 4.5),

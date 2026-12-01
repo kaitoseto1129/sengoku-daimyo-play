@@ -7,6 +7,11 @@ import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { uB } from './light_battle.js';
 import { takatoMemCap } from './takato/memcap.js';   // K659：携帯の本物の兵の上限
+import { FUJIN } from './fujin_layout.js';
+// 12/01 stall_kick 係 Mac（K659）：FUJIN.s06 は fujin_layout.js の読み込みの時に t08 の表を写すので、b_t08 が後から足す『携帯は表の空きを三十引く』（tRoom −30）が
+//   写らず、携帯の一秒ごとの数え（_k659_d11_sec 300 --scn=shimazu --mobile）で 1〜123秒のうち74秒 251〜266（布陣の表の羽柴の後詰が上限＋12 まで立つ）。
+//   豊臣編と同じ空きにそろえる（パソコンは tRoomPC 0＝今まで通り・置き場と見た目は変えない）
+if (FUJIN.s06_nejirozaka) Object.assign(FUJIN.s06_nejirozaka, { tRoom: -30, tRoomPC: 0 });
 import { nejiroField, NEJIRO_WORLD, NEJIRO_AT, nejiroBreak, NEJIRO_ARMY, NEJIRO_DEPTH, nejiroSide, t08_nejirozaka } from './b_t08_nejirozaka.js';   // K651：豊臣編の根白坂の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：前の別の戦場（手書きの丘と道）をやめ、豊臣編 t08 の根白坂

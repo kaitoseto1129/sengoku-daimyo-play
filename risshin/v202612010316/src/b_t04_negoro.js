@@ -1606,7 +1606,7 @@ const t04_negoro = {
           const mm = F.ram.mesh;
           const helping = mm.visible && Math.hypot(mm.position.x - pu.pos.x, mm.position.z - pu.pos.z) < 5;
           // 三組とも担げなくなっても、本人が門前で打ち続ける別の手段を残す。
-          const lastPush = C.reram >= 3 && !mm.visible;
+          const lastPush = C.reram >= 3 && (!mm.visible || F.ram.stopped || F.ramG.routed || carriers < 2);
           const hittingGate = pu.atk?.target === s && !pu.atk.ranged && !pu.atk.bow || pu.swing?.target === s && !pu.swing.ranged;
           const atGate = fighting(pu) && !rt.retryOpen && Math.hypot(s.seg[0] / 2 + s.seg[2] / 2 - pu.pos.x, s.seg[1] / 2 + s.seg[3] / 2 - pu.pos.z) < (lastPush ? 5 : 8);
           if (atGate && (helping || lastPush && hittingGate)) {
@@ -1640,7 +1640,7 @@ const t04_negoro = {
         if (!s.alive && C.openT == null) C.openT = el;
         // 自分は丸太の脇について押す（丸太の組の真横）
         const mm = F.ram.mesh;
-        C.goal = s.alive ? (mm.visible ? { x: mm.position.x + dirL(1, 0).x * 1.6, z: mm.position.z + dirL(1, 0).z * 1.6 } : P(0, C.reram >= 3 ? -3 : -9)) : P(0, 8);
+        C.goal = s.alive ? (mm.visible && !(C.reram >= 3 && (F.ram.stopped || F.ramG.routed || F.ramG.units.filter(u => remaining(u) && !u.rearWound).length < 2)) ? { x: mm.position.x + dirL(1, 0).x * 1.6, z: mm.position.z + dirL(1, 0).z * 1.6 } : P(0, C.reram >= 3 ? -3 : -9)) : P(0, 8);
         rt.objProgress('dp', s.alive ? `門扉 ${Math.round(100 * (1 - s.hp / s.maxHp))}%` : '');
         // 味方が門を破っても、本人が門前へ寄るまでは護衛を果たした事にしない。
         // 長く待つだけで達成せず、破れた門への案内を残す。

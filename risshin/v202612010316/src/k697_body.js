@@ -262,38 +262,121 @@ const k6FootHook = (sh) => {
   sh.fragmentShader = 'varying vec3 vK6;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + K6FOOT_F);
 };
 const MATS = new Map();
+// K744/K742/K705①（11/30 iMac 足軽の服の係）：「皆同じ黒い服で、紐・縅・布の皺が無い」を直す。
+//   御貸具足（胴・草摺・陣笠）は家の揃い（漆・縅・笠＝tint）のまま、下に着る小袖と股引は人ごとの手持ち（雑兵物語・いでたちの足軽図＝柿渋・鼠・生成・茶・朽葉の木綿）。
+//   家の布の色（tint.cloth）を半分残して混ぜる（赤備えは赤みが残る）。青は使わない（kaito 10/29）。
+//   身分：組頭（tier≥1）は茶の小紋の小袖・白の上帯・縅を明るく。
+//   紐：胴の高紐（肩上の二筋）・上帯（腰の帯と前の結び）・脛当の二筋の紐・股引の裾の紐・籠手の手首の紐。縅：草摺の素懸を上下の段へつなぐ。
+//   皺：袖（脇と肘）・股引（股と膝）・小袖の襟の重ね。立ち姿（bind）の座標で描き、法線も揺らす（形は増やさない・材質の中だけ・遠くでは消す）
+const KOS_PAL = [0x7a5232, 0x6a665c, 0x958a70, 0x6a4a30, 0x6e5c44, 0x86703e];   // 柿渋茶・鼠・生成・茶・枯茶・朽葉（暗い色は家の布と混ぜると黒に戻るので入れない）
+const OBI_PAL = [0x8a7c62, 0x5a3a24, 0x9a8f78, 0x3a302a, 0x7a5a34, 0x6a6458];
+const mixHex = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
+export function k697KosCol(t, v = 0, tier = 0) {   // 小袖（sRGB の色）：家の布と人の手持ちを混ぜる
+  const base = tier >= 1 ? 0x5a3e2a : KOS_PAL[v % 6];
+  return t && t.cloth != null ? mixHex(t.cloth, base, 0.55) : new THREE.Color(base);
+}
+export function k697MomCol(t, v = 0) {   // 股引・籠手の家地：小袖より暗い
+  const c = t && t.cloth != null ? mixHex(t.cloth, KOS_PAL[(v + 3) % 6], 0.45) : new THREE.Color(KOS_PAL[(v + 3) % 6]);
+  return c.multiplyScalar(0.8);
+}
+const toLin = (c) => c.clone();   // three の Color は set(hex) で線形へ直る（ColorManagement）
 // tint：humans_dress.js の soldierTint（遠い兵の束と同じ家の色）{ lac, lace, hat, cloth }。mon：陣笠の紋の鍵（L.mon）。gold：紋を金か朱か
-export function k697Material(tint, mon, shu = false) {
+//   v：人の手持ちの色の番（0〜5・L.vi）・tier：身分（0 足軽・1 以上 組頭）
+export function k697Material(tint, mon, shu = false, v = 0, tier = 0) {
   const t = tint || {};
-  const key = [t.lac, t.lace, t.hat, t.cloth, mon, shu].join('|');
+  v = ((v | 0) % 6 + 6) % 6; tier = tier >= 1 ? 1 : 0;
+  const key = [t.lac, t.lace, t.hat, t.cloth, mon, shu, v, tier].join('|');
   let m = MATS.get(key);
   if (m) return m;
   const cell = monCell(mon);
   m = K697.baseMat.clone();
   m.side = THREE.DoubleSide;
+  const lace = lin(t.lace ?? 0x5a4630); if (tier) lace.multiplyScalar(1.5);
   const U = {
-    uLac: { value: lin(t.lac ?? 0x24221f) }, uLace: { value: lin(t.lace ?? 0x5a4630) }, uHat: { value: lin(t.hat ?? t.lac ?? 0x24221f) },
-    uCloth: { value: lin(t.cloth ?? 0x7c6042) }, uMon: { value: MONC.tex }, uMonCell: { value: new THREE.Vector3(cell % MON_N, Math.floor(cell / MON_N), cell >= 0 ? 1 : 0) },
+    uLac: { value: lin(t.lac ?? 0x24221f) }, uLace: { value: lace }, uHat: { value: lin(t.hat ?? t.lac ?? 0x24221f) },
+    uCloth: { value: toLin(k697KosCol(t, v, tier)) }, uMom: { value: toLin(k697MomCol(t, v)) },
+    uObi: { value: lin(tier ? 0xd8d0bc : OBI_PAL[v]) }, uRank: { value: new THREE.Vector2(tier, v / 6) },
+    uMon: { value: MONC.tex }, uMonCell: { value: new THREE.Vector3(cell % MON_N, Math.floor(cell / MON_N), cell >= 0 ? 1 : 0) },
     uMonCol: { value: lin(shu ? 0x8a2a1c : 0xc4a048) },
   };
   m.userData.k697U = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float k6H = 0.0, k6Ro = -1.0;
       {
         // 升（4×4・一升 512px）ごとに、家の色へ差し替える（明るさの比は保つ）
         vec2 tq = vMapUv * 4.0; vec2 ti = floor(tq); vec2 tf = fract(tq);
         vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        vec3 P = vK6; float far = 1.0 - smoothstep(7.0, 18.0, length(vViewPosition));   // 遠くでは皺と細い紐を消す（ちらつき）
+        float tw = 0.85 + 0.15 * sin((P.x + P.y + P.z) * 700.0);   // 紐の撚り
         if (ti.x == 2.0 && ti.y == 1.0) {
-          // 小袖：茶の木綿（0.20 前後）を家の布の色へ
-          diffuseColor.rgb = uCloth * (l / 0.13);
+          // 小袖：人ごとの木綿の色（組頭は茶の小紋）
+          vec3 kc = uCloth * (l / 0.13);
+          if (uRank.x > 0.5) { vec2 q = fract(vec2(P.x + P.z, P.y) * 42.0) - 0.5; kc *= mix(1.0, 0.62, (1.0 - smoothstep(0.16, 0.22, length(q))) * far); }
+          float ax = abs(P.x);
+          if (ax > 0.2) {
+            // 袖の皺：腕の周りの輪の皺（脇と肘に寄る）と、垂れた袂の縦の襞
+            float an = atan(P.z + 0.03, P.y - 1.56);
+            float w = 0.35 + exp(-pow((ax - 0.27) / 0.05, 2.0)) + exp(-pow((ax - 0.47) / 0.045, 2.0));
+            float ring = abs(sin(ax * 105.0 + 2.4 * sin(an * 2.0 + ax * 23.0) + uRank.y * 6.0));
+            float drape = abs(sin(an * 4.5 + ax * 9.0));
+            // 皺は脇と肘の細い筋だけ（全体に縞を描くと鱗に見えた）
+            float cr = (1.0 - smoothstep(0.0, 0.22, ring)) * smoothstep(0.35, 0.9, w);
+            k6H = (cr * 0.8 + drape * 0.12) * far;
+            kc *= mix(1.0, 0.72, cr * far) * mix(1.0, 0.94 + 0.06 * drape, far);
+          } else if (P.z < -0.03 && P.y > 1.47) {
+            // 襟：左前を上に重ねた衿の帯と、内の襦袢の白い筋
+            float lx = 0.07 - (1.70 - P.y) * 0.36, d = P.x + lx;
+            if (abs(d) < 0.026) { kc *= 0.72; k6H = 0.6 * far; }
+            if (d > 0.026 && d < 0.036) kc = vec3(0.62, 0.58, 0.5) * (l / 0.13);
+          }
+          diffuseColor.rgb = kc; k6Ro = 0.92;
         } else if (ti.x == 3.0 && ti.y == 1.0 || ti.x == 3.0 && ti.y == 2.0 && c.b > c.r * 1.3) {
-          // 股引・籠手の家地：紺（青は使わない kaito 10/29）を家の布の色の濃いめへ
-          diffuseColor.rgb = uCloth * 0.45 * (l / 0.042);
+          // 股引・籠手の家地（青は使わない kaito 10/29）
+          vec3 mc = uMom * (l / 0.042);
+          if (ti.y == 1.0) {
+            float lx = abs(P.x) - 0.11, an = atan(P.z, lx);
+            float knee = exp(-pow((P.y - 0.585) / 0.05, 2.0)), hip = exp(-pow((P.y - 0.93) / 0.07, 2.0));
+            float kr = abs(sin(P.y * 150.0 + 1.6 * sin(an * 3.0 + uRank.y * 5.0)));
+            float hr = abs(sin((P.y + abs(P.x) * 1.3) * 80.0 + sin(an * 2.0) * 1.2));
+            float vd = abs(sin(an * 5.0 + P.y * 6.0));
+            float kc2 = (1.0 - smoothstep(0.0, 0.22, kr)) * smoothstep(0.3, 0.8, knee), hc2 = (1.0 - smoothstep(0.0, 0.2, hr)) * smoothstep(0.3, 0.8, hip);
+            k6H = (kc2 + hc2 * 0.7 + vd * 0.1) * far;
+            mc *= mix(1.0, 0.7, max(kc2, hc2 * 0.8) * far) * mix(1.0, 0.95 + 0.05 * vd, far);
+            // 裾の紐（脛当の上を締める）と土の汚れ（地に近いほど）
+            if (abs(P.y - 0.19) < 0.012) mc = uObi * 0.55 * tw;
+            mc = mix(mc, vec3(0.16, 0.12, 0.08), (1.0 - smoothstep(0.15, 0.5, P.y)) * 0.45);
+          } else if (abs(abs(P.x) - 0.735) < 0.012) mc = uObi * 0.5 * tw;   // 籠手の手首の紐
+          diffuseColor.rgb = mc; k6Ro = 0.9;
         } else if ((ti.x == 0.0 || ti.x == 1.0) && ti.y == 2.0) {
-          // 胴・草摺：黒漆を家の漆へ、草摺の紺の縅を家の縅へ（鋲の真鍮は残す）
-          if (ti.x == 1.0 && c.b > c.r * 1.6) diffuseColor.rgb = uLace * (l / 0.12);
-          else if (l < 0.06) diffuseColor.rgb = uLac * (l / 0.022);
+          // 胴・草摺：黒漆を家の漆へ、草摺の素懸の縅を家の縅へ（上下の段へつないで紐に見せる）。鋲の真鍮は残す
+          float lm = 0.0;
+          if (ti.x == 1.0) {
+            vec3 cu = texture2D(map, vMapUv + vec2(0.0, 0.017)).rgb, cd = texture2D(map, vMapUv - vec2(0.0, 0.017)).rgb;
+            lm = max(c.b > c.r * 1.6 ? 1.0 : 0.0, max(cu.b > cu.r * 1.6 ? 0.8 : 0.0, cd.b > cd.r * 1.6 ? 0.8 : 0.0));
+          }
+          if (lm > 0.5) { diffuseColor.rgb = uLace * (c.b > c.r * 1.6 ? l / 0.12 : 0.75) * tw; k6Ro = 0.85; k6H = 0.5 * far; }
+          else if (l < 0.06) {
+            // 漆：人ごとの擦れ（板の縁が明るく・面に小さな傷）
+            float wear = smoothstep(0.55, 1.0, sin(P.x * 47.0 + uRank.y * 9.0) * sin(P.y * 31.0 + P.z * 40.0)) * 0.35;
+            diffuseColor.rgb = uLac * (l / 0.022) * (1.0 + wear); k6Ro = 0.38 + wear * 0.5;
+          }
+          // 胴の前の合印：御貸具足は胴の前に家の紋を描いた（陣笠と同じ紋・金か朱）。桶側胴は鋲留めなので素懸の筋は描かない
+          if (ti.x == 0.0 && uMonCell.z > 0.5 && P.z < -0.1 && abs(P.x) < 0.075 && abs(P.y - 1.33) < 0.075) {
+            vec2 mp = vec2(P.x, 1.33 - P.y) / 0.075;
+            vec2 mu = (uMonCell.xy + 0.5 + mp * 0.5 * 0.86) / ${MON_N}.0; float mk = 1.0 - texture2D(uMon, mu).g;
+            diffuseColor.rgb = mix(diffuseColor.rgb, uMonCol, smoothstep(0.35, 0.65, mk));
+          }
+          // 胴の高紐（肩上の二筋）
+          if (ti.x == 0.0 && P.y > 1.49 && abs(abs(P.x) - 0.125) < 0.013) { diffuseColor.rgb = uLace * 1.1 * tw; k6Ro = 0.85; k6H = 0.8 * far; }
+          // 上帯：胴の裾を締める帯（前で結ぶ）
+          float ob = abs(P.y - 1.048);
+          if (ob < 0.021) { diffuseColor.rgb = uObi * (0.88 + 0.12 * sin(P.y * 400.0)) * (ob > 0.016 ? 0.7 : 1.0); k6Ro = 0.9; k6H = (1.0 - ob / 0.021) * 0.6 * far; }
+          if (P.z < -0.12 && abs(P.x - 0.03) < 0.022 && P.y > 0.95 && P.y < 1.07) { diffuseColor.rgb = uObi * (0.8 + 0.2 * sin(P.y * 300.0)); k6Ro = 0.9; }
+        } else if (ti.x == 2.0 && ti.y == 2.0) {
+          // 脛当の二筋の紐（上と下）
+          if (abs(P.y - 0.31) < 0.011 || abs(P.y - 0.475) < 0.011) { diffuseColor.rgb = uObi * 0.6 * tw; k6Ro = 0.88; k6H = 0.6 * far; }
         } else if (ti.x == 0.0 && ti.y == 3.0) {
           // 陣笠：黒漆を家の笠の色へ、真ん中に家の紋（金か朱）。縁の朱は残す
           vec2 p = tf - 0.5; float r = length(p);
@@ -304,11 +387,20 @@ export function k697Material(tint, mon, shu = false) {
             diffuseColor.rgb = mix(uHat * 0.9, uMonCol, smoothstep(0.35, 0.65, mk));
           }
         }
+      }`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      if (k6Ro >= 0.0) roughnessFactor = k6Ro;`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {
+        // 皺の高さ k6H で法線を揺らす（three の perturbNormalArb と同じ手）
+        vec3 sx = normalize(dFdx(-vViewPosition)), sy = normalize(dFdy(-vViewPosition));
+        vec2 dH = vec2(dFdx(k6H), dFdy(k6H)) * 1.2;
+        vec3 R1 = cross(sy, normal), R2 = cross(normal, sx);
+        float fDet = dot(sx, R1) * faceDirection;
+        if (k6H > 0.0 || dH.x != 0.0 || dH.y != 0.0) normal = normalize(abs(fDet) * normal - sign(fDet) * (dH.x * R1 + dH.y * R2));
       }`);
-    sh.fragmentShader = 'uniform vec3 uLac, uLace, uHat, uCloth, uMonCol; uniform vec3 uMonCell; uniform sampler2D uMon;\n' + sh.fragmentShader;
+    sh.fragmentShader = 'uniform vec3 uLac, uLace, uHat, uCloth, uMom, uObi, uMonCol; uniform vec2 uRank; uniform vec3 uMonCell; uniform sampler2D uMon;\n' + sh.fragmentShader;
     k6FootHook(sh);
   };
-  m.customProgramCacheKey = () => 'k697';
+  m.customProgramCacheKey = () => 'k697f';
   MATS.set(key, m);
   return m;
 }
@@ -467,7 +559,7 @@ export function dressK697(h, tint, mon, shu, K697 = K697A, noHelm = false) {
   const LOD = K697.samurai && noHelm && helmless(K697) || K697.lod;
   // K744：侍は胴の作り（look.doStyle）と組頭（六人に一人＝look.vi 0。army_depth の組頭 6・徒歩侍 36 の比）を材質へ。?k744kumi=1：写真のため全員を組頭に
   if (K697.samurai) { const L = h.look || h.u?.look; tint = { ...(tint || {}), ds: L?.doStyle, kumi: L ? L.vi === 0 || K744KUMI : false }; }
-  const m = new THREE.SkinnedMesh(LOD[0], K697.samurai ? k697SMaterial(tint) : K697.kosode ? k697ZMaterial(tint) : k697Material(tint, mon, shu));
+  const m = new THREE.SkinnedMesh(LOD[0], K697.samurai ? k697SMaterial(tint) : K697.kosode ? k697ZMaterial(tint) : k697Material(tint, mon, shu, h.look?.vi ?? Math.floor((h.seed || 0) * 6), h.look?.tier ?? 0));
   m.name = 'k697';
   m.bind(new THREE.Skeleton(bones, K697.inv), K697.bind);
   m.castShadow = true; m.receiveShadow = true; m.frustumCulled = true;
@@ -493,6 +585,7 @@ export function dressK697(h, tint, mon, shu, K697 = K697A, noHelm = false) {
       const c = cam.matrixWorld.elements;
       const d2 = (e[12] - c[12]) ** 2 + (e[13] - c[13]) ** 2 + (e[14] - c[14]) ** 2; h.k697D2 = d2;
       lv = o && d2 < 16 ? 0 : o + (d2 < K697_LOD[0] * K697_LOD[0] ? 0 : d2 < K697_LOD[1] * K697_LOD[1] ? 1 : 2);
+      if (h.u?.near10 && d2 < 400) lv = o && d2 < 16 ? 0 : o;   // K705 近くの10人（near10.js）は 20m 内まで一番細かい体の段（侍は細かい兜の段は 4m 内のまま）
     }
     const g = LOD[lv]; if (m.geometry !== g) m.geometry = g;
   };
@@ -592,9 +685,9 @@ function vatColor(u, v, T, out, K = K697, by = 9) {
   }
   if (K.samurai && tx === 3 && ty === 3) { out[0] = Math.min(1, r); out[1] = Math.min(1, g); out[2] = Math.min(1, b); return 6; }
   if (tx < 2 && ty < 2 || tx === 2 && ty === 0 || tx === 3 && ty === 0) mk = 2;            // 顔・肌・目
-  else if (tx === 2 && ty === 1) set(T.cloth ?? 0x7c6042, l / 0.13);
-  else if (tx === 3 && ty === 1) set(T.cloth ?? 0x7c6042, 0.45 * l / 0.042);
-  else if (tx === 3 && ty === 2) { mk = 1; if (b > r * 1.3) { set(T.cloth ?? 0x7c6042, 0.45 * l / 0.042); mk = 0; } }
+  else if (tx === 2 && ty === 1) set(K.samurai ? T.cloth ?? 0x7c6042 : k697KosCol(T, T.i > 0 ? T.i : 0).getHex(), l / 0.13);   // K744 足軽の小袖・股引は近い人と同じ決め（人の番は家の作り分けの番）
+  else if (tx === 3 && ty === 1) K.samurai ? set(T.cloth ?? 0x7c6042, 0.45 * l / 0.042) : set(k697MomCol(T, T.i > 0 ? T.i : 0).getHex(), l / 0.042);
+  else if (tx === 3 && ty === 2) { mk = 1; if (b > r * 1.3) { K.samurai ? set(T.cloth ?? 0x7c6042, 0.45 * l / 0.042) : set(k697MomCol(T, T.i > 0 ? T.i : 0).getHex(), l / 0.042); mk = 0; } }
   else if ((tx === 0 || tx === 1) && ty === 2) { mk = 1; if (tx === 1 && b > r * 1.6) { set(T.lace ?? 0x5a4630, l / 0.12); mk = 0; } else if (l < 0.06) set(T.lac ?? 0x24221f, l / 0.022); else mk = 3; }
   else if (tx === 2 && ty === 2) mk = 3;
   else if (tx === 0 && ty === 3) { mk = 1; if (l < 0.03) set(T.hat ?? T.lac ?? 0x24221f, l / 0.008); }

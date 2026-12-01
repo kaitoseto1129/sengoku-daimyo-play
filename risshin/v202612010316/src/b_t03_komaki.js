@@ -1040,7 +1040,9 @@ const t03_komaki = {
            (el > 60 && drivenOffGroup(F.guns, F.gunsN) && resistingN(F.guns2) <= F.guns2N * 0.75) ||
            (el > 210 && F.fieldPress >= 60 &&
             resistingN(F.guns) + resistingN(F.guns2) <= (F.gunsN + F.guns2N) * 0.75) ||
-           (el > 240 && F.fieldPress >= 90 && F.fieldClearT >= 30))) {
+           (el > 240 && F.fieldPress >= 90 && F.fieldClearT >= 30) ||
+           // 田で長く押しても柵際の残兵が交戦できない時は、守り切った後に両列を退かせる。
+           (el > 300 && F.fieldPress >= 120))) {
         for (const g of [F.guns, F.guns2]) if (live(g) && g.order !== 'retreat' && g.order !== 'flee') {
           g.order = 'retreat'; g.dest = { x: g.center().x, z: ZS + 20 };
           g.aggro = 0; g.seekRange = 0;

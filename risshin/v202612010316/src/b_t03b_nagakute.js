@@ -1309,7 +1309,8 @@ html:root body #hud:has(#h-prog[data-battle="t03b_nagakute"]) #center-call .cc {
       H.target = null; H.watch = null; H.moveTo = null;
       F.hideG.order = 'hold'; F.hideG.fixed = true;
       const left = F.w1.reduce((s, g) => s + aliveN(g), 0);
-      if (atGoal && ((F.defended && F.guardTime > 44 && left <= F.w1N() * 0.45) || (F.guardTime > 36 && left <= F.w1N() * 0.15) || F.guardTime >= 62)) {   // 11/19 03:00 寄せ手が四割五分より残っても九十秒で檜ヶ根へ（中学生 bot ①が百七十秒）／11/18 K358：寄せ手が尽きた林で百二十五秒まで待たせない／11/19 一戦を7分に収める：95→72→60・60→45秒
+      // 一度持ち場に着き、守りの時間を果たした後は、押し出されて輪の外にいても退きの下知を出す。
+      if ((atGoal && ((F.defended && F.guardTime > 44 && left <= F.w1N() * 0.45) || (F.guardTime > 36 && left <= F.w1N() * 0.15))) || (F.there && F.guardTime >= 62)) {
         if (F.there) rt.award((t) => t.side.push('白山林で信吉様の陣を守った'), '白山林で信吉様の陣を守った');
         this.stage(rt, 2);
       }

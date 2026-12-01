@@ -21,6 +21,7 @@ import { FLAT } from './flat_rule.js';
 import { isNoRender } from './world.js';
 import { COMPILE_ASYNC } from './humans_face_materials.js';
 import { simplifyAsync, geoArrays } from './qem_index.js';
+import { selectNear10 } from './near10.js';   // K705 近くの10人（骨の入った本物の作りへ）
 
 const qs = typeof location !== 'undefined' ? location.search : '';
 const K622_OLD = /[?&]k622old/.test(qs);   // 測り：VAT の近さを前の形（カメラからだけ）で
@@ -866,6 +867,7 @@ export function vatSelect(rt, dt) {
   vatMats();
   ensureTex();
   const near = VAT.near, far = vatFar(), h = VAT.hyst, cx = cam.position.x, cz = cam.position.z;
+  selectNear10(army, cam, frame);   // K705：カメラに近い画面の中の十人（30m 内）は VAT に載せず骨の人へ
   const P = rt.player?.u?.alive ? rt.player.u.pos : null;
   list.length = 0;
   // 11/18 K365（クラウド）：支度で前もって作る姿を 24→48 に。設楽原 150秒・40m 内で姿の無いまま古い部品の体（人形）で描かれる兵 23→0。
@@ -880,12 +882,12 @@ export function vatSelect(rt, dt) {
     if (ok) {
       const d = Math.hypot(u.pos.x - cx, u.pos.z - cz);
       const lo = u.vatOn ? near - h : near + h, hi = u.vatOn ? far + h : far - h;
-      want = d >= lo && d <= hi;
+      want = d >= lo && d <= hi && !u.near10;
       // 11/22 K622：本人の 8m 内も骨の人の側へ（カメラは本人の 4〜5m 後ろなので、カメラから 8m だと本人の前の兵がほぼ VAT のままだった。
       //   姉川 90秒：本人の前 8m の足軽の骨の人は二〜三割）。骨の枠の数（携帯十六）は変えないので、枠の外の兵は今までどおり VAT で描く
       let nearP = false; if (want && P && !K622_OLD) { const pd = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (pd < (u.vatOn ? near - h : near + h)) { want = false; nearP = true; } }
       // 近くで骨の人がまだ出来ていない兵は、人が出来て描かれるまで VAT で描く（前の段の形を見せ続ける。画面で消えない・部品の姿を出さない）
-      if (!want && (d < lo || nearP) && !shown) hold = true;   // nearP：骨の枠が埋まって人が出来ない兵も VAT のまま（部品の姿を出さない）
+      if (!want && (d < lo || nearP || u.near10) && !shown) hold = true;   // nearP：骨の枠が埋まって人が出来ない兵も VAT のまま（部品の姿を出さない）
     }
     // 倒れる・倒れた・相手になった・担がれる等で VAT の外になっても、骨の人が描かれるまでは VAT のまま（部品の姿へ戻さない。no_pop）
     if (!want && !hold && u.vatOn && !u.gone && u.mesh && !u.efuda && !u.imp && !humanShown(u) &&
