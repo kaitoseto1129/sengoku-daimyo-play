@@ -87,7 +87,7 @@ export class CollisionGrid {
     for (let ix = i0; ix <= i1; ix++) for (let iz = j0; iz <= j1; iz++) {
       const cell = this.cells.get(keyOf(ix, iz));
       if (!cell) continue;
-      for (const i of cell) if (this.marks[i] !== this.stamp) { this.marks[i] = this.stamp; fn(i); }
+      for (let k = 0; k < cell.length; k++) { const i = cell[k]; if (this.marks[i] !== this.stamp) { this.marks[i] = this.stamp; fn(i); } }
     }
     return true;
   }
@@ -116,7 +116,7 @@ export class CollisionGrid {
       for (let iz = z0; iz <= z1; iz++) {
         const cell = this.cells.get(keyOf(ix, iz));
         if (!cell) continue;
-        for (const i of cell) if (this.marks[i] !== this.stamp) { this.marks[i] = this.stamp; out.push(i); }
+        for (let k = 0; k < cell.length; k++) { const i = cell[k]; if (this.marks[i] !== this.stamp) { this.marks[i] = this.stamp; out.push(i); } }   // K738：番号で読む
       }
     }
     return out.sort(byIndex); // 元の押し戻し順を保つ。

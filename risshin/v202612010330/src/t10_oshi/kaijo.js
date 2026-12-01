@@ -158,7 +158,9 @@ export function tick(rt, dt, C) {
   // 門前を少し離れても、既に見届けた時間は失わない。遠くにいる間は進めない。
   K.watch = (K.watch || 0) + (watching ? dt : 0);
   // 11/21：勝った後の十秒は戦の update が止まり、組が枠の外の行き先へ歩いた（act bot 883秒 (-177,172)）。勝つ時に寄せ手をその場で止める
-  if (watching && K.watch >= WATCH) {
+  // 開城を見届けた後の続きの任務では、この処理を繰り返して味方を固定しない。
+  if (!K.finished && watching && K.watch >= WATCH) {
+    K.finished = true;
     for (const g of rt.army.groups) if (g.team === 0 && !g.isPlayerSquad && !g.isTomo) { g.order = 'hold'; g.dest = null; g.fixed = true; g.stay = true; g.directOrders = true;
       for (const u of g.units) { u.moveTo = null; if (u.vel) u.vel.x = u.vel.z = 0; }
       if (g.anchor && g.units[0]) { g.anchor.x = g.units[0].pos.x; g.anchor.z = g.units[0].pos.z; } }

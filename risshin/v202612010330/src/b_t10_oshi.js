@@ -1305,6 +1305,8 @@ const t10_oshi = {
     holdOutsideGate(rt);
     if ((F.scanT = (F.scanT || 0) - dt) > 0) return;
     F.scanT = 0.5;
+    const scanDt = F.scanAt == null ? 0.5 : Math.max(0, rt.t - F.scanAt);
+    F.scanAt = rt.t;
     // 11/19 07:20 UTC クラウド持ち主（描かずの足跡・夜討ちの段 290〜330秒）：退いた夜討ちの弓が来た道の終わり＝佐間口の門の前 (-65,-77) に着いた後、
     //   逃げる先を探して足踏みのまま四十秒立った（夜討ちの度に門の前に溜まる）。来た道の終わりに着いて本人から四十歩より遠い者は、門の内へ入った事にして消す
     for (const g of rt.army.groups) { const w = g.oshiRetreat; if (!w || g.team === P.team) continue; const e = w[w.length - 1];
@@ -1390,7 +1392,7 @@ const t10_oshi = {
       const defending = near(P.pos, RAIDAT, 18) || near(P.pos, RAIDAT, 30) &&
         F.raids.some((g) => fighting(g) && g.units.some((u) => u.alive && !u.gone && !u.fleeing &&
           near(u.pos, RAIDAT, 18) && near(u.pos, P.pos, 6)));
-      if (P.alive && defending) F.raidDefense = (F.raidDefense || 0) + 0.5;
+      if (P.alive && defending) F.raidDefense = (F.raidDefense || 0) + scanDt;
       // 区の足軽は浅瀬の口から離れて追わない（前は夜討ちの残り一人を城の口まで追い、次の夜討ちとそこで斬り合って、主人公の前に敵が来なかった）
       // 11/18 18:30 UTC 持ち主（描かずの通し 190〜245秒：夜討ちが口の十三〜十七歩先の土手で本人と斬り合う間、区の足軽が持ち場で黙って立った＝aggro 7 の外）：
       //   手の空いた区の足軽は、持ち場から十八歩内の土手の上（沼の外）の夜討ちへ掛かる。綱は十四→十八歩（浅瀬の手前 FORD は二十八歩先なので城の口へは駆けない）
@@ -1444,7 +1446,7 @@ const t10_oshi = {
         // 遠くで待った時間は数えず、堰板は寄せが退いた後に本人が堰へ着いてから抜く。
         // 11/18 クラウド21（act bot 409秒：堰へ寄せる城兵の弓が本人の 1.8〜2.8m で四度なにもしない）：狭い堤で間合いを取り直せない弓は、寄られたら脇差を抜いて斬り合う
         if (F.weirRaid && P.alive && !P.noTarget) for (const u of F.weirRaid.units) if (u.alive && !u.gone && !u.fleeing && u.type === 'bow' && !u.sidearm && near(u.pos, P.pos, 3.5)) { rt.army.drawSidearm?.(u); u.rangedBack = false; u.target = P; }
-        if (F.weirRaid && P.alive && near(P.pos, WEIR, 25)) F.weirDefense = (F.weirDefense || 0) + 0.5;
+        if (F.weirRaid && P.alive && near(P.pos, WEIR, 25)) F.weirDefense = (F.weirDefense || 0) + scanDt;
         if (F.weirDefense >= 90 && fighting(F.weirRaid)) {
           const g = F.weirRaid;
           g.noRout = false; g.morale = 0; g.order = 'retreat'; g.dest = { x: WEIR_RAID.x, z: WEIR_RAID.z }; g.aggro = 0; g.onArrive = null;

@@ -9,12 +9,14 @@ export function loneGeneralTick(rt, opt = {}) {   // opt.range＝組を探す広
   const F = rt.flags, me = rt.player?.u;
   if (!me || rt.over || (F._lgT || 0) > rt.t) return;
   F._lgT = (rt.t || 0) + 1;
-  const units = rt.army.units;
-  for (const u of units) {
+  const units = rt.army.units, groups = rt.army.groups, nU = units.length;   // K738：毎秒の輪は番号で読む（for…of と filter の使い捨ての入れ物を作らない・同じ順・同じ値）
+  for (let iu = 0; iu < nU; iu++) {
+    const u = units[iu];
     if (!u.alive || u.gone || u.isPlayer || u.type !== 'busho' || !u.name || u.team === me.team || u.fleeing || u._standIn || u._k06Seat || u._lgStay || u.noTarget) continue;   // 床几の総大将・落ち延びる将は動かさない（関ヶ原）
     const g = u.group; if (!g || g.routed || !g.units) continue;
     let f = 0, foe = false;
-    for (const v of units) {
+    for (let iv = 0; iv < nU; iv++) {
+      const v = units[iv];
       if (!v.alive || v.gone || v === u) continue;
       const d = Math.hypot(v.pos.x - u.pos.x, v.pos.z - u.pos.z);
       if (v.team === u.team) { if (d < 15 && !v.fleeing) f++; } else if (d < 40 && !v.civ && !v.isStruct) foe = true;
@@ -22,21 +24,25 @@ export function loneGeneralTick(rt, opt = {}) {   // opt.range＝組を探す広
     if (f > 2 || !foe) continue;
     if (rt.t - (u._lgMoved ?? -99) < 8) continue;   // 移した後は八秒、組の真ん中へ歩く間を待つ（すぐ次の組へ移し直さない）
     // 今の組に五人以上が四十m 内に立っていれば、組は替えずにその真ん中へ戻る
-    { const al = g.units.filter((o) => o !== u && o.alive && !o.gone && !o.fleeing && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < 40);
-      if (al.length >= 5) { let cx = 0, cz = 0; for (const o of al) { cx += o.pos.x; cz += o.pos.z; } u.target = null; u.atk = null; u.moveTo = { x: cx / al.length, z: cz / al.length }; u.aiT = 3; u._lgMoved = rt.t; continue; } }
+    { let n = 0, cx = 0, cz = 0; const gu = g.units;
+      for (let k = 0; k < gu.length; k++) { const o = gu[k]; if (o !== u && o.alive && !o.gone && !o.fleeing && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < 40) { n++; cx += o.pos.x; cz += o.pos.z; } }
+      if (n >= 5) { u.target = null; u.atk = null; u.moveTo = { x: cx / n, z: cz / n }; u.aiT = 3; u._lgMoved = rt.t; continue; } }
     // 九十m 内で一番近い、五人以上立つ同じ側の組（武将の今の組でなく、本陣や城の中の守りでもない）の中へ武将を移す（武将は隊の中）
     let best = null, bd = opt.range || 90;
-    for (const q of rt.army.groups) {
+    for (let iq = 0; iq < groups.length; iq++) {
+      const q = groups[iq];
       if (q === g || q.team !== u.team || q.routed || q.civ || q.honjin || q.interiorHold || !q.units) continue;
-      const al = q.units.filter((o) => o.alive && !o.gone && !o.fleeing && !o.isPlayer); if (al.length < 5) continue;
-      let cx = 0, cz = 0; for (const o of al) { cx += o.pos.x; cz += o.pos.z; } cx /= al.length; cz /= al.length;
-      const d = Math.hypot(cx - u.pos.x, cz - u.pos.z); if (d < bd) { bd = d; best = { q, al, cx, cz }; }
+      const qu = q.units; let n = 0, cx = 0, cz = 0;
+      for (let k = 0; k < qu.length; k++) { const o = qu[k]; if (o.alive && !o.gone && !o.fleeing && !o.isPlayer) { n++; cx += o.pos.x; cz += o.pos.z; } }
+      if (n < 5) continue;
+      cx /= n; cz /= n;
+      const d = Math.hypot(cx - u.pos.x, cz - u.pos.z); if (d < bd) { bd = d; best = { q, cx, cz }; }
     }
     if (best && u._lgJoined && !(opt.rejoin && rt.t - (u._lgJoinT ?? -99) >= opt.rejoin)) best = null;   // 組を移すのは一人の武将に一度だけ（三方ヶ原の小山田は本人へ駆けるたびに一人になり、七秒ごとに組から組へ移り続けた）
     if (best && opt.noJoin) best = null;
     if (!best) {
       // 近くに立つ組が無い時（設楽原の柵の前で旗本が撃ち減らされた武田の将）は、一番近い敵から三十m 離れる向きへ退いて味方を待つ（一人で柵や本人の前に立ち続けない）
-      let e = null, ed = 1e9; for (const v of units) { if (!v.alive || v.gone || v.team === u.team || v.civ || v.isStruct) continue; const d = Math.hypot(v.pos.x - u.pos.x, v.pos.z - u.pos.z); if (d < ed) { ed = d; e = v; } }
+      let e = null, ed = 1e9; for (let iv = 0; iv < nU; iv++) { const v = units[iv]; if (!v.alive || v.gone || v.team === u.team || v.civ || v.isStruct) continue; const d = Math.hypot(v.pos.x - u.pos.x, v.pos.z - u.pos.z); if (d < ed) { ed = d; e = v; } }
       if (!e) continue;
       const dx = u.pos.x - e.pos.x, dz = u.pos.z - e.pos.z, dl = Math.hypot(dx, dz) || 1;
       const tx = u.pos.x + dx / dl * 30, tz = u.pos.z + dz / dl * 30, W = rt.world, h = W?.heightAt?.(tx, tz);
@@ -44,7 +50,7 @@ export function loneGeneralTick(rt, opt = {}) {   // opt.range＝組を探す広
       u.target = null; u.atk = null; u.moveTo = { x: tx, z: tz }; u.aiT = 5; u._lgMoved = rt.t;
       continue;
     }
-    const { q, al, cx, cz } = best;
+    const { q, cx, cz } = best, al = q.units.filter((o) => o.alive && !o.gone && !o.fleeing && !o.isPlayer);   // 移す時だけ（まれ）組の立つ兵を集める
     // 組の真ん中に立つ兵の持ち場を武将に（その兵には空いた持ち場を）
     let mid = null, md = 1e9; for (const o of al) { const d = Math.hypot(o.pos.x - cx, o.pos.z - cz); if (d < md) { md = d; mid = o; } }
     g.units = g.units.filter((o) => o !== u); u._lgFrom = u._lgFrom || g; u.group = q; q.units.push(u); q.initial = Math.max(q.initial || 0, q.units.filter((o) => o.alive && !o.gone).length);   // 将を足した分、初めの数も上げる（bot の「人数が初めより多い」・関ヶ原 小西の三の備 6/5）   // _lgFrom＝元の組（台本が元の組から将を探す時に使う）

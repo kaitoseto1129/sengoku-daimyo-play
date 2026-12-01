@@ -306,7 +306,10 @@ function volleyTick(rt, A, S, B, g, kind) {
   const fat = 1 - 0.35 * Math.max(0, Math.min(1, B.fatigue || 0));
   if (e) {
     const K = V.K.find(([r]) => bd < r)[1];   // 遠いほど当たらない・疲れで落ちる
-    const kill = Math.min(e.b.aliveNominal(), K * B.aliveNominal() * fat * Math.max(0.3, (B.morale || 70) / 100));
+    // K587（12/01 kaito2 毎時・織田 4勝1敗）：本陣の鉄砲は兵の四割五分〜五割（honjinMix）なのに、斉射を隊の全部（信長の本陣 二千）が撃つ形で数えていた
+    //   （槍・侍の半分は斬り合いでも数える＝二重）。鉄砲の斉射は鉄砲の割合だけ（鉄砲の将の隊 0.95 は今のまま）。弓は 11/30 の釣り合いの直しのまま
+    const share = gun ? Math.min(1, (B.mix?.gun ?? 0.95) / 0.95) : 1;
+    const kill = Math.min(e.b.aliveNominal(), K * B.aliveNominal() * share * fat * Math.max(0.3, (B.morale || 70) / 100));
     // K629 ③②（kaito 11/22「当たった敵が倒れるのが見えない」）：減らす数のうち、撃たれた隊の本物の兵をその場で倒す。名のある将・本人は一斉射では倒さない
     // K644 ④（kaito 11/23「本質は弾が本当に敵に当たって敵が死ぬ事。一部隊の一斉射で相当な数がバタバタ倒れるべき」）：
     //   撃たれる隊がカメラに見えている時（画面の内・90m 内＝本物の兵で描かれている所）は、減る数を見えて倒れる本物の数に揃える（十〜三十人。前列＝撃ち手に近い順）。

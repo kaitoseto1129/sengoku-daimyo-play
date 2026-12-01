@@ -1339,8 +1339,9 @@ export const ArmyMove = {
     const WG = this.solidCollision || (this.solidCollision = new CollisionGrid());
     if (WG.list !== SO || WG.time !== this.time || WG.length !== SO.length || WG.structs !== false) WG.update(SO, this.time, false);
     const y = u.pos.y;
-    for (const id of WG.query(x, z)) {
-      const w = SO[id], rr = u.mounted ? 0.7 : w.naka != null ? 0.3 : 0.45;   // 室内の壁・襖も見る（稲葉山の主殿で遠い守りが襖と壁を抜けていた）
+    const QI = WG.query(x, z);   // K738：番号で読む（for…of の入れ物を作らない・同じ順）
+    for (let iq = 0; iq < QI.length; iq++) {
+      const w = SO[QI[iq]], rr = u.mounted ? 0.7 : w.naka != null ? 0.3 : 0.45;   // 室内の壁・襖も見る（稲葉山の主殿で遠い守りが襖と壁を抜けていた）
       if (x < w.x0 - rr || x > w.x1 + rr || z < w.z0 - rr || z > w.z1 + rr) continue;
       if (w.struct && (!w.struct.alive || w.struct.opened)) continue;
       if (w.playerOnly) continue;
@@ -1370,8 +1371,9 @@ export const ArmyMove = {
     // 升の引きは二メートルの余裕を含むので、二メートルより短い一歩は始めの点の一引きで線の全部が入る（押し合いの一歩は 0.35m まで。11/17 K365 比叡山で毎コマ全員が二度引いていた）
     const ends = mxx - mnx < 2 && mxz - mnz < 2 ? 1 : 2;
     for (let e = 0; e < ends; e++) {
-      for (const id of WG.query(e ? bx : ax, e ? bz : az)) {
-        const w = SO[id];
+      const QI = WG.query(e ? bx : ax, e ? bz : az);
+      for (let iq = 0; iq < QI.length; iq++) {
+        const w = SO[QI[iq]];
         if (mxx < w.x0 || mnx > w.x1 || mxz < w.z0 || mnz > w.z1) continue;
         if (w.struct && (!w.struct.alive || w.struct.opened)) continue;
         if (w.playerOnly && !u.isPlayer) continue;

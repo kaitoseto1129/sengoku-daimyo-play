@@ -137,7 +137,9 @@ if (t09_yamanaka.realCap) h15_yamanaka.realCap = t09_yamanaka.realCap;
 { const u0 = h15_yamanaka.update; h15_yamanaka.update = function (rt, dt) {
   u0?.call(this, rt, dt);
   // 12/01 stall_kick 係 iMac（K659）：豊臣編の布陣（YAMA_ARMY）を写したので携帯の本物の兵の山 326。見えない所で待つ名の無い兵だけ外して 250 の内へ（携帯だけ）
-  tedoMemCap(rt, dt, 250);
+  //   12/01 stall_kick 係 Mac（K659 の残り）：一秒ごとの数えでまだ 251〜261 が四十点（間宮の段の寄せ手・西の口の寄せ手が一秒の見の間に四〜十一人立つ）。
+  //   外す目安を六人手前の 244 に置き、見の間に立っても 250 を越えないように（外すのは今まで通り見えない所で待つ名の無い兵だけ・携帯だけ）
+  tedoMemCap(rt, dt, 244);
   const F = rt.flags, K2 = F.K;
   // 出丸の段が済んだら、東の柵（土橋の正面）が破られる（間宮の段の寄せ手が柵を越えて来る）
   if (!F.h15Break && (F.step || 0) >= 2 && F.daiWall) {
