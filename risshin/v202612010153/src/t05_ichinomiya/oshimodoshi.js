@@ -2,6 +2,7 @@
 // いったん下で固める。讃岐から回った黒田・蜂須賀家政の手が上って来て、もう一度上へ押し上げる（段の長さは出来事で決める）。
 import { enemyGroup, allyGroup } from '../bhelp.js';
 import { distToPolyline } from '../world.js';
+import { isTouch as TOUCH_OSHI } from '../touch.js';
 
 // 水を断たれた城兵への退却命令。士気を下げるだけでは、組頭が生きている隊は退かない。
 // 敗走の処理に渡し、塀の脇へ直進せず搦手の門から城の奥へ戻す。
@@ -125,7 +126,7 @@ export function oshiStep(NG) {
       for (const g of rt.army.groups) if (g.team === 1 && g.count && g !== rt.flags.emura && !(rt.flags.cGuns || []).includes(g)) withdraw(g);
       // 秀長の手の後続が谷から上がって来て、山道の下を固める（押し戻される時に本人だけにしない）
       const aid = allyGroup(rt, { name: '秀長の手の後続', flag: 'toyotomi', anchor: { x: LOW.x - 4, z: LOW.z - 10 }, facing: 0, noRout: true, aggro: 12, morale: 95, dmgMult: 0.7, fullStrength: true },
-        [{ type: 'samurai', n: 3 }, { type: 'ashigaru', n: 18 }]);
+        [{ type: 'samurai', n: 3 }, { type: 'ashigaru', n: TOUCH_OSHI ? 6 : 18 }]);   // 11/30 K659：携帯は段の入りの湧きで上限 250 を越えたので六人に（十人でも一コマずつの数えで段5 の入り 255）
       rt.flags.allies.push(aid);
       // 小倉丸の鉄砲は、山道の下までは届いても当たりは浅い
       for (const g of rt.flags.cGuns || []) g.dmgMult = 0.1;

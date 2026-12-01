@@ -2731,7 +2731,7 @@ const tano = {
     // 退き始めただけでは達成にせず、本人が柵の口へ進んでから次の段へ移る。
     // 11/18 クラウド（田野の持ち主）：act bot 一回で『殿の二の手』の段が 57→327秒 と長引いた（残る一人二人を探して谷道をさまよう）。
     //   殿・谷道・坂の段も、百五十秒たって本人が持ち場の四十五歩内なら、残る無名の守兵は天目山の方（東）へ落ちる。普段の段は五十秒前後で変わらない。
-    const lateT = C.s.phase === 'fence' ? 240 : C.s.phase === 'oi' || C.s.phase === 'valley' || C.s.phase === 'saka' ? 150 : Infinity;
+    const lateT = C.s.phase === 'fence' ? 240 : C.s.phase === 'oi' || C.s.phase === 'valley' || C.s.phase === 'narrow' || C.s.phase === 'saka' ? 150 : Infinity;
     const late = rt.t - C.t0 > lateT && distance < 45;
     if (late && !clear) for (const g of C.groups) for (const u of g.units) if (tanoFighter(u) && !u.name) { u.fleeing = true; u.target = null; }
     if (near && clear && ready) {

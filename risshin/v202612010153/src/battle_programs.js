@@ -51,6 +51,27 @@ export function keepPrograms(renderer) {
   }
   return n;
 }
+// K626（11/30 stall_kick 係 Mac）：大きい形の束の描き方の見本。同じ名・同じ大きさ（itemSize・normalized・型）の属性を三点だけ持つ写し。
+//   属性の作りが同じなら束の描き方も同じ。交ざった属性（interleaved）の形は束に入らない（army_human_batch.js の poolKey）ので作らない
+const TINY = new Map();
+function tinyLike(g) {
+  const names = Object.keys(g.attributes).sort();
+  if (names.some((k) => g.attributes[k].isInterleavedBufferAttribute)) return null;
+  const key = (g.index ? 'i' : 'n') + names.map((k) => { const a = g.attributes[k]; return k + a.itemSize + (a.normalized ? 'n' : '') + a.array.constructor.name; }).join(',');
+  let t = TINY.get(key);
+  if (!t) {
+    t = new THREE.BufferGeometry();
+    for (const k of names) { const a = g.attributes[k]; t.setAttribute(k, new THREE.BufferAttribute(new a.array.constructor(3 * a.itemSize), a.itemSize, a.normalized)); }
+    if (g.index) t.setIndex([0, 1, 2]);
+    TINY.set(key, t);
+  }
+  return t;
+}
+// 骨の受け（humans_bones.js の sock:*）の下の物か（体の部品の束 batchHumanBody が見る所）
+function underSock(o) {
+  for (let p = o.parent, i = 0; p && i < 8; p = p.parent, i++) if (p.name && p.name.startsWith('sock:')) return true;
+  return false;
+}
 export async function prepareBattlePrograms(renderer, battle, camera, current = () => true, { uploadTextures, offscreen = true, shadow = null, progress = null, deferLater = false } = {}) {
   const before = new Set(renderer.info.programs || []);
   const stats = battle.programPreparation = { before: before.size, after: before.size, created: 0, materials: 0, variants: 0, failed: 0, complete: false, yields: 0, sources: 0 };
@@ -246,10 +267,16 @@ export async function prepareBattlePrograms(renderer, battle, camera, current = 
         if ((ud?.nbInst || source.parent?.userData?.std) && source.isMesh && !source.isInstancedMesh && !Array.isArray(material))
           if (!await prepare(source, material, true)) return stats;
         // 顔の形ごとに違う小さな部品（目玉・髷・元結）は BatchedMesh で描く。その描き方も作る
-        if (ud?.humanBatch && hasMultiDraw() && source.geometry && source.geometry.attributes.position.count <= 1500) {
-          const g = source.geometry, bm = new THREE.BatchedMesh(1, g.attributes.position.count, g.index ? g.index.count : 3, material);
-          try {
-            bm.addGeometry(g); bm.receiveShadow = true; bm.castShadow = source.castShadow; if (!await prepare(bm, material)) return stats;
+        // 11/30 23:05 stall_kick 係 Mac（K626 19:01 の次の手）：1500 頂点を越える形（具足・布）と、骨の受け（sock:*）の下の体の部品の束（army_human_batch.js の hBody）も
+        //   開戦後に BatchedMesh の描き方が組まれていた（墨俣・樫井・木津川口・鴫野で一つずつ 35〜49ms）。描き方は形の大きさでなく属性の作りで決まるので、
+        //   大きい形は同じ属性の三点の写し（tinyLike）で束を組む。体の部品の束は影の受け（receiveShadow）も元と同じにする。同じ鍵は prepare が一度だけ組む
+        const bodyB = person && !ud?.humanBatch && source.isMesh && !source.isSkinnedMesh && !source.isInstancedMesh && !Array.isArray(material) &&
+          !material.transparent && !source.customDepthMaterial && !source.customDistanceMaterial && underSock(source);
+        if ((ud?.humanBatch || bodyB) && hasMultiDraw() && source.geometry && !source.geometry.morphAttributes.position) {
+          const g = source.geometry.attributes.position.count <= 1500 ? source.geometry : tinyLike(source.geometry);
+          const bm = g && new THREE.BatchedMesh(1, g.attributes.position.count, g.index ? g.index.count : 3, material);
+          if (bm) try {
+            bm.addGeometry(g); bm.receiveShadow = bodyB ? !!source.receiveShadow : true; bm.castShadow = source.castShadow; if (!await prepare(bm, material)) return stats;
             // 倒れた人の目・髪も同じ束で描く。その描き方も作る（討たれた瞬間に組まれていた）
             const fm = fallenVariant(material);
             if (fm !== material) { bm.material = fm; if (!await prepare(bm, fm)) return stats; }

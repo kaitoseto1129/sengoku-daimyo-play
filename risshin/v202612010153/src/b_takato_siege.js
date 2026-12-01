@@ -263,7 +263,7 @@ function sallyReliefTick(rt) {
   if (!F.sallyRelief) {
     F.sallyRelief = b;
     F.sallyN = b.real.units.filter(siegeFighter).length;
-    F.sallyOut = true; F.sallyUntil = 0; F.sallyReturning = false; F.sallyBegun = true;
+    F.sallyOut = true; F.sallyOutT = rt.t; F.sallyUntil = 0; F.sallyReturning = false; F.sallyBegun = true;
     markSally(rt);
     for (const q of F.sallyGates) {
       if (q.gate === F.gates.gateNi) continue;
@@ -2102,7 +2102,7 @@ const takato_siege = {
     // 11/5：大手の寄せ手を厚くしたので、塀際の控えが討ち減る前（十四秒）に打って出る（史実：寄せの始めに城兵が大手へ斬って出た）。
     rt.after(14, () => {   // 十四秒：塀際の斬り合いから門の前の道へ押し出す
       if (F.ending || rt.over || F.sanFell || F.niFell || deadB(F.reserveDef)) return;
-      F.sallyOut = true; F.sallyUntil = 0; F.sallyBegun = true;
+      F.sallyOut = true; F.sallyOutT = rt.t; F.sallyUntil = 0; F.sallyBegun = true;
       // 付け入り（docs/kaito_refs_1103 の山中城の型）：打って出た組の半ばを討てば退き始める。
       F.sallyN = (F.reserveDef.real?.units || []).filter((u) => u.alive && !u.fleeing && !u.woundOut).length;
       // 門前へ出した既存の控えが寄せ手を受ける。門は退く時に開ける。

@@ -1425,6 +1425,8 @@ function mikataBoard(rt) {
 }
 
 import { fujinRealN } from './fujin_layout.js';
+import { tedoMemCap } from './tedorigawa/yasumi.js';   // K659 携帯の本物の兵の間引き（共通・上限を越える時だけ）
+import { realCapOf } from './device_tier.js';
 const mikatagahara = {
   realCap: isTouch ? 250 : 250 + fujinRealN('mikatagahara'),   // 11/19 係：パソコンは布陣の表の分を足す
   // 11/19 cloud-05（歴史好きの見回り：酒井忠次が『討たれた』・内藤昌豊が倒れた）：三方ヶ原を生き延びた将（『信長公記』巻六・『三河物語』）。刃で倒れず手傷で退く（army_combat）
@@ -3098,6 +3100,9 @@ html:root body #hud.mikata-guide #battle-notices #objectives.keep-combat-task:no
 
   update(rt, dt) {
     mkGuardTick(rt);
+    // 11/30 stall_kick 係 Mac（K659・一秒ごとの数え 300 --mobile：一秒目 265・66秒 271・120秒 271 と二百秒の間 251〜271 の越え。間引きの手が無かった）：
+    //   携帯だけ、本人とカメラから遠く待つ名の無い兵から上限まで外す（森部・小谷・比叡山と同じ共通の手・パソコンは動かない）
+    tedoMemCap(rt, dt, realCapOf(rt.def));
     // 11/17 K358（初めての目で写真を見て）：「小山田信茂 討死」が出た。武田の名のある将（小山田・山県・馬場・内藤・高坂・勝頼・小幡・信玄）は三方ヶ原で一人も討死していない
     //   （山県・馬場・内藤は長篠、小山田は天正十年）。二秒ごとに見て、討たせず手負いで退く印（mustLive）を付ける（山県と同じ）
     if (!(rt.flags.mkLiveT > rt.t)) { rt.flags.mkLiveT = rt.t + 2; for (const u of rt.army.units) if (u.team === 1 && u.alive && u.name && !u.mustLive && /^(小山田信茂|山県昌景|馬場信春|内藤昌豊|内藤昌秀|高坂昌信|武田勝頼|小幡信貞|武田信玄|武田信豊|穴山信君|武田信廉)$/.test(u.name)) u.mustLive = true; }

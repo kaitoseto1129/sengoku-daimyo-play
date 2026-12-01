@@ -2916,6 +2916,8 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         F.waveT = 16;
         F.waves = (F.waves || []).filter((g) => g.count);
         // 11/18 cloud-27 の照らし（200秒で本人の回りに兵が数人だけ・③✕）：後の手は本人の脇のすぐ後ろから湧かせ、本人を追い越して柵へ寄せる（目の前に塊と幟が見える）
+        // 12/01 stall_kick 係 Mac（K659・一秒ごとの数え 300 --mobile：後の手の立つ 271〜278秒に 251〜254）：ほかの新手と同じく、立てる前に人数の分だけ遠い名無しを外して空ける（携帯だけ）
+        if (isTouch) roomFar(rt, roomW >= 27 ? 27 : roomW);
         const PP = rt.player.u.pos, k = F.waveN = (F.waveN || 0) + 1, x0 = Math.max(-60, Math.min(60, PP.x + [-20, 16, -10, 24, -14][k % 5]));
         const g = allyGroup(rt, { faction: 'tokugawa', name: k % 2 ? '前田の後の手' : '本多の後の手', anchor: { x: x0, z: Math.min(RETREAT.z + 8, PP.z + 12) }, facing: Math.PI, width: 12, aggro: 10, noRout: true, formation: 'line', speed: 3.6 },
           dress(roomW >= 27 ? [uS(2), uA(18), uG(4), uB(3)] : [uS(2), uA(roomW - 9), uG(4), uB(3)], MAEDA));
