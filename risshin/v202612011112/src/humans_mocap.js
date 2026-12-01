@@ -91,6 +91,7 @@ function oneShot(h, u, w, M, dt) {
 }
 // 土台の動き（待ち・歩み・駆け足）へ混ぜる量を決め、録った動きの口の強さと時刻を置く。
 //   戻り値：土台の動きに掛ける割合（待ちの分 ki・歩み駆けの分 kw・全体の分 ka）
+const K744N = typeof location === 'undefined' || !/[?&]k744n=0/.test(location.search);   // K744 二：?k744n=0 で前（武将も録った待ち）
 const OUT = { ki: 0, ka: 0, kw: 0 };
 export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen) {
   OUT.ki = 0; OUT.ka = 0; OUT.kw = 0;
@@ -126,7 +127,9 @@ export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen) 
   }
   // 待つ間（中景の焼きの人 h.vatRig には混ぜない：焼いた待ちの一周と長さが合わない）
   // 武将の見本（u.portrait）は始めから待つ間の混ぜ方にする（録った待ちだけで立たせたり一コマで止めたりすると前へ倒れて見えた）
-  const iw = off || h.vatRig || u.uma ? 0 : engaged ? 0.4 : 0.85;
+  // K744 二（12/1 iMac 段0）：録った待ち（wait・shift）は腰を 15cm 落とした構えの立ち方で、当世具足の武将（K705 の体）が床几も無いのに
+  //   腰掛けたように膝を曲げて写った（頭 1.35m・侍は 1.51m。docs/status/k744/kbs/busho_*_mae）。武将は K697 の立ち姿（Idle）のまま堂々と立たせる
+  const iw = off || h.vatRig || u.uma || h.k705 && !engaged && K744N ? 0 : engaged ? 0.4 : 0.85;
   M.ki += (iw - M.ki) * (u.portrait ? 1 : s);
   if (M.ki < 0.002 && !iw) M.ki = 0;
   const ia = M.ki > 0 || M.act[M.idle] ? act(h, M.idle) : null;

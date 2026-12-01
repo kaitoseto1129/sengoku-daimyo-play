@@ -1596,7 +1596,10 @@ function moribeAze(rt) {
       '#include <begin_vertex>\nvAzeMask = vec2(normal.y, position.x * .43 + position.z * .37);');
     sh.fragmentShader = 'uniform sampler2D azeGrass; varying vec2 vAzeMask;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       float grassCover = smoothstep(.78, .98, vAzeMask.x) * smoothstep(-.55, .65, sin(vAzeMask.y));
-      diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(azeGrass, vMapUv).rgb * diffuse, grassCover * .75);`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(azeGrass, vMapUv).rgb * diffuse, grassCover * .75);
+      // 12/01 iMac 見た目の続き：見下ろす遠い畦は、泥の肩の暗さだけが残り黒い線の碁盤に見えた。四十m より先は濡れた畦草の鈍い黄緑へ寄せる（近くは今のまま）
+      float azeFar = smoothstep(40.0, 95.0, length(vViewPosition));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .33, .19), azeFar * .7);`);
   };
   mat.customProgramCacheKey = () => '森部の泥の畦と草の天端';
   const mesh = new THREE.Mesh(groundGeo, mat);

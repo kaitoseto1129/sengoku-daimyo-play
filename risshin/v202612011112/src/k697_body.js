@@ -265,6 +265,10 @@ const k6FootHook = (sh) => {
   sh.fragmentShader = 'varying vec3 vK6;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + K6FOOT_F);
 };
 const MATS = new Map();
+// K705 背の総角と高紐（12/1）：?k705b=0 で前（背は無地の漆）
+const K705B = typeof location !== 'undefined' && /[?&]k705b=0/.test(location.search) ? 'false' : 'true';
+// K744 一：衣の下の肌を衣の色に見せる高さの上限（首の付け根・立ち姿の座標）。?k744a=0 で前（-1＝効かない）
+const K744A_NECK = typeof location !== 'undefined' && /[?&]k744a=0/.test(location.search) ? -1 : 1.65;
 // K744/K742/K705①（11/30 iMac 足軽の服の係）：「皆同じ黒い服で、紐・縅・布の皺が無い」を直す。
 //   御貸具足（胴・草摺・陣笠）は家の揃い（漆・縅・笠＝tint）のまま、下に着る小袖と股引は人ごとの手持ち（雑兵物語・いでたちの足軽図＝柿渋・鼠・生成・茶・朽葉の木綿）。
 //   家の布の色（tint.cloth）を半分残して混ぜる（赤備えは赤みが残る）。青は使わない（kaito 10/29）。
@@ -301,6 +305,7 @@ export function k697Material(tint, mon, shu = false, v = 0, tier = 0) {
     uObi: { value: lin(tier ? 0xd8d0bc : OBI_PAL[v]) }, uRank: { value: new THREE.Vector2(tier, v / 6) },
     uMon: { value: MONC.tex }, uMonCell: { value: new THREE.Vector3(cell % MON_N, Math.floor(cell / MON_N), cell >= 0 ? 1 : 0) },
     uMonCol: { value: lin(shu ? 0x8a2a1c : 0xc4a048) },
+    uK744A: { value: new THREE.Vector2(K744A_NECK, 0) },
   };
   m.userData.k697U = U;
   m.onBeforeCompile = (sh) => {
@@ -313,7 +318,13 @@ export function k697Material(tint, mon, shu = false, v = 0, tier = 0) {
         vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         vec3 P = vK6; float far = 1.0 - smoothstep(7.0, 18.0, length(vViewPosition));   // 遠くでは皺と細い紐を消す（ちらつき）
         float tw = 0.85 + 0.15 * sin((P.x + P.y + P.z) * 700.0);   // 紐の撚り
-        if (ti.x == 2.0 && ti.y == 1.0) {
+        if (ti.x == 2.0 && ti.y == 0.0 && P.y > 0.24 && P.y < uK744A.x + (abs(P.x) > 0.12 ? 0.06 : 0.0) && abs(P.x) < 0.72) {
+          // K744 一（12/1 iMac 段0）：衣の下の体の肌が、動くと肩・胸・脚から小袖と股引を突き抜けて斑の肌に見えた（衣の殻が薄く体に近い）。
+          //   首から下・手首より内の肌は衣の下にあるので、出てきても衣の色に見せる（形は増やさない・?k744a=0 で前）
+          //   胸の V（小袖の打ち合わせの開き）も衣で閉じ、首の付け根に襦袢の白い襟を一筋（いでたちの足軽図は襟を詰めて着る）
+          diffuseColor.rgb = (P.y > 0.98 ? uCloth : uMom) * 0.82; k6Ro = 0.92;
+          if (abs(P.x) < 0.12 && P.y > uK744A.x - 0.016) diffuseColor.rgb = vec3(0.60, 0.56, 0.48);
+        } else if (ti.x == 2.0 && ti.y == 1.0) {
           // 小袖：人ごとの木綿の色（組頭は茶の小紋）
           // 元の絵の粗い斑（明るい色にすると迷彩に見えた）を抑える
           vec3 kc = uCloth * mix(l / 0.13, 1.0, 0.65);
@@ -374,6 +385,19 @@ export function k697Material(tint, mon, shu = false, v = 0, tier = 0) {
           }
           // 胴の高紐（肩上の二筋）
           if (ti.x == 0.0 && P.y > 1.49 && abs(abs(P.x) - 0.125) < 0.013) { diffuseColor.rgb = uLace * 1.1 * tw; k6Ro = 0.85; k6H = 0.8 * far; }
+          // K705（12/1 iMac 段1）：遊ぶ時のカメラは味方の背を見るのに、胴の背が無地の黒漆だった。背の高紐（肩上から背の中へ寄る二筋）と、
+          //   背の総角（あげまき：家の縅の色の蝶結びと垂れ二本・いでたち／図解 武器と甲冑の胴の背）を描く。近くだけ（far）・形は増やさない
+          if (${K705B} && ti.x == 0.0 && P.z > 0.05 && far > 0.01) {
+            float bt = clamp((1.49 - P.y) / 0.19, 0.0, 1.0), bx = abs(P.x);
+            float strap = (P.y > 1.30 && P.y < 1.49 && abs(bx - (0.125 - 0.085 * bt)) < 0.011) ? 1.0 : 0.0;
+            vec2 kq = vec2(bx, P.y - 1.275);
+            float lobe = 1.0 - smoothstep(0.022, 0.028, length(vec2((kq.x - 0.032) * 0.8, kq.y)));   // 左右の輪
+            float knot = 1.0 - smoothstep(0.011, 0.015, length(kq));                               // 真ん中の結び目
+            float tail = (kq.y < 0.0 && kq.y > -0.11 && abs(bx - (0.012 - kq.y * 0.22)) < 0.008 + (-kq.y) * 0.03) ? 1.0 : 0.0;   // 垂れ（下へ開く）
+            float ag = max(max(lobe, knot), tail) * far;
+            if (strap * far > 0.5) { diffuseColor.rgb = uLace * 1.1 * tw; k6Ro = 0.85; k6H = 0.8 * far; }
+            if (ag > 0.02) { diffuseColor.rgb = mix(diffuseColor.rgb, uLace * (knot > 0.5 ? 0.8 : 1.25) * (0.85 + 0.15 * sin((P.y - P.x) * 520.0)), ag); k6Ro = 0.8; k6H = max(k6H, ag * (knot > 0.5 ? 1.0 : 0.7)); }
+          }
           // 上帯：胴の裾を締める帯（前で結ぶ）
           float ob = abs(P.y - 1.048);
           if (ob < 0.021) { diffuseColor.rgb = uObi * (0.88 + 0.12 * sin(P.y * 400.0)) * (ob > 0.016 ? 0.7 : 1.0); k6Ro = 0.9; k6H = (1.0 - ob / 0.021) * 0.6 * far; }
@@ -401,7 +425,7 @@ export function k697Material(tint, mon, shu = false, v = 0, tier = 0) {
         float fDet = dot(sx, R1) * faceDirection;
         if (k6H > 0.0 || dH.x != 0.0 || dH.y != 0.0) normal = normalize(abs(fDet) * normal - sign(fDet) * (dH.x * R1 + dH.y * R2));
       }`);
-    sh.fragmentShader = 'uniform vec3 uLac, uLace, uHat, uCloth, uMom, uObi, uMonCol; uniform vec2 uRank; uniform vec3 uMonCell; uniform sampler2D uMon;\n' + sh.fragmentShader;
+    sh.fragmentShader = 'uniform vec3 uLac, uLace, uHat, uCloth, uMom, uObi, uMonCol; uniform vec2 uRank, uK744A; uniform vec3 uMonCell; uniform sampler2D uMon;\n' + sh.fragmentShader;
     k6FootHook(sh);
   };
   m.customProgramCacheKey = () => 'k697f';
@@ -411,6 +435,7 @@ export function k697Material(tint, mon, shu = false, v = 0, tier = 0) {
 // 侍の材質：具足と兜の升（(0,2)〜(1,3)・(2,3)）は、スキャンの濃淡のまま漆を家の具足の漆（L.armor）へ、威の糸を家の威（L.lace）へ
 //   （gusoku_scan.js gusokuMaterial と同じ見分け。青い威は暗い黒糸へ＝青は使わない）。小袖・股引・籠手の家地は足軽と同じ
 const noBlueC = (hex, fb) => { const c = new THREE.Color(hex ?? fb); const h = c.getHSL({}); return h.h > 0.45 && h.h < 0.78 && h.s > 0.15 ? new THREE.Color(0x1f1b18) : c; };
+const K744N = typeof location === 'undefined' || !/[?&]k744n=0/.test(location.search);   // K744 二：?k744n=0 で前（縅の彩の持ち上げのまま）
 export function k697SMaterial(tint) {
   const t = tint || {};
   const key = ['s', t.lac, t.lace, t.cloth, t.ds, t.kumi ? 1 : 0].join('|');
@@ -421,6 +446,10 @@ export function k697SMaterial(tint) {
   // K744（11/30 iMac 侍の具足の係）：縅の色は暗く濁ると黒漆と溶けて段が読めない。彩と明るさの下限を上げる（色合いは家のまま）。組頭は一段明るく
   const odo = noBlueC(t.lace, 0x5a3420), oh = odo.getHSL({});
   odo.setHSL(oh.h, Math.min(0.85, Math.max(0.35, oh.s * (t.kumi ? 1.9 : 1.5))), Math.max(oh.l, t.kumi ? 0.28 : 0.2));
+  // K744 二（12/1 iMac 段0・騎馬・侍・武将）：草木染の縅は深い色。上の持ち上げで紫（VAR_LACE の 0x5e3450）が蛍光の赤紫になり、
+  //   草摺と袖が作り物に見えた（docs/status/k744/kbs/samurai_*_mae）。彩は 0.55・明るさは 0.3 まで、紫（深紫）と萌黄は一段沈める
+  if (K744N) { const o2 = odo.getHSL({}); const deep = o2.h > 0.7 && o2.h < 0.95 || o2.h > 0.17 && o2.h < 0.4;
+    odo.setHSL(o2.h, Math.min(o2.s, deep ? 0.42 : 0.55), Math.min(o2.l, deep ? 0.22 : 0.3)); }
   const U = { uLac: { value: noBlueC(t.lac, 0x2a2420) }, uOdo: { value: odo }, uCloth: { value: lin(t.cloth ?? 0x7c6042) },
     // x：胴の作り（0 毛引・1 素懸・2 桶側）・y：組頭
     uK744: { value: new THREE.Vector2(t.ds === 'sugake' ? 1 : t.ds === 'okegawa' ? 2 : 0, t.kumi ? 1 : 0) } };

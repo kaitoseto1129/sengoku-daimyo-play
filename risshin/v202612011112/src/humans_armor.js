@@ -545,7 +545,7 @@ const KB_FUKI = { kin: 0xa8823a, shu: 0x8e2416, kuro: 0x16120f, kawa: 0x5c3a20 }
 // 材質は（漆・吹返し・威・紋）の組ごとに一つ。読み込みの時に名のある武将の分を先に作り、あとは使い回す（形の作りは一つ＝描き分けは uniform だけ）
 function kabutoMat(st, kill = false, fine = false) {
   const lk = st.lac, fk = st.fuki === 'lac' || !st.fuki ? lk : st.fuki, odo = st.odo ?? null, bw = st.bowl || '';
-  const key = lk + '|' + fk + '|' + (odo ?? '-') + (kill ? '|mon' : '') + (fine ? '|fine' : '') + (bw ? '|' + bw : '') + (st.sakakibaraLace ? '|康政所用' : '');
+  const key = lk + '|' + fk + '|' + (odo ?? '-') + (kill ? '|mon' : '') + (fine ? '|fine' : '') + (bw ? '|' + bw : '') + (st.sakakibaraLace ? '|康政所用' : '') + (st.kbLace ? '|k744' : '');
   if (KB.mats.has(key)) return KB.mats.get(key);
   const c = KB_LAC[lk], fc = KB_FUKI[fk] ?? KB_LAC[fk], foil = lk === 'kin' || lk === 'gin';
   // 11/8 critic60 刀根坂（八1・BR「土を被ったような茶色のもじゃもじゃの兜」）：漆の色の指定が無い兜もスキャンの茶の地のままにせず、黒漆を八割五分かける
@@ -599,8 +599,11 @@ function kabutoMat(st, kill = false, fine = false) {
         //   板の段は錣の高さで規則正しく刻む（五段）
         { float row = fract(vKb.y / max(0.01, uKbRim.x) * 5.0);
           float cord = smoothstep(0.62, 0.72, row) * (1.0 - smoothstep(0.86, 0.96, row));
+          // K744 二（12/1 iMac 段0）：細い糸一筋では、名の無い侍の錣が黒い髪の塊に見えた（docs/status/k744/kbs/samurai_*_mae）。
+          //   毛引の錣は板の頭の黒漆の一筋の下を縅の糸が覆う（いでたち：錣は段になって外へ開く板）。糸の帯を板の六割に広げ、縦の糸目を刻む
+          ${st.kbLace ? '' : '//'}cord = max(cord, 0.75 * smoothstep(0.3, 0.38, row) * (1.0 - smoothstep(0.9, 0.97, row)) * (0.8 + 0.2 * step(0.35, fract(atan(vKb.x, vKb.z) * 40.0))));
           vec3 plate = (uLacK > 0.5 && dot(uLac, vec3(0.3, 0.59, 0.11)) < 0.08 ? uLac : vec3(0.02, 0.017, 0.014)) * (0.6 + 1.2 * lumB);   // 11/8 critic60 雑賀（四4）：後ろから錣が光の無い黒い塊に見え、首が無いように見えた。黒漆の板に少し地の色を残す
-          vec3 shk = mix(plate, min(vec3(1.0), uOdo * (0.55 + 1.6 * lumB)), uOdoK * (0.08 + 0.45 * cord));
+          vec3 shk = mix(plate, min(vec3(1.0), uOdo * (${st.kbLace ? '2.6 + 2.0' : '0.55 + 1.6'} * lumB)), uOdoK * (0.08 + ${st.kbLace ? '0.68' : '0.45'} * cord));
           shk *= 1.0 - 0.35 * smoothstep(0.0, 0.12, row) * (1.0 - smoothstep(0.12, 0.3, row));
           c = mix(c, shk, (1.0 - up) * (1.0 - fk) * (1.0 - gold)); }
         c = mix(c, uDisc * (0.6 + 0.8 * lum), disc);
@@ -645,7 +648,7 @@ function kabutoMat(st, kill = false, fine = false) {
           metalnessFactor = kbFinishGold * (0.82 - kbFinishWear * 0.25) * (1.0 - kbFinishLeather) * (1.0 - kbFinishCord);`);
     }
   };
-  mat.customProgramCacheKey = () => (fine ? 'kabuto-finish4|' + lk + '|' + fk : 'kabuto2') + (bw ? '|' + bw : '');
+  mat.customProgramCacheKey = () => (fine ? 'kabuto-finish4|' + lk + '|' + fk : 'kabuto2') + (bw ? '|' + bw : '') + (st.kbLace ? '|k744' : '');   // K744 二：名の無い侍の錣の糸は描き方が別
   KB.mats.set(key, mat);
   return mat;
 }
@@ -905,6 +908,7 @@ function kbFarLod(m, h, hi) {
   };
   m.userData.lodObr = m.onBeforeRender;   // 形を選ぶだけ＝兵の束（army_human_batch.js）が先に呼んで束へ入れてよい（11/24 K564【難】）
 }
+const K744N = typeof location === 'undefined' || !/[?&]k744n=0/.test(location.search);   // K744 二：?k744n=0 で前（錣は家の糸の細い一筋）
 function dressKabuto(h) {
   const hd = SRC.rest.Head, k = KB_FIT.s, L = h.look || {};
   // Rodin の兜の武将：鍬形・吹返しも形と絵に入っているので、前立・紋は足さない
@@ -936,6 +940,8 @@ function dressKabuto(h) {
     return;
   }
   const st = kabutoStyle(L);
+  // K744 二（12/1 iMac 段0）：名の無い侍（K697 の体）の錣の糸は、胴・袖・草摺と同じ縅の色に（胴は人ごとの縅なのに、錣だけ家の黒い糸で、兜が髪の塊に見えた）
+  if (K744N && h.kbOdo != null && !namedKacchu(L)) { st.odo = h.kbOdo; st.kbLace = true; }
   const fit = new THREE.Matrix4().makeTranslation(hd.x, hd.y + KB_FIT.y, hd.z + KB_FIT.z).multiply(new THREE.Matrix4().makeScale(k, k, k));
   // 吹返しの紋（家紋の絵は陣羽織と同じ作り。金で）
   const monMat = st.mon && KB.fuki[0] && KB.fuki[1] ? (monDecal(st.mon, 0xc9a24a) || {}).material : null;

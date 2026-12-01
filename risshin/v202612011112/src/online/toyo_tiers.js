@@ -6,7 +6,7 @@
 //   率と保証の数は tierRates で買う前に見られる（Apple・CESA）。確定の前なら選び直せる（confirmPicks が確定）。
 import { BUSHOU_ONLINE, BUSHOU_BY_ID } from './bushou_online.js';
 import { RATES, PITY, PITY_CYCLE, PICKUP_AT, choose } from './toyo_rules.js';
-import { isOpen } from './toyo_calendar.js';   // K636：週ごとの暦で解禁した武将だけ
+import { isOpen, openSet } from './toyo_calendar.js';   // K636：週ごとの暦で解禁した武将だけ
 
 export const TIERS = [
   { id: 'normal', name: '通常登用', cost: 100, cands: 3, picks: 1, line: 'R以上3名 1名選択', say: '3名が出現。3名とも R 以上。その中から1名を登用できます' },
@@ -36,7 +36,8 @@ export function tierOf(id) {
   return { id, arm, name: `${arm}武将登用`, cost: ARM_TIER_COST, cands: 10, picks: 1, line: `${arm}の武将10名 SR以上1名確定 1名を選択`, say: `10名が出現。10名とも${arm}の武将で、SR 以上が1名は必ず入ります。その中から1名を登用できます` };
 }
 const SS_UP = 0.15;   // 上級の保証枠が SSR になる率・特選の残り枠が SSR になる率（仮）
-const poolOf = (rank) => BUSHOU_ONLINE.filter((b) => b.rank === rank && isOpen(b.id));
+// 12/1 kaito2（K588）：isOpen を一人ずつ呼ぶと毎回 今の日付と URL を読み直し、十人の登用一回に 9ms かかっていた → 解禁の Set を一度だけ取る
+const poolOf = (rank) => { const s = openSet(); return BUSHOU_ONLINE.filter((b) => b.rank === rank && s.has(b.id)); };
 const pickRank = (rates, rng) => { let r = rng(), acc = 0, last = null; for (const k of ['N', 'R', 'SR', 'SSR']) { if (!rates[k]) continue; acc += rates[k]; last = k; if (r < acc) return k; } return last; };
 
 // 候補の人選び（同じ人は並べない。指定の格の池が尽きたら一つ下の格から）

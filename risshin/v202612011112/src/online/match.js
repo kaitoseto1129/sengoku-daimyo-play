@@ -329,6 +329,10 @@ export function matchDef(o) {
         const kl = rt.army?.kill?.bind(rt.army); if (kl) rt.army.kill = (t, ...a) => { const M2 = rt.flags.match; if (t && t === rt.player?.u && M2 && !M2.over) { t.hp = Math.max(1, t.hp); M2.lethal = true; return; } return kl(t, ...a); }; }
       const me0 = (o.generals || [])[o.me ?? 0]; if (me0 && rt.G) rt.G.name = me0; if (me0 && rt.player?.u) rt.player.u.name = me0;   // K602：体の名も大名（稽古場の『稽古人』を残さない）
       if (P.army?.army4kSpawn) F.match.sonae = P.army.army4kSpawn(rt, rosterOf(o));
+      // K587（12/01 kaito2 毎時）：人どうし・稽古の試合では、筋書きの戦の「家ごとの兵の強さ」（units_data.js HOUSE_POWER＝島津1.45・上杉1.4・武田1.3・徳川1.2・毛利1・織田0.85。
+      //   名の無い兵の命と一撃の両方に掛かり、島津は織田の約2.9倍）を掛けない。家の差は戦術と AI の型で出す（online_final 25「基礎性能の差は10〜15%以内」）。
+      //   諸大名戦（o.npc）は今まで通り（島津の初級・中級は general_ai.js houseK が弱めている）
+      if (!o.npc && F.match.sonae) for (const S of F.match.sonae) if (S.b) S.b.flatHouse = true;
       if (o._frame && F.match.sonae) for (const S of F.match.sonae) S._fr = o._frame;   // K628 ④：地図の駒は盤へ戻して描く（match_hud.js）
       // K639 ⑧：本陣の陣幕と床几（読み込みの間に置く）
       if (F.match.sonae) F.match.camps = [0, 1].map((tm) => { try { return honjinCamp(rt, F.match.sonae.find((S) => (S.team ? 1 : 0) === tm && (S.line === 'honjin' || S.major)), tm); } catch (e) { return null; } });

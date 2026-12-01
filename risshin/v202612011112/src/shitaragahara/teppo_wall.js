@@ -160,6 +160,13 @@ export function tick(rt, dt) {
     const g = gs[W.band[i]++ % gs.length];
     // この番の組だけ構えを解いて撃たせ、ほかの組は込めて待つ
     for (const q of gs) { q.fire = q === g; q.holdFire = q !== g; }
+    // K714（12/1 iMac JPjoy・武田編 d11）：本人が口の前（柵の東四〜七十m・口の左右四十m）に居る間は、その口の三組とも構えを解く。
+    //   番の組だけ撃たせると、本人を狙った鉄砲（army_think の K714）が構えの二秒半を待つ間に番が替わって筒を下ろし、
+    //   本人宛ての本物の弾が0発だった（描かずの数え：柵から三十m に二十秒立って 0発・ほかの的へは 218発）
+    if (SH.flip && rt.player?.u?.alive && rt.player.u.team === SH.tak) {
+      const pdx = P.x - SB.x0;
+      if (pdx > 4 && pdx < 70 && Math.abs(P.z - m.z) < 40) for (const q of gs) { q.fire = true; q.holdFire = false; }
+    }
     const c = g.center();
     PT.x = SB.x0 + 2; PT.z = c.z;
     try { rt.army.play('volley', PT, 0.6 + 0.6 * power); } catch (e) { /* 音が無くても進む */ }
