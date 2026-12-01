@@ -59,12 +59,12 @@ function shIdlePark(rt, A, F, stop, tick) {
 export function shFarPark(rt, isTouch) {
   if (!isTouch || OFF) return;
   const F = rt.flags, A = rt.army, P = rt.player?.u?.pos;
-  if (P && A) shIdlePark(rt, A, F, !!(rt.over || rt.result || F.ending || rt.t < 5), (F._shFpT || 0) <= rt.t);
+  if (P && A) shIdlePark(rt, A, F, !!(rt.over || rt.result || F.ending || rt.t < 1), (F._shFpT || 0) <= rt.t);
   if (!P || !A || (F._shFpT || 0) > rt.t) return;
   F._shFpT = rt.t + 0.5;
   const C = rt.camera?.position || null;
   const park = A.parked || (A.parked = []), shed = A._shedN || (A._shedN = {});
-  const stop = rt.over || rt.result || F.ending || rt.t < 5;
+  const stop = rt.over || rt.result || F.ending || rt.t < 1;   // 12/01 クラウドさ（落ちる6戦 設楽原 携帯の始めの1〜5秒 255〜264）：休ませ始めを五秒→一秒に（五秒までは遠くで待つ組も数に入っていた。5.5秒で 264→188）
   const mine = rt.player.u.group, foes = [[], []];
   for (const u of A.units) if (u.alive && !u.gone && !u.dying && u.team <= 1 && !u.isStruct) foes[u.team].push(u);
   let over = -CAP; for (const u of A.units) if (u.alive && !u.gone && u.type !== 'porter') over++;

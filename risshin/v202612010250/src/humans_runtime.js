@@ -1048,7 +1048,7 @@ function humansStep(rt, dt, army, cam) {
       const opponent = skinOpponent(player, u);
       // VAT に乗らない兵（騎馬・旗持ち・武将・倒れて運ばれる者など）は、霧の手前へ入る前に骨の人を先に作っておく（部品の姿を出さない・隠して消さない。kaito 10/28）
       const needReal = FLAT.on && !u.isPlayer && d < FLAT.far + 10 && (u.alive || u.dying || d < FLAT.far - 4) && !vatCan(u);
-      const required = opponent || needReal || u.isPlayer || qualityKeeper(u) && d < Math.max(60, Q.far ?? HUM.far) || (MEM_TIGHT
+      const required = opponent || needReal || u.isPlayer || u.near10 && u.alive || qualityKeeper(u) && d < Math.max(60, Q.far ?? HUM.far) || (MEM_TIGHT
         ? d <= (u.human && humans.has(u.human) ? SKIN_OUT : SKIN_IN)
         : Math.min(d, pd) <= realNear());
       const named = u.name || u.isSub || u.look && (isNamed(u.look) || u.type === 'busho');   // 武将（名の無い侍大将も）
@@ -1347,7 +1347,7 @@ function zaTint(u, L) {
 //   前の人形の頭に合わせて作った形なので、頭の骨の座標で被衣の頂の帽の箱を K697Z の頭の箱（k697HeadBox）へ合わせる（幅で縮め、頂を頭の頂の少し上へ）
 let KZ_C = null;
 function k697Kazuki(h, L) {
-  const geo = soheiKato({ kato: L.kazuki, vi: (h.u?.id || 0) % 6 }), hb = k697HeadBox(K697Z);
+  const geo = soheiKato({ kato: L.kazuki, vi: (h.u?.id || 0) % 6, open: 1 }), hb = k697HeadBox(K697Z);
   const m = attachBody(h, 'Head', geo, SRC.fitH, UNIT_MAT); if (!m) return;
   if (hb) {
     if (!KZ_C) {

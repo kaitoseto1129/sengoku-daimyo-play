@@ -328,7 +328,8 @@ export const ArmyRanged = {
       if (b.far) { b.acc += dt; if (b.acc < 0.08) continue; remaining = b.acc; b.acc = 0; }
       while (remaining > 0 && b.live) {
         const step = Math.min(remaining, b.far ? 0.16 : 0.05, (100 - b.distance) / 160);
-        if (step <= 0) { b.live = false; if (this.lethal) lethalBulletPath(this, b.ox, b.oz, b.x, b.z, b.u.team, null); if (this.missile) missileNear(this, b.x, b.z, b.u.team, 'gun', 3, b.u); if (b.u.onGunResult) { const r = b.result; r.u = b.u; r.victim = null; r.res = null; r.blocked = false; b.u.onGunResult(r); } break; }
+        // 射程の端では丸め誤差で残りが極小になり、距離も残り時間も変わらず回り続けることがある。
+        if (step <= 1e-10) { b.live = false; if (this.lethal) lethalBulletPath(this, b.ox, b.oz, b.x, b.z, b.u.team, null); if (this.missile) missileNear(this, b.x, b.z, b.u.team, 'gun', 3, b.u); if (b.u.onGunResult) { const r = b.result; r.u = b.u; r.victim = null; r.res = null; r.blocked = false; b.u.onGunResult(r); } break; }
         remaining -= step;
         const dx = b.vx * step, dz = b.vz * step, dy = b.vy * step - 4.9 * step * step;
         const cover = projectileCover(this, b.x, b.y, b.z, b.x + dx, b.y + dy, b.z + dz, b.u);

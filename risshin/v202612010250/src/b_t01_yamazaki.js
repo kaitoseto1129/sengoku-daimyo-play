@@ -1106,6 +1106,8 @@ const t01_yamazaki = {
     //   ②も同じ：伊勢・斎藤の先手と並河の新手を追って印から三十歩の外で斬り合う間も持ち場と見る（act bot の一回で②が154秒）
     if (fieldActive && F.stage === 2 && !F.fieldAt) for (const g of [...(F.w1 || []), F.iseW, F.namikawa]) if (g && !g.routed && g.units.some((o) => o.alive && !o.fleeing && dist(o.pos, P) < 15)) { F.fieldAt = 2; break; }
     if (fieldActive && F.stage === 5 && !F.fieldAt) for (const g of F.atsGs || []) if (!g.routed && g.units.some((o) => o.alive && !o.fleeing && dist(o.pos, P) < 15)) { F.fieldAt = 5; break; }
+    // 御牧の殿を持ち場の外まで追って戦う時も、御坊塚の務めに加わったと数える。
+    if (fieldActive && F.stage === 6 && !F.fieldAt) for (const g of F.gobo || []) if (g && !g.routed && g.units.some((o) => o.alive && !o.gone && !o.fleeing && !o.woundOut && dist(o.pos, P) < 15)) { F.fieldAt = 6; break; }
     // 池田勢は主人公の脇に付く（離れたら寄る・近ければ戦う）
     if (live(F.ikeda) && (F.escT = (F.escT || 0) - dt) <= 0) {
       F.escT = 0.5;

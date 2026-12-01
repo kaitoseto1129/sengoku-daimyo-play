@@ -6,6 +6,7 @@
 import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { uB } from './light_battle.js';
+import { takatoMemCap } from './takato/memcap.js';   // K659：携帯の本物の兵の上限
 import { nejiroField, NEJIRO_WORLD, NEJIRO_AT, nejiroBreak, NEJIRO_ARMY, NEJIRO_DEPTH, nejiroSide, t08_nejirozaka } from './b_t08_nejirozaka.js';   // K651：豊臣編の根白坂の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：前の別の戦場（手書きの丘と道）をやめ、豊臣編 t08 の根白坂
@@ -123,6 +124,9 @@ s06_nejirozaka.depth = NEJIRO_DEPTH(true);
 const S06_TADA = s06_nejirozaka.missions.indexOf('撃たれた忠隣の亡骸を守り、首を取りに来る宮部の槍を払う');   // その段の最中の F.step（済んだ段の数）
 { const u0 = s06_nejirozaka.update; s06_nejirozaka.update = function (rt, dt) {
   u0?.call(this, rt, dt);
+  // K659（11/30 stall_kick 係 Mac）：携帯の一秒ごとの数えで 1〜279秒 251〜275（百二十m 外の羽柴の後詰・宮部の本陣・行軍の列）。豊臣編 t08 の上限は s06 では回らない
+  //   →共通の上限で、見えない所の持ち場の組と、狙いの無い羽柴の後詰（寄せの向きでも六人まで）の名の無い兵を外して 250 の内へ
+  try { takatoMemCap(rt, dt, { cap: 250, loFar: 100, behindR: 25, fill: /^羽柴の後詰/, fillLo: 6 }); } catch (e) { /* そのまま */ }
   const F = rt.flags, P = rt.player?.u?.pos;
   // K656：忠隣討死の段の頭で、忠隣を塀の前の鉄砲で倒す（一斉射の音と硝煙）。手の者は退かずに亡骸を囲む
   if (!F.tadaDown && F.step === S06_TADA) {

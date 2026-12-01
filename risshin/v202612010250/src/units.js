@@ -68,6 +68,7 @@ const SAM_ODO = [0x8a2c22, 0x5e6232, 0xb2a88c, 0x74502c, 0x4c2e46, 0x2c2824];
 // 名の無い侍の胴と鉢の漆（null は戦・家の色のまま。錆地・溜塗・茶漆・照りの黒漆）
 const SAM_LAC = [null, 0x4a3e30, null, 0x3a1e16, 0x16130f, 0x4a3222];
 const RED_HOUSE = new Set(['takeda', 'akazonae', 'ii', 'sanada']);
+const N10_KAGE = typeof location === 'undefined' || !/[?&]n10kage=0/.test(location.search);
 // 11/19 K365 クラウド38（司令塔：足軽の具足の家ごとの揃い）：陣笠・胴の紋は、備の大将の家の旗が家紋なら、その家の紋にする。
 //   前は軍の大きな家の紋（織田の木瓜・徳川の葵・豊臣の桐）で、滝川・佐久間・水野・榊原・九鬼の備の足軽も主家の紋を負っていた。
 //   当時の足軽の具足は家ごとの貸し具足で、陣笠にはその家の紋を入れる。軍の旗印（永楽銭・五三桐・無地の丸・南無など）は家紋でないので除く
@@ -2524,14 +2525,16 @@ export class Army {
   contactShadow(u, B) {
     // 足元の板を省く戦では、束ねた接触影も作らない。
     if (this.world.def.noFootShadows) return;
-    if ((u.qualityTier === 2 && !this.world.def.contactShadowRange) || !u.alive || u.dying || u.gone || u.isStruct || u.type === 'dummy' || !u.mesh?.parent || (!u.mesh.visible && !u.imp)) return;
+    if ((u.qualityTier === 2 && !this.world.def.contactShadowRange) || !u.alive || u.dying || u.gone || u.isStruct || u.type === 'dummy' || !u.mesh?.parent || (!u.mesh.visible && !u.imp && !(N10_KAGE && u.human?.root.visible))) return;   // K705：骨の入った近くの人（元の体を隠す）も陰を
     const p = u.pos, focus = this.playerUnit?.pos || this.world.lastFocus;
     // 影地図の淡い影にも足元の芯を残す。遠い兵には追加しない。
     const range = this.world.def.contactShadowRange ?? 24;
     if (!focus) return;
     const fd2 = (p.x - focus.x) ** 2 + (p.z - focus.z) ** 2;
     // K635②③：影地図のある戦でも、本人と本人から約7m の人には接地の陰を残す（影地図の影は足と脇の接点が薄く、浮いた人形に見える）。共用の束へ数人足すだけで描く回数・記憶は同じ。
-    if ((u.shOn && !this.world.def.contactShadows && u !== this.playerUnit && fd2 >= 49) || fd2 >= range * range) return;
+    // K705（12/1 iMac 家の係・群れの近くの兵）：カメラから16m 内の兵も、本人から7m の外で接地の陰を残す（影地図の淡い影だけでは足もとが浮いて見えた・設楽原の前後 docs/status/k705/kage_*）。
+    //   共用の束へ数十人足すだけ（描く回数は同じ）。?n10kage=0 で前
+    if ((u.shOn && !this.world.def.contactShadows && u !== this.playerUnit && fd2 >= 49 && !(N10_KAGE && (u.camD ?? 99) < 16)) || fd2 >= range * range) return;
     B.sph.center.set(p.x, p.y, p.z); B.sph.radius = 0.6;
     if (!B.fr.intersectsSphere(B.sph)) return;
     if (!this.contactGeo) this.contactMaterial();
@@ -2562,6 +2565,8 @@ export class Army {
     a[i + 4] = 0; a[i + 5] = 1; a[i + 6] = 0; a[i + 7] = 0;
     a[i + 8] = zx; a[i + 9] = c.sx * zx + c.sz * zz; a[i + 10] = zz; a[i + 11] = 0;
     a[i + 12] = p.x; a[i + 13] = (c.h ?? p.y) + 0.025; a[i + 14] = p.z; a[i + 15] = 1;
+    // K705（12/1 iMac 家の係）：影地図のある戦の、カメラ16m 内・本人7m 外の兵は、陰が淡くて浮いて見えた（kage_* の前後で差が小さい）。同じ板をもう一枚重ねて足もとの芯を濃く（一枚で 0.58→重ねて約 0.82）。束の数だけで描く回数は同じ
+    if (N10_KAGE && u.shOn && u !== this.playerUnit && fd2 >= 49 && (u.camD ?? 99) < 16 && e.n < e.cap) { const j = e.n++ * 16; for (let k = 0; k < 16; k++) a[j + k] = a[i + k]; }
   }
 
   // 軽い兵（本物の人になっていない兵）をまとめて描く：兵の材質の部品を、形ごとに一つの InstancedMesh へ入れる

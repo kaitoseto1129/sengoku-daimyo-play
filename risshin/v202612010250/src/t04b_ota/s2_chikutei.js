@@ -15,7 +15,7 @@ export default {
     //   築堤の場と出水の堰の間（堤の外の田）へ、後詰の槍組を厚い塊と幟の林で据える。持ち場で待つだけ（斬り合いには出ず、狙われない）
     gozume(rt, F);   // 11/19：①の初めから立てる（s1_hoi.js）。途中からの再開でも立つ
     rt.say('羽柴秀長', '堤ができれば城は終わりじゃ。雑賀もそれを分かっておる。人夫を一人も討たせるな', 4);
-    const wave = (name, from, list) => () => { const g = troops(rt, false, name, from, list, SAIKA, { free: true, aggro: 18 }); move(g, P.work, true); F.waves.push(g); };
+    const wave = (name, from, list) => () => { if (F.step !== 2) return; const g = troops(rt, false, name, from, list, SAIKA, { free: true, aggro: 18 }); move(g, P.work, true); F.waves.push(g); };
     reports(rt, [
       // 11/21 クラウド k365-cloud-07（司令塔の判断・K467「十人ほどしか来ない」：始めの四分 本人の三十歩内 最多 11〜13）：城の内の雑賀衆が一度に二十〜三十人で堤へ打って出る。波の間も詰める（50→38秒・90→66秒）
       [12, '組頭', '土橋を渡って来るぞ！　槍を揃えよ！', wave('土橋を渡る雑賀衆', { x: 0, z: -44 }, [{ type: 'ashigaru', n: 16 }, { type: 'samurai', n: 2 }, { type: 'gun', n: 4 }])],
@@ -44,7 +44,7 @@ export default {
     // 任務は護衛した五秒を待つので、離れたまま達成にはならない。
     if (t > 165) withdraw(F);
     const quiet = F.waves.length >= 3 && F.waves.every((g) => broken(g, 0.35));
-    return t > 120 && F.workGuard >= 5 && F.waves.length >= 3 && (quiet || t > 165);
+    return t > 120 && F.workGuard >= 5 && (quiet || t > 165);
   },
   leave(rt, F) { withdraw(F); gozumeHome(F.otaGozume, F); crewsOff(F); F.dug = Math.max(F.dug, 0.9); setMound(F, F.dug); },
   foes: (rt) => rt.flags.waves,

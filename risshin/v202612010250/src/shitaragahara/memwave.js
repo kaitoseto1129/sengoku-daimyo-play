@@ -116,4 +116,24 @@ export function shHardCap(rt, dt, cap = 250) {
       .sort((a, b) => (a.mounted ? 1 : 0) - (b.mounted ? 1 : 0));   // 徒歩を先に・乗り手は後
     for (let k = 0; k < cut.length && over > 0 && us.length - k > lo; k++) { try { A.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
   }
+  // 12/01 クラウドさ（落ちる6戦 設楽原 携帯 _k659_d11_sec 170 --mobile：154〜169秒 261〜274）：越えた分は本人の二十〜四十m に待つ味方の備（脇備え・後備え 十二人ずつ）で、九十m の内なので外れなかった。
+  //   まだ越える時だけ、本人とカメラから四十m 外で、誰も斬り合っていない待ち（hold）の組の名の無い徒歩を六割まで（遠い組から）。携帯は二十八m 先を遠景の束で描く
+  if (over <= 0) return;
+  const R2 = 40, far2 = (p) => Math.hypot(p.x - me.x, p.z - me.z) > R2 && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > R2);
+  const hs = [];
+  for (const g of A.groups) {
+    if (g.routed || g.isPlayerSquad || g === rt.player.squad || !g.units || g.order !== 'hold' || (g.name && /^真田信綱・昌輝隊/.test(g.name))) continue;
+    const us = g.units.filter((u) => u.alive && !u.gone);
+    if (us.length <= LO || us.some((u) => u.atk || u.swing || u.target?.alive)) continue;
+    const c = g.center ? g.center() : us[0].pos;
+    if (!c || !far2(c)) continue;
+    hs.push({ us, d: Math.hypot(c.x - me.x, c.z - me.z) });
+  }
+  hs.sort((a, b) => b.d - a.d);
+  for (const { us } of hs) {
+    if (over <= 0) break;
+    const lo = Math.max(LO, Math.ceil(us.length * 0.6));
+    const cut = us.filter((u) => !u.isPlayer && !u.name && !u.mounted && u.type !== 'busho' && !u.isStruct && !u.civ && !u.keep && !u.invuln && !u.mustLive && !u.stdHeld && !u.isStandard && !u.isSub && far2(u.pos)).reverse();
+    for (let k = 0; k < cut.length && over > 0 && us.length - k > lo; k++) { try { A.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+  }
 }

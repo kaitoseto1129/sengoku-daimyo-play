@@ -326,7 +326,9 @@ export function tickIwasaki(rt, K, dt) {
   //   11/28 09時 同（act bot 549秒で⑧が107秒）：七十秒を過ぎて城の手の残りが五人までなら押し返した事にする・保険は九十秒
   if (F.iwaDone == null && atRoad && F.iwaSally && ((el > 30 && K.resistingN(F.iwaGuns) <= 1 && K.resistingN(F.iwaSally) <= 2) ||
       (el > 40 && K.resistingN(F.iwaGuns) + K.resistingN(F.iwaSally) <= 5) ||
-      (el > 120 && F.iwaPress >= 45 && K.resistingN(F.iwaGuns) + K.resistingN(F.iwaSally) <= 15))) {
+      (el > 120 && F.iwaPress >= 45 && K.resistingN(F.iwaGuns) + K.resistingN(F.iwaSally) <= 15) ||
+      // 城の道で長く踏みとどまった後は、離れて動けない残兵を探させない。
+      (el > 180 && F.iwaPress >= 90))) {
     F.iwaDone = rt.t;
     // 道を守って敵を削った後、離れた残兵を探し続けさせない。
     for (const g of [F.iwaGuns, F.iwaSally]) if (g && K.resistingN(g)) {

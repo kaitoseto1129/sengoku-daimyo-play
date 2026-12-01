@@ -24,7 +24,8 @@ import { castlePart } from './cgt_castle.js';
 import { RANKS } from './state.js';
 import { sfx } from './audio.js';
 import { battleEvent, EVENT_FIRE_START, EVENT_MESSENGER } from './battle_events.js';
-import { gauss, enemyGroup, allyGroup, centerOf, wallLine } from './bhelp.js';
+import { gauss, centerOf, wallLine } from './bhelp.js';
+import { SH, shSide, allyGroup, enemyGroup } from './tottori/side.js';   // K661：両軍の側（元の戦は羽柴 team 0・毛利 team 1 のまま。毛利家編 m14 が入れ替える）
 import { goten, horiboriHeight } from './castle_parts.js';
 import { interiorBase } from './yagura_inside.js';
 import { NAKA } from './naka.js';
@@ -610,6 +611,105 @@ function hungryLook(g) {
     u.fat = Math.max(u.fat || 0, 0.7);
   }
 }
+// ======================================================================
+// K661（11/30 stall_kick 係 iMac・docs/k651_howto.md の六の型）：元の setup の兵を置く所を、元の順のまま関数に分けた（TOTTORI_ARMY）。
+//   元の戦（羽柴の足軽の本人）は SH.oda 0・SH.mori 1 で前と同じ。毛利家編 m14（舟を守る毛利の兵の本人）は shSide(true) で側を入れ替えて同じ関数を呼ぶ＝同じ所・同じ数
+// ======================================================================
+function* ttOda(rt) {
+  const F = rt.flags;
+  // ---- 川岸と柵を受け持つ組 ----
+  F.hide = allyGroup(rt, { name: '羽柴の川岸の組', fixed: true, formation: 'line', anchor: { x: -38, z: 6 }, facing: -Math.PI / 2, width: 7, aggro: 10 },
+    dress([{ type: 'samurai', n: 1, o: KUMIGASHIRA }, { type: 'ashigaru', n: 12 }, { type: 'gun', n: 3 }], ODA));
+  yield;   // K112：ここで一コマ返す（組み立ての固まりを分ける）
+  // 11/15 K338：天王寺の出来に合わせ、柵の組は蜂須賀正勝が馬で率いる（史実：袋川の向こうに蜂須賀の陣）。
+  F.hachi = allyGroup(rt, { name: '羽柴の柵の組', fixed: true, formation: 'line', anchor: { x: 10, z: FENCE_Z + 12 }, facing: Math.PI, width: 7, aggro: 10 },
+    dress([{ type: 'busho', n: 1, o: { name: '蜂須賀正勝', invuln: true, horse: true, hat: 'kabuto_m' } }, { type: 'samurai', n: 1, o: KUMIGASHIRA }, { type: 'ashigaru', n: 12 }, { type: 'gun', n: 3 }], ODA));
+  F.hachi.leader = F.hachi.units.find((u) => u.name === '蜂須賀正勝');
+  if (F.hachi.leader) { F.hachi.leader.campProtected = true; F.hachi.leader.noTarget = true; }
+  F.oda = [F.hide, F.hachi];
+}
+function ttHonjin(rt) {
+  rt.flags.honjin = seatedCamp(rt, { x: TAIKO.x, z: TAIKO.z, facing: Math.PI, team: SH.oda, faction: 'oda', mon: HF, guardFlag: HF, uma: 'fukube', general: { name: '羽柴秀吉', hat: 'kabuto_bari' }, guard: 22, reserve: 0, runTo: { x: -20, z: 20 } });
+}
+function ttEhon(rt) {
+  rt.flags.ehon = seatedCamp(rt, { x: CASTLE.x, z: CASTLE.z, facing: 0, team: SH.mori, faction: 'mori', mon: 'sakuma', guardFlag: 'sakuma', general: { name: '吉川経家', hat: 'kabuto_m' }, guard: 15, guardWidth: 14, reserve: 0, guardAt: { x: CASTLE.x, z: CASTLE.z + 11, formation: 'line' }, runTo: { x: GATE.x, z: GATE.z - 8 } });
+}
+function ttHosts(rt) {
+  const F = rt.flags;
+  // 丸山方面の秀長は西の付城から城へ向く。既存の旗本・控えを移し、兵は増やさない。
+  F.hidenaga = seatedCamp(rt, { x: -132, z: -210, compact: true, facing: Math.PI / 2, team: SH.oda, faction: 'oda', mon: HF, guardFlag: HF, general: { name: '羽柴秀長' }, guard: 15, reserve: 0, runTo: { x: -132, z: -180 } });
+  // 番所の戸口と襖に旗竿の束を重ねず、幕の外を通れる陣にする。
+  F.nasa = seatedCamp(rt, { x: -56, z: -226, compact: true, facing: 0, team: SH.mori, faction: 'mori', mon: 'mori', general: { name: '奈佐日本之介' }, guard: 15, reserve: 0, runTo: { x: -30, z: -186 } });
+  F.castleGuards = [['森下道誉', GATE.x + 24, GATE.z - 18], ['中村春続', CASTLE.x + 16, CASTLE.z - 13]].map(([name, x, z]) => {
+    const g = enemyGroup(rt, { fixed: true, noAI: true, faction: 'mori', name: name + 'と近習', anchor: { x, z }, facing: 0, width: 3, formation: 'ring', aggro: 4 },
+      dress([{ type: 'busho', n: 1, o: { name, invuln: true, horse: false } }, { type: 'samurai', n: 1 }, { type: 'ashigaru', n: 3 }], KIKKAWA));
+    g.units[0].campProtected = true;
+    return g;
+  });
+}
+function ttAsano(rt) {
+  const F = rt.flags;
+  F.asano = allyGroup(rt, { fixed: true, noAI: true, noRout: true, mon: 'asano', name: '浅野長吉の手', anchor: { x: -100, z: -22 }, facing: Math.PI / 2, width: 8, formation: 'line', order: 'hold', aggro: 0, morale: 95 },
+    dress([{ type: 'busho', n: 1, o: { name: '浅野長吉', invuln: true, horse: true } }, { type: 'samurai', n: 4 }, { type: 'ashigaru', n: 6 }, { type: 'gun', n: 6 }], { ...ODA, flag: 'asano' }));   // 浅野の手の指物は違い鷹の羽
+  F.asano.leader = F.asano.units.find((u) => u.name === '浅野長吉');
+  if (F.asano.leader) { F.asano.leader.campProtected = true; F.asano.leader.noTarget = true; }
+}
+function ttBank(rt) {
+  const F = rt.flags;
+  // 舟の護衛と控えは始めから岸に置く。名のある城将を前線の番兵へ重ねない。
+  // 11/6 kaito の目（一3）：始まりの札の後ろで、舟の番が篝火の横に一列に並んで突っ立っていた。番は荷の山を囲んで四方を見張る輪にする。
+  F.guard = enemyGroup(rt, { fixed: true, historicalOrders: true, faction: 'mori', name: '舟の番', anchor: { x: -52, z: -20 }, facing: Math.PI / 2, width: 5, formation: 'ring', aggro: 12, morale: 85, fleeDir: { x: 0, z: -1 } },
+    dress([{ type: 'samurai', n: 1, o: BANK_SAMURAI }, { type: 'ashigaru', n: 7 }, { type: 'gun', n: 2 }], KIKKAWA));
+  // 夜の舟の番は、寄せ手に気づくまで（舟の夜の下知まで）撃たない。組へ着く前に遠くから撃ち倒さない。
+  F.guard.fire = false;
+  F.guard2 = enemyGroup(rt, { fixed: true, historicalOrders: true, faction: 'mori', name: '川上の舟の番', anchor: { x: -54, z: -58 }, facing: Math.PI / 2, width: 4, formation: 'line', aggro: 6, morale: 85, fleeDir: { x: 0, z: -1 } },
+    dress([{ type: 'samurai', n: 1, o: BANK_SAMURAI }, { type: 'ashigaru', n: 7 }], KIKKAWA));
+  F.bankGroups = [F.guard, F.guard2];
+  // 城兵は初めから木戸の内に待つ。新手はこの控えが道を通って出る。
+  // 柵の実兵は共通設定で減るため、城兵も三組計二十一人に絞る。
+  // 飢えた兵の打つ間を長くし、足軽大将が味方と二〜三分持ちこたえられる余地を作る。
+  // 下りも退却時と同じ折れ道を使う。後列が持ち場へ直進して切岸で止まるのを防ぐ。
+  F.sallies = [0, 1, 2].map((i) => enemyGroup(rt, { fixed: true, noAI: true, faction: 'mori', name: i ? '木戸の控え' : '木戸の城兵',
+    anchor: { ...SALLY_SEATS[i] }, facing: 0, width: 3, colW: 2, formation: 'column', roadColumn: true, followColumnRoad: true, aggro: 5, morale: 55, dmgMult: 1.0, fleeDir: { x: 0, z: -1 } },
+    // 11/6 kaito の目：三か月飢えた城兵が、白い大きな指物をそろえた元気な隊に見えた。足軽は指物を捨て、陣笠も無く鉢巻か素の頭（組頭の侍だけ指物）。
+    dress([{ type: 'samurai', n: 1, o: { ...BANK_SAMURAI, cdBase: 2, windup: 0.6, flag: 'mori', flagScale: 0.6 } },
+      // 11/15 K338：天王寺の押し寄せに合わせ、三組とも厚く（一組七→十一。史実：飢えた城兵が柵へ殺到した）。
+      { type: 'ashigaru', n: 5, o: { cdBase: 2.4, windup: 0.65, flag: null, hat: 'hachimaki' } },
+      { type: 'ashigaru', n: 5, o: { cdBase: 2.0, windup: 0.65, flag: null, hat: 'none' } }], HUNGRY)));
+  for (const g of F.sallies) hungryLook(g);
+  F.tgun = allyGroup(rt, { fixed: true, name: '柵の内の鉄砲組', anchor: { x: 8, z: FENCE_Z + 17 }, facing: Math.PI, width: 9, aggro: 4, formation: 'line' },
+    dress([{ type: 'samurai', n: 1, o: KUMIGASHIRA }, { type: 'gun', n: 10 }], ODA));
+}
+function ttSettle(rt) {
+  const F = rt.flags;
+  // 11/6 kaito の目（一3）：始まりの札の後ろ（世界が止まる間）で、舟の番と荷揚げの兵が一列に突っ立っていた。
+  //   岸の番と荷揚げの兵は、半ばが荷と篝火の脇に屈んで米を下ろす姿で待つ（動き出すか狙いが付けば立つ。army_anim の _crouch）。
+  for (const g of rt.army.groups) if (g === F.guard || g === F.guard2 || /^舟の荷揚げの兵/.test(g.name || ''))
+    g.units.forEach((u, i) => { if (i % 2 === 0 && u.type !== 'samurai') u._crouch = true; });
+  // 11/4：川上の岸で終わらずに押し合い続ける二組（β）はやめた。岸で戦うのは舟の番・荷揚げの兵と、それに懸かる羽柴の組だけ。
+  // 主殿と陣所の床・護衛の持ち場を保ち、軽い備えから兵を追加しない。
+  for (const g of rt.army.groups) {
+    g.noAI = true;
+    // 待機中の城兵も、共通の小勢の寄せで持ち場を離れない。
+    // この戦の道順・接近への応戦・柵への出撃はそのまま使う。
+    if (g.team === SH.mori) g.historicalOrders = true;
+  }
+  for (const c of [F.honjin, F.ehon, F.hidenaga, F.nasa]) {
+    c.guard.guard = true; c.guard.guardSight = 18; c.guard.guardLeash = 7;
+    if (c.general) { c.general.campProtected = true; c.general.noTarget = true; c.general.group.aggro = 0; }
+  }
+  // 名乗りの札だけでも敵味方と所属が分かる。実在の将の名は保つ。
+  for (const g of rt.army.groups) for (const u of g.units) {
+    if (u.isPlayer || !['samurai', 'busho', 'cavalry'].includes(u.type)) continue;
+    // 名乗りに「敵の」「味方の」は付けない（当時の名乗りの形）。
+    const side = g.team === SH.mori ? '毛利方' : '羽柴方';
+    u.nanori = u.name ? `我こそは${side}の${u.name}なり！` : `${side}の者ども、槍をそろえよ！`;
+  }
+}
+export const TOTTORI_ARMY = { oda: ttOda, honjin: ttHonjin, ehon: ttEhon, hosts: ttHosts, asano: ttAsano, bank: ttBank, settle: ttSettle,
+  // 毛利家編 m14 が呼ぶ一続き（元の setup と同じ順。間の戦場の建て・本人の組・篝火は元の setup だけ）
+  *all(rt) { yield* ttOda(rt); ttHonjin(rt); ttEhon(rt); ttHosts(rt); ttAsano(rt); yield; ttBank(rt); ttSettle(rt); } };
+export { SH as TOTTORI_SH, shSide as tottoriSide, ttMobileCap as tottoriMobileCap };
 const trap = (d, hw, edge) => { const t = Math.max(0, Math.min(1, (hw - d) / edge)); return t * t * (3 - 2 * t); };
 
 const SEATS = TOTTORI_SEATS;
@@ -721,7 +821,7 @@ function taikoBarracks(rt, W) {
     // 塞がった箱を、鳥取の長屋と同じ土間・板間・柱梁を持つ陣小屋へ替える。
     // 手本と推定範囲は docs/tottori-interior-reference.md。表口も内戸も共通の板戸で横に滑る。
     // 部材と材質は既存の用屋を共用し、中の細工は近づいた時だけ作る。
-    goten(rt, x, z, { w, d, rot, doorX: 0, team: 0, tile: false,
+    goten(rt, x, z, { w, d, rot, doorX: 0, team: SH.oda, tile: false,
       naka: true, noTarget: true, kind: 'nagaya', profile: 'tottori', name: '本陣の陣小屋',
       interiorH: 2.4, entryW: 1.6, fieldFort: true, weatheredBoards: true, boardRoof: true,
       boardRoofColors: [0x79705e, 0x696354, 0x897960, 0x726655],
@@ -754,7 +854,7 @@ function tottoriBankHuts(rt, W) {
       // 対岸の控え小屋も箱で塞がず、鳥取の陣小屋と同じ土間・板間・柱梁で組む。
       // 板壁の手本と推定範囲は docs/tottori-interior-reference.md。
       // 表戸・内戸は naka.js・naka_doors.js 共通の板戸。室内は接近時だけ作る。
-      goten(rt, x, z, { w: 7, d: 4, rot, doorX: 0, team: 0, tile: false,
+      goten(rt, x, z, { w: 7, d: 4, rot, doorX: 0, team: SH.oda, tile: false,
         naka: true, noTarget: true, kind: 'nagaya', profile: 'tottori', name: '西岸の陣小屋',
         interiorH: 2.4, entryW: 1.6, fieldFort: true, weatheredBoards: true, boardRoof: true,
         boardRoofColors: [0x79705e, 0x696354, 0x897960, 0x726655],
@@ -1011,7 +1111,7 @@ function tottoriResidenceFence(rt, noT, batch) {
       if (roadDistance(ax + (bx - ax) * (a + c) / 2, az + (bz - az) * (a + c) / 2) < 2.8) continue;
       noT(wallLine(rt, [[ax + (bx - ax) * a, az + (bz - az) * a],
         [ax + (bx - ax) * c, az + (bz - az) * c]],
-      { team: 1, hp: 1e9, name: '主殿の板塀', mesh: tottoriBoardFence, h: 2.1,
+      { team: SH.mori, hp: 1e9, name: '主殿の板塀', mesh: tottoriBoardFence, h: 2.1,
         // 屋敷の間仕切りは狭間のない板塀。内側の二段の桟で板を留める。
         meshOpt: { batch, h: 2.1, plainBoards: true, boardRailsSide: 1 } }));
     }
@@ -2281,6 +2381,7 @@ const tottori = {
 
   waitForPlayer: true, // 動く・構える・打つまで開戦を待ち、無操作で敗退させない。
   *setup(rt) {   // K112：段の間で一コマ返す（yield。battle.js finishBuild）
+    shSide(!!rt.def?.sideFlip);   // K661：元の戦は入れ替え無し（前と同じ team）
     { const P = rt.player, td = P.takeDamage, k = rt.def.cutFloor; P.takeDamage = function (a, s) { const m = this.u.hitKind === 'gun' || this.u.hitKind === 'arrow'; const d = td.call(this, a, s); return s && !s.isStruct && !m && d > 0 ? d * k : d; }; }   // 11/1：刃の一太刀を def.cutFloor 倍に（共通の一太刀五割・六割は変えず、この戦だけ）
     const W = rt.world;
     // 左下の「馬の息」の字を出さない（帯だけ残す。字は使わない）。
@@ -2315,73 +2416,30 @@ const tottori = {
     yield* TOTTORI_FIELD.siege(rt);
     yield* TOTTORI_FIELD.castle(rt);
     TOTTORI_FIELD.boats(rt);
-    // ---- 川岸と柵を受け持つ組 ----
-    F.hide = allyGroup(rt, { name: '羽柴の川岸の組', fixed: true, formation: 'line', anchor: { x: -38, z: 6 }, facing: -Math.PI / 2, width: 7, aggro: 10 },
-      dress([{ type: 'samurai', n: 1, o: KUMIGASHIRA }, { type: 'ashigaru', n: 12 }, { type: 'gun', n: 3 }], ODA));
-    yield;   // K112：ここで一コマ返す（組み立ての固まりを分ける）
-    // 11/15 K338：天王寺の出来に合わせ、柵の組は蜂須賀正勝が馬で率いる（史実：袋川の向こうに蜂須賀の陣）。
-    F.hachi = allyGroup(rt, { name: '羽柴の柵の組', fixed: true, formation: 'line', anchor: { x: 10, z: FENCE_Z + 12 }, facing: Math.PI, width: 7, aggro: 10 },
-      dress([{ type: 'busho', n: 1, o: { name: '蜂須賀正勝', invuln: true, horse: true, hat: 'kabuto_m' } }, { type: 'samurai', n: 1, o: KUMIGASHIRA }, { type: 'ashigaru', n: 12 }, { type: 'gun', n: 3 }], ODA));
-    F.hachi.leader = F.hachi.units.find((u) => u.name === '蜂須賀正勝');
-    if (F.hachi.leader) { F.hachi.leader.campProtected = true; F.hachi.leader.noTarget = true; }
-    F.oda = [F.hide, F.hachi];
+    yield* ttOda(rt);   // K661：川岸と柵を受け持つ羽柴の組（TOTTORI_ARMY.oda）
     const n = Math.min(30, RANKS[rt.G.rank || 0].squad || 0);
     if (n) rt.makeSquad({ x: -26, z: 22 }, -Math.PI / 2, [{ kind: 'spear', n }]);
     // ---- 太閤ヶ平の本陣と大軍（軽い作り） ----
     // 秀吉は東の陣城に置き、経家は山上に置く。近い組への命令は組頭・伝令が伝える。
     // 11/4：総大将は太閤ヶ平の陣幕の内で床几に座り、旗本に守られて前に出ない（kaito AR3・AV7）。陣の外の軽い控えは置かない。
     // 座将は camp に general を渡さないため、名から選ばれる瓢箪の馬印を明示する（千成は天正十年以降）。
-    F.honjin = seatedCamp(rt, { x: TAIKO.x, z: TAIKO.z, facing: Math.PI, team: 0, faction: 'oda', mon: HF, guardFlag: HF, uma: 'fukube', general: { name: '羽柴秀吉', hat: 'kabuto_bari' }, guard: 22, reserve: 0, runTo: { x: -20, z: 20 } });
+    ttHonjin(rt);   // K661：太閤ヶ平の秀吉の本陣（TOTTORI_ARMY.honjin）
     // 太閤ヶ平は攻めの本陣だけでなく、毛利の後詰が来た時の大きな野戦にも備える堅い陣城。内郭を大きな土塁で囲む
     // 南大手・東搦手を開け、北には口を作らない。
     yield* TOTTORI_FIELD.taiko(rt);
-    F.ehon = seatedCamp(rt, { x: CASTLE.x, z: CASTLE.z, facing: 0, team: 1, faction: 'mori', mon: 'sakuma', guardFlag: 'sakuma', general: { name: '吉川経家', hat: 'kabuto_m' }, guard: 15, guardWidth: 14, reserve: 0, guardAt: { x: CASTLE.x, z: CASTLE.z + 11, formation: 'line' }, runTo: { x: GATE.x, z: GATE.z - 8 } });
+    ttEhon(rt);   // K661：山上の経家の本陣（TOTTORI_ARMY.ehon）
     // 本の城図にある高い登り旗で城将の居所を示す。既存の材質を使い、支度時だけ置く。
     const castleFlag = nobori(W, CASTLE.x + 3, CASTLE.z + 3, 'sakuma', 9);
     yield;   // K626：重い段をさらに割る（描く支度はここで一コマ返す）
     F.castleFlags.push(castleFlag); rt.scene.add(castleFlag);
-    // 丸山方面の秀長は西の付城から城へ向く。既存の旗本・控えを移し、兵は増やさない。
-    F.hidenaga = seatedCamp(rt, { x: -132, z: -210, compact: true, facing: Math.PI / 2, team: 0, faction: 'oda', mon: HF, guardFlag: HF, general: { name: '羽柴秀長' }, guard: 15, reserve: 0, runTo: { x: -132, z: -180 } });
-    // 番所の戸口と襖に旗竿の束を重ねず、幕の外を通れる陣にする。
-    F.nasa = seatedCamp(rt, { x: -56, z: -226, compact: true, facing: 0, team: 1, faction: 'mori', mon: 'mori', general: { name: '奈佐日本之介' }, guard: 15, reserve: 0, runTo: { x: -30, z: -186 } });
-    F.castleGuards = [['森下道誉', GATE.x + 24, GATE.z - 18], ['中村春続', CASTLE.x + 16, CASTLE.z - 13]].map(([name, x, z]) => {
-      const g = enemyGroup(rt, { fixed: true, noAI: true, faction: 'mori', name: name + 'と近習', anchor: { x, z }, facing: 0, width: 3, formation: 'ring', aggro: 4 },
-        dress([{ type: 'busho', n: 1, o: { name, invuln: true, horse: false } }, { type: 'samurai', n: 1 }, { type: 'ashigaru', n: 3 }], KIKKAWA));
-      g.units[0].campProtected = true;
-      return g;
-    });
+    ttHosts(rt);   // K661：丸山方面の秀長・奈佐・城将と近習（TOTTORI_ARMY.hosts）
     F.jinHosts = buildSonae(rt, this.jinkei);
     // 千代川の西岸の浅野長吉の陣（山彦館：西岸に吉川平介・浅野長吉・杉原家次が陣を張り、賀露と丸山の道を断つ）。
     // 11/4：近づくと消える軽い列をやめ、本物の兵で置く。浅野は馬上で旗本に囲まれ、川越しに舟の番へ鉄砲を向ける（kaito AV4・AR4・AV9）。
-    F.asano = allyGroup(rt, { fixed: true, noAI: true, noRout: true, mon: 'asano', name: '浅野長吉の手', anchor: { x: -100, z: -22 }, facing: Math.PI / 2, width: 8, formation: 'line', order: 'hold', aggro: 0, morale: 95 },
-      dress([{ type: 'busho', n: 1, o: { name: '浅野長吉', invuln: true, horse: true } }, { type: 'samurai', n: 4 }, { type: 'ashigaru', n: 6 }, { type: 'gun', n: 6 }], { ...ODA, flag: 'asano' }));   // 浅野の手の指物は違い鷹の羽
-    F.asano.leader = F.asano.units.find((u) => u.name === '浅野長吉');
-    if (F.asano.leader) { F.asano.leader.campProtected = true; F.asano.leader.noTarget = true; }
+    ttAsano(rt);   // K661：千代川の西岸の浅野長吉の手（TOTTORI_ARMY.asano）
     TOTTORI_FIELD.fires(rt);
     yield;   // K112：ここで一コマ返す（組み立ての固まりを分ける）
-    // 舟の護衛と控えは始めから岸に置く。名のある城将を前線の番兵へ重ねない。
-    // 11/6 kaito の目（一3）：始まりの札の後ろで、舟の番が篝火の横に一列に並んで突っ立っていた。番は荷の山を囲んで四方を見張る輪にする。
-    F.guard = enemyGroup(rt, { fixed: true, historicalOrders: true, faction: 'mori', name: '舟の番', anchor: { x: -52, z: -20 }, facing: Math.PI / 2, width: 5, formation: 'ring', aggro: 12, morale: 85, fleeDir: { x: 0, z: -1 } },
-      dress([{ type: 'samurai', n: 1, o: BANK_SAMURAI }, { type: 'ashigaru', n: 7 }, { type: 'gun', n: 2 }], KIKKAWA));
-    // 夜の舟の番は、寄せ手に気づくまで（舟の夜の下知まで）撃たない。組へ着く前に遠くから撃ち倒さない。
-    F.guard.fire = false;
-    F.guard2 = enemyGroup(rt, { fixed: true, historicalOrders: true, faction: 'mori', name: '川上の舟の番', anchor: { x: -54, z: -58 }, facing: Math.PI / 2, width: 4, formation: 'line', aggro: 6, morale: 85, fleeDir: { x: 0, z: -1 } },
-      dress([{ type: 'samurai', n: 1, o: BANK_SAMURAI }, { type: 'ashigaru', n: 7 }], KIKKAWA));
-    F.bankGroups = [F.guard, F.guard2];
-    // 城兵は初めから木戸の内に待つ。新手はこの控えが道を通って出る。
-    // 柵の実兵は共通設定で減るため、城兵も三組計二十一人に絞る。
-    // 飢えた兵の打つ間を長くし、足軽大将が味方と二〜三分持ちこたえられる余地を作る。
-    // 下りも退却時と同じ折れ道を使う。後列が持ち場へ直進して切岸で止まるのを防ぐ。
-    F.sallies = [0, 1, 2].map((i) => enemyGroup(rt, { fixed: true, noAI: true, faction: 'mori', name: i ? '木戸の控え' : '木戸の城兵',
-      anchor: { ...SALLY_SEATS[i] }, facing: 0, width: 3, colW: 2, formation: 'column', roadColumn: true, followColumnRoad: true, aggro: 5, morale: 55, dmgMult: 1.0, fleeDir: { x: 0, z: -1 } },
-      // 11/6 kaito の目：三か月飢えた城兵が、白い大きな指物をそろえた元気な隊に見えた。足軽は指物を捨て、陣笠も無く鉢巻か素の頭（組頭の侍だけ指物）。
-      dress([{ type: 'samurai', n: 1, o: { ...BANK_SAMURAI, cdBase: 2, windup: 0.6, flag: 'mori', flagScale: 0.6 } },
-        // 11/15 K338：天王寺の押し寄せに合わせ、三組とも厚く（一組七→十一。史実：飢えた城兵が柵へ殺到した）。
-        { type: 'ashigaru', n: 5, o: { cdBase: 2.4, windup: 0.65, flag: null, hat: 'hachimaki' } },
-        { type: 'ashigaru', n: 5, o: { cdBase: 2.0, windup: 0.65, flag: null, hat: 'none' } }], HUNGRY)));
-    for (const g of F.sallies) hungryLook(g);
-    F.tgun = allyGroup(rt, { fixed: true, name: '柵の内の鉄砲組', anchor: { x: 8, z: FENCE_Z + 17 }, facing: Math.PI, width: 9, aggro: 4, formation: 'line' },
-      dress([{ type: 'samurai', n: 1, o: KUMIGASHIRA }, { type: 'gun', n: 10 }], ODA));
+    ttBank(rt);   // K661：岸の舟の番・木戸の城兵・柵の内の鉄砲組（TOTTORI_ARMY.bank）
     // 岸では任務の舟の番と味方の組だけが戦う。時間を持たせるための押し合いは置かない。
     {
       // 岸道の篝火は舟の番と、そこへ進む味方を照らす。
@@ -2389,29 +2447,7 @@ const tottori = {
       kagaribiShared(rt.scene, W, kp);
       for (const [x, z] of kp) W.addFire(x, z, { torch: true, h: 1.3, lightRadius: 24, lightColor: 0xff9a48, lightStrength: 3.0, lightDecay: 0 });
     }
-    // 11/6 kaito の目（一3）：始まりの札の後ろ（世界が止まる間）で、舟の番と荷揚げの兵が一列に突っ立っていた。
-    //   岸の番と荷揚げの兵は、半ばが荷と篝火の脇に屈んで米を下ろす姿で待つ（動き出すか狙いが付けば立つ。army_anim の _crouch）。
-    for (const g of rt.army.groups) if (g === F.guard || g === F.guard2 || /^舟の荷揚げの兵/.test(g.name || ''))
-      g.units.forEach((u, i) => { if (i % 2 === 0 && u.type !== 'samurai') u._crouch = true; });
-    // 11/4：川上の岸で終わらずに押し合い続ける二組（β）はやめた。岸で戦うのは舟の番・荷揚げの兵と、それに懸かる羽柴の組だけ。
-    // 主殿と陣所の床・護衛の持ち場を保ち、軽い備えから兵を追加しない。
-    for (const g of rt.army.groups) {
-      g.noAI = true;
-      // 待機中の城兵も、共通の小勢の寄せで持ち場を離れない。
-      // この戦の道順・接近への応戦・柵への出撃はそのまま使う。
-      if (g.team === 1) g.historicalOrders = true;
-    }
-    for (const c of [F.honjin, F.ehon, F.hidenaga, F.nasa]) {
-      c.guard.guard = true; c.guard.guardSight = 18; c.guard.guardLeash = 7;
-      if (c.general) { c.general.campProtected = true; c.general.noTarget = true; c.general.group.aggro = 0; }
-    }
-    // 名乗りの札だけでも敵味方と所属が分かる。実在の将の名は保つ。
-    for (const g of rt.army.groups) for (const u of g.units) {
-      if (u.isPlayer || !['samurai', 'busho', 'cavalry'].includes(u.type)) continue;
-      // 名乗りに「敵の」「味方の」は付けない（当時の名乗りの形）。
-      const side = g.team === 1 ? '毛利方' : '羽柴方';
-      u.nanori = u.name ? `我こそは${side}の${u.name}なり！` : `${side}の者ども、槍をそろえよ！`;
-    }
+    ttSettle(rt);   // K661：待つ姿・持ち場・名乗り（TOTTORI_ARMY.settle）
     // 兵の内訳と数は準備時に一度だけ固定し、途中に戦う新手を足さない。
 
     // 賀露の湊も塞いである（海から兵糧を入れさせない。遠景だけの軽い作り）
@@ -3609,9 +3645,9 @@ export const TOTTORI_FIELD = {
     const W = rt.world, F = rt.flags;
     const noT = tottoriNoT;
     // ---- 城を囲む柵（木戸の前は開けてある） ----
-    noT(wallLine(rt, [[-50, FENCE_Z + 4], [0, FENCE_Z]], { team: 0, hp: 1e9, name: '柵', segLen: 6 }));
+    noT(wallLine(rt, [[-50, FENCE_Z + 4], [0, FENCE_Z]], { team: SH.oda, hp: 1e9, name: '柵', segLen: 6 }));
     yield;   // K626：重い段をさらに割る（描く支度はここで一コマ返す）
-    noT(wallLine(rt, [[20, FENCE_Z], [70, FENCE_Z + 6]], { team: 0, hp: 1e9, name: '柵', segLen: 6 }));
+    noT(wallLine(rt, [[20, FENCE_Z], [70, FENCE_Z + 6]], { team: SH.oda, hp: 1e9, name: '柵', segLen: 6 }));
     for (const [x, z] of [[-30, FENCE_Z + 8], [40, FENCE_Z + 8]]) rt.scene.add(tottoriLookout(W, x, z));
     // 囲みの柵の口は両端の旗で示す。二十歩を一本の冠木・屋根で覆わない。
     // 通り道と柵の当たりは保ち、夜討ちを迎える視界を空ける。
@@ -3622,21 +3658,21 @@ export const TOTTORI_FIELD = {
       rt.scene.add(nobori(W, x, FENCE_Z + 12 + (x % 2 ? 1.5 : 0), HF, 5.5), nobori(W, x + 3.5, FENCE_Z + 19, HF, 6));
     }
     const siegeBatch = makeSimpleBatch();
-    noT(wallLine(rt, [[70, FENCE_Z + 6], [72, 19]], { team: 0, hp: 1e9, name: '付城をつなぐ柵', meshOpt: { batch: siegeBatch } }));
+    noT(wallLine(rt, [[70, FENCE_Z + 6], [72, 19]], { team: SH.oda, hp: 1e9, name: '付城をつなぐ柵', meshOpt: { batch: siegeBatch } }));
     const fortFires = [];
     yield;   // K626：重い段をさらに割る（描く支度はここで一コマ返す）
     for (const [x, z] of SIEGE_FORTS) {
       const corners = [[x - 10, z + 10], [x - 10, z - 10], [x + 10, z - 10], [x + 10, z + 10]];
       const fenceOpt = { batch: siegeBatch, ...(farFromPlay(x, z) ? { lightFence: true } : {}) };
-      const walls = noT(wallLine(rt, corners, { team: 0, hp: 1e9, name: '付城の柵', segLen: 8, meshOpt: fenceOpt }));
-      for (const pts of [[[x - 10, z + 10], [x - 4, z + 10]], [[x + 4, z + 10], [x + 10, z + 10]]]) walls.push(...noT(wallLine(rt, pts, { team: 0, hp: 1e9, name: '付城の柵', meshOpt: fenceOpt })));
+      const walls = noT(wallLine(rt, corners, { team: SH.oda, hp: 1e9, name: '付城の柵', segLen: 8, meshOpt: fenceOpt }));
+      for (const pts of [[[x - 10, z + 10], [x - 4, z + 10]], [[x + 4, z + 10], [x + 10, z + 10]]]) walls.push(...noT(wallLine(rt, pts, { team: SH.oda, hp: 1e9, name: '付城の柵', meshOpt: fenceOpt })));
       for (const s of walls) dorui(W, s.seg, s.nx, s.nz, { h: .8, w: 1.8, batch: siegeBatch });
       // 包囲陣の小物置も板戸を開けて入れる一室の板間にする。
       // 板壁・貫の手本と推定範囲は docs/tottori-interior-reference.md。
       // 奥行三メートルに内戸を重ねず、共通の柱梁と接近時だけ作る内装を使う。
       for (const [px, pz] of [[x - 4, z], [x + 4, z + 3]]) {
         if (SETTINGS.quality === 'high') goten(rt, px, pz, {
-          w: 4, d: 3, doorX: 0, team: 0, tile: false, naka: true, noTarget: true,
+          w: 4, d: 3, doorX: 0, team: SH.oda, tile: false, naka: true, noTarget: true,
           kind: 'kura', profile: 'tottori', interiorUse: 'fieldStorage', name: '包囲陣の物置',
           interiorH: 2.4, entryW: 1.6,
           fieldFort: true, weatheredBoards: true, boardRoof: true,
@@ -3673,7 +3709,7 @@ export const TOTTORI_FIELD = {
         const x = (ax + bx) / 2, z = (az + bz) / 2;
         // 川は舟を止める持ち場、道との交点は守備の口。付城の小屋にも柵を重ねない。
         if (W.inWaterAt(x, z) || roadDistance(x, z) < 5) continue;
-        rt.army.addStruct({ seg: [ax, az, bx, bz], nx: -(bz - az) / (len / n), nz: (bx - ax) / (len / n), h: 2.4, team: 0, hp: 1e9, noTarget: true, wall: true, name: '付城をつなぐ柵' });
+        rt.army.addStruct({ seg: [ax, az, bx, bz], nx: -(bz - az) / (len / n), nz: (bx - ax) / (len / n), h: 2.4, team: SH.oda, hp: 1e9, noTarget: true, wall: true, name: '付城をつなぐ柵' });
         // 長い遮断線は杭・尖った先・横木の三束で描く。実兵を増やさない。
         const count = Math.ceil(len / n / .8);
         for (let k = 0; k <= count; k++) {
@@ -3707,7 +3743,7 @@ export const TOTTORI_FIELD = {
     // ---- 鳥取城の木戸と山の上の屋敷 ----
     rt.scene.add(kabukimon(W, GATE.x, GATE.z, 7, 0, { doors: false }));
     F.gateDoor = tobira(W, GATE.x, GATE.z, 7); rt.scene.add(F.gateDoor);
-    F.gateBar = rt.army.addStruct({ seg: [GATE.x - 3.5, GATE.z, GATE.x + 3.5, GATE.z], nx: 0, nz: 1, hp: 1e9, team: 1, name: '城の木戸', noTarget: true });
+    F.gateBar = rt.army.addStruct({ seg: [GATE.x - 3.5, GATE.z, GATE.x + 3.5, GATE.z], nx: 0, nz: 1, hp: 1e9, team: SH.mori, name: '城の木戸', noTarget: true });
     // 閉じる木戸だけは従来の進行に結ぶ。ほかの虎口は常に開ける。
     buildTottoriCastles(rt, noT);
     yield;   // K626：重い段をさらに割る（描く支度はここで一コマ返す）
@@ -3783,7 +3819,7 @@ export const TOTTORI_FIELD = {
       [[TAIKO.x + gap, south], [TAIKO.x + 7, south], [TAIKO.x + 7, south + 4],
         [TAIKO.x + 11, south + 4], [TAIKO.x + TX - 16 - TB, south + 31],
         [east, south + 31], [east, TAIKO.z + eastGap]],
-    ]) noT(wallLine(rt, pts, { team: 0, hp: 1e9, name: '柵', segLen: 8 }));
+    ]) noT(wallLine(rt, pts, { team: SH.oda, hp: 1e9, name: '柵', segLen: 8 }));
     rt.scene.add(kabukimon(W, TAIKO.x, south, TAIKO.gateW, 0), kabukimon(W, east, TAIKO.z, TAIKO.eastGateW, Math.PI / 2));
     for (const k of TAIKO_LOOKOUTS) rt.scene.add(tottoriLookout(W, k.x, k.z, 0, true));
     // 11/19 クラウド持ち主（中学生の bot 36〜61秒：幕の口から西へ抜ける所 (145,-133) で俵の山に当たり二十五秒止まる）：
@@ -3802,7 +3838,7 @@ export const TOTTORI_FIELD = {
     }
     // 東西の尾根沿いの二重の遮断線。麓の木戸や川岸の退路は横切らない。
     for (const off of [-10, 10]) {
-      noT(wallLine(rt, [[TAIKO.x - TX - TAIKO.bankW - 12, TAIKO.z + off], [70, CASTLE.z + off]], { team: 0, hp: 1e9, name: '竪土塁', segLen: 10 }));
+      noT(wallLine(rt, [[TAIKO.x - TX - TAIKO.bankW - 12, TAIKO.z + off], [70, CASTLE.z + off]], { team: SH.oda, hp: 1e9, name: '竪土塁', segLen: 10 }));
       // 土塁の形は高さの関数にある。柵の下に模型を重ねて二重に盛らない。
     }
   },
@@ -4105,7 +4141,7 @@ function buildTottoriCastles(rt, noT) {
   }
   // 木戸の脇は閉門の幅を残し、土塁と柵で外の縁へ結ぶ。
   for (const sd of [-1, 1]) noT(wallLine(rt, [[GATE.x + sd * 3.6, GATE.z], [GATE.x + sd * 30, GATE.z]],
-    { team: 1, hp: 1e9, name: '柵', meshOpt: { batch } }));
+    { team: SH.mori, hp: 1e9, name: '柵', meshOpt: { batch } }));
   for (const [x, z] of [[-138, 168], [-154, 158], [-143, 147], [62, 145], [77, 154]]) {
     // 茅屋根と外寸を保ち、在所の宿小屋にも土間・板間・柱梁と横へ滑る板戸を通す。
     // 用途と内装は推定。手本は docs/tottori-interior-reference.md。
