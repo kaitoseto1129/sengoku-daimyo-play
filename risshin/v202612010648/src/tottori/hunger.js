@@ -90,7 +90,12 @@ export function wrap(def, K) {
     const F = r.flags;
     if (k15Off(r) || F.hungerDone || F.step !== 2.5) return envoy.call(this, r);
     if (F.k15stage === 'hunger') return;
-    start(r, K, () => { r.unmark('k15'); F.hungerDone = true; F.k15on = false; F.k15fight = false; F.stepT = r.t; envoy.call(this, r); });
+    start(r, K, () => {
+      r.unmark('k15'); F.hungerDone = true; F.k15on = false; F.k15fight = false;
+      F.k15stage = 'envoy'; F.k15at = null; F.ttGo = null;
+      if (F.ttDawn) F.ttDawn.closed = true;
+      F.stepT = r.t; envoy.call(this, r);
+    });
   };
 }
 

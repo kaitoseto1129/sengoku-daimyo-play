@@ -1196,7 +1196,7 @@ export const ArmyRanged = {
     const L = Math.hypot(tp.x - u.pos.x, tp.z - u.pos.z) || 1;
     // K733（設楽原の柵の区画が多い）：撃つ線の囲みと区画の囲みが離れていれば交わらない（segHit と同じ答え・先に落とすだけ）
     const lx0 = Math.min(u.pos.x, tp.x), lx1 = Math.max(u.pos.x, tp.x), lz0 = Math.min(u.pos.z, tp.z), lz1 = Math.max(u.pos.z, tp.z);
-    for (const s of this.structs) {
+    for (let is = 0, SS = this.structs; is < SS.length; is++) { const s = SS[is];   // K738：番号で読む（撃つ者ごとに呼ぶ・同じ順）
       if (!s.alive || s.opened || !s.seg || s.team !== u.team) continue;
       const g = s.seg;
       if ((g[0] < g[2] ? g[2] : g[0]) < lx0 || (g[0] < g[2] ? g[0] : g[2]) > lx1 || (g[1] < g[3] ? g[3] : g[1]) < lz0 || (g[1] < g[3] ? g[1] : g[3]) > lz1) continue;

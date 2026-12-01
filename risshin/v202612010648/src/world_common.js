@@ -129,7 +129,7 @@ export function roadTag(world, x, z) {
   const near = G.cells.get(roadKey(Math.floor(x / 12), Math.floor(z / 12))) || NO_ROADS;
   for (let j = 0; j < 2; j++) {
     const list = j ? G.wide : near;
-    for (const s of list) {
+    for (let i = 0; i < list.length; i++) { const s = list[i];   // K738：番号で読む（兵ごとに呼ぶ・同じ順）
       const t = Math.max(0, Math.min(1, ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2));
       const dx = s.ax + s.dx * t - x, dz = s.az + s.dz * t - z;
       const d = (dx * dx + dz * dz) / s.w2;

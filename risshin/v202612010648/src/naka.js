@@ -13,6 +13,7 @@ import { cgtOn, cgtHas, KitBatch } from './cgt.js';
 import { yaguraTick } from './yagura_play.js';
 import { addNakaDoors, buildNakaDoorMeshes, nakaDoorTick, resetNakaDoors, nakaDoorStopOffset, honnojiDoorOpeningHalf, NAKA_WINDOW_TRACK, IGA_WINDOW_INSET, IGA_SHOJI_WINDOW_INSET } from './naka_doors.js';
 import { drawGroundAt } from './render_camera.js';
+import { isTouch } from './touch.js';
 // ======================================================================
 // naka.js … 天守・櫓・御殿の「中」（kaito 10/2「天守や櫓の中に入れるように。天守の中で大将を見つける」）
 // 建てる側（props.tenshu・castle_parts の隅櫓・櫓門・御殿）が addInterior で「階の並び」を渡すだけで、
@@ -12647,6 +12648,12 @@ export function nakaTick(rt, dt) {
     }
     if (I.mesh) I.mesh.visible = show || (I.keepExterior > 0 && d < I.keepExterior);
     if (I.farShell && I.mesh) I.farShell.visible = !I.mesh.visible;   // 遠い時は軽い箱の壁（屋根だけ宙に浮かせない）
+    // 12/1 stall_kick 係 iMac K662：中の作りは近づくと作られ、遠くへ離れても GPU に残り続けた（稲葉山の段4 で本丸の建物の中 3→11 棟・形 +631・iPhone 668秒の落ち）。
+    //   携帯では、見えない中の作りが R+24（作るのは R+16 の内）より遠くなったら GPU の形だけ手放す（JS の形は残すので、また近づけば次に描く時に送り直す＝見た目は同じ）
+    if (isTouch && I.mesh && !I.mesh.visible && !I.gpuFreed && d > I.R + 24) {
+      I.gpuFreed = I.mesh.userData.gpuFreed = true;
+      I.mesh.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose(); });
+    } else if (I.gpuFreed && I.mesh?.visible) I.gpuFreed = I.mesh.userData.gpuFreed = false;
   }
   if (prepare) buildInside(rt, prepare);
   if (prev && (!C || prev.I !== C.I)) { prev.I.leftAt = NAKA.t; rt.unmark('naka-stair'); }

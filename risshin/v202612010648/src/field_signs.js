@@ -372,6 +372,7 @@ export function fieldSignsPrepare(rt, root) {
   if (!rt?.army || !rt.scene || !rt.camera || rt.def.noFieldSigns) return null;
   return STATE.get(rt) || build(rt, root);
 }
+const byNearSignScore = (a, b) => a._nearSignScore - b._nearSignScore, byFsD = (a, c) => a._fsD - c._fsD, NO_ARMIES = [];
 export function fieldSignsTick(rt, root) {
   if (!rt?.army || !rt.scene || !rt.camera || rt.def.noFieldSigns) return;
   const s = STATE.get(rt) || build(rt, root);
@@ -430,7 +431,9 @@ export function fieldSignsTick(rt, root) {
   if ((s.nearbyAt <= rt.t || s.nearbyAt > rt.t + .2)) {
     s.nearbyAt = rt.t + .2;
     const list = s.nearby; list.length = 0;
-    for (const u of rt.army.units) {
+    // 12/01 K738：毎コマの巡りは for…of でなく番号で読む（入れ物を作らない・同じ順・同じ値）
+    for (let ui = 0, us = rt.army.units; ui < us.length; ui++) {
+      const u = us[ui];
       if (!u.alive || u.gone || u.dying || u.woundOut || u.isPlayer || u.isStruct || u.civ || u.noTarget ||
           u.fleeing || u.group?.routed || u.mesh?.visible === false || u.camHidden || u.team > 1 || u.type === 'dummy' || u.type === 'porter') continue;
       if (u.team !== me.team && rt.def.enemySignVisible?.(rt, u) === false) continue;
@@ -443,7 +446,7 @@ export function fieldSignsTick(rt, root) {
       u._nearSignX = (v.x + 1) * VIEW.w / 2; u._nearSignY = (1 - v.y) * VIEW.h / 2;
       list.push(u);
     }
-    list.sort((a, b) => a._nearSignScore - b._nearSignScore);
+    list.sort(byNearSignScore);
     let foes = 0, allies = 0, danger = 0;
     for (let i = 0; i < list.length; i++) {
       const u = list[i], foe = u.team !== me.team;
@@ -470,7 +473,8 @@ export function fieldSignsTick(rt, root) {
   // 11/10 関所1 設楽原：百六十m 先の豆粒の兵に▼だけが柵の上へ浮き、体の無い印に見えた。戦が def.foeSignRange で縮められる
   const farArmyR = Math.max(170, Math.min(rt.world?.vis ?? 400, 400));
   const farR = rt.def.foeSignRange ?? farArmyR;
-  if (!hide) for (const u of rt.army.units) {
+  if (!hide) for (let fsI = 0, fsU = rt.army.units; fsI < fsU.length; fsI++) {
+    const u = fsU[fsI];
     // 討ち取りは本人の最後の頭上で空の▼を閉じる。次の敵へ反応を移さない。
     const defeatUntil = lesson ? u.inouDefeatUntil : ford ? u.moribeDefeatUntil : raid ? u.okeDefeatUntil : 0;
     const defeated = special && (!u.alive || u.dying || u.hp <= 0 || u.downed || u.woundOut || u.rearWound) &&
@@ -651,7 +655,7 @@ export function fieldSignsTick(rt, root) {
       if (signRects && signRects.length) {
         const px = (signAt.x + 1) * VIEW.w / 2, py = (1 - signAt.y) * VIEW.h / 2;
         let under = false;
-        for (const r of signRects) if (px > r.left - 24 && px < r.right + 24 && py > r.top - 4 && py < r.bottom + 28) { under = true; break; }
+        for (let ri = 0; ri < signRects.length; ri++) { const r = signRects[ri]; if (px > r.left - 24 && px < r.right + 24 && py > r.top - 4 && py < r.bottom + 28) { under = true; break; } }
         if (under) continue;
       }
     }
@@ -955,7 +959,8 @@ export function fieldSignsTick(rt, root) {
   //   隊の幅に沿って三つまで、隊の上に。退いた隊・見えない隊・味方の隊には付けない
   if (!special && !rt.def.dojo && !hide && me.alive) {
     const sides = rt.def.sides;
-    for (const A of rt.world?.armies || []) {
+    for (let ai = 0, as = rt.world?.armies || NO_ARMIES; ai < as.length; ai++) {
+      const A = as[ai];
       if (n >= CAP - 3) break;
       if (!A.mesh?.visible || A.rout || !(A.n > 0)) continue;
       const team = A.team ?? (sides && A.mon === sides.b?.mon ? 1 : sides && A.mon === sides.a?.mon ? 0 : -1);
@@ -1007,7 +1012,7 @@ export function fieldSignsTick(rt, root) {
   s.glow.count = g; if (g) s.glow.instanceMatrix.needsUpdate = true;
   // 11/8 critic60（五2・山崎）：味方の頭上の白い丸（○）が何の印か分からなかった。味方は旗の色で分かるので描かない
   s.allies.count = 0; s.allies.instanceMatrix.needsUpdate = true; void a;
-  if (gens.length > 1) gens.sort((a, c) => a._fsD - c._fsD);
+  if (gens.length > 1) gens.sort(byFsD);
   // 武将の体力の棒（黒い下地と色の棒）
   for (let i = 0; i < gens.length && b < BARS * 2; i++) {
     const u = gens[i];

@@ -6121,8 +6121,10 @@ html body #hud.kizugawa-deck .bl #h-hp.hp:is(.blood-loss,.deep) em {
       const held = elapsed >= 130 && F.boardHeld >= 60 && !F.roofDanger && !(F.deckLost > 0);
       let contested = false;
       for (const u of deckFoes(rt)) if (deckEnemy(u)) { contested = true; break; }
+      // 味方が敵を退け、本人も持ち場を守ったのに、討ち取り数や移り変わる持ち場の六十秒を満たせず待ち続けない。
+      const relieved = elapsed >= 210 && F.boardHeld >= 30 && !contested && !F.roofDanger && !(F.deckLost > 0);
       // 11/28 クラウド 木津川口の持ち主（K652「全部の戦を10分ぐらいに」・K673「16分で長め」）：大将船の段の刻限を九分→六分半（KZ_FLAGSHIP_AT）。
-      if (elapsed >= 105 && rt.t >= KZ_FLAGSHIP_AT && (held || F.deckRepelled >= 4 && (F.deckRepelled - F.boardRepelledStart >= 4 || !contested))) {
+      if (elapsed >= 105 && rt.t >= KZ_FLAGSHIP_AT && (held || relieved || F.deckRepelled >= 4 && (F.deckRepelled - F.boardRepelledStart >= 4 || !contested))) {
         rt.award((t) => { if (!t.side.includes('甲板へ乗り込む敵を退けた')) t.side.push('甲板へ乗り込む敵を退けた'); }, '甲板の持ち場を守った');
         this.decisive(rt); return;
       }

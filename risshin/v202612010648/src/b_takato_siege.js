@@ -2665,7 +2665,7 @@ const takato_siege = {
     //   待つだけで門を消したり、まだ起きていない突破を知らせたりしない。
     //   11/18 毎時の持ち主（act bot「本丸門の段で九十秒だれも門を打たない」）：百五十秒・九十秒の待ちを六十秒・四十五秒に。
     // 11/18 18:05 クラウド持ち主（POSLOG：⑤が百七十〜三百八十秒。退く城兵の後で閉め直された本丸門を八十秒余り打てない）：六十秒・四十五秒→四十五秒・三十秒
-    if (F.niFell && !F.honFell && !F.ending && rt.t - (F.niT ?? rt.t) > 45) {
+    if (F.niFell && !F.ending && rt.t - (F.niT ?? rt.t) > 45) {
       const gs = [F.gates.honOuter, F.gates.honInner].filter((g) => g && !g.opened);
       const hp = gs.reduce((n, g) => n + (g.struct?.hp || 0), 0);
       if (F.tkHonHp !== hp) { F.tkHonHp = hp; F.tkHonHpT = rt.t; F.tkHonChgT = rt.t; }
@@ -2680,7 +2680,7 @@ const takato_siege = {
         let ordered = false;
         for (const b of [F.oteSpear, F.reserve, F.dan2, F.karameteSpear, ...(F.follows || [])]) {
           if (!b || deadB(b)) continue;
-          toHonmaru(rt, b);
+          toHonmaru(rt, b, F.honFell);
           ordered = true;
         }
         F.tkHonHpT = rt.t;
