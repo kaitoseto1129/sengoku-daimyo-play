@@ -317,6 +317,7 @@ function* buildStage(rt, o = {}) {   // K626：段の間で一コマ返す（yie
 }
 
 // ---------------- 段 ----------------
+const T05_AID = { name: '秀長の手の後続', faction: 'oda', flag: 'toyotomi', list: [uS(1), uA(TOUCH_T05 ? 5 : 9)] };
 function ctxOf(rt) {
   const F = rt.flags;
   // 定義した人数のまま出す。共通の一・七倍では谷の伏兵が味方を上回り、本人が囲まれた。
@@ -324,7 +325,9 @@ function ctxOf(rt) {
   return { faction: 'oda', flag: 'chosokabe', armor: CHOSO.armor, look, dmg: 0.6, scale: 1, backing: false, fixedSpawn: true,
     friends: () => F.allies.filter((g) => g && g.count && !g.routed),
     //   11/30 stall_kick 係 Mac（K659）：段の入りに湧く後続が本人の二十m 内で重なり、携帯の本物の兵が 262 に跳ねた→携帯だけ足軽を九→五
-    aid: { name: '秀長の手の後続', faction: 'oda', flag: 'toyotomi', list: [uS(1), uA(TOUCH_T05 ? 5 : 9)] }, aidSaid: '秀長の手の後続が加わった', aidBacking: false,
+    //   12/01 stall_kick 係 iMac（K659 の残り：五秒ごとの数えで段4 の入り 270〜285秒 252〜256＝前の後続が八人を割るたびに新しい後続六人が湧き、
+    //   同じ名の組が三つ十八人に重なる）：携帯で本物の兵が 244 を越えている間は新しい後続を出さない（今いる味方はそのまま段の場所へ寄せる）
+    get aid() { if (TOUCH_T05) { let n = 0; for (const u of rt.army?.units || []) if (u.alive && !u.gone && u.type !== 'porter') n++; if (n > 244) return null; } return T05_AID; }, aidSaid: '秀長の手の後続が加わった', aidBacking: false,
     // 湧き水を守る段は、味方を湧き水の前に留める（止まって二十秒で味方が坂の上へ攻め上がり、湧き水の前が空になった。11/6 遊び）
     idleWait: (r, C) => C.s.kind === 'hold',
     // bot：付け入りの段は門の正面（北）へ回ってから門をくぐる（敵の組の真ん中へ真っ直ぐ向かい、門の西の切岸の裾で立ち往生した。11/6 流し）

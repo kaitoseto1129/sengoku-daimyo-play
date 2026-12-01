@@ -1990,6 +1990,10 @@ const tottori = {
     return F.envArrived ? 7 : 6;
   },
   missionHeading(rt) {
+    if (rt.flags.k652m === 'on') {
+      const task = rt.objectives.find((o) => o.id === 'dp');
+      if (task?.text) return task.text;
+    }
     // 追加の物見・荷駄・見回りも、その場で受けた下知を案内する。
     if (rt.flags.k15on && !rt.flags.ending && !rt.over) {
       const task = rt.objectives.find((o) => o.id === 'main');
@@ -2014,7 +2018,7 @@ const tottori = {
   namedGuideTarget(rt) { return this.commanderSignTarget(rt); },
   missionPin(rt) {
     const F = rt.flags, me = rt.player.u.pos;
-    if (F.ending || rt.over || !rt.player.u.alive) return null;
+    if (F.ending || rt.over || !rt.player.u.alive || F.k652m === 'on') return null;
     const q = F.goalPin;
     q.unit = q.marker = null; q.enemy = q.approach = q.defend = q.waiting = q.arrived = q.route = false;
     q.always = q.silent = true; q.r = 3; q.hide = 0;

@@ -91,7 +91,7 @@ export function tick(rt, ctx) {
     // 11/19 クラウド 三木（act bot 579秒：道の俵の九十秒の救いの後、蔵の確かめで更に九十五秒止まり、段7 が二百九秒・討0）：
     //   蔵へ向く札に変わって四十五秒たっても蔵へ来ない時は、蔵番が数を確かめて本人へ伝えた事にする（k1 の二分の救いと同じ型）
     if (road === ctx.store) S.storeT ??= rt.t; else S.storeT = null;
-    const late = road === ctx.store && rt.t - S.storeT > 45 && F.storedLoads > 0;
+    const late = road === ctx.store && rt.t - S.storeT > 45;
     const at = late || Math.hypot(p.x - road.x, p.z - road.z) < (road !== ctx.store ? (t > 45 ? 14 : 12) : (t > 60 ? 14 : 11));
     waitForLoad(rt, ctx, S, at && road === ctx.store);
     // 担ぎ手の肩にある俵は蔵の荷ではない。実際に一俵届くまで確認を果たさない。

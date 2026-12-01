@@ -173,11 +173,12 @@ function finish(rt, R, ok, why) {
 // 敵の備の 15m 内に入った時のくじ（点の使番）。n＝その備の名目の兵数。0.25 秒ごと
 const cutChance = (n) => Math.min(0.4, 0.03 + n / 900);
 
+// 12/01 K738（6章の手3）：使番ごとに刻みで呼ばれるので、巡りは for…of でなく番号で読む（入れ物を作らない・同じ順・同じ値）
 function cutCheck(rt, R) {
   const x = R.x, z = R.z, real = !!R.u;
   // 本物の敵の隊（点の時だけくじ。本物の使番は、本当の斬り合いに任せる）
   if (!real) {
-    for (const g of rt.army.groups) {
+    for (let _a = rt.army.groups, _k = 0, g; _k < _a.length && (g = _a[_k], true); _k++) {
       if (g.team === R.team || g.routed || g.isRunner) continue;
       const n = g.count;
       if (!n) continue;
@@ -187,7 +188,7 @@ function cutCheck(rt, R) {
     }
   }
   // 軽い備（Butai の数だけの所）
-  for (const b of rt.butai || []) {
+  for (let _a = rt.butai || [], _k = 0, b; _k < _a.length && (b = _a[_k], true); _k++) {
     if (b.team === R.team) continue;
     const n = b.aliveNominal() - b.realCount();
     if (n <= 0) continue;
@@ -195,7 +196,7 @@ function cutCheck(rt, R) {
   }
   // 軽い大軍（world.js。gunbai.js が見分けた team の付いた物だけ）
   const W = rt.world && rt.world.armies;
-  if (W) for (const A of W) {
+  if (W) for (let _a = W, _k = 0, A; _k < _a.length && (A = _a[_k], true); _k++) {
     if (A.team == null || A.team === R.team || A.rout || A.people || !A.mesh || !A.mesh.visible) continue;
     const n = A.n - (A.took || 0);
     if (n <= 0) continue;

@@ -3824,11 +3824,14 @@ export class Battle {
     if (this.stdScanT <= 0) { this.stdScanT = 1; this.scanStandards(); }
     const t = this.t, cam = this.camera.position, wind = S.flagMotion ? Math.atan2(WIND_STATE.dirX, WIND_STATE.dirZ) : 0;
     const p = this.player;
-    const selectedAll = p.selGroup === 'all' || !this.squadGroups.some((g) => g.kind === p.selGroup);
-    let living = 0;
-    for (const g of this.squadGroups) if (g.hasLive()) living++;
+    // 12/01 K738：毎コマの巡りは for…of・閉じた関数でなく番号で読む（入れ物を作らない・同じ順・同じ値）
+    const sq = this.squadGroups, ag = this.army.groups;
+    let living = 0, selHit = false;
+    for (let i = 0; i < sq.length; i++) { const g = sq[i]; if (g.kind === p.selGroup) selHit = true; if (g.hasLive()) living++; }
+    const selectedAll = p.selGroup === 'all' || !selHit;
     const many = living > 1;
-    for (const g of this.army.groups) {
+    for (let gi = 0; gi < ag.length; gi++) {
+      const g = ag[gi];
       if (!g.hasLive() && !(g.stds && g.stds.length)) continue;
       // 士気で旗の姿勢を変える：落ちると揺らいで下がり、崩れかけは大きく傾き、潰走では倒れかける
       const m = g.morale;
@@ -3839,7 +3842,8 @@ export class Battle {
       // 兵の背の指物も、乱れた隊では傾いて揺れる（近い兵だけ）
       if (L > 0 || g._tilted) {
         g._tilted = L > 0;
-        for (const u of g.units) {
+        for (let ui = 0, us = g.units; ui < us.length; ui++) {
+          const u = us[ui];
           if (!u.alive || !u.flag || u.offscreen || u.isPlayer) continue;
           u.flag.rotation.x = g._tilted ? -L * (0.5 + (u.id % 3) * 0.25) + Math.sin(t * fq + u.id) * amp : 0;
         }
@@ -3916,7 +3920,7 @@ export class Battle {
         // 本陣の印は、本当に将と旗本が残っている所だけ（誰もいない跡に残さない。kaito 11/3 BH）
         if (s.visible && d.kind === 'honjin' && g.units.length) {
           let lord = 0, guard = 0;
-          for (const v of g.units) if (v.alive && !v.gone && !v.fleeing && !v.isStandard && !v.stdHeld) { if (v.type === 'busho') lord++; else guard++; }
+          for (let vi = 0, vs = g.units; vi < vs.length; vi++) { const v = vs[vi]; if (v.alive && !v.gone && !v.fleeing && !v.isStandard && !v.stdHeld) { if (v.type === 'busho') lord++; else guard++; } }
           if (!lord || !guard) s.visible = false;
         }
         if (!s.visible) continue;
@@ -3945,7 +3949,7 @@ export class Battle {
         // 隊旗も、視線を塞ぐ布だけ隠す。近いだけでは大きさを変えない。
         d.cloth.visible = !(dc < 9 && flagBlocksView(d.cloth, cam, p.u.pos));
         if (d.faintClothMat && dc < 12) d.cloth.visible = false;
-        if (d.fadedFrame) for (const f of d.fadedFrame) f.mesh.visible = d.cloth.visible;
+        if (d.fadedFrame) for (let fi = 0, ff = d.fadedFrame; fi < ff.length; fi++) ff[fi].mesh.visible = d.cloth.visible;
         if (!this.def.town && !this.def.dojo) {
           if (d.tag) d.tag.visible = false;
           if (d.sel) d.sel.visible = false;
