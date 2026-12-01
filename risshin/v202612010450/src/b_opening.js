@@ -11,7 +11,7 @@ export function placeGroup(rt, g, x, z) {
     u.pos.set(at.x, rt.world.heightAt(at.x, at.z), at.z);
     u.mesh.position.copy(u.pos);
     u.moveTo = null; u.target = null;
-    u._riverX = undefined; u._riverZ = undefined;
+    if (u._rvP) u._rvP[0] = u._rvP[1] = NaN;   // 12/01 K738：川の覚えを忘れる（army_move.js の riverMem）
   }
 }
 
@@ -24,7 +24,7 @@ export function placePlayer(rt, x, z, heading) {
   if (heading !== undefined) { u.heading = heading; rt.player.yaw = heading; }
   u.pos.set(x, rt.world.heightAt(x, z), z);
   u.mesh.position.copy(u.pos); u.moveTo = null; u.target = null;
-  u._riverX = undefined; u._riverZ = undefined;
+  if (u._rvP) u._rvP[0] = u._rvP[1] = NaN;   // 12/01 K738：川の覚えを忘れる（army_move.js の riverMem）
   bringHorse(rt);
 }
 

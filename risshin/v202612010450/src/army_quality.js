@@ -43,9 +43,10 @@ const nearSkin = () => (typeof window !== 'undefined' && window.__nearSkin) || N
 //   近くの敵の見張りは u を ctx で受ける作り置きの手に（答えは同じ）
 const BY_QDIST = (a, b) => a.qualityDistance - b.qualityDistance;
 const FOE_NEAR = (e, u) => { if (e.alive && e.team !== u.team && !e.fleeing && !e.isStruct && !e.civ) u._fn = true; };
+// 12/01 K738（6章の手3）：毎コマの巡りは for…of でなく番号で読む（入れ物を作らない・同じ順・同じ値）
 export function prepareQuality(army, focus, cam, frustum, dt) {
-  for (const g of army.groups) { g.qualityFar = MEM_TIGHT; if (!MEM_TIGHT) g.qualityCombat = false; }
-  for (const u of army.units) {
+  for (let _a = army.groups, _k = 0, g; _k < _a.length && (g = _a[_k], true); _k++) { g.qualityFar = MEM_TIGHT; if (!MEM_TIGHT) g.qualityCombat = false; }
+  for (let _a = army.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) {
     // 11/21 K564（箕作の兵1800人で一コマ3ms）：Math.hypot は遅いので平方根で同じ距離を出す
     const fdx = u.pos.x - focus.x, fdz = u.pos.z - focus.z;
     u.focusD = Math.sqrt(fdx * fdx + fdz * fdz);
@@ -67,13 +68,13 @@ export function prepareQuality(army, focus, cam, frustum, dt) {
   // 11/16 owner-3（物差し④・司令塔の決め）：骨入りの近い人の枠を 40→NEAR_SKIN（16）へ。外は焼いた動きの絵（crowd_vat.js）の束。
   if (MEM_TIGHT && army.units.length > nearSkin()) {
     const cand = army._qCap || (army._qCap = []); cand.length = 0;
-    for (const u of army.units) if (u.alive && u.qualityTier !== 2 && !special(u)) cand.push(u);
+    for (let _a = army.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) if (u.alive && u.qualityTier !== 2 && !special(u)) cand.push(u);
     if (cand.length > nearSkin()) {
       cand.sort(BY_QDIST);
       for (let i = nearSkin(); i < cand.length; i++) if (cand[i].qualityDistance > 8) cand[i].qualityTier = 2;
     }
   }
-  for (const u of army.units) {
+  for (let _a = army.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) {
     const distance = u.qualityDistance;
     // 近接の相手が近景に残る間は、背後の敵も同じ当たり計算で戦う。
     // 11/21 クラウド kaito2（K564 根白坂のパソコン：兵5174で一コマ9ms）：近い相手・十五m 内の敵の確かめは携帯（MEM_TIGHT）の qualityAbstract にだけ効く。
@@ -101,7 +102,7 @@ export function prepareQuality(army, focus, cam, frustum, dt) {
   }
   if (!MEM_TIGHT) { army.qualityDt = 0; return; }
   // 全員の段を決めてから古い攻撃を外す。相手の段の判定を巡回順に左右させない。
-  for (const u of army.units) if (u.qualityAbstract) {
+  for (let _a = army.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) if (u.qualityAbstract) {
     u.target = null; u.atk = null; u.swing = null; u.bind = null;
     u.hit = null; u.contactStopT = 0;
   }
@@ -109,12 +110,12 @@ export function prepareQuality(army, focus, cam, frustum, dt) {
   army.qualityDt = (army.qualityDt || 0) + dt;
   if (army.qualityDt < 0.6) return;
   const elapsed = army.qualityDt; army.qualityDt = 0;
-  for (const g of army.groups) {
+  for (let _a = army.groups, _k = 0, g; _k < _a.length && (g = _a[_k], true); _k++) {
     g.qualityCombat = false;
     const q = g.qualityWork || (g.qualityWork = { n: 0, x: 0, z: 0, y: 0, x0: 0, x1: 0, z0: 0, z1: 0, loss: 0, source: null, members: [] });
     q.n = q.x = q.z = q.y = q.loss = 0; q.source = null; q.members.length = 0;
     q.x0 = q.z0 = Infinity; q.x1 = q.z1 = -Infinity;
-    for (const u of g.units) {
+    for (let _a = g.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) {
       if (!u.alive || !u.qualityAbstract || u.fleeing || g.routed || u.qIdle && (u.invuln || u.noTarget)) continue;
       u.qualityMemberOrder = q.members.length;
       q.members.push(u); q.n++; q.x += u.pos.x; q.z += u.pos.z; q.y += u.pos.y; q.source = u;
@@ -134,7 +135,7 @@ export function prepareQuality(army, focus, cam, frustum, dt) {
       // 広がった隊同士の囲みだけで接敵扱いにしない。部隊の接点を一つだけ求める。
       const contact = army.qualityContact || (army.qualityContact = { a: null, b: null, unit: null, group: null, best: 25 });
       contact.a = contact.b = null; contact.group = b; contact.best = 25;
-      for (const au of p.members) {
+      for (let _a = p.members, _k = 0, au; _k < _a.length && (au = _a[_k], true); _k++) {
         contact.unit = au;
         army.forNear(au.pos.x, au.pos.z, Math.sqrt(contact.best), qualityContact, contact);
       }
@@ -149,11 +150,11 @@ export function prepareQuality(army, focus, cam, frustum, dt) {
       p.foe = contactB; q.foe = contactA;
     }
   }
-  for (const g of army.groups) {
+  for (let _a = army.groups, _k = 0, g; _k < _a.length && (g = _a[_k], true); _k++) {
     const q = g.qualityWork;
     g.qualityLoss = Math.min(K708Q > 0.09 ? 14 : 8, (g.qualityLoss || 0) + q.loss);   // K708 に足す：届く敵を待つ打ち込みの溜めを八→十四
     if (!q.loss) continue;
-    for (const u of g.units) {
+    for (let _a = g.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) {
       if (g.qualityLoss < 1) break;
       if (!u.alive || !u.qualityAbstract || u.fleeing || special(u) || u.qIdle && (u.invuln || u.noTarget)) continue;
       // 11/19 クラウド今福の持ち主：noQualityLoss の兵（控えの組）は遠くの押し合いの損耗で消さない。損耗はその兵が受けた事にして減らす（印を付けた戦だけが変わる）

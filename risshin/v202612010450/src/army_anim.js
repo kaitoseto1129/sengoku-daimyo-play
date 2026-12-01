@@ -2294,13 +2294,18 @@ export const ArmyAnim = {
 };
 
 // 味方の馬防柵（noCharge・horse の区画）の内の側 0.3〜1.7m（塹壕の中）に立っているか。区画は少ないので、時々だけ調べる
+// 12/01 K738 stall_kick 係 Mac：設楽原 alloc_prof の上位（30コマ 1.9MB）。構えの巡り（for…of）と seg の分け取りを番号で読む形に（同じ順・同じ値）
 function inTrench(army, u) {
-  for (const s of army.structs || []) {
-    if (!s.alive || !(s.noCharge || s.horse) || !s.seg || s.team !== u.team) continue;
-    const [ax, az, bx, bz] = s.seg, dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-    const t = ((u.pos.x - ax) * dx + (u.pos.z - az) * dz) / L2;
+  const SS = army.structs;
+  if (!SS) return false;
+  const ux = u.pos.x, uz = u.pos.z, team = u.team;
+  for (let i = 0; i < SS.length; i++) {
+    const s = SS[i];
+    if (!s.alive || !(s.noCharge || s.horse) || !s.seg || s.team !== team) continue;
+    const g = s.seg, ax = g[0], az = g[1], dx = g[2] - ax, dz = g[3] - az, L2 = dx * dx + dz * dz || 1;
+    const t = ((ux - ax) * dx + (uz - az) * dz) / L2;
     if (t < -0.05 || t > 1.05) continue;
-    const nl = Math.hypot(s.nx || 0, s.nz || 0) || 1, d = ((u.pos.x - ax) * (s.nx || 0) + (u.pos.z - az) * (s.nz || 0)) / nl;
+    const nx = s.nx || 0, nz = s.nz || 0, nl = Math.hypot(nx, nz) || 1, d = ((ux - ax) * nx + (uz - az) * nz) / nl;
     if (d < -0.3 && d > -1.7) return true;
   }
   return false;

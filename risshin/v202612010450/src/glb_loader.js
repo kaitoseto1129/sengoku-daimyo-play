@@ -14,16 +14,18 @@ const ASTC_IMG = {
   kiyosu: { 0: 'c', 1: 'c', 2: 'c', 3: 'c', 4: 'c', 5: 'c', 6: 'c', 7: 'c', 8: 'c' },
   props_ext: { 0: 'c', 1: 'c', 2: 'c', 3: 'ca', 4: 'c', 5: 'c', 6: 'c', 7: 'c' }, bldg: { 0: 'c', 1: 'c' },
   // K697・K705 の人：粗さの絵（512 角）だけ。色の絵（2048 角）は k697_body.js の parseAstcCol（<名>_col・6x6）
-  k697_ashigaru: { 1: 'l' }, k697_samurai: { 1: 'l' }, k697_kosode: { 1: 'l' }, k705_bushou: { 1: 'l' },
+  k697_ashigaru: { 1: 'l' }, k697_samurai: { 1: 'l' }, k697_kosode: { 1: 'l' }, k697_kosode_w: { 1: 'l' }, k705_bushou: { 1: 'l' },
 };
 // 指紋（GLB の中の絵の bytes の長さと間引いた FNV）。見た目の係が GLB を作り直して絵が替わったら、古い ASTC を使わず GLB の絵へ戻る
 //   （作り直したら tools/k736_glb_astc.py を流し、出た指紋をここへ写す。k697_body.js の K697 の色の絵も同じ）
 export const ASTC_FP = {
-  k697_ashigaru: ['eeqa.i83n3h', '3xh.15e36q7'], k697_samurai: ['g4p2.1cbfthg', '3wz.1te6fr9'], k697_kosode: ['e0a9.cju9du', '3xu.rlmco0'], k705_bushou: ['hykl.qhpf55', '3xn.zav16s'],
+  k697_ashigaru: ['eeqa.i83n3h', '3xh.15e36q7'], k697_samurai: ['g4p2.1cbfthg', '3wz.1te6fr9'], k697_kosode: ['e0a9.cju9du', '3xu.rlmco0'], k697_kosode_w: ['e0a9.cju9du', '3xu.rlmco0'], k705_bushou: ['hykl.qhpf55', '3xn.zav16s'],
   lupa_kabuto_kuro: ['1c6j.1crnpda', '1ak6.f7920q', '4fsb.we7nlh'], rodin_busho_kabuto: ['7rys.16y99cl'], tsg_kabuto_zunari: ['5wo7.1psuozu'], tsg_kabuto_hoshi: ['43o6.1jme6ok'], meshy_kura: ['2zld.63738v'],
   kiyosu: ['5bs.8qpc21', '5j2.wcjjlu', '1we.g92occ', 'hk.1g9pz0k', 'u2.1svuam1', '1te.1idjs1g', '3dq.10mgayo', 'eog.qe88k', '7ei.1xs9mg'],
   props_ext: ['52a.1ha1ia5', '7e6.11u10cm', '9lw.56pwzz', 'p1m.51wor7', '62i.150hh23', '4q2.14m16og', '6gs.ywl2fo', '1gs.qw8hn1'], bldg: ['852.1x976y2', '4v7.14qammu'],
 };
+// 同じ絵を使う形の別名（k697_kosode_w＝座る女は k697_kosode の絵・ASTC を使う）
+const ASTC_TEX_OF = { k697_kosode_w: 'k697_kosode' };
 export function imageFP(u8) {
   let h = 0x811c9dc5; const st = Math.max(1, Math.floor(u8.length / 256));
   for (let i = 0; i < u8.length; i += st) { h ^= u8[i]; h = Math.imul(h, 16777619) >>> 0; }
@@ -50,7 +52,7 @@ function astcImagePlugin(name) {
         }
         if (!bySrc.get('fp' + src)) return null;
         let p = bySrc.get(src);
-        if (!p) bySrc.set(src, p = compressedTex(name + '_i' + src, { srgb: table[src][0] === 'c', anisotropy: 4 }).catch(() => null));
+        if (!p) bySrc.set(src, p = compressedTex((ASTC_TEX_OF[name] || name) + '_i' + src, { srgb: table[src][0] === 'c', anisotropy: 4 }).catch(() => null));
         return p.then((t) => {
           if (!t) {   // 読めない時は、この口を飛ばして元の読み方（webp の口・既定）へ
             for (const pl of Object.values(parser.plugins)) { if (pl !== self && pl.loadTexture) { const r = pl.loadTexture(ti); if (r) return r; } }

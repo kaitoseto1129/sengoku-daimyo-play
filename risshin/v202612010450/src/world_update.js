@@ -10,6 +10,7 @@ import { setScene } from './audio.js';
 
 
 export class WorldUpdate {
+  // 12/01 K738（6章の手3）：毎コマの巡りは for…of でなく番号で読む（入れ物を作らない・同じ順・同じ値）
   update(dt, focus) {
     const draw = !isNoRender();
     // 半秒ごとに川の近くだけ有効にする。止まっているだけでは押し出さない。
@@ -17,7 +18,7 @@ export class WorldUpdate {
     if (this.waterEscapeT <= 0) {
       this.waterEscapeT = 0.5;
       this.waterEscapeNear = false;
-      if (focus) for (const st of this.def.streams || NO_STREAMS) {
+      if (focus) for (let _a = this.def.streams || NO_STREAMS, _k = 0, st; _k < _a.length && (st = _a[_k], true); _k++) {
         if (distToPolyline(focus.x, focus.z, st.pts) >= st.w + 1.5) continue;
         this.waterEscapeNear = this.waterFootDepthAt(focus.x, focus.z, focus.y) <= 0.5;
         if (this.waterEscapeNear) break;
@@ -25,7 +26,7 @@ export class WorldUpdate {
     }
     // 昼には消し、夕・夜に灯す。既存の二〜三個の光を使い回す。
     const beaconLit = this.nightAmount() > 0.1 || this.duskAmount() > 0.4;
-    for (const f of this.fires) if (f.nightOnly) {
+    for (let _a = this.fires, _k = 0, f; _k < _a.length && (f = _a[_k], true); _k++) if (f.nightOnly) {
       if (f.lit !== beaconLit) this.fireLightT = 0;
       f.lit = f.flame.visible = f.inner.visible = f.glow.visible = beaconLit;
     }
@@ -35,10 +36,10 @@ export class WorldUpdate {
       // 画質「低」：30m より先の火は内の芯の炎を描かない
       if (false && focus && (this.fireCoreT = (this.fireCoreT || 0) - dt) <= 0) {
         this.fireCoreT = 0.5;
-        for (const f of this.fires) {
+        for (let _a = this.fires, _k = 0, f; _k < _a.length && (f = _a[_k], true); _k++) {
           const d = Math.hypot(f.x - focus.x, f.z - focus.z);
           if (f.inner) f.inner.layers.mask = d > (f.torch ? 12 : 30) ? 0 : 1;
-          if (f.flame) for (const c of f.flame.children) c.layers.mask = d > 30 ? 0 : 1;
+          if (f.flame) for (let _a = f.flame.children, _k = 0, c; _k < _a.length && (c = _a[_k], true); _k++) c.layers.mask = d > 30 ? 0 : 1;
           if (f.glow) f.glow.layers.mask = d > 70 ? 0 : 1;
         }
       }
@@ -47,7 +48,7 @@ export class WorldUpdate {
       // 更新でも進めると、古い視点の一束と描画時の一束が同じコマへ重なる。
     }
     // 小川の石のまわりの泡がゆらぐ
-    if (this.streamFoam) for (const f of this.streamFoam) f.material.opacity = 0.28 + Math.sin((this.time || 0) * 3.1) * 0.07;
+    if (this.streamFoam) for (let _a = this.streamFoam, _k = 0, f; _k < _a.length && (f = _a[_k], true); _k++) f.material.opacity = 0.28 + Math.sin((this.time || 0) * 3.1) * 0.07;
     this.time = (this.time || 0) + dt;
     WIND.value = this.time;
     ARMY_MOTION.value = SETTINGS.reduceMotion ? 0 : 1;
@@ -150,7 +151,7 @@ export class WorldUpdate {
     const farHot = (window.__heatBackgroundLevel || 0) >= 1;
     this.farFlip = !this.farFlip;
     let farIndex = 0;
-    for (const a of this.armies || []) {
+    for (let _a = this.armies || [], _k = 0, a; _k < _a.length && (a = _a[_k], true); _k++) {
       const elapsed = (a.farAcc || 0) + dt;
       a.farAcc = elapsed;
       if (farHot && !!(farIndex++ & 1) === this.farFlip && elapsed < 0.1) continue;
@@ -158,9 +159,9 @@ export class WorldUpdate {
       if (a.tick) a.tick(elapsed);
     }
     // noFake の空の備（形の無い置き場だけ）も、進む・退く・付いて歩くを進める（world_army_scene.js emptyDistantArmy）
-    if (this.emptyMovers) for (const f of this.emptyMovers) f(dt);
+    if (this.emptyMovers) for (let _a = this.emptyMovers, _k = 0, f; _k < _a.length && (f = _a[_k], true); _k++) f(dt);
     // 軽い大軍の合戦も同じ並びで交互に進める。矢と本物の兵は毎コマのまま。
-    for (const c of this.clashes || []) {
+    for (let _a = this.clashes || [], _k = 0, c; _k < _a.length && (c = _a[_k], true); _k++) {
       const elapsed = (c.farAcc || 0) + dt;
       c.farAcc = elapsed;
       if (farHot && !!(farIndex++ & 1) === this.farFlip && elapsed < 0.1) continue;
@@ -188,12 +189,12 @@ export class WorldUpdate {
     if (this.fireFlagsDirty) this.separateFireFlags();
     if (FLAME_MAT) { FLAME_U.uNight.value = this.timeKey === 'night' ? 1 : this.timeKey === 'dusk' ? 0.5 : 0; FLAME_U.uT.value = SETTINGS.reduceMotion ? 0 : this.time; FLAME_U.uWind.value.set(WIND_STATE.dirX * WIND_STATE.gust, WIND_STATE.dirZ * WIND_STATE.gust); }
     let farFireCount = 0;
-    for (const f of this.fires) {
+    for (let _a = this.fires, _k = 0, f; _k < _a.length && (f = _a[_k], true); _k++) {
       // 消灯した松明の炎だけが空中に残らないよう、表示も灯りに合わせる。
       const distance = this.camRef ? Math.hypot(f.x - this.camRef.position.x, f.base - this.camRef.position.y, f.z - this.camRef.position.z) : 0;
       f.flame.visible = !!f.lit && distance < 120;
       f.inner.visible = !!f.lit && distance < 45;
-      for (const child of f.flame.children) child.visible = distance < 45;
+      for (let _a = f.flame.children, _k = 0, child; _k < _a.length && (child = _a[_k], true); _k++) child.visible = distance < 45;
       f.far.visible = !!f.lit && distance >= 120;
       if (f.far.visible) farFireCount++;
       f.far.position.set(f.x, f.base, f.z);
@@ -229,8 +230,8 @@ export class WorldUpdate {
     if (this.waterFireReflections) {
       // 点光源を省いても川の炎は残す。既存の三枠へ近い火を入れ、四成分目は選別の距離に使う。
       const reflections = this.waterFireReflections;
-      for (const reflection of reflections) reflection.set(0, 0, 0, 4900);
-      for (const f of this.fires) {
+      for (let _a = reflections, _k = 0, reflection; _k < _a.length && (reflection = _a[_k], true); _k++) reflection.set(0, 0, 0, 4900);
+      for (let _a = this.fires, _k = 0, f; _k < _a.length && (f = _a[_k], true); _k++) {
         if (!f.lit || !f.waterReflection || !(f.lightPower > 0)) continue;
         const d2 = (f.x - focus.x) ** 2 + (f.base - focus.y) ** 2 + (f.z - focus.z) ** 2;
         for (let i = 0; i < reflections.length; i++) {
@@ -248,7 +249,7 @@ export class WorldUpdate {
     {
       this.soundFocus = focus;   // 燃え落ちる棟の崩れの音の距離（temple1571.js）
       let near = 0, far = 0;
-      for (const f of this.fires) {
+      for (let _a = this.fires, _k = 0, f; _k < _a.length && (f = _a[_k], true); _k++) {
         if (!f.lit) continue;
         // 高い山城では、真下の麓の火を足元の火として聞かせない。
         const dy = this.def.spatialFireSound ? f.base - focus.y : 0;
@@ -360,7 +361,7 @@ export class WorldUpdate {
       const sm = Math.max(mist, this.def.mist ? 0.35 * morningMist : 0, this.mood === 'morning' && this.timeKey === 'day' ? 0.45 * morningMist : 0, after, this.timeKey === 'dusk' ? 0.25 : 0, this.timeKey === 'day' ? 0.18 : 0);
       this.updateShafts(sm * (1 - r) * (this.timeKey === 'storm' ? 0 : 1), focus);
     }
-    for (const m of this.mountains.children) m.material.uniforms.haze.value = Math.min(0.9, Math.max(this.def.mountainHaze ?? 0, 0.2 + m.material.uniforms.layer.value * 0.17));
+    for (let _a = this.mountains.children, _k = 0, m; _k < _a.length && (m = _a[_k], true); _k++) m.material.uniforms.haze.value = Math.min(0.9, Math.max(this.def.mountainHaze ?? 0, 0.2 + m.material.uniforms.layer.value * 0.17));
     if (!draw) return; // 雨量・濡れ・霧・硝煙・遠景の戦況は上で進め、雨粒の絵だけ省く。
     this.updateHail(dt, focus, r);
     if (this.def.snow && r <= 0.03) { this.updateSnow(dt, focus); return; }

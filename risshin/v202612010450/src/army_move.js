@@ -100,6 +100,9 @@ function fieldSpeed(pos, speed, dt, lim) {
 
 // 建物の内側に残った兵も、縁へ一息で飛ばさず少しずつ押し出す。
 // 当たりが重なっても、一度の更新で動かす距離を増やさない。
+// 12/01 K738：深みに入れない為の覚えた浅い所（兵ごとに x,z。空きは NaN）。小数を兵の欄に直に書くと毎コマ数の箱を作るので Float64Array に置く
+export function riverMem(u) { let r = u._rvP; if (!r) { r = u._rvP = new Float64Array(2); r[0] = r[1] = NaN; } return r; }
+export function riverForget(u) { const r = u._rvP; if (r) r[0] = r[1] = NaN; }
 function collisionPosition(u, x, z, fromX, fromZ, cap) {
   const dx = x - fromX, dz = z - fromZ, d2 = dx * dx + dz * dz;
   // 資材や柵の避け先が欠けた時は、最後の位置を保つ。
@@ -1427,7 +1430,7 @@ export const ArmyMove = {
       const mx = u.pos.x - u._cpx, mz = u.pos.z - u._cpz, m2 = mx * mx + mz * mz;
       // 11/17 K168 伊賀：建物・幕の線（army.solids）は小さな一歩でも跨ぎを見る（押し合いの 0.14m で本陣の幕の線を越え、押し戻しが向こう側へ出していた）
       // 11/18 重さ（K374）：前の押し戻しで 1.25m 内に建物の箱が一つも無かった所からの 0.35m 以下の一歩は、建物を跨げないので見ない（比叡山で一コマ 0.7ms）
-      if (m2 > 1e-6 && m2 <= (u.isPlayer ? 1e-6 : 0.1225) && this.solids?.length && !(u._solidFar && Math.abs(u._solidFarX - u._cpx) < 0.05 && Math.abs(u._solidFarZ - u._cpz) < 0.05) && this.solidCrossed(u, u._cpx, u._cpz, u.pos.x, u.pos.z)) { u.pos.x = u._cpx; u.pos.z = u._cpz; if (u.vel) { u.vel.x = 0; u.vel.z = 0; } }
+      if (m2 > 1e-6 && m2 <= (u.isPlayer ? 1e-6 : 0.1225) && this.solids?.length && !(u._solidFar && Math.abs(u._sfP[0] - u._cpx) < 0.05 && Math.abs(u._sfP[1] - u._cpz) < 0.05) && this.solidCrossed(u, u._cpx, u._cpz, u.pos.x, u.pos.z)) { u.pos.x = u._cpx; u.pos.z = u._cpz; if (u.vel) { u.vel.x = 0; u.vel.z = 0; } }
       else if (m2 > (u.isPlayer ? 1e-6 : 0.1225) && m2 < 36) {
         // 11/21 クラウド k365-03（K564 掃除の跳ね・小田原 alloc_prof：collide が一コマ百KB 余り）：跨ぎの判定を兵ごとの閉じ込め（pass）でなく、その場の輪で見る（同じ判定・同じ順）
         let crossed = false;
@@ -1561,20 +1564,21 @@ export const ArmyMove = {
           if (d < R) { const nx = d > 1e-4 ? ox / d : -dz / Math.sqrt(l2), nz = d > 1e-4 ? oz / d : dx / Math.sqrt(l2); collisionPosition(u, cx + nx * R, cz + nz * R, fromX, fromZ, cap); }
         }
       }
-      u._solidFar = !solidNear && !full; u._solidFarX = u.pos.x; u._solidFarZ = u.pos.z;
+      // 12/01 K738（設楽原 alloc_prof：collide が一位 2.1MB）：毎コマ書く小数を兵の欄に直に置くと書くたびに数の箱を作るので、兵ごとの Float64Array に置く（同じ値）
+      const sf = u._sfP || (u._sfP = new Float64Array(2)); u._solidFar = !solidNear && !full; sf[0] = u.pos.x; sf[1] = u.pos.z;
     }
     u._cpx = u.pos.x; u._cpz = u.pos.z;
     // 押し合い・敗走でも深みに入れない。直前の通れる場所を数だけで覚える。
     if ((this.world.def.riverCross || this.world._deepMoat || this.world.def.streams?.some(HAS_FORDS)) && !u.climb && !u.perch) {
-      const h0 = this.world.heightAt(u.pos.x, u.pos.z);   // 11/30 K210：同じ点の高さを一度だけ読む（答えは同じ）
+      const h0 = this.world.heightAt(u.pos.x, u.pos.z), rv = riverMem(u);   // 12/01 K738：覚えた浅い所も Float64Array（空きは NaN）   // 11/30 K210：同じ点の高さを一度だけ読む（答えは同じ）
       if (this.world.waterFootDepthAt(u.pos.x, u.pos.z, groundAt(this.world, u.pos.x, u.pos.z, u.pos.y, h0), h0) > (this.world.def.wadeDepth ?? 0.85)) {
         // 覚えた浅い所が二m より遠い（遠景で歩いた間・出し直しの前の古い値）なら戻さない：戻すと一息で七〜十六m 飛ぶ
         //   （11/15 クラウドせ 姉川 act bot：磯野の隊の足軽 (9,-21)→(16,-23)・新手の逃げる足軽 (-45,7)→(-61,8)）。古い値は捨て、下の八方の寄せだけにする
-        if (u._riverX != null && (u.pos.x - u._riverX) ** 2 + (u.pos.z - u._riverZ) ** 2 > 4) { u._riverX = u.pos.x; u._riverZ = u.pos.z; }
+        if (rv[0] === rv[0] && (u.pos.x - rv[0]) ** 2 + (u.pos.z - rv[1]) ** 2 > 4) { rv[0] = u.pos.x; rv[1] = u.pos.z; }
         // 11/18 K168 クラウド kaito2：覚えた浅い所が柵・塀の向こうなら戻さない（今福の砦の矢来の際で、深みから戻す一歩が矢来を越えていた）
-        if (u._riverX != null && this.wallBetween(u.pos, -1, { x: u._riverX, z: u._riverZ })) { u._riverX = u.pos.x; u._riverZ = u.pos.z; }
-        if (u._riverX != null) {
-          u.pos.x = u._riverX; u.pos.z = u._riverZ;
+        if (rv[0] === rv[0] && this.wallBetween(u.pos, -1, { x: rv[0], z: rv[1] })) { rv[0] = u.pos.x; rv[1] = u.pos.z; }
+        if (rv[0] === rv[0]) {
+          u.pos.x = rv[0]; u.pos.z = rv[1];
           u.vel.x = 0; u.vel.z = 0; u.mv.x = 0; u.mv.z = 0;
           // 岸の押し合いで毎コマ深みへ押され、戻されては歩みも消え、深みの縁で二十秒ほど立ち尽くした（戸次川の味方の新手 K135 11/14）。
           //   押しの力を消し、戻した所から浅い側へ少しだけ寄せる（八方を〇・六m で測る）。浅い所が無ければそのまま
@@ -1586,9 +1590,9 @@ export const ArmyMove = {
             const d = W.waterFootDepthAt(qx, qz, groundAt(W, qx, qz, u.pos.y));
             if (d < bd - 0.01) { bd = d; bx = Math.sin(a); bz = Math.cos(a); }
           }
-          if (bx || bz) { u.pos.x += bx * 0.12; u.pos.z += bz * 0.12; u._riverX = u.pos.x; u._riverZ = u.pos.z; }
+          if (bx || bz) { u.pos.x += bx * 0.12; u.pos.z += bz * 0.12; rv[0] = u.pos.x; rv[1] = u.pos.z; }
         }
-      } else { u._riverX = u.pos.x; u._riverZ = u.pos.z; }
+      } else { rv[0] = u.pos.x; rv[1] = u.pos.z; }
     }
   },
 

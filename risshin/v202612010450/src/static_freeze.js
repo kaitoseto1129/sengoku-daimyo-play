@@ -48,18 +48,22 @@ function* snapTree(root) {
   return { nodes, vals, offs, children, parents };
 }
 
-const nodeScratch = [];
+// 12/01 K738 stall_kick 係 Mac：設楽原 alloc_prof の上位（same 30コマ 1.2MB）。snapNode で控えの配列へ積み直さず、控えと直に比べる（同じ並び・同じ !==・同じ答え）
+function sameNode(o, V, off) {
+  const p = o.position, q = o.quaternion, c = o.scale;
+  if (p.x !== V[off] || p.y !== V[off + 1] || p.z !== V[off + 2] || q.x !== V[off + 3] || q.y !== V[off + 4] || q.z !== V[off + 5] || q.w !== V[off + 6]
+    || c.x !== V[off + 7] || c.y !== V[off + 8] || c.z !== V[off + 9] || o.children.length !== V[off + 10] || (o.visible ? 1 : 0) !== V[off + 11]) return false;
+  if (!o.matrixAutoUpdate && !frozenAutomatic.has(o)) { const e = o.matrix.elements; for (let k = 0; k < 16; k++) if (e[k] !== V[off + 12 + k]) return false; }
+  return true;
+}
 function same(root, s) {
-  const tmp = nodeScratch;
   // 場面から外した部品も同じ控えで見張る。材質・形の差し替えは結合後の控えでも検知する。
   for (let i = 0; i < s.nodes.length; i++) {
     const o = s.nodes[i], children = s.children[i];
     if (o.parent !== s.parents[i] || o.children.length !== children.length) return false;
     for (let j = 0; j < children.length; j++) if (o.children[j] !== children[j]) return false;
     if (s.appearance && (o.geometry !== s.appearance[i].geometry || o.material !== s.appearance[i].material)) return false;
-    tmp.length = 0; snapNode(o, tmp);
-    const off = s.offs[i];
-    for (let k = 0; k < tmp.length; k++) if (tmp[k] !== s.vals[off + k]) return false;
+    if (!sameNode(o, s.vals, s.offs[i])) return false;
   }
   return true;
 }

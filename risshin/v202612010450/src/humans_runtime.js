@@ -21,7 +21,7 @@ import { S, MEM_TIGHT, CPU_LEAN } from './settings.js';
 import { TIER, MEM_BUDGET } from './device_tier.js';
 import { nearArmorParts, naginata, layParts, splitKusazuri, CREST_OFF, crestOnly, NAMED_KEEP, soldierTint, soheiKato } from './humans_dress.js';
 import { kibaFar } from './k697_kiba_far.js';
-import { K697, K697S, K697_ON, loadK697, loadK697S, k697Want, k697SWant, dressK697, k697HelmBox, k697HelmIdx, K697Z, k697ZWant, loadK697Z, k697HeadBox } from './k697_body.js';
+import { K697, K697S, K697_ON, loadK697, loadK697S, k697Want, k697SWant, dressK697, k697HelmBox, k697HelmIdx, K697Z, K697ZW, k697ZWant, k697ZKind, k697ZWoman, loadK697Z, loadK697ZW, k697HeadBox } from './k697_body.js';
 import { K705, loadK705, k705Want, dressK705 } from './k705_bushou.js';
 import { k718Face } from './k718_face.js';
 import { kaoWrap } from './k705_kao.js';
@@ -274,7 +274,7 @@ function* buildHuman(u, look0) {
   if (k6 && !k75 && h.parts.k697 && !h.k697z) kaoWrap(h.parts.k697, u.id, true);
   else if (k75) { let km = null; h.model.traverse((o) => { if (!km && o.name === 'k705' && o.isSkinnedMesh) km = o; }); kaoWrap(km, 0, false); }
   // K697 手順5：座る人（小袖姿の男＝茶会・能・寺・軍議の座の人）は同じ体に小袖・袴・肩衣・帯・足袋・髷（k697_body.js K697Z）。?k697z=0 で前のまま
-  if (!k6 && k697ZWant(u, L)) tm('k697', () => { k6 = !!dressK697(h, zaTint(u, L), null, false, K697Z); if (k6) h.k697z = true; if (k6 && L.kazuki) k697Kazuki(h, L); });
+  if (!k6 && k697ZWant(u, L)) tm('k697', () => { const ZK = k697ZKind(u, L); k6 = !!dressK697(h, zaTint(u, L), null, false, ZK); if (k6) h.k697z = true; if (k6 && L.kazuki) k697Kazuki(h, L, ZK); });
   h.domaru = !k6 && DOMARU.ready && wantsDomaru(L);
   if (k75) { h.mode = 'crowd'; h.k697 = true; if (KABUTO.on && KABUTO.ready) tm('kabuto', () => dressKabuto(h)); }
   else if (k6) { h.mode = 'crowd'; h.k697 = true; }
@@ -345,7 +345,7 @@ function* buildHuman(u, look0) {
   pause = performance.now(); yield; waited += performance.now() - pause;
   if (!h.domaru && !u.isPlayer && !k6) body.geometry = coveredBodyGeo(body.geometry, P, L);
   if (!k6) bodyLod(body, h);
-  if (sohei && !L.kosode) naginata(u);
+  if ((sohei && !L.kosode) || L.naginata) naginata(u);
   // 作る時間の内訳（重さを調べるため）：部品の形・骨の写し・着せる
   const _t3 = performance.now();
   shareHumanSkeleton(h);
@@ -989,6 +989,7 @@ function humansStep(rt, dt, army, cam) {
   // K453（11/20 kaito・本能寺「小姓・武将の着物（着替え）もおかしい」）：小袖の人の形（K697Z）は、近くの小袖の人を作る時に初めて読み始めていた。
   //   読める前に作った人は前の手組みの人形で出て、読めた所で小袖の体へ作り直す＝目の前で着物が替わる。兵の名簿に小袖の人がいれば戦の始めに読み始める
   if (HUM.on && K697_ON.za && !K697Z.ready && !K697Z.err && army?.units && army._k697zN !== army.units.length) { army._k697zN = army.units.length; for (const u of army.units) if (u.look?.kosode && !u.isPlayer) { loadK697Z(); break; } }
+  if (HUM.on && K697_ON.za && K697_ON.zw && !K697ZW.ready && !K697ZW.err && army?.units && army._k697zwN !== army.units.length) { army._k697zwN = army.units.length; for (const u of army.units) if (u.look?.kosode && !u.isPlayer && k697ZWoman(u, u.look)) { loadK697ZW(); break; } }
   if (!on) { humanSelection.army = null; humanUnitRefs.length = humanUnitStates.length = 0; for (const h of humans) dropHuman(h.u); if (HUM.on && !loading) loadHumans(); return; }
   // 画質と戦ごとの人数制限は遠景用。近景の骨・甲冑・顔は保ち、影と動きの更新を間引く。
   const QBase = HUM_Q.high;
@@ -1338,7 +1339,8 @@ function zaTint(u, L) {
   // 夜の広間で暗い小袖が黒い塊に見えた（前の作りは布の明るさを足していた）。僧の墨染の外は明るさを少し持ち上げる
   if (!L.bozu && hsl.l < 0.26) kos = new THREE.Color().setHSL(hsl.h, hsl.s, 0.26).getHex();
   const hak = L.bozu ? 0x24221f : hsl.l > 0.6 ? ZA_HAK[i] : new THREE.Color().setHSL(hsl.h, Math.min(0.25, hsl.s), Math.max(0.08, hsl.l * 0.55)).getHex();
-  // 被衣の女（11/30 K697 手順5 の残り）：袴を穿かない＝足元まで小袖と同じ色の裾・肩衣無し
+  // 被衣の女（11/30 K697 手順5 の残り）：袴を穿かない＝足元まで小袖と同じ色の裾・肩衣無し。12/1：女の形（K697ZW＝一枚の裾・垂髪）。名のある女も同じ（尼は髪無し）
+  if (k697ZWoman(u, L)) return { kos, hak: kos, kata: 0, obi: L.obi || 0x30251c, bald: !!L.bozu, w: 1 };
   if (L.kazuki) return { kos, hak: kos, kata: 0, obi: L.obi || 0x30251c, bald: false };
   const kata = !L.bozu && !L.honnoCloth && (u.type === 'samurai' || u.type === 'busho') ? hak : 0;
   return { kos, hak, kata, obi: L.obi || 0x30251c, bald: !!L.bozu };
@@ -1346,8 +1348,8 @@ function zaTint(u, L) {
 // 被衣（11/30 stall_kick 係 iMac・K697 手順5 の残り「立つ被衣の女房衆」）：前の人形の裹頭の形（humans_dress.js soheiKato）を K697Z の頭の骨へ。
 //   前の人形の頭に合わせて作った形なので、頭の骨の座標で被衣の頂の帽の箱を K697Z の頭の箱（k697HeadBox）へ合わせる（幅で縮め、頂を頭の頂の少し上へ）
 let KZ_C = null;
-function k697Kazuki(h, L) {
-  const geo = soheiKato({ kato: L.kazuki, vi: (h.u?.id || 0) % 6, open: 1 }), hb = k697HeadBox(K697Z);
+function k697Kazuki(h, L, ZK = K697Z) {
+  const geo = soheiKato({ kato: L.kazuki, vi: (h.u?.id || 0) % 6, open: 1 }), hb = k697HeadBox(ZK);
   const m = attachBody(h, 'Head', geo, SRC.fitH, UNIT_MAT); if (!m) return;
   if (hb) {
     if (!KZ_C) {

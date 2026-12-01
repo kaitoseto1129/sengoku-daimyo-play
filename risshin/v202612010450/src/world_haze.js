@@ -540,14 +540,16 @@ export class WorldHaze {
     const still = H.low && SETTINGS.reduceMotion, tick = 1 / 15;
     const wx = WIND_STATE.dirX * 0.6 * WIND_STATE.gust, wz = WIND_STATE.dirZ * 0.6 * WIND_STATE.gust;
     H.acc += dt;
-    for (const p of H.list) if (p.cy === undefined) {
+    // 12/01 K738：粒の巡りは番号で読み（for…of の入れ物を作らない）、カメラの位置は輪の外で一度だけ読む（同じ順・同じ値）
+    for (let i = 0, L = H.list, nl = L.length; i < nl; i++) { const p = L[i]; if (p.cy !== undefined) continue;
       this.veilPose(H, p, still);
       p.px = p.x; p.py = p.cy; p.pz = p.z; p.ps = p.size; p.pa = p.alpha;
     }
     while (H.acc >= tick) {
       H.acc -= tick;
       let n = 0;
-      for (const p of H.list) {
+      for (let i = 0, L = H.list, nl = L.length; i < nl; i++) {
+        const p = L[i];
         p.px = p.x; p.py = p.cy; p.pz = p.z; p.ps = p.size; p.pa = p.alpha;
         const step = p.environment && SETTINGS.reduceMotion ? 0 : tick;
         p.t += step;
@@ -561,6 +563,7 @@ export class WorldHaze {
     const g = H.mesh.geometry, ctr = g.attributes.ctr.array, dat = g.attributes.dat.array, V = this.vegView;
     const blend = H.acc / tick, layers = H.layers, camera = this.camRef;
     layers.reset();
+    const cpx = camera ? camera.position.x : 0, cpy = camera ? camera.position.y : 0, cpz = camera ? camera.position.z : 0;
     for (let i = 0; i < H.list.length; i++) {
       const p = H.list[i], k = p.t / p.life;
       // 視界・命中判定用は省略前の全粒を残す。
@@ -571,7 +574,7 @@ export class WorldHaze {
       let alpha = p.pa + (p.alpha - p.pa) * blend;
       if (V) { V.sphere.center.set(x, y, z); V.sphere.radius = size * 1.3 + 2; }
       if (V && !V.fr.intersectsSphere(V.sphere)) continue;
-      const distanceSq = camera ? (x - camera.position.x) ** 2 + (y - camera.position.y) ** 2 + (z - camera.position.z) ** 2 : 0;
+      const distanceSq = camera ? (x - cpx) ** 2 + (y - cpy) ** 2 + (z - cpz) ** 2 : 0;
       // K360 検品（賤ヶ岳・根来寺・岩石城 iPhone 横）：乱戦の土煙がカメラの目の前に立ち、ぼやけた茶色の丸い塊に見えた。カメラに近い土煙の絵札は薄くして消す
       if (camera) { const near = Math.sqrt(distanceSq) / (size * 0.6 + 3); if (near < 1) { alpha *= Math.max(0, (near - 0.4) / 0.6); if (alpha <= 0.002) continue; } }
       const before = layers.count;

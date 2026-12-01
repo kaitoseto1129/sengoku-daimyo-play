@@ -55,6 +55,7 @@ export class Commander {
     this.army = rt.army;
     this.world = rt.world;
     this.S = new Map();
+    this.SL = [];   // 12/01 K738：S の値を入れた順に並べた写し（scan だけが組む）。毎コマの巡りを for…of の入れ物無しで番号で読む
     this.tally = new Array(this.army.groups.length);
     this.tallySerial = 0;
     this.siege = new Map();
@@ -135,7 +136,7 @@ export class Commander {
     const rt = this.rt, P = rt.player.u, t = rt.t, d = rt.def.enemyTactics;
     if (this.off || rt.firstFights || d === false || d && d.advance === false) return;
     let best = null, score = Infinity;
-    for (const s of this.S.values()) {
+    for (let _a = this.SL, _k = 0, s; _k < _a.length && (s = _a[_k], true); _k++) {
       const g = s.g;
       if (!g || g.team === P.team) continue;
       if (pacingOrderActive(g, this.army)) return; // 同時に一小隊だけ。
@@ -193,7 +194,7 @@ export class Commander {
   // 隊の様子をまとめる（半秒ごと。兵を一度なめるだけ）
   scan() {
     const S = this.S;
-    S.clear();
+    S.clear(); this.SL.length = 0;
     const tally = this.tally;
     this.siege.clear();   // 柵・門ごとに、取り付いている敵の数。入れ物は一戦の間使い回す。
     for (const g of this.army.groups) {
@@ -251,7 +252,7 @@ export class Commander {
       s.h = h; s.f.x = Math.sin(h); s.f.z = Math.cos(h); s.hw = g.halfWidth();
       s.morale = g.morale; s.routed = g.routed || g.order === 'flee';
       s.yari = g.formation === 'yari' && (g.order === 'hold' || g.order === 'yari'); s.lord = lord > 0;
-      S.set(g, s);
+      S.set(g, s); this.SL.push(s);
     }
     // 自分の組を持たない本人も、敵から見れば一つの的
     const P = this.army.playerUnit;
@@ -263,7 +264,7 @@ export class Commander {
       s.fight = s.foe = null; s.by.length = 0;
       s.h = P.heading; s.f.x = Math.sin(P.heading); s.f.z = Math.cos(P.heading);
       s.hw = 0.5; s.morale = 100; s.routed = s.yari = false; s.player = true;
-      S.set(P, s);
+      S.set(P, s); this.SL.push(s);
     }
     // どの隊がどの隊に斬りかかっているか
     for (const s of S.values()) if (s.foe && S.has(s.foe)) S.get(s.foe).by.push(s);
@@ -276,7 +277,7 @@ export class Commander {
   // その辺りの、ある側の強さ
   strNear(team, p, r, skip) {
     let k = 0;
-    for (const s of this.S.values()) if (s.team === team && !s.routed && s.g !== skip && !(s.g && s.g.ambush && (!s.g._ai || !s.g._ai.ambushDone)) && dist(s.c, p) < r) k += s.str;
+    for (let _a = this.SL, _k = 0, s; _k < _a.length && (s = _a[_k], true); _k++) if (s.team === team && !s.routed && s.g !== skip && !(s.g && s.g.ambush && (!s.g._ai || !s.g._ai.ambushDone)) && dist(s.c, p) < r) k += s.str;
     return k;
   }
 
@@ -356,7 +357,7 @@ export class Commander {
     //   櫓から降りられずに行き先を前に立ち尽くした（act bot の「敵を前に20秒止まった」78回の半ば）
     if (g.team === (this.rt.player ? this.rt.player.u.team : 0) && g.order === 'hold' && !scriptedAlly(g) && !g.stay && !g.interiorHold && !g.guard && !g.reserve && !g.noAI && !g.isPlayerSquad && !g.holdFire && !g.focus && !g.fixed && !s.lord && g !== this.rt.hostGroup && !A.walled && !A.fort && this.rt.t > 8 && !(A.wakeT > this.rt.t)) {
       A.wakeT = this.rt.t + 1.5;
-      for (const o of this.S.values()) {
+      for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
         if (!o.g || o.team === g.team || o.routed || o.n < 2) continue;
         if (dist(o.c, s.c) < 70) { g.order = 'attack'; g.seekRange = Math.max(g.seekRange || 0, 45); this.log(g, 'wake 敵が来た、持ち場から出て戦う'); break; }
       }
@@ -368,7 +369,7 @@ export class Commander {
       this.rt.t > Math.max(20, this.rt.def?.openingSafe || 0) && !this.rt.over && !this.rt.flags?.ending && !(A.wakeT > this.rt.t)) {
       A.wakeT = this.rt.t + 1.5;
       let near = PU.alive && dist(PU.pos, s.c) < 35;
-      if (!near) for (const o of this.S.values()) {
+      if (!near) for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
         if (!o.g || o.team !== PU.team || o.routed || o.n < (g.count <= 2 ? 1 : 2)) continue;   // K074 11/13 り：生き残り一人二人の持ち場は、味方が一人の隊でも近ければ出る
         if (dist(o.c, s.c) < 40) { near = true; break; }
       }
@@ -382,7 +383,7 @@ export class Commander {
       g !== this.rt.hostGroup && !A.walled && !A.fort && !A.garrison && this.rt.t > Math.max(20, this.rt.def?.openingSafe || 0) && !this.rt.over && !this.rt.flags?.ending && !(A.helpChkT > this.rt.t)) {
       A.helpChkT = this.rt.t + 1.5;
       let pal = null;
-      for (const o of this.S.values()) if (o.g && o.g !== g && o.team === g.team && !o.routed && o.eng >= Math.max(2, o.n * 0.2) && dist(o.c, s.c) < 80) { pal = o; break; }
+      for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) if (o.g && o.g !== g && o.team === g.team && !o.routed && o.eng >= Math.max(2, o.n * 0.2) && dist(o.c, s.c) < 80) { pal = o; break; }
       A.helpT = pal ? (A.helpT || 0) + 1.5 : 0;
       if (A.helpT >= 3) { g.order = 'attack'; g.seekRange = Math.max(g.seekRange || 0, 45); A.helpT = 0; this.stats.support++; this.log(g, 'help 隣の味方が斬り合っている、持ち場から出て加わる'); }
     }
@@ -444,7 +445,7 @@ export class Commander {
       A.ambushT = 0.5;
       let seen = s.eng > 0 || A.ambushN !== undefined && s.n < A.ambushN;
       A.ambushN = s.n;
-      for (const o of this.S.values()) {
+      for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
         const range = g.ambushRange ?? 10 * this.style.ambush;
         if (o.team !== g.team && !o.routed && dist(o.c, s.c) < Math.max(3, range) * this.vis() + o.hw) { seen = true; break; }
       }
@@ -494,7 +495,7 @@ export class Commander {
     // 戦の定義が向きを変えたら、それを元の向きとして覚える
     if (A.fset === null || Math.abs(g.facing - A.fset) > 1e-5) { A.f0 = g.facing; A.fset = null; }
     let near = null, nd = Infinity, cav = null, cd = Infinity;
-    for (const o of this.S.values()) {
+    for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
       if (o.team === g.team || o.routed) continue;
       const d = dist(o.c, s.c);
       if (d < nd) { nd = d; near = o; }
@@ -637,7 +638,7 @@ export class Commander {
     if (loose) { leash = Math.max(leash, 120); aware = Math.max(aware, 100 * this.vis()); A.home = { x: s.c.x, z: s.c.z }; if (A.spot && !(A.pressT > t - 12) && dist(A.spot, s.c) > 12) A.spot = null; }
     const foes = this.foes;
     let foeCount = 0;
-    for (const o of this.S.values()) {
+    for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
       if (o.team === g.team || o.routed) continue;
       const d = dist(o.c, s.c);
       if (d >= aware + o.hw || dist(o.c, A.home) >= leash + base) continue;
@@ -679,7 +680,7 @@ export class Commander {
     // 最初の戦・やさしい難しさ・城兵は従来どおり。退く回数は既存の上限を使う。
     if (this.tactics(g, 'withdraw') && sk.withdraw && !A.garrison && !g.reserve && s.n >= 4 && g.morale < 65 && t > A.wdCd && (A.wdN || 0) < sk.withdraw) {
       let enemyN = 0, friendN = 0, enemyStr = 0, friendStr = 0, nearest = null, nd = 28;
-      for (const o of this.S.values()) {
+      for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
         if (o.routed || (o.g && o.g.ambush && (!o.g._ai || !o.g._ai.ambushDone)) || dist(o.c, s.c) > 28) continue;
         if (o.team === g.team) { friendN += o.n; friendStr += o.str; }
         else { enemyN += o.n; enemyStr += o.str; const d = dist(o.c, s.c); if (d < nd) { nd = d; nearest = o; } }
@@ -1026,7 +1027,7 @@ export class Commander {
     // 大軍で包む時は、味方の少ない側へ回る（両の翼が同じ側に固まらないように）
     if (!tgt.player) {
       let l = 0, r = 0;
-      for (const h of this.S.values()) {
+      for (let _a = this.SL, _k = 0, h; _k < _a.length && (h = _a[_k], true); _k++) {
         if (h.team !== g.team || h.g === g || h.routed || dist(h.c, tgt.c) > tgt.hw + 30) continue;
         const k = (h.c.x - tgt.c.x) * right.x + (h.c.z - tgt.c.z) * right.z;
         if (k > 0) r += h.n; else l += h.n;
@@ -1047,7 +1048,7 @@ export class Commander {
         if (!this.flankClear(s, tgt, side, A.stage, off)) continue;
         const q = this.flankPoint(tgt, side, 1, off, { x: 0, z: 0 });
         let cost = 0;
-        if (tactical) for (const o of this.S.values()) {
+        if (tactical) for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
           if (o.g === g || o.key === key || o.routed || Math.hypot(o.c.x - q.x, o.c.z - q.z) > 22 + o.hw) continue;
           cost += o.team === g.team ? o.n * 0.25 : o.n;
         }
@@ -1083,7 +1084,7 @@ export class Commander {
     // まだ戦っている敵が近ければ追わない（逃げる者より、向かって来る者が先）
     if (foes.some((q) => q.d < (cav ? 20 : 30))) return false;
     let best = null, bd = cav ? 60 : 35;
-    for (const o of this.S.values()) {
+    for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
       if (o.team === g.team || !o.routed || o.player || !o.g || o.n < 2) continue;
       const d = dist(o.c, s.c);
       // 逃げた先が柵や木戸の内なら追わない。通常の寄せと同じ通り道の確認をする。
@@ -1124,7 +1125,7 @@ export class Commander {
     const t = this.rt.t;
     if (!A.spot) A.spot = A.garrison || A.fort ? { ...A.home } : this.spot(A.home, s, sk, 9);
     let near = null, nd = Infinity;
-    for (const o of this.S.values()) {
+    for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
       if (o.team === g.team || o.routed) continue;
       // 追撃をやめた後も、同じ柵の向こうへ「前へ詰める」で戻らない。
       if (!s.missile && this.army.wallBetween(s.c, g.team, o.c)) continue;
@@ -1182,7 +1183,7 @@ export class Commander {
   // 控えを出す：崩れかけた味方の相手へ、手の空いた隊を向かわせる
   findRelief(g, foeS) {
     let best = null, bd = 110;
-    for (const s of this.S.values()) {
+    for (let _a = this.SL, _k = 0, s; _k < _a.length && (s = _a[_k], true); _k++) {
       const h = s.g;
       if (!h || h === g || s.team !== g.team || s.routed || h.guard || h.siegeAI || this.controls(h) !== 'full' || s.n < 4 || h.morale < 55 || dist(s.c, foeS.c) > 110) continue;
       if (!s.missile && this.army.wallBetween(s.c, h.team, foeS.c)) continue;
@@ -1207,7 +1208,7 @@ export class Commander {
   // 寄られた射手が隠れる味方の槍の隊
   shield(g, s, foe) {
     let best = null, bd = 45;
-    for (const o of this.S.values()) {
+    for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
       if (o.team !== g.team || o.g === g || o.routed || o.missile || o.n < 5 || o.player) continue;
       const d = dist(o.c, s.c);
       // 敵と自分の間にいる、か、敵から見て自分より遠くない所
@@ -1222,7 +1223,7 @@ export class Commander {
     for (const { o, d } of foes) if (!o.missile && d < near) near = d;
     if (near < 18) return null;
     let best = null, bd = 45;
-    for (const m of this.S.values()) {
+    for (let _a = this.SL, _k = 0, m; _k < _a.length && (m = _a[_k], true); _k++) {
       if (m.team !== g.team || !m.missile || m.routed || m.player || m.n < 4 || !m.g || m.g.isPlayerSquad) continue;
       const d = dist(m.c, s.c);
       if (d > bd) continue;
@@ -1232,7 +1233,7 @@ export class Commander {
       if (taken) continue;
       // 射手へ寄る敵の徒（射手から 20〜70m）
       let foe = null, fd = 70;
-      for (const o of this.S.values()) {
+      for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
         if (o.team === g.team || o.routed || o.missile || o.player) continue;
         const q = dist(o.c, m.c);
         if (q > 20 && q < fd) { fd = q; foe = o; }
@@ -1297,7 +1298,7 @@ export class Commander {
   }
   friendCentroid(g, p, r) {
     let x = 0, z = 0, w = 0;
-    for (const s of this.S.values()) if (s.team === g.team && s.g !== g && !s.routed && !s.player && !(s.g && s.g.ambush && (!s.g._ai || !s.g._ai.ambushDone)) && dist(s.c, p) < r) { x += s.c.x * s.n; z += s.c.z * s.n; w += s.n; }
+    for (let _a = this.SL, _k = 0, s; _k < _a.length && (s = _a[_k], true); _k++) if (s.team === g.team && s.g !== g && !s.routed && !s.player && !(s.g && s.g.ambush && (!s.g._ai || !s.g._ai.ambushDone)) && dist(s.c, p) < r) { x += s.c.x * s.n; z += s.c.z * s.n; w += s.n; }
     return w ? { x: x / w, z: z / w } : null;
   }
 
@@ -1319,7 +1320,7 @@ export class Commander {
     const dx = goal.x - g.anchor.x, dz = goal.z - g.anchor.z, d = Math.hypot(dx, dz);
     // 夜・霧・雨で見通しが悪い時、動いている隊が味方の隊と鉢合わせたら、一度止まって合言葉（合印）を確かめる（2〜3 秒）
     if (d > 2 && t > (A.sigCd || 0) && (A.mode === 'approach' || A.mode === 'flank' || A.mode === 'relieve' || A.mode === 'return') && (this.vis() < 0.85 || this.world.def.night)) {
-      for (const o of this.S.values()) {
+      for (let _a = this.SL, _k = 0, o; _k < _a.length && (o = _a[_k], true); _k++) {
         if (o.team !== g.team || o.g === g || o.player || o.routed || dist(o.c, s.c) > s.hw + o.hw + 6) continue;
         A.sigCd = t + 25; A.sigT = t + 2 + Math.random();
         this.army.play('eshout', s.c, 0.7);

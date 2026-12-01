@@ -16,6 +16,8 @@ import { sekigahara as base } from './b_sekigahara.js';
 import { allyGroup, enemyGroup } from './bhelp.js';
 import { sfx } from './audio.js';
 import { isEn, addEn } from './i18n.js';
+import { takatoMemCap } from './takato/memcap.js';   // K659：携帯の本物の兵の上限
+import { isTouch as IF_TOUCH } from './touch.js';
 import { BATTLE_ASSETS } from './asset_manifest.js';
 
 if (BATTLE_ASSETS.sekigahara) BATTLE_ASSETS.if13_sekigahara = BATTLE_ASSETS.sekigahara;
@@ -209,6 +211,9 @@ export const if13_sekigahara = Object.assign(D, {
   },
   update(rt, dt) {
     base.update.call(this, rt, dt);
+    // K659（12/01 stall_kick 係 Mac）：携帯の一秒ごとの数え（_k659_d11_sec 300 --scn=moshimo --mobile 描かず）で、もしもで足す組が着く時に 251〜256 が数秒（32・186秒）。
+    //   元の戦の上限の手の後に、e10 道明寺と同じく半秒ごとに数え、240 を越えたら共通の上限（見えない所の待つ組・逃げた組の名の無い徒の兵だけ）を 240 で回して着く分を先に空ける。パソコンは変えない
+    if (IF_TOUCH && (rt.flags._ifCapQ = (rt.flags._ifCapQ || 0) - dt) <= 0) { rt.flags._ifCapQ = 0.5; let n = 0; for (const u of rt.army?.units || []) if (u.alive && !u.gone && u.type !== 'porter') n++; if (n > 240) { rt.flags._tkCapT = 0; try { takatoMemCap(rt, dt, { cap: 240 }); } catch (e) { /* そのまま */ } } }
     const F = rt.flags, P = rt.player?.u;
     if (F.ifEnd || !P?.alive) return;
     const s = F.ifS ?? -1, since = rt.t - (F.ifAt ?? rt.t), kills = (rt.stats?.kills ?? 0) - (F.ifK0 ?? 0);

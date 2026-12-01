@@ -20,7 +20,10 @@ export const K697 = { ready: false, src: null, clips: {}, height: 1.62, f: 0.935
 export const K697S = { ready: false, src: null, clips: {}, height: 1.62, f: 0.935, lod: null, names: null, inv: null, T: null, samurai: true };
 // K697 手順5：座る人（小袖姿＝茶会の客・小姓・近習・寺の者・軍議の文官）。同じ体・骨に小袖・袴・肩衣・帯・足袋・髷（tools/k697_kosode.py）
 export const K697Z = { ready: false, src: null, clips: {}, height: 1.62, f: 0.935, lod: null, names: null, inv: null, T: null, kosode: true };
-let loading = null, loadingS = null, loadingZ = null;
+// 座る女・被衣の女房衆（K697 手順5・12/1）：同じ体・骨・絵のまま、袴（二股の脚）の代わりに踝までの一枚の小袖の裾・髷の代わりに垂髪（tools/k697_kosode_w.py）。色の絵・粗さの絵は K697Z と同じ物を使う（tex は k697_kosode の物）
+export const K697ZW = { ready: false, src: null, clips: {}, height: 1.62, f: 0.935, lod: null, names: null, inv: null, T: null, kosode: true, woman: true };
+let loading = null, loadingS = null, loadingZ = null, loadingZW = null;
+export function loadK697ZW() { return loadingZW || (loadingZW = loadKind(K697ZW, 'k697_kosode_w', 'k697zw_lod', 'k697_kosode')); }
 export function loadK697Z() { return loadingZ || (loadingZ = loadKind(K697Z, 'k697_kosode', 'k697z_lod')); }
 export function loadK697() { return loading || (loading = loadKind(K697, 'k697_ashigaru', 'k697_lod')); }
 export function loadK697S() { return loadingS || (loadingS = loadKind(K697S, 'k697_samurai', 'k697s_lod')); }
@@ -28,11 +31,11 @@ export function loadK697S() { return loadingS || (loadingS = loadKind(K697S, 'k6
 //   GLB の中の jpg は戻さない（2048 角を戻して携帯で 1024 角に縮めて持つのをやめる）。GPU の記憶は 1024 角の生の絵（mip 込み約 5.6MB）→ 2048 角の ASTC（約 2.4MB）、
 //   元の絵との差は PSNR 32〜35dB（1024 角）→ 41〜45dB（ASTC）で、携帯の絵も細かくなる。頂点の色を引く 256 角の画素（atlasPx）だけは jpg を 256 角で一度戻して先に持つ。
 //   ASTC の無い機械（Windows など）と ?k736=0 は今のまま jpg
-export async function parseAstcCol(buf, binName, K) {
+export async function parseAstcCol(buf, binName, K, texName = binName) {
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   const ab = u8.byteOffset === 0 && u8.byteLength === u8.buffer.byteLength ? u8.buffer : u8.slice().buffer;
   const off = typeof location !== 'undefined' && /[?&]k736=0/.test(location.search);
-  const col = off ? null : await compressedTex(binName + '_col', { srgb: true, anisotropy: 4 }).catch(() => null);
+  const col = off ? null : await compressedTex(texName + '_col', { srgb: true, anisotropy: 4 }).catch(() => null);
   const loader = new GLTFLoader();
   if (col) {
     const dv = new DataView(ab), jl = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 20, jl)));
@@ -48,24 +51,24 @@ export async function parseAstcCol(buf, binName, K) {
         // 頂点の色を引く 256 角の画素：GLB の中の jpg を 256 角で戻す。外へ出した形は、同じ作り方で前もって作った png（<名>_atlas.png.bin）を読む
         const bmp = bv
           ? await createImageBitmap(new Blob([new Uint8Array(ab, 20 + jl + 8 + (bv.byteOffset || 0), bv.byteLength)], { type: im.mimeType || 'image/jpeg' }), { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'high' })
-          : await createImageBitmap(new Blob([await (await fetch(new URL('./bin/tex/' + binName + '_atlas.png.bin', import.meta.url))).arrayBuffer()], { type: 'image/png' }));
+          : await createImageBitmap(new Blob([await (await fetch(new URL('./bin/tex/' + texName + '_atlas.png.bin', import.meta.url))).arrayBuffer()], { type: 'image/png' }));
         const cv = document.createElement('canvas'); cv.width = cv.height = 256;
         const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, 256, 256); bmp.close?.();
         K.atlasPx = cx.getImageData(0, 0, 256, 256).data;
       } catch (e) { K.atlasErr = String(e).slice(0, 80); }
     }
     if (ti != null && fpOk && K.atlasPx) {
-      col.name = binName + '_col';
+      col.name = texName + '_col';
       loader.register(() => ({ name: 'k736_astc_col', loadTexture: (i) => (i === ti ? Promise.resolve(col) : null) }));
       K.astcCol = true;
     }
   }
   return loader.parseAsync(ab, '');
 }
-function loadKind(K697, binName, lodName) {
+function loadKind(K697, binName, lodName, texName = binName) {
   return (async () => {
     const buf = await assetBytes(binName);
-    const g = await parseAstcCol(buf, binName, K697);
+    const g = await parseAstcCol(buf, binName, K697, texName);
     g.scene.traverse((o) => { if (o.isSkinnedMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; o.name = 'k697_ashigaru'; } });
     // 背の高さを足軽の背（約 1.62m）へ（体の比はそのまま、全体を縮める＝動きの腰の上下も同じ割合）
     // 骨の立ち姿で測る（SkinnedMesh の箱は骨の行列が要る）
@@ -482,10 +485,10 @@ export function k697SMaterial(tint) {
 //   tint：{ kos, hak, kata（0 なら肩衣を着ない）, obi, bald }（humans_runtime.js zaTint）
 export function k697ZMaterial(tint) {
   const t = tint || {};
-  const key = ['z', t.kos, t.hak, t.kata, t.obi, t.bald ? 1 : 0].join('|');
+  const key = ['z', t.kos, t.hak, t.kata, t.obi, t.bald ? 1 : 0, t.w ? 'w' : ''].join('|');
   let m = MATS.get(key);
   if (m) return m;
-  m = K697Z.baseMat.clone();
+  m = (t.w ? K697ZW : K697Z).baseMat.clone();
   m.side = THREE.DoubleSide;
   const U = { uKos: { value: lin(t.kos ?? 0x5a4a3a) }, uHak: { value: lin(t.hak ?? 0x3a3430) }, uKata: { value: lin(t.kata || 0x3a3430) }, uObi: { value: lin(t.obi ?? 0x30251c) },
     uZa: { value: new THREE.Vector2(t.kata ? 1 : 0, t.bald ? 1 : 0) } };
@@ -517,21 +520,28 @@ export const K697_ON = { on: typeof location === 'undefined' || !/[?&]k697=0/.te
   gun: typeof location === 'undefined' || !/[?&]k697g=0/.test(location.search),
   // 手順5 座る人（小袖姿）：?k697z=0 で前の作り
   za: typeof location === 'undefined' || !/[?&]k697z=0/.test(location.search) && !/[?&]k697=0/.test(location.search),
-  kz: typeof location === 'undefined' || !/[?&]k697kz=0/.test(location.search) };
+  kz: typeof location === 'undefined' || !/[?&]k697kz=0/.test(location.search),
+  // 女の形（袴の代わりに一枚の裾・垂髪）：?k697zw=0 で名のある女は前の人形・被衣の女は前の袴の形（K697Z）
+  zw: typeof location === 'undefined' || !/[?&]k697zw=0/.test(location.search) };
 // 座る人をこの形にするか：小袖姿の男（茶会・能・寺・軍議の座の人。名のある人も）。女（被衣・名）・子・本人・馬上・南蛮・鉢巻や陣笠の門徒（戦う小袖）・荷を担ぐ人夫は今のまま
 const WOMAN = /夫人|の方|姫|御前|局|尼|女房|侍女|^お市|^茶々$|^初$|^江$|三法師/;
 //   形は座る人のいる戦でだけ読む（初めて当てはまる人が出た時に読み始め、読めるまでは今の作り。読めた後に一度だけ作り直す＝humans_runtime.js）
+// 女（被衣の名無しの女房衆・名のある女）：女の形（K697ZW）を着せる
+export const k697ZWoman = (u, L) => K697_ON.zw && (!!L?.kazuki || WOMAN.test(u?.name || ''));
+export function k697ZKind(u, L) { return k697ZWoman(u, L) ? K697ZW : K697Z; }
 export function k697ZWant(u, L) {
-  if (!K697_ON.za || K697Z.err || !u || u.isPlayer || u.mounted || u.bakeRig) return false;
+  const KK = k697ZKind(u, L);
+  if (!K697_ON.za || KK.err || !u || u.isPlayer || u.mounted || u.bakeRig) return false;
   // 11/30 stall_kick 係 iMac（K697 手順5 の残り）：名の無い被衣の女（本能寺の女房衆）も同じ体へ。被衣は頭の骨へ別に付ける（humans_runtime.js k697Kazuki）。?k697kz=0 で前の人形
   const kz = !!L?.kazuki && !u.name && K697_ON.kz;
   if (!L || !L.kosode || L.kazuki && !kz || L.kato && !kz || L.nanban || L.hero || L.hero9 || L.hat && L.hat !== 'none' && !kz) return false;
-  if (WOMAN.test(u.name || '') || u.porterLoad || L.porterLoad) return false;
+  if (u.porterLoad || L.porterLoad) return false;
+  if (WOMAN.test(u.name || '') && !k697ZWoman(u, L)) return false;   // 名のある女：?k697zw=0 で前の人形
   // 11/29 stall_kick 係（K697 手順5 の残り）：名の無い小袖の男（有岡の町衆・城下の商人など、武器も旗も持たない町人・百姓）も同じ体へ。
   //   前は手組みの人形のままだった。人夫（porter・荷）・鉢巻や陣笠の門徒（戦う小袖）・女は今のまま。肩衣は着ない（zaTint は侍と武将だけ）
   const folk = !u.name && u.type !== 'porter' && L.weapon === 'none' && !L.flag;
   if (!(L.honnoCloth || L.bozu || u.name || L.zaKosode || folk)) return false;
-  if (!K697Z.ready) { loadK697Z(); return false; }
+  if (!KK.ready) { KK.woman ? loadK697ZW() : loadK697Z(); return false; }
   return true;
 }
 export function k697Want(u, L) {

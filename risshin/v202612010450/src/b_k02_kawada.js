@@ -129,8 +129,10 @@ const kawadaWay = (army, u, want) => {
   //   → 木戸の筋（中ほどの二歩半）に並んでいない兵は、柵越しでなくても先に木戸の筋へ寄せてから出す
   if (inWalls(p) && !inWalls(want) && Math.abs(want.x - S.x) < 40 && want.z > S.z + 8 && (Math.abs(p.x - S.x) > 2.5 || army.wallBetween(p, -1, want, false))) {
     const q = u._k02FortOut || (u._k02FortOut = { x: 0, z: 0, botRadius: 0.6 });
-    if (Math.abs(p.x - S.x) > 2.5 && p.z < S.z + 8) { q.x = S.x; q.z = Math.min(S.z + 6, Math.max(p.z, S.z + 3)); }
-    else { q.x = S.x; q.z = S.z + 13; }
+    // 木戸へ寄る兵が同じ一点を目指さないよう、口の幅の内で一人ずつ筋を分ける。
+    const i = Math.max(0, u.group?.units.indexOf(u) ?? 0), lane = (i % 3 - 1) * 1.1;
+    if (Math.abs(p.x - S.x) > 2.5 && p.z < S.z + 8) { q.x = S.x + lane; q.z = Math.min(S.z + 6, Math.max(p.z, S.z + 3)); }
+    else { q.x = S.x + lane; q.z = S.z + 13 + (i % 2) * 1.2; }
     return q;
   }
   if (inFort(want) && !inFort(p) && p.z < SHINKANO.z + 44) {

@@ -12,6 +12,7 @@ import { groundAt, rampAt, ladderNear, FL } from './floors.js';
 import { ladderAlive, startClimb } from './siege_ladder.js';
 import { yieldToPlayerHorse } from './player.js';
 import { borrowAllyHorse, spareHorses } from './horse_more.js';
+import { riverMem } from './army_move.js';   // 12/01 K738：川の覚えは兵ごとの Float64Array
 
 export class PlayerMove {
 
@@ -35,10 +36,10 @@ export class PlayerMove {
       if (Math.abs(y - u.pos.y) > 1.4 || W.waterFootDepthAt(x, z, y) > 0.8 || !this.clearWalkTo(x, z, false)) continue;
       spot.x = x; spot.y = y; spot.z = z;
       // 本人と同じ当たりを借りて、柵・建物・兵と重ならないか調べる。
-      const ox = u.pos.x, oy = u.pos.y, oz = u.pos.z, mounted = u.mounted, riverX = u._riverX, riverZ = u._riverZ;
+      const ox = u.pos.x, oy = u.pos.y, oz = u.pos.z, mounted = u.mounted, rv = riverMem(u), riverX = rv[0], riverZ = rv[1];
       u.pos.set(x, y, z); u.mounted = false; army.collide(u, 0);
       const fits = Math.hypot(u.pos.x - x, u.pos.z - z) < 0.08;
-      u.pos.set(ox, oy, oz); u.mounted = mounted; u._riverX = riverX; u._riverZ = riverZ;
+      u.pos.set(ox, oy, oz); u.mounted = mounted; rv[0] = riverX; rv[1] = riverZ;
       let empty = fits;
       if (empty) for (const o of army.units) { if (o !== u && o.alive && !o.isStruct && Math.abs(o.pos.y - y) < 1.8 && Math.hypot(o.pos.x - x, o.pos.z - z) < (o.mounted ? 1.1 : 0.8)) { empty = false; break; } }
       const limit = W.def.moveLim || 176;
@@ -54,7 +55,7 @@ export class PlayerMove {
   clearWalkTo(x, z, mounted) {
     const u = this.u, W = this.rt.world, army = this.rt.army;
     const ox = u.pos.x, oy = u.pos.y, oz = u.pos.z, ride = u.mounted;
-    const riverX = u._riverX, riverZ = u._riverZ;
+    const rv = riverMem(u), riverX = rv[0], riverZ = rv[1];
     const dx = x - ox, dz = z - oz, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2));
     const lim = W.def.moveLim || 176, bounds = W.def.playerBoundsAt?.(this.rt) || W.def.playerBounds;
     if (Math.abs(x) > lim || Math.abs(z) > lim || bounds && (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ)) return false;
@@ -69,7 +70,7 @@ export class PlayerMove {
       }
       return true;
     } finally {
-      u.pos.set(ox, oy, oz); u.mounted = ride; u._riverX = riverX; u._riverZ = riverZ;
+      u.pos.set(ox, oy, oz); u.mounted = ride; rv[0] = riverX; rv[1] = riverZ;
     }
   }
 

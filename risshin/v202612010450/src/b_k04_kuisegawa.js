@@ -1057,7 +1057,10 @@ const k04_kuisegawa = {
       // 頼母一人の遅れや最低待ち時間で、渡り終えた先手を足止めしない。
       // 主人公と生きた先手が実際に渡って合流した時に伏兵が出る。
       const joined = F.returnGroups.some((g) => g.units.some(across)) || (rt.squad || []).some(across);
-      if (PL.x < -6 && joined) this.toStep(rt, 3);
+      // 先手が先に渡って遠ざかった場合も、本人が渡り終えていれば合流を待ち続けない。
+      const crossed = (u) => canReturn(u) && !u.downed && L(u.pos).x < -6;
+      const ahead = el > 30 && (F.returnGroups.some((g) => g.units.some(crossed)) || (rt.squad || []).some(crossed));
+      if (PL.x < -6 && (joined || ahead)) this.toStep(rt, 3);
     } else if (F.step === 3) {
       // ②で本人の脇へ駆けさせた組を、③の始めに元の速さ・号令へ戻す（伏兵の後は holdVanguard・ambush が動かす）
       for (const g of [F.mine, F.kazu]) if (g && g._k04Side) { g._k04Side = false; g.speed = g._k04sp ?? g.speed; if (g.order === 'move') { g.order = 'attack'; g.dest = null; } }

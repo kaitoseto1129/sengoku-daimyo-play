@@ -1879,6 +1879,9 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       if (near(P, NUKE, 18) && !F.kaniWait && rt.t >= (F.kaniDoneT || 0) && (assembled || F.joined1 >= 40)) this.stage2(rt);
       // 何もしなくても物語は進む（kaito 11/3 K203）：赤備えと鉄砲衆が先手前に揃って九十秒たてば、本人が来なくても口火を切る（本人は後から追う）
       else if (!F.kaniWait && rt.t >= (F.kaniDoneT || 0) && assembled && rt.t - F.s1t > 90) this.stage2(rt);
+      // 片方の隊が道で詰まっても、先手前に着いた隊がいれば開戦を止め続けない。
+      else if (!F.kaniWait && rt.t >= (F.kaniDoneT || 0) && rt.t - F.s1t > 120 &&
+        (alive(F.iiGun) && near(F.iiGun.center(), NUKE, 36) || alive(F.ii) && near(F.ii.center(), NUKE, 36))) this.stage2(rt);
     } else if (F.step === 2) {
       // 物見が残る間だけ、本人の組でない味方の刃を四割に（⑩と同じ。描かずの見張りで井伊の手が物見八人を本人より先に討ち切り、段2の討ち取り0のまま）
       const raidOn = (F.raid2 || []).some(alive);

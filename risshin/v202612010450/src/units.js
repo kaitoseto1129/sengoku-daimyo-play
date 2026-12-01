@@ -750,7 +750,8 @@ export class Army {
     const gen = (o.name && GENERALS[o.name.replace(/^.* /, '')]) || {};
     // 名のある武将の得物と振るい方（named_gear.js）。戦が得物を指した時はそちら
     const gear = o.name && ['busho', 'samurai', 'cavalry'].includes(u.type) ? NAMED_GEAR[o.name.replace(/^.* /, '')] : null;
-    const gearWeapon = o.weapon || gear?.weapon || t.weapon;
+    // 12/1 K742 僧兵：薙刀（'naginata'）は得物の型に無く手ぶらになっていた→長柄（spear）で持たせ、人の作りで薙刀の形に替える（humans_runtime.js）
+    const naginataW = (o.weapon || gear?.weapon) === 'naginata', gearWeapon = naginataW ? 'spear' : o.weapon || gear?.weapon || t.weapon;
     // 大名・名将（gen.lord）：自分から斬り合いに出ず、指図は後ろから（army_think.js の持ち場判定で使う）
     u.isLord = !!gen.lord;
     u.namedShadow = !!gen.face || u.type === 'busho';
@@ -800,7 +801,7 @@ export class Army {
       standard: o.standard || null,
       // 戦の年代に合わせた具足。共有の表を参照し、近景と遠景で同じ装備を使う。
       kacchu: o.name ? this.world.def.namedKacchu?.[o.name.replace(/^.* /, '')] : null,
-      weapon: gearWeapon, style: gear?.style || '',
+      weapon: gearWeapon, naginata: naginataW ? 1 : 0, style: gear?.style || '',
       swordHand: gear?.swordHand,
       // 足軽の槍は長柄（三間・5.4m。K291『雑兵足軽たちの戦い』）
       weaponExtra: o.weaponExtra ?? (gearWeapon === 'sword' ? gear?.weaponExtra : 0) ?? 0,

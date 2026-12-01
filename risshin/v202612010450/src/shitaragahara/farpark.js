@@ -17,19 +17,33 @@ const foeBusy = (f) => !!(f.target?.alive || f.atk || f.swing || f.fleeing || (f
 //   体は場に残り遠景の束に描かれる（見た目は同じ）・寄る・敵が動く・傷・号令で 0.5 秒で起きる。携帯だけ。?shfarpark=0 で止める
 const NEAR2 = 70 * 70, NWAKE2 = 60 * 60, CAP = 250;
 
+// 12/01 stall_kick 係 iMac（K738 設楽原の毎コマの使い捨て 30コマ 2MB）：for…of と ** をやめて番号で読み、兵の位置は一度だけ読む。
+//   兵×敵の巡りは x の差が九十m 以上なら距離を測らずに外す（|dx|≥90 なら dx²≥FOE2 で元も同じ答え）。順と答えは前と同じ。
 function groupFar(g, P, C, lim2, foes, deepAll = false) {
   let any = false;
   let deep = true;
-  if (!deepAll) for (const u of g.units) {
-    if (!u.alive || u.gone) continue;
-    if ((u.pos.x - P.x) ** 2 + (u.pos.z - P.z) ** 2 < FAR2 || (C && (u.pos.x - C.x) ** 2 + (u.pos.z - C.z) ** 2 < FAR2)) { deep = false; break; }
+  const G = g.units, n = G.length, Px = P.x, Pz = P.z, Cx = C ? C.x : 0, Cz = C ? C.z : 0;
+  if (!deepAll) for (let i = 0; i < n; i++) {
+    const u = G[i]; if (!u.alive || u.gone) continue;
+    const ux = u.pos.x, uz = u.pos.z;
+    let dx = ux - Px, dz = uz - Pz;
+    if (dx * dx + dz * dz < FAR2) { deep = false; break; }
+    if (C) { dx = ux - Cx; dz = uz - Cz; if (dx * dx + dz * dz < FAR2) { deep = false; break; } }
   }
-  for (const u of g.units) {
-    if (!u.alive || u.gone) continue;
+  const FS = foes[g.team ? 0 : 1], nf = FS.length;
+  for (let i = 0; i < n; i++) {
+    const u = G[i]; if (!u.alive || u.gone) continue;
     any = true;
-    for (const f of foes[g.team ? 0 : 1]) if ((u.pos.x - f.pos.x) ** 2 + (u.pos.z - f.pos.z) ** 2 < FOE2 && (!deep || foeBusy(f))) return false;
-    if ((u.pos.x - P.x) ** 2 + (u.pos.z - P.z) ** 2 < lim2) return false;
-    if (C && (u.pos.x - C.x) ** 2 + (u.pos.z - C.z) ** 2 < lim2) return false;
+    const ux = u.pos.x, uz = u.pos.z;
+    for (let j = 0; j < nf; j++) {
+      const f = FS[j], fp = f.pos, dx = ux - fp.x;
+      if (dx >= 90 || dx <= -90) continue;
+      const dz = uz - fp.z;
+      if (dx * dx + dz * dz < FOE2 && (!deep || foeBusy(f))) return false;
+    }
+    let dx = ux - Px, dz = uz - Pz;
+    if (dx * dx + dz * dz < lim2) return false;
+    if (C) { dx = ux - Cx; dz = uz - Cz; if (dx * dx + dz * dz < lim2) return false; }
   }
   return any;
 }

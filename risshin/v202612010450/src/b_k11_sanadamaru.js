@@ -1298,6 +1298,8 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         for (const [w, t, d] of o.say || []) rt.say(w, t, d || 3.4);
       },
       tick(rt, C, m, ctx, el) {
+        // 行軍中の新手による共通の刻限延長で、寄せが長く止まらないようにする。
+        if (Number.isFinite(o.limit) && el > o.limit) { C.timeout = true; return true; }
         if (C.viaOn) {
           const q = rt.player.u.pos, dv = Math.hypot(q.x - o.via.x, q.z - o.via.z);
           if (dv > 10 && el < 20) { rt.objProgress('dp', `あと ${Math.round(dv + Math.hypot(o.via.x - o.pins[0].x, o.via.z - o.pins[0].z))}m`); return false; }
@@ -1438,8 +1440,19 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
       // 本人を狙って来た組（hunt）は退く時に狙いを解く。解かないと次の段まで追い続け、⑤の東の口で槍衆と挟まれて倒れた（11/18 クラウド act bot）
       for (const g of rt2.army.groups) if (g.focus === rt2.player.u) g.focus = null;
     };
-    // 攻めの合間も、刻限だけで帰着を飛ばして次の攻めを始めない。
-    return this.minEl(st, 0, lab, 11);
+    // 帰着できない時は成功扱いにせず、退却の失敗として立て直しへ進む。
+    this.minEl(st, 0, lab, 11);
+    const tick = st.tick;
+    st.tick = (rt2, C, m, ctx, el, dt) => {
+      if (tick(rt2, C, m, ctx, el, dt)) return true;
+      if (el > 120 && rt2.player.u.alive) {
+        C.timeout = true;
+        rt2.say('山崎長徳', '退ききれぬ！　残った者で組を立て直せ！', 3);
+        return true;
+      }
+      return false;
+    };
+    return st;
   },
 
   begin(rt) {
@@ -1665,8 +1678,10 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
   newRam(rt, T) {
     const F = rt.flags;
     // K362（kaito「攻める徳川方を厚く、柵を壊す組も」）：liveN は戦全体（五百余り）を数え、二百五十からの余りがいつも0で、倒れた柵の組が二度と来なかった。十二人で出す
-    const room = 12;
-    if (!room) {
+    let live = 0;
+    for (const u of rt.army.units) if (u.alive && !u.isStruct && !u.gone) live++;
+    const room = Math.max(0, Math.min(12, (rt.def.realCap ?? 250) + 20 - live));
+    if (room < 4) {
       // 人数上限でも、前の攻めから退いた組を呼び戻せる。遠い組を除外したまま補充を待たない。
       const reserve = F.rams.find((g) => !gone(g) && g.far && g.units.some((u) => u.alive && !u.gone && !u.dying && !u.downed && !u.fleeing && !u.woundOut && u.tatake));
       if (reserve) ramOrder(reserve, T);

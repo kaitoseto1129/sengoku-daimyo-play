@@ -16,6 +16,8 @@ import { BATTLE_ASSETS } from './asset_manifest.js';
 import { shitaragahara as base, SHITARA_AT } from './b_shitaragahara.js';
 import { allyGroup, enemyGroup } from './bhelp.js';
 import { isEn, addEn } from './i18n.js';
+import { takatoMemCap } from './takato/memcap.js';   // K659：携帯の本物の兵の上限
+import { isTouch as IF_TOUCH } from './touch.js';
 
 if (BATTLE_ASSETS.shitaragahara) BATTLE_ASSETS.if01_nagashino = BATTLE_ASSETS.shitaragahara;
 
@@ -224,6 +226,21 @@ export const if01_nagashino = Object.assign(D, {
   lose() {},
   update(rt, dt) {
     base.update.call(this, rt, dt);
+    // K659（12/01 stall_kick 係 Mac）：携帯の一秒ごとの数え（_k659_d11_sec 300 --scn=moshimo --mobile 描かず）で、もしもで足す組が着く時に 251〜256 が数秒（85・134・245秒 真田の続く手）。
+    //   元の戦の上限の手の後に、e10 道明寺と同じく半秒ごとに数え、240 を越えたら共通の上限（見えない所の待つ組・逃げた組の名の無い徒の兵だけ）を 240 で回して着く分を先に空ける。パソコンは変えない
+    if (IF_TOUCH && (rt.flags._ifCapQ = (rt.flags._ifCapQ || 0) - dt) <= 0) { rt.flags._ifCapQ = 0.5; let n = 0; for (const u of rt.army?.units || []) if (u.alive && !u.gone && u.type !== 'porter') n++; if (n > 240) { rt.flags._tkCapT = 0; try { takatoMemCap(rt, dt, { cap: 240 }); } catch (e) { /* そのまま */ } } }
+    //   上の手の後も 52・62・82・247秒に 251〜254（真田信綱・昌輝の続く手 二十八人などが本人に見える所へ着く）→e10 道明寺と同じく、組の兵が出たコマ（まだ描かれていない時）に
+    //   235 を越えていれば越えた分だけその組の新しい名の無い徒の兵を外す（組の半分・三人は残す。名のある将・旗・馬・本人の組は触らない）
+    if (IF_TOUCH) { let n = 0; for (const u of rt.army?.units || []) if (u.alive && !u.gone && u.type !== 'porter') n++;
+      for (const g of rt.army?.groups || []) {
+        if (!g.units || g.isPlayerSquad || g.units.length <= (g._ifT || 0)) continue;
+        const from = g._ifT || 0; g._ifT = g.units.length;
+        if (n <= 235) continue;
+        const us = g.units.filter((u) => u.alive && !u.gone), keepN = Math.max(3, Math.ceil(g.units.length / 2));
+        const cut = g.units.slice(from).filter((u) => u.alive && !u.gone && !(u.name || u.isPlayer || u.isSub || u.invuln || u.mustLive || u.mounted || u.stdHeld || u.isStandard || u.keep || u.type === 'busho')).reverse();
+        for (let k = 0; k < cut.length && us.length - k > keepN && n > 235; k++) { try { rt.army.despawn(cut[k]); n--; } catch (e) { /* そのまま */ } }
+        g._ifT = g.units.length;
+      } }
     const F = rt.flags, P = rt.player?.u;
     if (F.ifEnd || !P?.alive) return;
     const s = F.ifS ?? -1, since = rt.t - (F.ifAt ?? rt.t), kills = (rt.stats?.kills ?? 0) - (F.ifK0 ?? 0);
@@ -272,4 +289,6 @@ export const if01_nagashino = Object.assign(D, {
   },
 });
 
+// K659（12/01 stall_kick 係 Mac）：元の設楽原の待つ備の上限（携帯 238）のまま、もしもで足す真田・山県の組が着くと 251〜265。携帯だけ待つ備の上限を 215 にして、着く分を空けておく（205 でも一秒 251〜254 が一二度残り、差は流しの揺れの内だったので 215）
+if (IF_TOUCH) if01_nagashino.reserveCap = Math.min(215, D.reserveCap ?? 215);
 export default if01_nagashino;

@@ -299,8 +299,9 @@ function sawayamaSteer(b, inp) {
   // 侍屋敷から尾根へ移る段も、北の口を通る。塀越しに目的地を指すと口の外で立ち往生する。
   if (u && u.alive && C && D.i === 2 && !C.arr &&
       !b.army.nearestEnemy(u, 5, (o) => !o.downed && !o.dying && !o.fleeing && !o.isStruct && Math.abs(o.pos.y - u.pos.y) < 3 && !b.army.wallBetween(u.pos, u.team, o.pos, false))) {
-    const q = u.pos, x = q.z > -28 && Math.abs(q.x - 86) > 1.5 ? 86 : 82;
-    const z = q.z > -28 ? (Math.abs(q.x - 86) > 1.5 ? -21 : -32) : -42;
+    const q = u.pos, corner = q.x > 105.5 && q.x < 116.5 && q.z > 4.6 && q.z < 14;
+    const x = corner ? 103 : q.z > -28 && Math.abs(q.x - 86) > 1.5 ? 86 : 82;
+    const z = corner ? 9 : q.z > -28 ? (Math.abs(q.x - 86) > 1.5 ? -21 : -32) : -42;
     inp.k.delete('KeyS'); inp.k.delete('KeyA'); inp.k.delete('KeyD'); inp.leftPressed = false;
     p.yaw = Math.atan2(x - q.x, z - q.z); inp.axis = null; inp.k.add('KeyW'); inp.runHeld = p.sta > p.maxSta * 0.5; b._k07St = '北口'; return;
   }

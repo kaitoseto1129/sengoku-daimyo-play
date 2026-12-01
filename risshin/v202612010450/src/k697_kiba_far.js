@@ -121,6 +121,13 @@ export function kibaFarProgramSample(units) {
   return im;
 }
 
+// 12/01 K738（6章の手3）：毎コマの束の巡りは Map の for…of（入れ物を作る）でなく forEach に外の関数を渡す・兵の巡りは番号で読む（同じ順・同じ値）
+function kfReset(P) { P.n = 0; }
+function kfFlush(P) {
+  P.im.count = P.n; P.im.visible = P.n > 0;
+  if (P.n) { P.im.instanceMatrix.needsUpdate = true; for (let k = 0; k < KF_COL.length; k++) P.im.geometry.attributes[KF_COL[k]].needsUpdate = true; }
+}
+
 // 毎コマ（humans_runtime.js の updateHumans の終わり）：遠い騎馬の乗り手を焼き付けた形へ
 export function kibaFar(rt, tintOf) {
   const army = rt.army, cam = rt.camera, scene = rt.scene;
@@ -135,7 +142,7 @@ export function kibaFar(rt, tintOf) {
     return;
   }
   if (poolScene !== scene) { for (const P of pool.values()) { P.im.removeFromParent(); P.im.dispose(); } pool = new Map(); poolScene = scene; }
-  for (const P of pool.values()) P.n = 0;
+  pool.forEach(kfReset);
   if (!KIBA_FAR.geo && K697S.ready && !KIBA_FAR.live && !KIBA_FAR.binTried) {
     KIBA_FAR.binTried = true;
     assetBytes('k697_kiba_far').then((b) => { const g = binGeo(b); if (g && !KIBA_FAR.geo) { KIBA_FAR.geo = g; KIBA_FAR.from = 'bin'; } }).catch(() => { KIBA_FAR.binErr = true; });
@@ -153,7 +160,9 @@ export function kibaFar(rt, tintOf) {
   const cx = cam.position.x, cz = cam.position.z;
   cam.getWorldDirection(_f);
   let n = 0;
-  for (const u of army.units) {
+  const AU = army.units;
+  for (let ui = 0; ui < AU.length; ui++) {
+    const u = AU[ui];
     const want = !!KIBA_FAR.geo && u.mounted && u.alive && !u.dying && !u.gone && !u.isPlayer && !!u.seat && !!u.mesh && u.mesh.visible && !u.camHidden && !u.imp && !u.offscreen &&
       !(u.human && u.human.root.visible) && !u.vatOn && !u.efuda && (u.pos.x - cx) ** 2 + (u.pos.z - cz) ** 2 < FAR2 && k697SWant(u, u.look);
     if (!want) {
@@ -172,6 +181,6 @@ export function kibaFar(rt, tintOf) {
     P.im.setMatrixAt(P.n++, u.seat.matrixWorld);
     n++;
   }
-  for (const P of pool.values()) { P.im.count = P.n; P.im.visible = P.n > 0; if (P.n) { P.im.instanceMatrix.needsUpdate = true; for (const name of KF_COL) P.im.geometry.attributes[name].needsUpdate = true; } }
+  pool.forEach(kfFlush);
   KIBA_FAR.n = n;
 }

@@ -1459,6 +1459,7 @@ html:root body #hud:has(#h-prog[data-battle="k05_ueda"]):has(#center-call .cc:no
           P.pos.set(FORD_E.x + 2, rt.world.heightAt(FORD_E.x + 2, FORD_E.z + 4), FORD_E.z + 4); if (P.vel) P.vel.x = P.vel.y = P.vel.z = 0; if (P.mesh) P.mesh.position.copy(P.pos);
           sfx('horagai', 0.5);
         });
+        F.ford7Button = rt._warpBtn;
       }
       // 行軍先の一点で兵列に押し止められても、渡河して街道へ進んだ事で締める。
       // 城下や西岸に留まるだけでは達成にしない。
@@ -1468,7 +1469,12 @@ html:root body #hud:has(#h-prog[data-battle="k05_ueda"]):has(#center-call .cc:no
       // 11/19 07:08 クラウド 上田の持ち主（act bot 九回で一戦 349〜498秒・七回が七分超え。⑦は戦わない行軍で六十五〜八十秒）：渡った後の締めを四十五→三十五秒に
       if (dist(P.pos, MARCH) < 14 || (F.crossedRiver && (el > 35 || rt.t - (F.step7CrossT ?? rt.t) > 12)) || (over && F.crossedRiver)
         || (over && F.crossedRiver && P.pos.x > FORD_E.x - 3 && P.pos.z > MARCH.z - 32 && dist(P.pos, MARCH) < 42)
-        || el > STEP_MAX[7] + 30) this.win(rt);
+        || el > STEP_MAX[7] + 30) {
+        // 行軍を終えた後の追手との戦いへ、渡河の釦を持ち越さない。
+        if (F.ford7Button && rt._warpBtn === F.ford7Button) { F.ford7Button.remove(); rt._warpBtn = null; }
+        F.ford7Button = null;
+        this.win(rt);
+      }
     }
   },
 
