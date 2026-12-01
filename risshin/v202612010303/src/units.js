@@ -33,7 +33,7 @@ import { buildModel, modelBuilt, finalLook } from './units_look.js';
 import { batchHumanParts, batchHorseTack, batchHumanBody, humanBatchBegin } from './army_human_batch.js';
 import { groundAt } from './floors.js';
 import { palOf } from './unit_pal.js';
-import { horseStyleFor, coatOf, buildHorse, paint, at, MAT, MAT_I, MAT_P, P, merge, RIDE, seatLegs, rng, EMBER_GEO, dropLazyGeo } from './units_model.js';
+import { horseStyleFor, coatOf, buildHorse, paint, at, MAT, MAT_I, MAT_P, P, merge, MK, RIDE, seatLegs, rng, EMBER_GEO, dropLazyGeo } from './units_model.js';
 import { numberedFlag, FLAG_T, FLAG_W, FLAG_FOCUS, flagBlocksView, fadedWeapon, fadeViewFlag, IMP, BATCH, LOD, flagArrLayer, flagArrayMaterial, flagArrGeo, flagArrReset } from './units_flags.js';
 import { ArmyCombat } from './army_combat.js';
 import { ArmyFx } from './army_fx.js';
@@ -68,6 +68,7 @@ const SAM_ODO = [0x8a2c22, 0x5e6232, 0xb2a88c, 0x74502c, 0x4c2e46, 0x2c2824];
 // 名の無い侍の胴と鉢の漆（null は戦・家の色のまま。錆地・溜塗・茶漆・照りの黒漆）
 const SAM_LAC = [null, 0x4a3e30, null, 0x3a1e16, 0x16130f, 0x4a3222];
 const RED_HOUSE = new Set(['takeda', 'akazonae', 'ii', 'sanada']);
+const N10_KAGE = typeof location === 'undefined' || !/[?&]n10kage=0/.test(location.search);
 // 11/19 K365 クラウド38（司令塔：足軽の具足の家ごとの揃い）：陣笠・胴の紋は、備の大将の家の旗が家紋なら、その家の紋にする。
 //   前は軍の大きな家の紋（織田の木瓜・徳川の葵・豊臣の桐）で、滝川・佐久間・水野・榊原・九鬼の備の足軽も主家の紋を負っていた。
 //   当時の足軽の具足は家ごとの貸し具足で、陣笠にはその家の紋を入れる。軍の旗印（永楽銭・五三桐・無地の丸・南無など）は家紋でないので除く
@@ -1119,13 +1120,35 @@ export class Army {
   //   戦の定義から o: { tatake: true } で。討たれれば束は倒れる（体と一緒に）
   giveTatake(u) {
     if (!TATAKE_GEO) {
+      // K742⑦（kaito 11/29 写真「柵は黄色く綺麗すぎる竹の筒」）：前は同じ太さ・同じ色の筒九本を一列の板に並べ、平たい黒い板二枚で留めていた。
+      //   本物の竹束（『図解 武器と甲冑』の仕寄り）は、細い竹を何十本も丸く束ね、藁縄で三か所を巻いた太い束を三つ並べた物。
+      //   竹は一本ずつ太さ・高さ・傾きが違い、乾いて白茶けた枯れ色と青みの残る色がまじる。切り口は筒の口（中は空）。
+      //   形は一度だけ作って皆で使い回す（描く回数は前と同じ一つ）。中の見えない芯は作らない。
       const parts = [];
-      for (let i = 0; i < 9; i++) {
-        const c = new THREE.CylinderGeometry(0.045, 0.05, 1.75 + (i % 3) * 0.05, 6);
-        parts.push(P(at(c, -0.36 + i * 0.09, 0.9, (i % 2) * 0.03), i % 4 ? 0x8a7a4a : 0x6f6238, { reg: 'wood' }));
+      let s = 9173; const r = () => ((s = (Math.imul(s, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+      const culm = [0x7d7454, 0x6c6c4a, 0x857c5e, 0x625e42, 0x76704e];
+      for (let b = 0; b < 3; b++) {
+        const bx = (b - 1) * 0.29, bz = (b % 2) * 0.025, br = 0.13;
+        const rings = [[11, br], [5, br * 0.48]];
+        let k = 0;
+        for (const [cnt, rr] of rings) for (let i = 0; i < cnt; i++, k++) {
+          const a = (i + (rr < br ? 0.5 : 0) + r() * 0.3) / cnt * Math.PI * 2;
+          const rad = 0.021 + r() * 0.011, h = 1.66 + r() * 0.2 + (rr < br ? 0.06 : 0);
+          const c = new THREE.CylinderGeometry(rad * 0.88, rad, h, 6, 1, true);
+          const x = bx + Math.cos(a) * rr, z = bz + Math.sin(a) * rr * 0.8;
+          parts.push(P(at(c, x, h / 2 + 0.02, z, (r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.05), culm[(b * 7 + k * 3) % culm.length], { reg: 'wood', mk: MK.wood }));
+        }
+        // 藁縄の三巻き（裾・中・上）。束の太さに合わせ、少し傾けて手で巻いたように
+        for (const y of [0.32, 0.92, 1.46]) {
+          const t = new THREE.TorusGeometry(br + 0.022, 0.017, 4, 10);
+          parts.push(P(at(t, bx, y + (r() - 0.5) * 0.06, bz, Math.PI / 2 + (r() - 0.5) * 0.12, 0, (r() - 0.5) * 0.1), 0x55482f, { reg: 'straw', mk: MK.straw }));
+        }
       }
-      // 束ねる縄（二か所）
-      for (const y of [0.55, 1.35]) parts.push(P(at(new THREE.BoxGeometry(0.84, 0.05, 0.14), 0, y, 0.015), 0x4a3a24, { reg: 'wood' }));
+      // 三つの束を後ろで繋ぐ横木一本と、担ぐ手の掛かる縦の控え（持つ者の側）
+      const bar = new THREE.CylinderGeometry(0.026, 0.028, 0.9, 5);
+      parts.push(P(at(bar, 0, 1.02, -0.17, 0, 0, Math.PI / 2), 0x5a4030, { reg: 'wood' }));
+      const brace = new THREE.CylinderGeometry(0.022, 0.026, 1.1, 5);
+      parts.push(P(at(brace, 0, 0.6, -0.2, 0.12, 0, 0), 0x5a4030, { reg: 'wood' }));
       TATAKE_GEO = merge(parts);
     }
     const m = new THREE.Mesh(TATAKE_GEO, MAT);
@@ -2524,14 +2547,16 @@ export class Army {
   contactShadow(u, B) {
     // 足元の板を省く戦では、束ねた接触影も作らない。
     if (this.world.def.noFootShadows) return;
-    if ((u.qualityTier === 2 && !this.world.def.contactShadowRange) || !u.alive || u.dying || u.gone || u.isStruct || u.type === 'dummy' || !u.mesh?.parent || (!u.mesh.visible && !u.imp)) return;
+    if ((u.qualityTier === 2 && !this.world.def.contactShadowRange) || !u.alive || u.dying || u.gone || u.isStruct || u.type === 'dummy' || !u.mesh?.parent || (!u.mesh.visible && !u.imp && !(N10_KAGE && u.human?.root.visible))) return;   // K705：骨の入った近くの人（元の体を隠す）も陰を
     const p = u.pos, focus = this.playerUnit?.pos || this.world.lastFocus;
     // 影地図の淡い影にも足元の芯を残す。遠い兵には追加しない。
     const range = this.world.def.contactShadowRange ?? 24;
     if (!focus) return;
     const fd2 = (p.x - focus.x) ** 2 + (p.z - focus.z) ** 2;
     // K635②③：影地図のある戦でも、本人と本人から約7m の人には接地の陰を残す（影地図の影は足と脇の接点が薄く、浮いた人形に見える）。共用の束へ数人足すだけで描く回数・記憶は同じ。
-    if ((u.shOn && !this.world.def.contactShadows && u !== this.playerUnit && fd2 >= 49) || fd2 >= range * range) return;
+    // K705（12/1 iMac 家の係・群れの近くの兵）：カメラから16m 内の兵も、本人から7m の外で接地の陰を残す（影地図の淡い影だけでは足もとが浮いて見えた・設楽原の前後 docs/status/k705/kage_*）。
+    //   共用の束へ数十人足すだけ（描く回数は同じ）。?n10kage=0 で前
+    if ((u.shOn && !this.world.def.contactShadows && u !== this.playerUnit && fd2 >= 49 && !(N10_KAGE && (u.camD ?? 99) < 16)) || fd2 >= range * range) return;
     B.sph.center.set(p.x, p.y, p.z); B.sph.radius = 0.6;
     if (!B.fr.intersectsSphere(B.sph)) return;
     if (!this.contactGeo) this.contactMaterial();
@@ -2562,6 +2587,8 @@ export class Army {
     a[i + 4] = 0; a[i + 5] = 1; a[i + 6] = 0; a[i + 7] = 0;
     a[i + 8] = zx; a[i + 9] = c.sx * zx + c.sz * zz; a[i + 10] = zz; a[i + 11] = 0;
     a[i + 12] = p.x; a[i + 13] = (c.h ?? p.y) + 0.025; a[i + 14] = p.z; a[i + 15] = 1;
+    // K705（12/1 iMac 家の係）：影地図のある戦の、カメラ16m 内・本人7m 外の兵は、陰が淡くて浮いて見えた（kage_* の前後で差が小さい）。同じ板をもう一枚重ねて足もとの芯を濃く（一枚で 0.58→重ねて約 0.82）。束の数だけで描く回数は同じ
+    if (N10_KAGE && u.shOn && u !== this.playerUnit && fd2 >= 49 && (u.camD ?? 99) < 16 && e.n < e.cap) { const j = e.n++ * 16; for (let k = 0; k < 16; k++) a[j + k] = a[i + k]; }
   }
 
   // 軽い兵（本物の人になっていない兵）をまとめて描く：兵の材質の部品を、形ごとに一つの InstancedMesh へ入れる

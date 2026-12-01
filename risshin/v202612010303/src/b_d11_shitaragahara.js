@@ -233,15 +233,55 @@ export const d11_shitaragahara = Object.assign(D, {
     if (F.pursuit || F.ending || (F._fsT || 0) > rt.t) return;
     F._fsT = rt.t + 0.5;
     for (const g of rt.army.groups) {
-      if (g.team !== SH.tak || g.isPlayerSquad || g._kiba || g.routed || !g.count || g.order !== 'hold' || !g.anchor) continue;
+      if (g.team !== SH.tak || g.isPlayerSquad || g._kiba || g.routed || !g.count) continue;
+      // 12/1 iMac JPjoy（K713 の残り・今の main の描かずの数え：54〜135秒に柵の前で五秒より長く動かない武田の兵 40〜66人）：
+      //   織田編の shFenceKeep の①③を d11 にも。①寄せの道（path）で四秒動かない組は柵の四m 先で着いた事に
+      //   ③柵の外で打って出る（attack）に替わっても届かず五秒動かない組は、柵の前の持ち場へ戻して寄せ引きに
+      if (g.order === 'path' && g.onArrive && g.center) {
+        const c = g.center();
+        if (c.x < FX - 12 || c.x > FX + 30) { g._k713P = null; g._k713P0 = null; continue; }
+        const o = g._k713P;
+        g._k713P0 ??= rt.t;   // 柵の三十m 内へ入った時。寄せの道で兵がばらばらに揺れて真ん中が動いて見えても、十四秒で着いた事に
+        if ((!o || Math.hypot(c.x - o.x, c.z - o.z) > 1.5) && rt.t - g._k713P0 < 14) { g._k713P = { x: c.x, z: c.z, t: rt.t }; continue; }
+        if (rt.t - (g._k713P?.t ?? rt.t) < 4 && rt.t - g._k713P0 < 14) continue;
+        const f = g.onArrive; g.onArrive = null; try { f(g); } catch (e) { /* そのまま */ }
+        g.order = 'hold'; g.stay = true; g.anchor = { x: FX + 4, z: g.anchor?.z ?? c.z }; g.aggro = Math.max(g.aggro || 0, 12); g._k713P = null; g._k713At = null; g._k713Z = null;
+        continue;
+      }
+      if (g.order === 'attack' && !g.focus && g.center) {
+        const c = g.center();
+        if (c.x < FX + 1 || c.x > FX + 16) { g._k713Q = null; continue; }
+        const o = g._k713Q;
+        if (!o || Math.hypot(c.x - o.x, c.z - o.z) > 1) { g._k713Q = { x: c.x, z: c.z, t: rt.t }; continue; }
+        if (rt.t - o.t < 5) continue;
+        g.order = 'hold'; g.stay = true; g.anchor = { x: Math.min(FX + 10, Math.max(FX + 2.2, c.x)), z: c.z }; g.aggro = Math.max(g.aggro || 0, 12); g._k713Q = null; g._k713At = null; g._k713Z = null;
+      }
+      if (g.order !== 'hold' || !g.anchor) continue;
       const ax = g.anchor.x;
       if (ax < FX + 1 || ax > FX + 16) continue;
       if (g._k713At == null) { g._k713At = rt.t + 1 + Math.random() * 2; g._k713In = false; continue; }
       if (rt.t < g._k713At) continue;
       g._k713In = !g._k713In;
-      g.anchor = { x: g._k713In ? FX + 2.2 : FX + 8 + Math.random() * 2, z: g.anchor.z };
+      // 持ち場に着いて止まった兵は army_think の _nearPin でその場に留まり、寄せ引きの持ち場が変わっても動かなかった＝外す。z も三m ほど振って押し合いをほどく
+      const z0 = g._k713Z ?? (g._k713Z = g.anchor.z);
+      g.anchor = { x: g._k713In ? FX + 2.2 : FX + 8 + Math.random() * 2, z: z0 + (Math.random() - 0.5) * 6 };
       g._k713At = rt.t + 3 + Math.random() * 1.5;
-      for (const u of g.units) if (u.alive && !u.fleeing) { u.settled = false; u.aiT = Math.min(u.aiT ?? 0, 0.1 + Math.random() * 0.4); }
+      for (const u of g.units) if (u.alive && !u.fleeing) { u.settled = false; u._nearPin = null; u._nearPinChk = null; u.aiT = Math.min(u.aiT ?? 0, 0.1 + Math.random() * 0.4); }
+    }
+    // 12/1 iMac JPjoy（K713 の残り・kaito の写真 takeda_nagashino_tomaru.webp：柵の際で槍を立てて突っ立つ赤備えの足軽）：
+    //   柵の際（一の柵から五m 内）に居て狙いの無い徒の兵（寄せの道・駆ける組は外す）は、柵へ向き直って槍を突き入れる（狙いの無い突き＝当たりは出ない・柵も壊さない）。
+    //   半秒ごとに四割ほどの兵が振る。兵は足さず、強さ・柵の命は変えない
+    const A = rt.army;
+    if (!A?.startSwing) return;
+    for (const g of A.groups) {
+      if (g.team !== SH.tak || g.isPlayerSquad || g._kiba || g.routed || !g.units || g.order === 'path' || g.order === 'move') continue;
+      for (const u of g.units) {
+        if (!u.alive || u.gone || u.fleeing || u.mounted || u.horse || u.isPlayer || u.target || u.swing || u.atk || u.bind || u.downed || u.stagger > 0) continue;
+        const dx = u.pos.x - FX;
+        if (dx < 0.3 || dx > 5 || Math.random() > 0.4) continue;
+        u.heading = -Math.PI / 2 + (Math.random() - 0.5) * 0.4;
+        try { A.startSwing(u, 'thrust', null); } catch (e) { /* そのまま */ }
+      }
     }
   },
 });

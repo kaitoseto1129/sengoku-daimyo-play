@@ -30,6 +30,7 @@ export default {
         [20, '使番', '城の周りの田が水に沈んでいきます！'],
         // 11/28 21:10 クラウド 紀州：関所の bot が堰に着いてから小舟が来るまで二十秒立ち尽くした（259秒・段3）。一つ目の小舟を二十五秒→八秒に早める
         [8, '足軽', '水の上に小舟じゃ！　雑賀の衆が堰を壊しに来る！', () => {
+          if (F.step !== 3 || F.weirRun !== run) return;
           // 保存から戻した隊があれば使い、同じ小舟の兵を二重に増やさない。
           const g = rt.army.groups.find((g) => g.team === 1 && g.name === '小舟で寄せる雑賀衆') || troops(rt, false, '小舟で寄せる雑賀衆', { x: -30, z: -26 }, [{ type: 'ashigaru', n: 9 }, { type: 'gun', n: 2 }], SAIKA, { free: true, aggro: 18 });
           move(g, P.weir, true); F.boats.push(g);
@@ -39,6 +40,7 @@ export default {
         [58, '使番', '城の中の井戸に水があふれ、雑賀の衆が騒いでおります'],
         [85, '人夫頭', '水はまだ上がる！　堰を閉じさせるな！'],
         [65, '足軽', 'また小舟が来る！　松明を持っておるぞ！', () => {
+          if (F.step !== 3 || F.weirRun !== run) return;
           const g = rt.army.groups.find((g) => g.team === 1 && g.name === '松明を持つ雑賀衆') || troops(rt, false, '松明を持つ雑賀衆', { x: -40, z: -14 }, [{ type: 'ashigaru', n: 8 }, { type: 'samurai', n: 2 }], SAIKA, { free: true, aggro: 18 });
           move(g, P.weir, true); F.boats.push(g);
         }],
@@ -61,7 +63,7 @@ export default {
     }
     // 持ち場を離れていても打ち出しは刻限で退く。戻って守れば次へ進める。
     if (run.opened !== null && t - run.opened > 135) withdraw(F);
-    return run.opened !== null && F.weirGuard >= 12 && t - run.opened > 95 && F.boats.length >= 2 && (F.boats.every((g) => broken(g, 0.35)) || t - run.opened > 135);
+    return run.opened !== null && F.weirGuard >= 12 && t - run.opened > 95 && ((F.boats.length >= 2 && F.boats.every((g) => broken(g, 0.35))) || t - run.opened > 135);
   },
   leave(rt, F) { withdraw(F); },
   foes: (rt) => rt.flags.boats,

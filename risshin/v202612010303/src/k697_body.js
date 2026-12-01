@@ -317,20 +317,25 @@ export function k697Material(tint, mon, shu = false) {
 const noBlueC = (hex, fb) => { const c = new THREE.Color(hex ?? fb); const h = c.getHSL({}); return h.h > 0.45 && h.h < 0.78 && h.s > 0.15 ? new THREE.Color(0x1f1b18) : c; };
 export function k697SMaterial(tint) {
   const t = tint || {};
-  const key = ['s', t.lac, t.lace, t.cloth].join('|');
+  const key = ['s', t.lac, t.lace, t.cloth, t.ds, t.kumi ? 1 : 0].join('|');
   let m = MATS.get(key);
   if (m) return m;
   m = K697S.baseMat.clone();
   m.side = THREE.DoubleSide;
-  const U = { uLac: { value: noBlueC(t.lac, 0x2a2420) }, uOdo: { value: noBlueC(t.lace, 0x5a3420) }, uCloth: { value: lin(t.cloth ?? 0x7c6042) } };
+  // K744（11/30 iMac 侍の具足の係）：縅の色は暗く濁ると黒漆と溶けて段が読めない。彩と明るさの下限を上げる（色合いは家のまま）。組頭は一段明るく
+  const odo = noBlueC(t.lace, 0x5a3420), oh = odo.getHSL({});
+  odo.setHSL(oh.h, Math.min(0.85, Math.max(0.35, oh.s * (t.kumi ? 1.9 : 1.5))), Math.max(oh.l, t.kumi ? 0.28 : 0.2));
+  const U = { uLac: { value: noBlueC(t.lac, 0x2a2420) }, uOdo: { value: odo }, uCloth: { value: lin(t.cloth ?? 0x7c6042) },
+    // x：胴の作り（0 毛引・1 素懸・2 桶側）・y：組頭
+    uK744: { value: new THREE.Vector2(t.ds === 'sugake' ? 1 : t.ds === 'okegawa' ? 2 : 0, t.kumi ? 1 : 0) } };
   m.userData.k697U = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     // 足袋（裸足に見えた足の甲）：足の骨の肌に印 k6ft（prepRig）。生成りの木綿の足袋
     sh.vertexShader = 'attribute float k6ft;\nvarying float vK6ft;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vK6ft = k6ft;');
-    sh.fragmentShader = 'uniform vec3 uLac, uOdo, uCloth;\nvarying float vK6ft;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+    sh.fragmentShader = 'uniform vec3 uLac, uOdo, uCloth; uniform vec2 uK744;\nvarying float vK6ft;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       // K705①：漆の板は艶（今の具足 gusokuMaterial と同じ 0.34）、威の糸は艶なし。前は升の粗さ 0.6 の一色で、具足が黒い布に見えた
-      if (k6Odo >= 0.0) roughnessFactor = mix(0.34, 0.86, k6Odo);`).replace('#include <map_fragment>', `#include <map_fragment>
+      if (k6Odo >= 0.0) roughnessFactor = mix(uK744.y > 0.5 ? 0.24 : 0.34, 0.86, k6Odo);`).replace('#include <map_fragment>', `#include <map_fragment>
       float k6Odo = -1.0;
       {
         vec2 ti = floor(vMapUv * 4.0);
@@ -346,11 +351,37 @@ export function k697SMaterial(tint) {
           vec3 tgt = mix(uLac * lum * 10.0 + lum * 0.7, uOdo * lum * 6.0 + lum * 0.35, isOdo);
           diffuseColor.rgb = mix(c, tgt, 0.55);
           k6Odo = isOdo;
+          // K744（11/30 iMac 侍の具足の係・kaito 11/29「見た目キモすぎ」）：スキャンの縅の目は細かすぎて、引きでは胴・袖・草摺が黒い布の一色に見えた。
+          //   立ち姿の高さ（vK6）で、草摺（五段）・胴（長側の段）・袖（六段）の横の段を描く。段ごとに上の縁＝漆の板の頭、下＝家の縅の糸の帯（毛引）。
+          //   素懸は漆の板に縦の糸の二筋ずつ、桶側は胴だけ鋲の打った板。草摺の裾の一段は赤の菱縫。組頭は縁に金の覆輪と、縅を一段明るく。
+          //   手本 docs/books/katchu_idetachi.md（草摺は紺の糸で綴じた横の段がはっきり見える）・zukai_buki_katchu.md（長側五段）
+          if (vK6.y < 1.75 && !(ti.x == 2.0 && ti.y == 3.0)) {
+            float Y = vK6.y, ax = abs(vK6.x);
+            bool kus = Y < 1.215, sode = !kus && ax > 0.17 && Y > 1.27;
+            float per = kus ? 0.068 : sode ? 0.058 : 0.07;
+            float q = (kus ? 1.215 - Y : sode ? 1.665 - Y : 1.62 - Y) / per, f = fract(q), row = floor(q);
+            float sh = 0.78 + 0.4 * clamp(lum * 9.0 - 0.3, 0.0, 1.0);   // スキャンの濃淡は少しだけ（暗い漆で段が沈まない）
+            float th = vK6.x * 0.9 + vK6.z;                                  // 糸の向き（縦）を引く横の座標
+            vec3 lacC = uLac * 0.9 + 0.025, odoC = uOdo * (0.85 + 0.15 * sin(th * 900.0));
+            float head = 1.0 - smoothstep(0.2, 0.26, f);                     // 板の頭（漆）
+            float okg = !kus && !sode && uK744.x > 1.5 ? 1.0 : 0.0;
+            float suga = uK744.x > 0.5 && uK744.x < 1.5 && !kus && !sode ? 1.0 : 0.0;
+            float lace = 1.0 - head;
+            if (suga > 0.5) lace *= step(abs(fract(th * 18.0) - 0.5), 0.09);   // 素懸：二筋ずつの縦の糸
+            if (okg > 0.5) lace = 0.0;
+            vec3 col = mix(lacC * (0.75 + 0.5 * f), odoC, lace);
+            col *= 0.55 + 0.45 * smoothstep(0.0, 0.08, f) * smoothstep(1.0, 0.9, f);   // 段の境の影
+            if (okg > 0.5 && abs(fract(th * 12.0) - 0.5) < 0.05 && abs(f - 0.5) < 0.08) col = vec3(0.55, 0.45, 0.25);   // 桶側の鋲
+            if (kus && row >= 4.0 && lace > 0.5 && abs(abs(fract(th * 14.0) - 0.5) - abs(f - 0.62) * 0.9) < 0.05) col = vec3(0.55, 0.08, 0.05);   // 裾の菱縫
+            if (uK744.y > 0.5 && f > 0.16 && f < 0.23) col = vec3(0.62, 0.47, 0.2);   // 組頭：金の覆輪
+            diffuseColor.rgb = mix(diffuseColor.rgb, col * sh, 0.85);
+            k6Odo = lace * 0.9;
+          }
         }
       }`);
     k6FootHook(sh);
   };
-  m.customProgramCacheKey = () => 'k697s2';
+  m.customProgramCacheKey = () => 'k697s3';
   MATS.set(key, m);
   return m;
 }
@@ -434,6 +465,8 @@ export function dressK697(h, tint, mon, shu, K697 = K697A, noHelm = false) {
   if (bones.some((b) => !b)) return null;
   // 侍：焼き込んだ兜（髪の塊に見えた）を外した段を使い、兜は今の兜の作り（humans_armor.js dressKabuto）を頭の骨へ（humans_runtime.js）
   const LOD = K697.samurai && noHelm && helmless(K697) || K697.lod;
+  // K744：侍は胴の作り（look.doStyle）と組頭（六人に一人＝look.vi 0。army_depth の組頭 6・徒歩侍 36 の比）を材質へ。?k744kumi=1：写真のため全員を組頭に
+  if (K697.samurai) { const L = h.look || h.u?.look; tint = { ...(tint || {}), ds: L?.doStyle, kumi: L ? L.vi === 0 || K744KUMI : false }; }
   const m = new THREE.SkinnedMesh(LOD[0], K697.samurai ? k697SMaterial(tint) : K697.kosode ? k697ZMaterial(tint) : k697Material(tint, mon, shu));
   m.name = 'k697';
   m.bind(new THREE.Skeleton(bones, K697.inv), K697.bind);
@@ -460,6 +493,7 @@ export function dressK697(h, tint, mon, shu, K697 = K697A, noHelm = false) {
       const c = cam.matrixWorld.elements;
       const d2 = (e[12] - c[12]) ** 2 + (e[13] - c[13]) ** 2 + (e[14] - c[14]) ** 2; h.k697D2 = d2;
       lv = o && d2 < 16 ? 0 : o + (d2 < K697_LOD[0] * K697_LOD[0] ? 0 : d2 < K697_LOD[1] * K697_LOD[1] ? 1 : 2);
+      if (h.u?.near10 && d2 < 400) lv = o && d2 < 16 ? 0 : o;   // K705 近くの10人（near10.js）は 20m 内まで一番細かい体の段（侍は細かい兜の段は 4m 内のまま）
     }
     const g = LOD[lv]; if (m.geometry !== g) m.geometry = g;
   };
@@ -537,8 +571,9 @@ function atlasPx(K = K697) {
 }
 const s2l = (x) => Math.pow(x / 255, 2.2);
 const _c = new THREE.Color();
+const K744KUMI = typeof location !== 'undefined' && /[?&]k744kumi=1/.test(location.search);
 // 升ごとの家の色（材質の差し替えと同じ決め）。戻り：線形の色と素材の印（units_model.js の MK：布 0・漆 1・肌 2・鉄 3・藁 6）
-function vatColor(u, v, T, out, K = K697) {
+function vatColor(u, v, T, out, K = K697, by = 9) {
   const P = atlasPx(K); const x = Math.min(255, Math.max(0, Math.floor(u * 256))), y = Math.min(255, Math.max(0, Math.floor(v * 256)));
   const o = (y * 256 + x) * 4; let r = s2l(P[o]), g = s2l(P[o + 1]), b = s2l(P[o + 2]);
   const l = 0.2126 * r + 0.7152 * g + 0.0722 * b, tx = Math.floor(u * 4), ty = Math.floor(v * 4);
@@ -548,7 +583,8 @@ function vatColor(u, v, T, out, K = K697) {
     // 侍の具足と兜：材質（k697SMaterial）と同じ見分けで漆と威の色へ
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = (mx - mn) / Math.max(mx, 1e-3), lum = 0.3 * r + 0.55 * g + 0.15 * b;
     const ss = (a, b2, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b2 - a))); return t * t * (3 - 2 * t); };
-    const io = ss(0.3, 0.55, sat) * ss(0.02, 0.06, lum);
+    // K744：中景の束では縅の段は描けない（頂点の色）。草摺（立ち姿の高さ 1.215 より下）と胴・袖の糸を家の縅の色へ寄せ、引きでも家の色が読めるように
+    const io = Math.max(ss(0.3, 0.55, sat) * ss(0.02, 0.06, lum), by < 1.75 && !(tx === 2 && ty === 3) ? (by < 1.215 ? 0.65 : 0.5) : 0);
     const la = noBlueC(T.lac, 0x2a2420), od = noBlueC(T.lace, 0x5a3420);
     const tg = [0, 1, 2].map((i) => { const L0 = [la.r, la.g, la.b][i] * lum * 10 + lum * 0.7, O0 = [od.r, od.g, od.b][i] * lum * 6 + lum * 0.35; return L0 + (O0 - L0) * io; });
     r = r * 0.45 + tg[0] * 0.55; g = g * 0.45 + tg[1] * 0.55; b = b * 0.45 + tg[2] * 0.55; mk = io > 0.5 ? 0 : 1;
@@ -574,7 +610,7 @@ function vatBase(lv = 1, K697 = K697A) {
   const base = K697.lod[lv + (K697.samurai ? 1 : 0)], idx = base.index.array, A = base.attributes;   // 侍は段が一つ多い（4m 内の細かい兜）
   const used = new Map(), list = [];
   for (let i = 0; i < idx.length; i++) if (!used.has(idx[i])) { used.set(idx[i], list.length); list.push(idx[i]); }
-  const n = list.length, ft = new Uint8Array(n), pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uvO = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  const n = list.length, ft = new Uint8Array(n), by = new Float32Array(n), pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uvO = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   const M = {}; const v = new THREE.Vector3(), w = new THREE.Vector3(), nv = new THREE.Vector3(), nm3 = new THREE.Matrix3();
   const mat = (cb) => { if (M[cb]) return M[cb]; const k = K697.names.indexOf(cb); const m = restMatrix(cb).clone().multiply(K697.inv[k]); return (M[cb] = { m, n: new THREE.Matrix3().getNormalMatrix(m), ai: ALLB.indexOf(cb) }); };
   for (let o = 0; o < n; o++) {
@@ -588,7 +624,7 @@ function vatBase(lv = 1, K697 = K697A) {
     nv.normalize();
     pos.set([w.x, w.y, w.z], o * 3); nrm.set([nv.x, nv.y, nv.z], o * 3);
     uvO[o * 2] = A.uv.getX(i); uvO[o * 2 + 1] = A.uv.getY(i);
-    v.fromBufferAttribute(A.position, i).applyMatrix4(K697.bind); ft[o] = k6Foot(v.x, v.y, v.z);   // K705 草鞋（中の段も同じ）
+    v.fromBufferAttribute(A.position, i).applyMatrix4(K697.bind); ft[o] = k6Foot(v.x, v.y, v.z); by[o] = v.y;   /* K744 侍の縅の高さ */   // K705 草鞋（中の段も同じ）
   }
   // 面の向き：束の材質は携帯で片面（K697 の材質は両面）。写した先は前後が返る（restMatrix の z が負）うえ、陣笠・草鞋・草摺の薄い殻は面の巻きが揃っていない。
   //   面ごとに、巻きの向き（外積）を頂点の法線の和へそろえる（陣笠のつばの上・草鞋の上が消えて裸足・笠なしに見えた）
@@ -600,7 +636,7 @@ function vatBase(lv = 1, K697 = K697A) {
     const d = cr.x * (nrm[a * 3] + nrm[b * 3] + nrm[c2 * 3]) + cr.y * (nrm[a * 3 + 1] + nrm[b * 3 + 1] + nrm[c2 * 3 + 1]) + cr.z * (nrm[a * 3 + 2] + nrm[b * 3 + 2] + nrm[c2 * 3 + 2]);
     ix[t] = a; if (d >= 0) { ix[t + 1] = b; ix[t + 2] = c2; } else { ix[t + 1] = c2; ix[t + 2] = b; }
   }
-  VBASES[lv] = { n, pos, nrm, uvO, si, sw, ix, ft };
+  VBASES[lv] = { n, pos, nrm, uvO, si, sw, ix, ft, by };
   return VBASES[lv];
 }
 const VGEO = new Map();
@@ -617,7 +653,7 @@ export function k697VatGeo(tint, plainUv, lv = 1, K = K697) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(B.si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(B.sw, 4));
   const col = new Float32Array(n * 3), mtl = new Float32Array(n), c = [0, 0, 0];
-  for (let i = 0; i < n; i++) { let mk = vatColor(B.uvO[i * 2], B.uvO[i * 2 + 1], T, c, K); if (mk === 2 && B.ft[i]) { const f = B.ft[i]; if (f === 3) { c[0] = 0.55; c[1] = 0.52; c[2] = 0.45; } else { const k = f === 1 ? 1 : 0.8; c[0] = 0.46 * k; c[1] = 0.36 * k; c[2] = 0.18 * k; } mk = f === 3 ? 0 : 6; } col.set(c, i * 3); mtl[i] = mk + mk * 8 + 0.35 * 0.9; }
+  for (let i = 0; i < n; i++) { let mk = vatColor(B.uvO[i * 2], B.uvO[i * 2 + 1], T, c, K, B.by[i]); if (mk === 2 && B.ft[i]) { const f = B.ft[i]; if (f === 3) { c[0] = 0.55; c[1] = 0.52; c[2] = 0.45; } else { const k = f === 1 ? 1 : 0.8; c[0] = 0.46 * k; c[1] = 0.36 * k; c[2] = 0.18 * k; } mk = f === 3 ? 0 : 6; } col.set(c, i * 3); mtl[i] = mk + mk * 8 + 0.35 * 0.9; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('col2', new THREE.BufferAttribute(col, 3)); g.setAttribute('mtl', new THREE.BufferAttribute(mtl, 1));
   g.setIndex(new THREE.BufferAttribute(B.ix, 1));
   g.userData.shapeKey = (K.samurai ? 'k697s_' : 'k697_') + lv; g.userData.k697 = true;

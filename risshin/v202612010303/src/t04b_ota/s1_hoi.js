@@ -26,6 +26,7 @@ export default {
       [20, '使番', '堤は城を一回りする。人夫は数万、昼も夜も土を運びます'],
       // 始まりから一分も待たせず、護衛が着く頃に最初の打ち出しを見せる。
       [12, '使番', '雑賀の衆が城から打って出ます！　築堤の場を狙っておる！', () => {
+        if (F.step !== 1) return;
         F.scout = troops(rt, false, '様子見に出た雑賀衆', { x: 0, z: -6 }, [{ type: 'ashigaru', n: 10 }, { type: 'gun', n: 3 }], SAIKA, { free: true, aggro: 16 });
         move(F.scout, P.work, true);
       }],
@@ -37,7 +38,7 @@ export default {
     const F = rt.flags;
     if (near(rt, P.work, 26)) { F.workVisited = true; F.workGuard += dt; }
     workTick(rt, dt);
-    return t > 60 && !!F.scout && (broken(F.scout, 0.35) || t > 100) && F.workVisited && F.workGuard >= 12;
+    return t > 60 && ((F.scout && broken(F.scout, 0.35)) || t > 100) && F.workVisited && F.workGuard >= 12;
   },
   leave(rt, F) {
     if (F.scout) { F.scout.noRout = false; F.scout.morale = 0; move(F.scout, { x: P.gate.x, z: P.gate.z - 8 }); F.scout.order = 'retreat'; }
