@@ -15,10 +15,15 @@ function flagOf(g) {
   for (const u of g.units || []) if (u.alive && u.look && u.look.flag && u.type !== 'porter' && u.type !== 'player') return u.look.flag;
   return null;
 }
+// 12/01 K738（6章の手3）：毎コマ組ごとに新しい入れ物を作らず、一つの置き場に書いて返す（受け取った所ですぐ読み、次の呼びの前に写す）。巡りは番号で読む（同じ順・同じ値）
+const _c = { x: 0, y: 0, z: 0, n: 0 };
 function centerOf(g) {
   let x = 0, y = 0, z = 0, n = 0;
-  for (const u of g.units) if (u.alive && !u.gone) { x += u.pos.x; y += u.pos.y; z += u.pos.z; n++; }
-  return n ? { x: x / n, y: y / n, z: z / n, n } : null;
+  const us = g.units;
+  for (let k = 0; k < us.length; k++) { const u = us[k]; if (u.alive && !u.gone) { x += u.pos.x; y += u.pos.y; z += u.pos.z; n++; } }
+  if (!n) return null;
+  _c.x = x / n; _c.y = y / n; _c.z = z / n; _c.n = n;
+  return _c;
 }
 
 export function noboriForestTick(rt, dt) {

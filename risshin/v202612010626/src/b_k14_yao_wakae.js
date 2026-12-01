@@ -286,8 +286,17 @@ const k14_yao_wakae = {
     // 続きの段では、討たれた木村ではなく今の敵の持ち場を指す。
     if (F.k652m === 'on') {
       const cur = F.dp?.cur;
-      if (!cur || cur.s?.kind !== 'fight' || !cur.goal) return null;
-      PIN.x = cur.goal.x; PIN.z = cur.goal.z; PIN.r = 8;
+      if (!cur || cur.s?.kind !== 'fight') return null;
+      // 隊の重心や新手待ちの空き地ではなく、戦える敵を案内する。
+      const pos = shMe(rt).pos;
+      let target = null, nearest = Infinity;
+      for (const g of cur.groups || []) if (!g.routed) for (const u of g.units) {
+        if (!standing(u) || u.fleeing || u.gone) continue;
+        const d = (u.pos.x - pos.x) ** 2 + (u.pos.z - pos.z) ** 2;
+        if (d < nearest) { nearest = d; target = u; }
+      }
+      if (!target) return null;
+      PIN.x = target.pos.x; PIN.z = target.pos.z; PIN.r = 8;
       PIN.label = PIN.destinationName = '敵の備';
       PIN.destinationDistance = Math.ceil(dist(shMe(rt).pos, PIN));
       return PIN;

@@ -4585,8 +4585,7 @@ function tedoHold(o) {
       const p = rt.player.u.pos;
       const defendedSouth = o.waitCross && p.z >= BANK_Z && !rt.world.inWaterAt(p.x, p.z) &&
         Math.max(C.inT, C.southT || 0) >= o.dur * 0.5;
-      if (defendedSouth && C.waveIdx === C.waves.length &&
-          (!o.readyMain || rt.flags.mainCross >= 100)) { C.crossWaived = true; return true; }
+      if (defendedSouth && C.waveIdx === C.waves.length) { C.crossWaived = true; return true; }
       if (o.waitCross && tedoSouthPost(rt, C)) {
         // 下の滞在時間・呼び戻し・働きの案内も更新し、遅れて着いた者の防戦を数え続ける。
       }
@@ -5050,7 +5049,7 @@ tedorigawa.botBrain = (b, inp, { goTo }) => {
   // 11/18 22:50 持ち主：物頭と一騎打ちに入っても、段の的（退き口）へ歩き続け五十秒余り勝負がつかなかった（act bot の記録）。勝負の間は相手へ向き打ち合う
   //   名乗った物頭だけ（渡る段の手前で向き合う上杉の侍と打ち合うと、渡れず倒れた：act bot 201・213秒）
   const df = b.army.duel?.foe;
-  if (df && df === F.monoU && F.step === 4 && df.alive && Math.hypot(df.pos.x - u.pos.x, df.pos.z - u.pos.z) < 14) {
+  if (df && df === F.monoU && F.dp?.on && F.dp.cur?.s?.tedoWaitCross && !F.paceFurikiru && df.alive && Math.hypot(df.pos.x - u.pos.x, df.pos.z - u.pos.z) < 14) {
     const d = Math.hypot(df.pos.x - u.pos.x, df.pos.z - u.pos.z);
     p.yaw = Math.atan2(df.pos.x - u.pos.x, df.pos.z - u.pos.z);
     inp.runHeld = false; inp.chargeHold = false; inp.axis = null;

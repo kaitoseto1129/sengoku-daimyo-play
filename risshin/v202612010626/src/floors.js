@@ -116,7 +116,9 @@ function rampsNear(x, z) {
 }
 export function rampAt(x, z, y) {
   let inBest = null;
-  for (const r of rampsNear(x, z)) {
+  const ramps = rampsNear(x, z);
+  for (let i = 0; i < ramps.length; i++) {
+    const r = ramps[i];
     const dx = r.bx - r.ax, dz = r.bz - r.az, len = hyp2(dx, dz);
     if (len < 0.01) continue;
     const t = ((x - r.ax) * dx + (z - r.az) * dz) / (len * len);
@@ -138,7 +140,10 @@ export function groundAt(world, x, z, y = 0, h0) {
   const base = h0 ?? world.heightAt(x, z);
   if (!FL.decks.length && !FL.ramps.length) return base;
   let best = base;
-  for (const d of nearbyDecks(x, z)) {
+  // 12/01 K738：毎コマの for…of の使い捨てを外し番号で読む（同じ順・同じ答え）
+  const decks = nearbyDecks(x, z);
+  for (let i = 0; i < decks.length; i++) {
+    const d = decks[i];
     if (!inDeck(d, x, z)) continue;
     if (world.nonWalkSurface?.(x, z, d.y)) continue;
     if (d.y <= y + 0.9 + 0.01 || d.y <= best + 0.9 + 0.01) { if (d.y > best) best = d.y; }

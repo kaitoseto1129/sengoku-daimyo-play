@@ -10,13 +10,14 @@ const LINE = '織田の殿か！　上杉の物頭、この瀬で首を貰い受
 export function monogashiraDuel(rt) {
   const F = rt.flags, P = rt.player.u, A = rt.army;
   // 段が「南の退き口へ退け」に替わっても勝負が続き、物頭が退き口まで本人に付いて来た（11/18 19:57 act bot・七十五秒の勝負）。段が替われば解く
-  if (F.monoOn && F.monoU && (F.step !== 4 || F.ending || rt.over)) {
+  const southHold = F.step === 4 && F.dp?.on && F.dp.cur?.s?.tedoWaitCross && !F.paceFurikiru;
+  if (F.monoOn && F.monoU && (!southHold || F.ending || rt.over)) {
     if (A.duel && A.duel.foe === F.monoU) A.duelEnd(false, '');
     F.monoOn = 0; F.monoCall = 0; F.monoU.duelOpponent = false;
     const g0 = F.monoU.group; if (g0 && P && g0.focus === P) g0.focus = null;
     return;
   }
-  if (F.step !== 4 || F.ending || rt.over || !P) return;
+  if (!southHold || F.ending || rt.over || !P) return;
   let u = F.monoU;
   if (!u) {
     u = F.monoU = A.units.find((o) => o.name === NAME && o.team !== P.team);

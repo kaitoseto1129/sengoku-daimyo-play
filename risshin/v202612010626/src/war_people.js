@@ -2744,6 +2744,7 @@ function dangerNearDefault(rt, x, z, rFight, rWalk, rFire, watchFire = false) {
   return best;
 }
 
+// 12/01 K738（6章の手3）：村人ごとに毎コマ呼ばれるので、巡りは for…of でなく番号で読む（入れ物を作らない・同じ順・同じ値）
 function dangerNearOther(rt, x, z, rFight, rWalk, rFire, watchFire = false) {
   if (rt.def.civilianCrowd?.safeRetreat) return dangerNearMikata(rt, x, z, rFight, rWalk, rFire);
   // 村の子や年寄りは、斬り合いを始めていない兵にも早めに道を空ける。
@@ -2753,7 +2754,7 @@ function dangerNearOther(rt, x, z, rFight, rWalk, rFire, watchFire = false) {
   let best = null, bd = 1e9;
   const heightGap = rt.def.civilianCrowd?.soldierHeightClearance;
   const ground = heightGap == null ? 0 : rt.world.heightAt(x, z);
-  for (const u of rt.army.units) {
+  for (let _a = rt.army.units, _k = 0, u; _k < _a.length && (u = _a[_k], true); _k++) {
     if (!soldier(u, rt)) continue;
     const dx = u.pos.x - x, dz = u.pos.z - z;
     if (Math.abs(dx) > radius || Math.abs(dz) > radius) continue;
@@ -2762,18 +2763,18 @@ function dangerNearOther(rt, x, z, rFight, rWalk, rFire, watchFire = false) {
     const d = Math.hypot(dx, dz), hot = civilianCombatActive(rt, u) || u.target?.alive;
     if ((hot && d < rFight || d < rWalk) && d < bd) { bd = d; best = u.pos; }
   }
-  if (rt.def.civilianCrowd?.avoidLightArmies) for (const b of rt.butai || []) {
+  if (rt.def.civilianCrowd?.avoidLightArmies) for (let _a = rt.butai || [], _k = 0, b; _k < _a.length && (b = _a[_k], true); _k++) {
     const d = lightArmyDistance(b, x, z), hot = rt.t - b._clashAt < 3;
     if (heightGap != null && d < rFight && Math.abs(rt.world.heightAt(b.pos.x, b.pos.z) - ground) > heightGap) continue;
     if ((d < rWalk || hot && d < rFight) && d < bd) { bd = d; best = b.pos; }
   }
-  if (rt.def.civilianCrowd?.avoidClashes) for (const c of rt.world.clashes || []) {
+  if (rt.def.civilianCrowd?.avoidClashes) for (let _a = rt.world.clashes || [], _k = 0, c; _k < _a.length && (c = _a[_k], true); _k++) {
     const d = clashDistance(c, x, z), r = c.phase === 'fight' ? rFight : rWalk;
     if (heightGap != null && d < r && Math.abs(rt.world.heightAt(c.x, c.z) - ground) > heightGap) continue;
     if (d < r && d < bd) { bd = d; best = c; }
   }
   const alarm = watchFire && rt.def.civilianCrowd?.fireAlarm;
-  for (const f of rt.world.fires || []) if (f.lit !== false && f.size >= (rt.def.civilianCrowd?.fireSize ?? 2)) {
+  for (let _a = rt.world.fires || [], _k = 0, f; _k < _a.length && (f = _a[_k], true); _k++) if (f.lit !== false && f.size >= (rt.def.civilianCrowd?.fireSize ?? 2)) {
     // 大火は遠くからも察知する。足元の通行判定には広い警戒範囲を使わない。
     const radius = alarm && f.size >= alarm.size ? Math.max(rFire, alarm.radius) : rFire;
     const d = Math.hypot(f.x - x, f.z - z);

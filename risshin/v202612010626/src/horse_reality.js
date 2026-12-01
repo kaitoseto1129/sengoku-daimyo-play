@@ -64,6 +64,7 @@ function senseHorseSpear(o, H) {
   if ((-x * Math.sin(o.heading) - z * Math.cos(o.heading)) / (d || 1) > 0.5) H.spearDanger = true;
 }
 
+const NO_FIRES = [];
 export function horseThreatTick(army, u, dt, player = null) {
   const H = u.mounted && u.horse?.userData.horse;
   if (!H || H.dead) return false;
@@ -85,7 +86,10 @@ export function horseThreatTick(army, u, dt, player = null) {
   const reach = Math.min(7, 3.8 + Math.hypot(u.vel.x, u.vel.z) * 0.3);
   let danger = false, strength = 0.35; H.refuseReason = '';
   const R = (player ? 2.2 : reach) + 1.4;
-  for (const s of army.structs) {
+  // 12/01 K738：騎馬ごとの柵・火の巡りの for…of の使い捨てを外し番号で読む（同じ順・同じ答え）
+  const structs = army.structs;
+  for (let si = 0; si < structs.length; si++) {
+    const s = structs[si];
     if (!s.alive || !s.seg || s.opened) continue;
     const a = s.seg;
     // 11/21 クラウド17：怖がるのは前の reach（最大七m）と横 1.3m の内だけ。区画の外枠がそれより遠ければ先に弾く（結果は同じ・騎馬ごとに柵の区画を全部なめていた）
@@ -106,7 +110,9 @@ export function horseThreatTick(army, u, dt, player = null) {
     // 自分の馬は、並足で槍の列へ近づく時は止まらない（kaito 11/11「W を押しても進まない時がある」）。駆け込む時だけ拒む
     if (H.spearDanger && (!player || Math.hypot(u.vel.x, u.vel.z) > 7)) { danger = true; H.refuseReason = '槍の列'; strength = 0.6; }
   }
-  for (const f of army.world.fires || []) {
+  const fires = army.world.fires || NO_FIRES;
+  for (let fi = 0; fi < fires.length; fi++) {
+    const f = fires[fi];
     if (f.lit === false || f.carrierUnit === u || Math.abs((f.base || 0) - u.pos.y) > 5) continue;
     const x = f.x - u.pos.x, z = f.z - u.pos.z, d = Math.hypot(x, z);
     // 11/10 関所2（根白坂）：真上の篝火（陣幕の口の夜の灯）で四方とも拒み、馬上の本人が動けなくなった。背を向ければ離れられるよう、前にある火だけ拒む

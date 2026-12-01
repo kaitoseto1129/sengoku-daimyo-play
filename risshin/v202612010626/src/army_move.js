@@ -1173,8 +1173,9 @@ export const ArmyMove = {
     if (dodge) {
       this.forNearIn(u.pos.x, u.pos.z, mounted ? 1.5 : rankLine ? 2.2 : 1.3, keep, steerVisit, 1);
       // 走る馬を避ける 5m は騎馬の一覧だけをたどる（升目の 5m を全部開かない）。
-      const ml = this.mountedList;
-      for (let i = 0; i < ml.length; i++) steerVisit(ml[i], 2);
+      // 12/1 K738 stall_kick Mac：steerVisit の頭の『騎馬でない・5m の外は戻る』を呼ぶ前に見る（兵ごと×騎馬の数の呼びが一コマ数百で、その度に数の箱を作っていた。答えは同じ）
+      const ml = this.mountedList, ux = u.pos.x, uz = u.pos.z;
+      for (let i = 0; i < ml.length; i++) { const o = ml[i]; if (o.mounted && (ux - o.pos.x) ** 2 + (uz - o.pos.z) ** 2 <= 25) steerVisit(o, 2); }
     } else this.forNearIn(u.pos.x, u.pos.z, mounted ? 1.5 : rankLine ? 2.2 : 1.3, keep, steerVisit);
     SV = prevSV; V.u = V.g = V.army = null;
     this._stD--;

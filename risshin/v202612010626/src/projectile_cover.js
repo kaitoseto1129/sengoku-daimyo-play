@@ -19,6 +19,7 @@ function accept(h, q, object, type, host = null) {
   if (q >= h.q) return;
   h.q = q; h.object = object; h.type = type; h.host = host;
 }
+const NO_ROOMS = [];
 const cellKey = (x, z) => (x + 20000) * 40000 + z + 20000;
 export function projectileGroundHeight(W, x, z) {
   const base = W.heightAt(x, z); let top = base;
@@ -57,13 +58,41 @@ function freeSolids(army) {
   army._freeSolids = { list, n: list.length, ids };
   return ids;
 }
+// 置き物の当たりで読む値（projectileCover が入る時に書く。中から projectileCover は呼ばない）
+const SC = { army: null, list: null, h: null, W: null, owner: null, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, bx0: 0, bx1: 0, bz0: 0, bz1: 0, ox: undefined, oz: undefined };
+const solidAt = (i) => solidHit(SC.list[i]);
+function solidHit(o) {
+  const { h, W, owner, x, y, z, dx, dy, dz, bx0, bx1, bz0, bz1, ox, oz } = SC;
+    if (o.struct && (!o.struct.alive || o.struct.opened)) return;
+    if (o.x0 != null && (bx1 < o.x0 - 0.01 || bx0 > o.x1 + 0.01 || bz1 < o.z0 - 0.01 || bz0 > o.z1 + 0.01)) return;
+    const auto = !o.missileH && o.naka == null;
+    if (auto && (o.k === 'c' || o.k === 's' && o.r > 0.45 || o.noMissile)) return;
+    let q = 2;
+    const mH = o.missileH || (o.yTop != null ? Math.max(1.2, o.yTop - W.heightAt(o.x ?? o.ax, o.z ?? o.az)) : o.k === 's' ? 2.2 : 2.6);
+    if (o.k === 'r') {
+      if (rectEntry(x, 0, z, dx, 0, dz, o.x, o.z, o.c, o.s, o.hw, o.hd, -1, 1) >= h.q) return;
+      const bottom = W.heightAt(o.x, o.z);
+      q = rectEntry(x, y, z, dx, dy, dz, o.x, o.z, o.c, o.s, o.hw, o.hd, bottom, bottom + mH);
+    } else if (o.k === 's') {
+      const vx = o.bx - o.ax, vz = o.bz - o.az, L = Math.hypot(vx, vz) || 1;
+      const cx = (o.ax + o.bx) * .5, cz = (o.az + o.bz) * .5;
+      if (rectEntry(x, 0, z, dx, 0, dz, cx, cz, vx / L, -vz / L, L * .5, o.r, -1, 1) >= h.q) return;
+      const bottom = o.naka != null ? o.yBot : W.heightAt(cx, cz);
+      q = rectEntry(x, y, z, dx, dy, dz, cx, cz, vx / L, -vz / L, L * .5, o.r, bottom, o.naka != null ? o.yTop : bottom + mH);
+    }
+    if (auto && q < h.q && ox != null && Math.hypot(x + dx * q - ox, z + dz * q - oz) < 2.5) return;
+    if (q < h.q && ox != null && !K644_OLD && o.struct && o.struct.team === owner.team && RX_FENCE.test(o.struct.name || '') && Math.hypot(x + dx * q - ox, z + dz * q - oz) < 12) return;   // K644：同上（置き物の柵）
+    accept(h, q, o.struct || o, o.missileType || 'wood');
+}
 export function projectileCover(army, x, y, z, ex, ey, ez, owner) {
   const h = army._missileHit || (army._missileHit = { q: 2, object: null, type: 'dust', host: null });
   h.q = 2; h.object = h.host = null; h.type = 'dust';
   const dx = ex - x, dy = ey - y, dz = ez - z, W = army.world;
   // 線の外接四角（弾道の範囲）。遠い物は回す計算の前にここで外す（毎コマ飛ぶ全部の矢が全部の塀を回して調べていた）
   const bx0 = Math.min(x, ex), bx1 = Math.max(x, ex), bz0 = Math.min(z, ez), bz1 = Math.max(z, ez);
-  for (const o of army.structs) {
+  const structs = army.structs;
+  for (let si = 0; si < structs.length; si++) {
+    const o = structs[si];
     if (!o.alive || o.opened) continue;
     if (o.seg) {
       const a = o.seg, R = Math.hypot(a[2] - a[0], a[3] - a[1]) * 0.5 + (o.thick || 0.12) + 0.01, mx = (a[0] + a[2]) * 0.5, mz = (a[1] + a[3]) * 0.5;
@@ -100,40 +129,28 @@ export function projectileCover(army, x, y, z, ex, ey, ez, owner) {
   //   四角を持たない物は毎回調べる。一番近い当たりは回る順に依らない
   if (army.solids?.length) {
     const list = army.solids;
-    const loop = (o) => {
-    if (o.struct && (!o.struct.alive || o.struct.opened)) return;
-    if (o.x0 != null && (bx1 < o.x0 - 0.01 || bx0 > o.x1 + 0.01 || bz1 < o.z0 - 0.01 || bz0 > o.z1 + 0.01)) return;
-    const auto = !o.missileH && o.naka == null;
-    if (auto && (o.k === 'c' || o.k === 's' && o.r > 0.45 || o.noMissile)) return;
-    let q = 2;
-    const mH = o.missileH || (o.yTop != null ? Math.max(1.2, o.yTop - W.heightAt(o.x ?? o.ax, o.z ?? o.az)) : o.k === 's' ? 2.2 : 2.6);
-    if (o.k === 'r') {
-      if (rectEntry(x, 0, z, dx, 0, dz, o.x, o.z, o.c, o.s, o.hw, o.hd, -1, 1) >= h.q) return;
-      const bottom = W.heightAt(o.x, o.z);
-      q = rectEntry(x, y, z, dx, dy, dz, o.x, o.z, o.c, o.s, o.hw, o.hd, bottom, bottom + mH);
-    } else if (o.k === 's') {
-      const vx = o.bx - o.ax, vz = o.bz - o.az, L = Math.hypot(vx, vz) || 1;
-      const cx = (o.ax + o.bx) * .5, cz = (o.az + o.bz) * .5;
-      if (rectEntry(x, 0, z, dx, 0, dz, cx, cz, vx / L, -vz / L, L * .5, o.r, -1, 1) >= h.q) return;
-      const bottom = o.naka != null ? o.yBot : W.heightAt(cx, cz);
-      q = rectEntry(x, y, z, dx, dy, dz, cx, cz, vx / L, -vz / L, L * .5, o.r, bottom, o.naka != null ? o.yTop : bottom + mH);
-    }
-    if (auto && q < h.q && ox != null && Math.hypot(x + dx * q - ox, z + dz * q - oz) < 2.5) return;
-    if (q < h.q && ox != null && !K644_OLD && o.struct && o.struct.team === owner.team && RX_FENCE.test(o.struct.name || '') && Math.hypot(x + dx * q - ox, z + dz * q - oz) < 12) return;   // K644：同上（置き物の柵）
-    accept(h, q, o.struct || o, o.missileType || 'wood');
-    };
+    // 12/1 stall_kick 係 iMac K738：前は玉ごとに loop と升の呼び返しの二つの閉じた関数（x〜oz を抱える入れ物）を作っていた
+    //   （設楽原 alloc_prof 30コマ 2MB・一位）。外に置いた solidHit が同じ値を SC から読む。同じ順・同じ答え
+    SC.army = army; SC.list = list; SC.h = h; SC.W = W; SC.owner = owner;
+    SC.x = x; SC.y = y; SC.z = z; SC.dx = dx; SC.dy = dy; SC.dz = dz;
+    SC.bx0 = bx0; SC.bx1 = bx1; SC.bz0 = bz0; SC.bz1 = bz1; SC.ox = ox; SC.oz = oz;
     // 升は兵の当たりと同じ表（army_move の collide がコマごとに動いた物を置き直す）。同じコマなら作り直さない
     const WG = army.solidCollision || (army.solidCollision = new CollisionGrid());
     WG.update(list, army.time, false);
-    for (const i of freeSolids(army)) loop(list[i]);
-    if (!WG.forBox(bx0 - 0.02, bz0 - 0.02, bx1 + 0.02, bz1 + 0.02, (i) => loop(list[i]))) {
-      for (const o of list) if (Number.isFinite(o.x0 + o.x1 + o.z0 + o.z1)) loop(o);
+    const ids = freeSolids(army);
+    for (let i = 0; i < ids.length; i++) solidHit(list[ids[i]]);
+    if (!WG.forBox(bx0 - 0.02, bz0 - 0.02, bx1 + 0.02, bz1 + 0.02, solidAt)) {
+      for (let i = 0; i < list.length; i++) { const o = list[i]; if (Number.isFinite(o.x0 + o.x1 + o.z0 + o.z1)) solidHit(o); }
     }
+    SC.army = SC.list = SC.h = SC.W = SC.owner = null;
   }
   // 階を分ける板床も矢玉を止める。階段と石落としの穴は床の残りの四角から除かれている。
-  for (const I of army.interiorRooms || []) {
+  const rooms = army.interiorRooms || NO_ROOMS;
+  for (let ri = 0; ri < rooms.length; ri++) {
+    const I = rooms[ri];
     if (I.disabled || Math.max(x, ex) < I.x - I.R || Math.min(x, ex) > I.x + I.R || Math.max(z, ez) < I.z - I.R || Math.min(z, ez) > I.z + I.R) continue;
-    for (const lv of I.levels) {
+    for (let li = 0; li < I.levels.length; li++) {
+      const lv = I.levels[li];
       // 指定した堂だけ、描かれた板天井も受け面にする。戸口を塞ぐ箱にはしない。
       if (I.projectileCeiling) {
         const top = lv.y + lv.h;
@@ -143,7 +160,8 @@ export function projectileCover(army, x, y, z, ex, ey, ez, owner) {
         }
       }
       if (Math.min(y, ey) > lv.y || Math.max(y, ey) < lv.y - .12) continue;
-      for (const p of lv.pieces) {
+      for (let pi = 0; pi < lv.pieces.length; pi++) {
+        const p = lv.pieces[pi];
         const lx = (p[0] + p[1]) * .5, lz = (p[2] + p[3]) * .5;
         const cx = I.x + lx * I.c + lz * I.s, cz = I.z - lx * I.s + lz * I.c;
         accept(h, rectEntry(x, y, z, dx, dy, dz, cx, cz, I.c, I.s, (p[1] - p[0]) * .5, (p[3] - p[2]) * .5, lv.y - .12, lv.y), I, 'wood');
@@ -157,7 +175,9 @@ export function projectileCover(army, x, y, z, ex, ey, ez, owner) {
     const list = army._tatakeList || (army._tatakeList = []); list.length = 0;
     for (const o of army.units) if (o.tatake) list.push(o);
   }
-  for (const o of army._tatakeList) {
+  const tl = army._tatakeList;
+  for (let ti = 0; ti < tl.length; ti++) {
+    const o = tl[ti];
     if (!o.alive || !o.tatake || o === owner) continue;
     const c = Math.cos(o.heading), s = Math.sin(o.heading);
     const cx = o.pos.x + c * 0.05 + s * 0.62, cz = o.pos.z - s * 0.05 + c * 0.62;
@@ -168,7 +188,9 @@ export function projectileCover(army, x, y, z, ex, ey, ez, owner) {
   }
   // 据えた竹束・置き盾（army.coverMeshes。addMissileCover で足す）も玉と矢を止め、矢はその束に刺さって残る（kaito 十四3・BV）
   //   m があればその形の今の位置と向き（押して動く竹束）、無ければ据えた所のまま
-  if (army.coverMeshes) for (const o of army.coverMeshes) {
+  const cms = army.coverMeshes;
+  if (cms) for (let ci = 0; ci < cms.length; ci++) {
+    const o = cms[ci];
     const m = o.m;
     if (m && (!m.visible || !m.parent)) continue;
     // 自分の側の竹束越しに撃つ玉と矢は通す（束の隙と上から撃つ。味方の鉄砲が自分の竹束で撃てなくならない）
@@ -198,7 +220,7 @@ export function projectileCover(army, x, y, z, ex, ey, ez, owner) {
       const ix = Math.floor((x + dx * i / steps) / 8), iz = Math.floor((z + dz * i / steps) / 8);
       for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
         const list = grid.get(cellKey(ix + ox, iz + oz)); if (!list) continue;
-        for (const b of list) { if (b._visit === visit) continue; b._visit = visit; accept(h, boxEntry(x, y, z, dx, dy, dz, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1), b, 'wood'); }
+        for (let bi = 0; bi < list.length; bi++) { const b = list[bi]; if (b._visit === visit) continue; b._visit = visit; accept(h, boxEntry(x, y, z, dx, dy, dz, b.x0, b.x1, b.y0, b.y1, b.z0, b.z1), b, 'wood'); }
       }
     }
   }

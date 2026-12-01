@@ -58,7 +58,7 @@ export class Group {
   }
   center(out = {}) {
     let x = 0, z = 0, n = 0;
-    for (const u of this.units) if (u.alive) { x += u.pos.x; z += u.pos.z; n++; }
+    for (let i = 0, U = this.units; i < U.length; i++) { const u = U[i]; if (u.alive) { x += u.pos.x; z += u.pos.z; n++; } }   // K738：番号で読む（毎コマ隊ごとに何度も呼ぶ・同じ順）
     out.x = n ? x / n : this.anchor.x;
     out.z = n ? z / n : this.anchor.z;
     return out;
