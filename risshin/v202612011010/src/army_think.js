@@ -171,6 +171,7 @@ function gunArcAllows(army, g, u, target) {
 // 構え始めだけ調べる。射手の支度と弾込め、味方への一斉射は変えない。
 // 撃つなの下知（g.fire === false・号令待ち）の隊でも、45 歩の内へ寄った本人には撃つ（十四8・BV 続き kaito 11/6「真田丸の前や中に一人で立っても撃ってこない」）
 const K644_OLD = typeof location !== 'undefined' && /[?&]k644old\b/.test(location.search);   // 測り比べ用（前の鉄砲）
+const K714_OLD = typeof location !== 'undefined' && /[?&]k714old\b/.test(location.search);   // 測り比べ用（K714 の前：柵の鉄砲は本人も三十m まで）
 const K653_OLD = typeof location !== 'undefined' && /[?&]k653old\b/.test(location.search);   // 測り比べ用（K653 鉄砲の持ち場・近い間合い）
 // K653①：鉄砲が持ち場・柵ぎわの点へ向かって一・五秒の間に〇・三m も縮まないか（柵・杭・人に阻まれて押し続けている）
 function gunPostStuck(u, d, time) {
@@ -1858,7 +1859,7 @@ export const ArmyThink = {
       // 届く上限とは分け、矢合わせの遠矢と櫓・狭間の射撃は残す。
       const shotRange = u.type === 'gun' || u.type === 'bow'
         ? (u.perch || g.interiorHold || this.atLoop(u) ? u.range
-          : Math.min(u.range, g.longShot || (u.type === 'bow' && u.openingShot ? 60 : 30))) : 0;   // 11/18 cloud-31：g.longShot＝高みから撃ち下ろす組（道明寺の小松山）は遠くから撃つ
+          : Math.min(u.range, g.longShot || (u.type === 'bow' && u.openingShot ? 60 : t.isPlayer && u._k714F && !K714_OLD ? 100 : 30))) : 0;   // K714（12/1 iMac JPjoy）：柵のすぐ内の鉄砲が本人を狙った時は三十m に縛らず射程（百m まで）で撃つ（前は本人を的にしても三十m の外では一発も撃たなかった）。11/18 cloud-31：g.longShot＝高みから撃ち下ろす組（道明寺の小松山）は遠くから撃つ
       const tp = this.targetPoint(t, u, u.cvTarget || (u.cvTarget = { x: 0, z: 0 }));
       const fa = Math.atan2(tp.x - u.pos.x, tp.z - u.pos.z);
       const mixing = !t.isPlayer && !t.isStruct && frontlineMelee(this, u) && (u.aiRow > 0 || t.yariOpenUntil > this.time || u.yariOpenUntil > this.time);

@@ -144,6 +144,7 @@ export default [
   ['戦功の上限は戦ごとに違う。戦の中の戦功札で確かめられる。任務を果たし、組を死なせず、下知を守るほど多く入る。', 'The merit cap differs per battle. Check it on the merit card in battle. You earn more by completing missions, keeping your squad alive and following orders.'],
   ['一', '1'], ['二', '2'], ['三', '3'], ['四', '4'], ['五', '5'], ['六', '6'],
   ['雑兵', 'Foot soldier'], ['足軽', 'Ashigaru'], ['足軽大将', 'Ashigaru captain'], ['侍大将', 'Samurai commander'], ['大名', 'Daimyo'],
+  ['遠くの備', 'Distant unit'],   // K516 12/01 kaito2 毎時二：遠くの兵が本物になった組（depth_real・K470）の名。上杉編 犀川の英語の関所で『遠く unit』と残った（全戦共通）
   // ---- 設定（settingsScreen）の説明 ----
   ['設定の分類', 'Settings groups'], ['名前', 'Name'],
   ['低くすると、右の棒でゆっくり見回せます。指の感度とは別です', 'Lower it to look around slowly with the right stick. Separate from touch sensitivity.'],

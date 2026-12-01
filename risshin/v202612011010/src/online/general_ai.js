@@ -156,6 +156,13 @@ export function aiStep(me, view) {
     const c = live.filter((f) => COUNTER[me.kind].includes(f.kind) && d2(f.pos, me.pos) < Math.max(80, nd * 1.4)).sort((a, b) => d2(a.pos, me.pos) - d2(b.pos, me.pos))[0];
     if (c) { nf = c; nd = d2(c.pos, me.pos); }
   }
+  // K587（12/01 kaito2 毎時・島津の強すぎ）：並（中級）は上の『兵種の相性』を使わず、槍・騎馬の備が撃ってくる鉄砲・弓の隊へ一度も寄らなかった
+  //   （島津の鉄砲二隊は名目の損 75・98 のまま武田の損の五割〔1,827〕を撃ち倒した）。どの難易度でも、斬り合っていない槍・騎馬の備は、
+  //   四十五m 内に斬り合いの敵がいなければ、百二十m 内の撃ってくる隊（鉄砲・弓）へ寄る（数は触らない・両軍同じ）
+  else if (nf && !me.engaged && !me.honjin && (me.kind === 'spear' || me.kind === 'cavalry') && !(nf.kind !== 'gun' && nf.kind !== 'bow' && nd < 45)) {
+    const sh = near(live.filter((f) => (f.kind === 'gun' || f.kind === 'bow') && d2(f.pos, me.pos) < 120));
+    if (sh) { nf = sh; nd = d2(sh.pos, me.pos); }
+  }
 
   // ① プレイヤーの命令（要件書 4：原則従う）。命令の中で個性が出るのは「済んだ後」と「命令が古くなった後」だけ
   const ord = me.order;

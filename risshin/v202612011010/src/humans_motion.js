@@ -691,6 +691,21 @@ function gaitWeight(h, B, dt, wWalk, wRun, st) {
   rotWorld(B.RightLeg, _right, 0.075 * right * tired * rK);
   rotWorld(B.Spine, _right, 0.025 * support);
   h.model.position.y -= 0.012 * support;
+  // K744 三（kaito「皆同じ硬い歩き方」）：足軽は腰を落とし膝を曲げたまま運ぶ人が多く（重い具足と長柄・なんばの運び）、侍と武将は膝を伸ばし気味。
+  //   人ごとの腰の高さの違いで、同じ速さの隊でも頭の高さと脚の形がそろわない。膝を前へ・脛を返して足は元の所に着く
+  if (g.crouch > 0.01) {
+    const ck = g.crouch * wk * (1 - st * 0.5);
+    rotWorld(B.LeftUpLeg, _right, -0.26 * ck); rotWorld(B.RightUpLeg, _right, -0.26 * ck);
+    rotWorld(B.LeftLeg, _right, 0.44 * ck); rotWorld(B.RightLeg, _right, 0.44 * ck);
+    rotWorld(B.Spine, _right, 0.08 * ck);
+    h.model.position.y -= 0.045 * ck;
+  }
+  // 歩きながら首を回して辺りを見る（人ごとの間合い・向き。皆が真っすぐ前だけを見て進む人形の列にしない）
+  if (B.Head && !reduceMotion()) {
+    const lk = Math.sin((h.clock || 0) * g.lookF + g.lookP);
+    rotWorld(B.Head, _up, (g.look + Math.sign(lk) * Math.max(0, Math.abs(lk) - 0.7) / 0.3 * 0.35) * wk);
+    rotWorld(B.Head, _fwd, g.tilt * wk);
+  }
   // 二歩に二度の重心移動。走りの弾みは歩きより大きく、疲れると小さくなる。
   h.model.position.x += sway * (0.012 * wWalk + 0.007 * wRun) * tired * g.sway;
   // 空いた腕は脚と逆に振り、肘は少し遅れる。槍と両手の武器は握り合わせに任せる。
@@ -721,6 +736,10 @@ function gaitHabit(h) {
     arm: 0.6 + r(59.9) * 0.9,
     lean: upright ? -0.02 + r(71.1) * 0.03 : 0.0 + r(71.1) * 0.08,
     limp: r(83.3) < 0.2 ? (r(97.7) - 0.5) * 0.5 : 0,
+    // K744 三：腰の落とし（足軽は 0.25〜1、侍・武将は 0〜0.25）・首の向きの癖（左右へ ±0.12）と傾げ・辺りを見る間合い
+    crouch: upright ? r(13.9) * 0.25 : 0.25 + r(13.9) * 0.75,
+    look: (r(23.3) - 0.5) * 0.24, tilt: (r(29.1) - 0.5) * 0.12,
+    lookF: 0.25 + r(37.9) * 0.35, lookP: r(41.3) * 6.28,
   };
 }
 

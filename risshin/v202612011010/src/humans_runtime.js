@@ -265,7 +265,7 @@ function* buildHuman(u, look0) {
   if (k697Want(u, L)) tm('k697', () => { k6 = !!dressK697(h, soldierTint(look0), L.mon); });
   // K697 手順2：名の無い徒歩の侍は、同じ体に本物の当世具足と兜を写した形（k697_body.js K697S）
   //   K705①：兜は焼き込んだ物（髪の塊に見えた）を外し、今の兜の作り（鉢の向きのならし・漆と吹返し・段）を K697 の頭の骨へ。箱を焼き込んだ兜へ合わせる
-  else if (k697SWant(u, L)) tm('k697', () => { const kb = KABUTO.on && KABUTO.ready && !!k697HelmBox(); k6 = !!dressK697(h, soldierTint(look0), null, false, K697S, kb); if (k6 && kb) { h.k697 = true; dressKabuto(h); k697FitHelm(h); } });
+  else if (k697SWant(u, L)) tm('k697', () => { const kb = KABUTO.on && KABUTO.ready && !!k697HelmBox(); const tn = soldierTint(look0); k6 = !!dressK697(h, tn, null, false, K697S, kb); if (k6 && kb) { h.k697 = true; h.kbOdo = tn ? tn.lace : null; dressKabuto(h); k697FitHelm(h); } });
   // K705④：名のある武将（本人の外）は K697 の体に当世具足を着せた形（k705_bushou.js）。兜と立物は武将ごとの今の兜（dressKabuto）。?k705=0 で前のまま
   let k75 = false;
   if (!k6 && k705Want(u, L)) tm('k705', () => { k75 = !!dressK705(h, L); });

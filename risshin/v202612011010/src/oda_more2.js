@@ -389,4 +389,5 @@ export function odaMoreKey(def, id) {
 //   → 三木と同じく、続きの段の上限を三十五秒・後の寄せを段の始め（二秒）に本人へ・新手を湧かせない（任務・敵・台詞は同じ）
 // 11/28 23:45 クラウド 田野の持ち主（K582 一戦の長さ：上の後も act bot 3本 459・461・485秒＝七分を少し超える。続きの段は一つ十一〜三十五秒）
 //   → 上限を三十五秒から二十六秒へ（任務・敵・台詞・寄せは同じ）
-for (const r of MORE2.tano.rows) if (r.fight) { r.fight.limit = 26; r.fight.later[0].t = 2; r.fight.later[0].foes[0].hunt = true; r.fight.noRefill = true; }
+// 二十六秒では敵が残っていても段が失敗で終わる。戦って退ける時間を確保し、詰まった時の刻限は残す。
+for (const r of MORE2.tano.rows) if (r.fight) { r.fight.limit = 90; r.fight.later[0].t = 2; r.fight.later[0].foes[0].hunt = true; r.fight.noRefill = true; }

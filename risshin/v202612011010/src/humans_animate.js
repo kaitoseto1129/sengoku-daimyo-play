@@ -138,7 +138,7 @@ function driveHuman0(h, dt, fine = true, arms = true) {
   if (mcDie && (u.death.mcT || 0) >= MOCAP.clips[u.death.mc].duration) h.mcDieDone = true;
   // 録った動きが地面を送る速さ（SRC.vWalk・vRun）に合わせる（足が滑らない）
   // 歩幅は人ごとに少し違う（背丈・癖）：歩幅の広い人は拍子がゆっくり、狭い人は速い（同じ速さで歩く隊でも、足の運びがそろい過ぎない）
-  const strideK = h.strideK || (h.strideK = 0.9 + ((h.seed * 17.3) % 1) * 0.2);
+  const strideK = h.strideK || (h.strideK = 0.84 + ((h.seed * 17.3) % 1) * 0.32);
   // 後ずさり：向きと逆へ動く時は、歩みの録った動きを逆に回す（前へ歩く足で後ろへ滑らない）
   const back = sp > 0.25 && Math.hypot(dx, dz) > 1e-4 ? (dx * Math.sin(u.heading) + dz * Math.cos(u.heading)) / Math.hypot(dx, dz) : 1;
   h.backK = (h.backK ?? 1) + ((back < -0.35 ? -1 : 1) - (h.backK ?? 1)) * Math.min(1, dt * 8);

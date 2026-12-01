@@ -244,6 +244,12 @@ function driveHorse(h, dt, speed) {
   // 銜の位置（手綱の先）
   H.bitL = (H.bitL || new THREE.Vector3()).copy(HR.bitL).applyMatrix4(_hM);
   H.bitR = (H.bitR || new THREE.Vector3()).copy(HR.bitR).applyMatrix4(_hM);
+  // 12/01 K715 iMac：上で入れ物（holder）の世界の行列を「馬の根元の座標」に書き換えたまま返していた。
+  //   hidden_skip.js は位置も親の行列も変わらない物を計算し直さないので、止まった馬（本人が乗って立ち止まった馬・自分の馬も借りた馬も）は
+  //   次の描く前の更新で直らず、骨ごと場の原点（0,0,0）に描かれ、本人は馬の無い乗る姿で地面に写っていた（11/27・11/29 の写真も同じ）。
+  //   描く前の更新で親から必ず求め直し、子（骨）にも降ろす（_mwSeen の NaN＝次に比べる時は必ず「変わった」）
+  R.holder.matrixWorldNeedsUpdate = true;
+  if (R.holder._mwSeen) R.holder._mwSeen[0] = NaN;
 }
 // 鐙・力革・手綱を置く（乗り手の骨が動いた後で。馬の根元の座標）
 const _inv = new THREE.Matrix4();

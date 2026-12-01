@@ -30,6 +30,10 @@ const NAZUKA_PT = { x: 46, z: 122 };     // 退く先：名塚砦（見えない
 const NK = MEM_TIGHT ? 0.8 : 1;
 const N = (n) => Math.max(2, Math.round(n * NK));
 const live = (g) => g && g.units.some((u) => u.alive && !u.gone);
+// 12/01 K738：毎コマの判定用（配列も関数も作らない）
+const NONE = Object.freeze([]), NORTH = Object.freeze({ x: 0, z: -1 });
+const inouGone = (g) => g.routing || g.order === 'retreat' || g.inouRetiring, inouKeep = (g) => !inouGone(g);
+const aliveIn1 = (g) => { let n = 0; for (const u of g.units) if (u.alive && !u.gone) n++; return n; };
 const aliveIn = (list) => (list || []).reduce((n, g) => n + (g ? g.units.reduce((m, u) => m + (u.alive && !u.gone ? 1 : 0), 0) : 0), 0);
 // 退場は描画の片付け。命を残して去った兵も全軍の生存者に含める（討死は命が零）。
 const survivorsIn = (list) => (list || []).reduce((n, g) => n + (g ? g.units.reduce((m, u) => m + (u.alive || u.gone && u.hp > 0 ? 1 : 0), 0) : 0), 0);
@@ -957,7 +961,8 @@ const ino = {
   //   林の段の備は林勢（F.haya）に、柴田の段の備は柴田勢（F.shibaLines・F.shiba）に入れ、崩れ・退き・追撃停止の下知をそのまま受ける。
   layers(rt) {
     const F = rt.flags, S = F._dr;
-    if (S) S.E = S.E.filter((g) => !g.routing && g.order !== 'retreat' && !g.inouRetiring);   // 崩れた備を持ち場へ戻さない
+    // 12/01 K738 stall_kick 係 Mac（稲生 alloc_prof の上位 update・30コマ 437KB）：毎コマの使い捨て（配列の写し・下知の札の作り直し）を減らす。同じ順・同じ値
+    if (S && S.E.some(inouGone)) S.E = S.E.filter(inouKeep);   // 崩れた備を持ち場へ戻さない
     const haya = (F.ph === 'hayashi' || F.ph === 'van') && !F.hayaDown, shiba = F.ph === 'shibata' && !!F.shibaPushT || F.ph === 'push' && !F.shibaBackT;
     if (shiba && S && !F.shibaResN) { F.shibaResN = true; S.nE = 0; }
     // 名塚へ退く段：追うのは柴田の本隊だけ。二陣は北へ引いて並び直す（本人が退く道を新手で塞がない）
@@ -967,42 +972,45 @@ const ino = {
       for (const g of F.resG || []) if (live(g) && !g.routing) { g.stay = false; g.aggro = 4; g.seekRange = 6; this.moveG(g, { x: Math.max(-XW + 8, Math.min(XW - 8, g.center().x)), z: -110 }, 2.6); }   // 背を向けて黙る（peaceful）のではなく、槍を向けたまま退く（そばの本人を素通りしない）
     }   // 新手の組数（reserveLimit）は林の段と柴田の段で別に数える
     // 11/14 K078：前の列（筋書きの備）の一番前の z。敵の二陣はその後ろ（北）にだけ並べる
-    const front = (haya ? F.haya : shiba ? F.shibaLines : []).filter((g) => live(g) && !g.isReserve && g !== F.hayaBoss);
+    const front = F._lyFront || (F._lyFront = []); front.length = 0;
+    for (const g of (haya ? F.haya : shiba ? F.shibaLines : NONE)) if (live(g) && !g.isReserve && g !== F.hayaBoss) front.push(g);
     let fz = -Infinity; for (const g of front) fz = Math.max(fz, g.center().z);
     // 11/14 K078「柴田が崩れたら林が助ける」：前の組が四割五分を割ったら、待つ二陣の一番近い一組がその組の所へ出て穴を埋める（備が備を助ける）
     // 11/14 iMac二十七（K078 の測り）：味方も同じ。柴田勢に押されて前衛の組が崩れたら、後ろの味方の二陣が出る（柴田の段で前衛が16→0人になる間、味方の二陣は一度も出なかった）
-    const ownFront = haya || shiba ? [...F.van, F.sakuma, F.mates].filter((g) => live(g) && !g.isReserve) : [];
-    if (S) for (const [list, pool, side] of [[front, S.E, -1], [ownFront, S.A || [], 1]]) for (const g of list) {
-      if (g.inouHelped || !g.n0 || aliveIn([g]) >= g.n0 * 0.45 || !pool.length) continue;
-      const c = g.center(); let bi = -1, bd = 1e9;
-      pool.forEach((r, i) => { const q = r.center(), d = Math.hypot(q.x - c.x, q.z - c.z); if (d < bd) { bd = d; bi = i; } });
-      if (bi < 0) continue;
-      const r = pool.splice(bi, 1)[0]; g.inouHelped = true; g.inouHelper = r; r.stay = false; r.fire = true; r.seekRange = 40;
-      this.moveG(r, { x: c.x, z: c.z + side * 3 }, 3, 'attack');
-      (F.helps ||= []).push([g, r, side]);
-    }
+    const ownFront = F._lyOwn || (F._lyOwn = []); ownFront.length = 0;
+    if (haya || shiba) { for (const g of F.van) if (live(g) && !g.isReserve) ownFront.push(g); if (live(F.sakuma) && !F.sakuma.isReserve) ownFront.push(F.sakuma); if (live(F.mates) && !F.mates.isReserve) ownFront.push(F.mates); }
+    if (S) { this.helpFrom(rt, front, S.E, -1); this.helpFrom(rt, ownFront, S.A || NONE, 1); }
     // 助けに出た組は、崩れた組の今の所へ向かう（押し出した組の古い場所へ着いて四十m 後ろで止まっていた。柴田の段 483秒→540秒）
     if (F.helps && (haya || shiba)) for (const [g, r, side] of F.helps) {   // 名塚へ退く段は二陣を北へ引かせる下知（resBackT）を上書きしない
       if (!live(r) || r.order !== 'move' || !live(g)) continue;
       const c = g.center(), d = r.dest;
       if (d && Math.hypot(d.x - c.x, d.z - c.z - side * 3) > 6) { d.x = c.x; d.z = c.z + side * 3; r.anchor = { ...d }; r.path = null; }
     }
-    depthReserve(rt, { active: () => (haya || shiba) && !F.ending && !rt.over, cap: rt.def.cap || 220,
+    F._lyHaya = haya; F._lyShiba = shiba; F._lyFz = fz;
+    const O = F._lyOpts?._rt === rt ? F._lyOpts : (F._lyOpts = this.reserveOpts(rt));
+    O.enemy.limit = shiba ? 9 : 5; O.ally = F.ph === 'van' ? null : O.allyMk;   // 前衛へ合流する間は味方の二陣を作らない（出ると林勢へ先に駆けた）
+    depthReserve(rt, O);
+  },
+
+  // 12/01 K738：depthReserve へ渡す札は戦ごとに一度だけ作り、段の値（haya・shiba・fz）は F._ly* から読む（毎コマ作り直していた）
+  reserveOpts(rt) {
+    const F = rt.flags;
+    const O = { active: () => (F._lyHaya || F._lyShiba) && !F.ending && !rt.over, cap: rt.def.cap || 220,
       // 11/14 K078：二陣の向きはいつも北（信勝方）。一番近い敵へ向けると、退く物見が本人の後ろにいる間に林勢の二陣が味方の後ろ（z 96〜118）に湧いて囲んでいた
-      dir: () => ({ x: 0, z: -1 }),
+      dir: () => NORTH,
       bound: (p) => { const m = (v, lo, hi) => Math.max(lo, Math.min(hi, v > hi ? 2 * hi - v : v < lo ? 2 * lo - v : v)); const me = rt.player.u.pos;
         // 敵の二陣（本人より北）は前の列の十二m 後ろより前へ出さない。味方の二陣（本人より南）はそのまま
-        const z = p.z < me.z && fz > -Infinity ? Math.min(p.z, fz - 12) : p.z;
+        const fz = F._lyFz, z = p.z < me.z && fz > -Infinity ? Math.min(p.z, fz - 12) : p.z;
         return { x: m(p.x, -XW + 10, XW - 10), z: m(z, ZN + 8, ZS - 8) }; },   // 縁を越える備は縁で折り返す（同じ一点に重ねない）
       wait: () => F.ph === 'van',   // 前衛へ合流する間は、林勢の後ろに二陣が並んで待つだけ（押し合いが始まってから出る）
       noStall: true,   // 段は時で進む（隊長の討死・美作守の最期）。新手が任務を止めないので止めない
       // 11/14 クラウドさ：上限まで作ると残りの一組も出し切り、200秒で30〜60mの敵が5人（30m内に63人が張り付く）だった。
       //   柴田の段は九組まで作り、作り切った後も二組は46mに立たせて二線を残す（本人が24m内へ踏み込めば共通の手でその場で戦う）
-      canRelease: () => { const D = F._dr; return !(D && D.nE >= (shiba ? 9 : 5) && D.E.length <= (shiba ? 2 : 1)); },
+      canRelease: () => { const D = F._dr, shiba = F._lyShiba; return !(D && D.nE >= (shiba ? 9 : 5) && D.E.length <= (shiba ? 2 : 1)); },
       // 一組22人（携帯12人）×7＝共通の新手（28人×reserveLimit 5）と同じほどの厚み
-      enemy: { limit: shiba ? 9 : 5, make:   // 11/14 K078：林の段は五組まで（七組では 230 秒で味方31対敵138になり、味方の列が消えて陣形対陣形でなくなった。史料も味方二十〜三十・敵三十〜四十）
+      enemy: { limit: 5, make:   // 11/14 K078：林の段は五組まで（七組では 230 秒で味方31対敵138になり、味方の列が消えて陣形対陣形でなくなった。史料も味方二十〜三十・敵三十〜四十）
        (r, at) => {
-        const n = TOUCH ? 12 : 22, x = at.x;
+        const haya = F._lyHaya, n = TOUCH ? 12 : 22, x = at.x;
         const o = { faction: 'nobukatsu', name: haya ? '林勢の二陣' : '柴田勢の二陣', anchor: at, facing: 0, fleeDir: { x: 0, z: -1 }, width: 6, noRout: true, formation: 'line', morale: haya ? 80 : 100, dmgMult: haya ? 0.4 : 0.5, defMult: haya ? 1 : 1.2, order: 'hold', aggro: 3, seekRange: 5, speed: 2.8, fixed: true };
         const g = haya ? enemyGroup(r, o, HAYA([{ type: 'ashigaru', n: n - 3, o: { flagScale: 1 } }, { type: 'bow', n: 2 }, { type: 'samurai', n: 1 }]))
           : enemyGroup(r, o, SHIBA_SET([{ type: 'ashigaru', n: n - 3 }, { type: 'bow', n: 2 }, { type: 'samurai', n: 1 }]));
@@ -1014,13 +1022,28 @@ const ino = {
       } },
       // 11/14 K078：味方にも二陣（本人の後ろ28m）。前衛が薄くなると前へ出る。前衛（F.van）に入れ、退け・押し返せ・追うなの下知をそのまま受ける
       allyDist: 24,
-      ally: F.ph === 'van' ? null : { limit: 3, make: (r, at) => {   // 前衛へ合流する間は作らない（出ると林勢へ先に駆けた）
+      allyMk: { limit: 3, make: (r, at) => {
         const g = allyGroup(r, { name: '味方の足軽', fullStrength: true, anchor: at, facing: Math.PI, width: 6, aggro: 3, seekRange: 5, speed: 2.8, noRout: true, order: 'hold', formation: 'line', dmgMult: 0.5, defMult: 1.15, fixed: true },
           [{ type: 'ashigaru', n: TOUCH ? 8 : 13, o: { flagScale: 1 } }, { type: 'samurai', n: 1 }]);
         if (!g) return g;
         const k = aliveIn([g]); F.van.push(g); F.allAlly.push(g); F.allAllyN = (F.allAllyN || 0) + k;
         return g;
-      } } });
+      } } };
+    O.ally = null; O._rt = rt; return O;
+  },
+
+  // 崩れかけた前の組へ、待つ二陣の一番近い一組を出す（もとは layers の中。配列の写しと forEach の使い捨てを除いた・同じ順）
+  helpFrom(rt, list, pool, side) {
+    const F = rt.flags;
+    for (const g of list) {
+      if (g.inouHelped || !g.n0 || aliveIn1(g) >= g.n0 * 0.45 || !pool.length) continue;
+      const c = g.center(); let bi = -1, bd = 1e9;
+      for (let i = 0; i < pool.length; i++) { const q = pool[i].center(), d = Math.hypot(q.x - c.x, q.z - c.z); if (d < bd) { bd = d; bi = i; } }
+      if (bi < 0) continue;
+      const r = pool.splice(bi, 1)[0]; g.inouHelped = true; g.inouHelper = r; r.stay = false; r.fire = true; r.seekRange = 40;
+      this.moveG(r, { x: c.x, z: c.z + side * 3 }, 3, 'attack');
+      (F.helps ||= []).push([g, r, side]);
+    }
   },
 
   update(rt, dt) {
@@ -1055,10 +1078,11 @@ const ino = {
     //   稲生だけ、五秒刃を受けない間は突いていても命がゆっくり戻る（共通の一番遅い戻り・一秒に命の六厘。尽きかけから満タンまで三分足らず）
     if (P?.alive && !rt.over && P.hp < P.maxHp && P.lastHitT > 5 && rt.player.inCombatT > 0) P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.006 * dt);
     // 戦う者の範囲（退く者は除く）
-    if (!rt.timeLimit?.up) for (const u of rt.army.units) {
+    // 12/01 K738：一人ごとに作っていた押し戻しの幅（数の箱）を輪の外へ・番号で回す（alloc_prof で 30コマ 185KB・同じ値）
+    if (!rt.timeLimit?.up) for (let i = 0, us = rt.army.units, k = Math.min(dt, 0.25) * 9; i < us.length; i++) {
+      const u = us[i];
       if (!u.alive || u.gone || u.group?.routing || u.fleeing || u.group?.order === 'retreat' || u.group?.inouRetiring) continue;
       // 枠の外の者は一コマで枠へ飛ばさず、毎秒九m までで押し戻す（待つ備の隊が枠の外に並ぶと十m 余り飛んで見えた。K281 act bot）
-      const k = Math.min(dt, 0.25) * 9;
       if (u.pos.x > XW) u.pos.x = Math.max(XW, u.pos.x - k); else if (u.pos.x < -XW) u.pos.x = Math.min(-XW, u.pos.x + k);
       if (u.pos.z > ZS) u.pos.z = Math.max(ZS, u.pos.z - k); else if (u.pos.z < ZN) u.pos.z = Math.min(ZN, u.pos.z + k);
     }

@@ -17,6 +17,7 @@ import { SH, shSide, enemyGroup, shPos, shMe, shGhostTick } from './takato/side.
 import { distToPolyline } from './world.js';
 import { demRelief, demDetail } from './dem.js';
 let tkDem = null;
+let HEIGHT_FN = null, HEIGHT_DEM = null, ROAD_SEGMENTS = null, BRIDGE_SEGMENTS = null;
 useTerrain('dem_takato', (data) => { tkDem = data; HEIGHT_DEM = null; HEIGHT_FN = null; ROAD_SEGMENTS = null; BRIDGE_SEGMENTS = null; });
 import { heightOf, inPoly, buildCastlePlan, buildCastlePlanSteps, makeLordKeep } from './castle_plan.js';
 import { horiboriHeight, kabukiGate, goten, castleMat } from './castle_parts.js';
@@ -394,7 +395,7 @@ function baseWithHori(x, z) {
   return h;
 }
 const DEM_RELIEF = { xy: 2, cx: 0, cz: 0, inner: 170, fade: 40, scale: 0.1 };
-let HEIGHT_FN = null, HEIGHT_DEM = null, ROAD_SEGMENTS = null, BRIDGE_SEGMENTS = null;
+// （HEIGHT_FN ほかの宣言は上の useTerrain の前へ移した・K516 12/01 kaito2：読み込みの順で宣言前に触れて d14 が始まらなかった）
 // 東の月蔵山側へ逃れる里道。民の所在と道筋は推定復元で、当日の避難記録ではない。
 // 南の三峰川・北の藤沢川へ渡らず、大手の寄せ道と西の切岸も避ける。
 // 地形の根拠：伊那市「高遠城跡の魅力をご紹介」。東の城下は『長野県の地名』「高遠城下」。
@@ -3449,6 +3450,13 @@ takato_siege.botBrain = (b, inp, { goTo, patientStrike }) => {
     // 主殿の道案内は曲がり角の六十五センチ以内で次へ進む。
     // 一・五メートル手前で止めると、戸口や奥の間の途中で永久に待ってしまう。
     goTo(p, inp, target.x, target.z, rally ? 1.5 : .35);
+    return;
+  }
+  // 本丸の縁や南の口で旗が見えている時は、人への案内と同じく旗へ入る。
+  // 道順へ戻すと、すでに通った土橋を塀越しに指して立ち往生する。
+  if (F.honFell && takato_siege.guideMarker(b) === 'rally' &&
+      Math.abs(u.pos.y - F.honPost.y) < 3 && !b.army.wallBetween(u.pos, -1, F.honPost)) {
+    goTo(p, inp, F.honPost.x, F.honPost.z, 1.5);
     return;
   }
   // 本丸を味方が先に取っても、案内と同じ道順で土橋と喰違いを通る。

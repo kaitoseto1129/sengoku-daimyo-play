@@ -1408,7 +1408,7 @@ t01_yamazaki.botBrain = (b, inp, { goTo, patientStrike }) => {
   // 主力を破った後は達成地点へ戻る。近くの残兵を追うと、持ち場の外で段が止まる。
   const cleared = F.stage === 3 ? aliveN(F.saiGs) <= F.saiN * 0.25
     : F.stage === 5 ? aliveN(F.atsGs) <= F.atsN * 0.25
-    : F.stage === 6 && aliveN(F.gobo) <= F.guardN * (b.t - F.st0 > 75 ? 0.4 : 0.25);
+    : F.stage === 6 && aliveN(F.gobo) <= F.guardN * (b.t - F.st0 > 120 ? 0.6 : b.t - F.st0 > 75 ? 0.4 : 0.25);
   if (cleared) {
     const pin = F.stage === 3 ? SAITO : F.stage === 5 ? ATSUJI : GOBO_PIN;
     inp.guardHold = false;
@@ -1441,7 +1441,7 @@ t01_yamazaki.botBrain = (b, inp, { goTo, patientStrike }) => {
     return { x: L.reduce((s, o) => s + o.pos.x, 0) / L.length, z: L.reduce((s, o) => s + o.pos.z, 0) / L.length }; };
   let t = HOLD;
   if (!F.stage) { t = Ogaeshi.botTarget(F); if (!t) return; }
-  else if (F.stage === 1) t = (F.mStep < 3 && c(March.foes(F))) || March.JOIN;
+  else if (F.stage === 1) t = (F.mStep === 1 && c(March.foes(F))) || March.JOIN;
   else if (F.stage === 2) { const w = c([F.w1, F.iseW].flat()); t = w && dist(w, HOLD) < 30 ? w : HOLD; }
   else if (F.stage === 3) t = c(F.saiGs) || SAITO;
   else if (F.stage === 4) { const w = c(F.cntGs); t = w && dist(w, Counter.STAND) < 24 ? w : Counter.STAND; }

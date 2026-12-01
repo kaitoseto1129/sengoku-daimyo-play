@@ -118,7 +118,12 @@ export function groundGrade(key, photo = false) {
 // 玉石・草の株・水たまり・田と畦のような「物」が目に入る。量を戦ごとに決め、重ね塗りで計算だけで描く（絵も面も足さない）。
 // stone：玉石と小石　tuft：草・葦の株　puddle：水たまり（空を映す）　paddy：田と畦（稲株の列・水の張った田）　sc：石の色
 const GROUND_FEAT = {
-  moribe: { stone: 0.7, tuft: 0.6, puddle: 0.7, paddy: 0.7, sc: 0xb4b0a4 },        // 雨の川原の白い砂利と田
+  // 12/01 iMac 見た目の続き（森部）：白い小石 0.7 が川原でなく南の野・持ち場の全部に一面に散り、草の野に灰の水玉を描いたように見えた
+  //   （戦場は長良川の西の田と野。川べりの砂利は kishi.js の岸が描く）。石は少し・雨に濡れた暗い灰に
+  // 12/01 iMac 見た目の続き（墨俣）：既定（石 0.35）で、土塁の前の土一面に縁の黒い白い玉石と緑の星形の株の斑が等しい間で散り、描いた水玉に見えた。
+  //   墨俣は長良川の中洲の湿った砂と泥。石はわずかに・濡れた暗い灰、株の斑は少なく
+  sunomata: { stone: 0.08, tuft: 0.2, puddle: 0.3, paddy: 0, sc: 0x857e70 },
+  moribe: { stone: 0.14, tuft: 0.6, puddle: 0.7, paddy: 0.7, sc: 0x8a8578 },
   kanegasaki: { stone: 0.45, tuft: 0.55, puddle: 0.35, paddy: 0, sc: 0x8c8678 },   // 山道の土と石・笹の株
   anegawa: { stone: 1, tuft: 0.35, puddle: 0.12, paddy: 0, sc: 0xb4ae9e },   // 株の斑を減らし、玉石を灰茶に（同 37）          // 灰白の玉石の川原と草の株
   nodafukushima: { stone: 0.25, tuft: 1, puddle: 0.6, paddy: 0, sc: 0x9a9284 },    // 葦の株と湿地の水たまり

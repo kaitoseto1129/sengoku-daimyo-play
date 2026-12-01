@@ -1710,6 +1710,28 @@ function updateSeaFoam(rt, t) {
   if (F.waterShade) { F.waterShade.count = ns; F.waterShade.instanceMatrix.needsUpdate = true; }
   if (F.foam.instanceColor) F.foam.instanceColor.needsUpdate = true;
 }
+// K738 12/01：木津川口の波の頂点（update から出した。中身は前と同じ）
+function seaWaveTick(F, pa, na, cnt, motionT) {
+  // 11/21 K564 クラウド 木津川口の持ち主：頂点ごとの三角関数（4225点×8回）を、場所だけで決まる sin・cos を一度だけ覚えて
+  // 時刻の分を加法定理で足す形にした（波の形は同じ・update の自分の時間の一番だった）。
+  let P = F.seaPre;
+  if (!P || P.length !== cnt * 7) {
+    P = F.seaPre = new Float32Array(cnt * 7);
+    for (let i = 0; i < cnt; i++) {
+      const x = pa[i * 3], z = -pa[i * 3 + 1], A = x * 0.075 + z * 0.045, B = z * 0.12 + .6 * Math.sin(x * .041), C = x * .19 - z * .093, o = i * 7;
+      P[o] = Math.sin(A); P[o + 1] = Math.cos(A); P[o + 2] = Math.sin(B); P[o + 3] = Math.cos(B); P[o + 4] = Math.sin(C); P[o + 5] = Math.cos(C); P[o + 6] = Math.cos(x * .041);
+    }
+  }
+  const sa = Math.sin(motionT * 0.9), ca = Math.cos(motionT * 0.9), sb = Math.sin(motionT * 1.2), cb = Math.cos(motionT * 1.2), sc = Math.sin(motionT * 1.5), cc = Math.cos(motionT * 1.5);
+  for (let i = 0, o = 0, j = 0; i < cnt; i++, o += 7, j += 3) {
+    const sinA = P[o] * ca + P[o + 1] * sa, cosA = P[o + 1] * ca - P[o] * sa;
+    const sinB = P[o + 2] * cb - P[o + 3] * sb, cosB = P[o + 3] * cb + P[o + 2] * sb;
+    const sinC = P[o + 4] * cc + P[o + 5] * sc, cosC = P[o + 5] * cc - P[o + 4] * sc;
+    pa[j + 2] = 0.14 * sinA + 0.065 * sinB + .035 * sinC;
+    const nx = -0.0105 * cosA - .001599 * P[o + 6] * cosB - .00665 * cosC, ny = 0.0063 * cosA + 0.0078 * cosB - .003255 * cosC, inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+    na[j] = nx * inv; na[j + 1] = ny * inv; na[j + 2] = inv;
+  }
+}
 function animateRig(g, t, rowing) {
   const r = g.userData.rowing, R = rigParts(), D = R.dummy;
   if (r) {
@@ -5366,27 +5388,9 @@ html body #hud.kizugawa-deck .bl #h-hp.hp:is(.blood-loss,.deep) em {
     if (rt.t >= F.waveAt) {
       F.waveAt = rt.t + 0.1;
       for (const m of rt.world.mountains.children) m.material.uniforms.vis.value = rt.world.mountU.vis.value * (1.45 - m.material.uniforms.layer.value * 0.15);
+      // K738 12/01：波の頂点の輪は update の外の小さい関数で回す（update は大きすぎて畳まれず、頂点ごとの小数が毎回箱になり一コマ約1MBを取っていた・同じ式・同じ答え）
       const p = F.sea.geometry.attributes.position, n = F.sea.geometry.attributes.normal;
-      // 11/21 K564 クラウド 木津川口の持ち主：頂点ごとの三角関数（4225点×8回）を、場所だけで決まる sin・cos を一度だけ覚えて
-      // 時刻の分を加法定理で足す形にした（波の形は同じ・update の自分の時間の一番だった）。
-      const pa = p.array, na = n.array, cnt = p.count;
-      let P = F.seaPre;
-      if (!P || P.length !== cnt * 7) {
-        P = F.seaPre = new Float32Array(cnt * 7);
-        for (let i = 0; i < cnt; i++) {
-          const x = pa[i * 3], z = -pa[i * 3 + 1], A = x * 0.075 + z * 0.045, B = z * 0.12 + .6 * Math.sin(x * .041), C = x * .19 - z * .093, o = i * 7;
-          P[o] = Math.sin(A); P[o + 1] = Math.cos(A); P[o + 2] = Math.sin(B); P[o + 3] = Math.cos(B); P[o + 4] = Math.sin(C); P[o + 5] = Math.cos(C); P[o + 6] = Math.cos(x * .041);
-        }
-      }
-      const sa = Math.sin(motionT * 0.9), ca = Math.cos(motionT * 0.9), sb = Math.sin(motionT * 1.2), cb = Math.cos(motionT * 1.2), sc = Math.sin(motionT * 1.5), cc = Math.cos(motionT * 1.5);
-      for (let i = 0, o = 0, j = 0; i < cnt; i++, o += 7, j += 3) {
-        const sinA = P[o] * ca + P[o + 1] * sa, cosA = P[o + 1] * ca - P[o] * sa;
-        const sinB = P[o + 2] * cb - P[o + 3] * sb, cosB = P[o + 3] * cb + P[o + 2] * sb;
-        const sinC = P[o + 4] * cc + P[o + 5] * sc, cosC = P[o + 5] * cc - P[o + 4] * sc;
-        pa[j + 2] = 0.14 * sinA + 0.065 * sinB + .035 * sinC;
-        const nx = -0.0105 * cosA - .001599 * P[o + 6] * cosB - .00665 * cosC, ny = 0.0063 * cosA + 0.0078 * cosB - .003255 * cosC, inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
-        na[j] = nx * inv; na[j + 1] = ny * inv; na[j + 2] = inv;
-      }
+      seaWaveTick(F, p.array, n.array, p.count, motionT);
       p.needsUpdate = n.needsUpdate = true;
       F.waterU.waterTime.value = motionT;
       F.waterU.shipFlow.value = S.reduceMotion ? 0 : motionT * 0.6;   // 潮の流れ（自船の進みは shipPos で別に足す）

@@ -801,6 +801,7 @@ export default [
   ["鳥居の組頭", "Torii squad leader"],
   ["夏目吉信", "Natsume Yoshinobu"],
   ["夏目吉信の手", "Natsume Yoshinobu's unit"],
+  ["本多忠真", "Honda Tadazane"],   // K516 12/01 kaito2 毎時二：d07 の討死の札『本多忠真 slain!』の名が日本語のまま残った
   ["我こそは徳川三河守家康なり！　討てるものなら討ってみよ！", "I am Tokugawa Ieyasu, Lord of Mikawa! Take my head if you can!"],
   ["家康じゃと？　……馬印は浜松へ逃げておる、身代わりじゃ！　構わず討て！", "Ieyasu? ...His standard is fleeing to Hamamatsu. A decoy! Cut him down!"],
   // K652② 武田編の長さ（11/25 Sanae）：足した段の字

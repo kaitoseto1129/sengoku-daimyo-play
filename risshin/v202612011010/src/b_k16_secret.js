@@ -162,13 +162,16 @@ const stepNeed = (F, t) => Math.max(1, Math.round(F.stepN * (F.stepSeen && F.eng
 const ROAD = [[0, 190], [2, 80], [0, 0], [0, -146]];
 // 旧暦五月（今の六月）の淀の野は田植えの済んだ水田（若江・八尾の深田と同じ）。京街道の土手道と畦の外は水の張った田で、降りれば足を取られる
 //   本陣の微高地・藤堂の本陣・東の林と赤備えの駆ける道・自分の陣の持ち場は乾いた畑と野に残す
+const dxz = (x, z, b) => Math.hypot(x - b.x, z - b.z);
+const PADDY_DRY_W = { x: -16, z: 52 }, PADDY_DRY_E = { x: 22, z: 52 };
 function paddy(x, z) {
   if (Math.abs(x) > 112 || z < -140 || z > 160) return 0;
   if (distToPolyline(x, z, ROAD) < 6) return 0;
-  if (dist({ x, z }, HQ) < 34 || dist({ x, z }, TODO_HQ) < 22 || dist({ x, z }, START) < 30 || dist({ x, z }, { x: -16, z: 52 }) < 14 || dist({ x, z }, { x: 22, z: 52 }) < 14) return 0;
+  // 12/01 K738 stall_kick 係 iMac（元和 alloc_prof・paddy 30コマ 2.2MB＝兵の足元ごとに呼ばれ一回に七つの {x,z} を作っていた）：作らずに同じ距離を見る（同じ答え）
+  if (dxz(x, z, HQ) < 34 || dxz(x, z, TODO_HQ) < 22 || dxz(x, z, START) < 30 || dxz(x, z, PADDY_DRY_W) < 14 || dxz(x, z, PADDY_DRY_E) < 14) return 0;
   if (x > 4 && z > -64 && z < -14) return 0;
   if (Math.abs(x) < 40 && z < -84 && z > -112) return 0;
-  if (dist({ x, z }, DATE_AT) < 24 || dist({ x, z }, MATSU_AT) < 24) return 0;   // 二つの脇の戦線は乾いた畑（田の泥で斬り合いが止まらない）   // 鉄砲衆の立つ乾いた畑と馬防柵の並び   // 東の林から土手へ、赤備えが駆ける乾いた畑（横槍を受ける土手の東の脇も）
+  if (dxz(x, z, DATE_AT) < 24 || dxz(x, z, MATSU_AT) < 24) return 0;   // 二つの脇の戦線は乾いた畑（田の泥で斬り合いが止まらない）   // 鉄砲衆の立つ乾いた畑と馬防柵の並び   // 東の林から土手へ、赤備えが駆ける乾いた畑（横槍を受ける土手の東の脇も）
   if ((Math.floor(x / 14) + Math.floor(z / 12)) % 4 === 1) return 0;   // ところどころ畑と畦の空き
   const ex = Math.min(((x % 14) + 14) % 14, 14 - ((x % 14) + 14) % 14), ez = Math.min(((z % 12) + 12) % 12, 12 - ((z % 12) + 12) % 12);
   return Math.max(0, Math.min(1, (Math.min(ex, ez) - 0.8) / 0.6)) * 0.95;

@@ -837,7 +837,7 @@ function prepareVat(u) {
 function showVat(u) {
   // 歩みの位相は兵ごとにずらして始める（皆 0 から歩き出すと、隊の足が揃って同じ人が並んで見えた）
   if (!u.vat) u.vat = { lx: u.pos.x, lz: u.pos.z, sp: 0, phase: ((u.id || 1) * 0.3819660) % 1, clip: -1, fade: 1, rowA: 0, rowB: 0, fromRow: 0, out0: 0, out1: 0, outW: 0, seed: ((u.id || 1) * 0.6180339) % 1, strideK: 0 };
-  if (!u.vat.strideK) { const s = ((u.id || 1) * 0.6180339) % 1; u.vat.strideK = 0.9 + ((s * 17.3) % 1) * 0.2; }
+  if (!u.vat.strideK) { const s = ((u.id || 1) * 0.6180339) % 1; u.vat.strideK = 0.84 + ((s * 17.3) % 1) * 0.32; }
   if (!u.vat.var) u.vat.var = vatVar(u);
   if (!u.vatOn) { u.vat.lx = u.pos.x; u.vat.lz = u.pos.z; u.vat.clip = -1; u.vat.fade = 1; }
   setOn(u, true);

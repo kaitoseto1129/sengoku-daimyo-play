@@ -738,7 +738,7 @@ export class Army {
     // K467 の騎馬（cloud-32）：布陣の表で馬に乗せた足軽・侍（depth_reserve.js cavKeep）は、命と一撃を元の型のまま（家の強さの倍はこの後に同じく掛かる）
     if (o._cvKeep && TYPES[o._cvKeep]) { u.hp = u.maxHp = TYPES[o._cvKeep].hp; u.dmg = TYPES[o._cvKeep].dmg; }
     const hpw = HOUSE_POWER[g.faction];
-    if (hpw && hpw !== 1 && !u.isPlayer && !o.name && o.hp == null && u.type !== 'dummy' && u.type !== 'porter') {
+    if (hpw && hpw !== 1 && !g.butai?.flatHouse && !u.isPlayer && !o.name && o.hp == null && u.type !== 'dummy' && u.type !== 'porter') {
       u.hp = u.maxHp = Math.round(u.maxHp * hpw); u.dmg *= hpw;
     }
     u.group = g;
