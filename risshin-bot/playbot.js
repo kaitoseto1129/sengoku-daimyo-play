@@ -250,6 +250,11 @@ function survive(b, inp) {
         Math.cos(walk - b._botEscapeWalk) < 0.95;
       // 八方向が全部塞がった時だけ、その間の八方向も探す。
       // 志賀の斜めの戸口や三方ヶ原の細い退路を、通れないと取り違えない。
+      // 12/01 K630 stall_kick 係 Mac（桶狭間の本陣の段 193秒：味方176人の輪の中で十六方向とも味方の肩で塞がりと見て一歩も退かず、
+      //   馬上の由比正信に二十五秒突かれ続けて倒れた）：歩けば味方の徒歩は肩を引く（movePlayer の makeHorseWay）。
+      //   全部塞がった時だけ、二度目は味方の体を塞ぎに数えずに探す（敵・壁・足場の決まりはそのまま）
+      const passAllies = b.world.def.yieldAlliedFoot !== false || p.mounted;
+      for (let pass = 0; pass < (passAllies ? 2 : 1) && best === -Infinity; pass++)
       for (let i = 0; choose && moving && i < 16; i++) {
         if (i === 8 && best > -Infinity) break;
         const turn = i < 8
@@ -274,6 +279,7 @@ function survive(b, inp) {
           const reach = Math.max(4, (o.reach || 2.8) + 0.8);
           const radius = Math.max(6, reach + 1.5);
           if (Math.abs(ox) > radius || Math.abs(oz) > radius) continue;
+          if (pass && o.team === u.team && !o.mounted) continue;
           const gap = Math.hypot(o.pos.x - step.x, o.pos.z - step.z);
           // 味方も体で道をふさぐ。終点が空いていても、途中の肩を突き抜けない。
           // 既に触れた兵から離れる足は残し、列の隙間へ向かう。
