@@ -318,6 +318,15 @@ function survive(b, inp) {
         const value = Math.cos(turn) * 2 - danger;
         if (value > best) { best = value; bx = sx; bz = sz; }
       }
+      // 12/01 実機 clear32 の桶狭間（act の自動の遊び手が 267・306秒に討たれた。討たれる前の二十m 内に敵 104・味方 6、描かずの fps13 見なしでも 90 対 5）：
+      //   敵の塊の中で十六方向とも敵の肩に塞がると見て一歩も退かず、構えたまま三十秒立って横から突かれた。人は肩を割って味方の方へ駆け抜ける。
+      //   囲まれて全部塞がった時だけ、足場と壁が許せば味方へ戻る向きへそのまま押し出す（敵の数・強さは変えない）
+      if (best === -Infinity && choose && moving && (u.mobbed || close >= 3)) {
+        const sx = Math.sin(walk), sz = Math.cos(walk);
+        step.x = u.pos.x + sx * 1.5; step.z = u.pos.z + sz * 1.5;
+        if (!army.wallBetween(u.pos, -1, step) && b.world.walkable(step.x, step.z, u.pos.y) &&
+            Math.abs(b.world.heightAt(step.x, step.z) - u.pos.y) <= 1.5 && !(b.def.botRetreatStepAllowed && !b.def.botRetreatStepAllowed(b, step))) { bx = sx; bz = sz; }
+      }
       // 近い打ち手がなく、足場と道の向きが同じ間は四分の一秒ごと。
       if (choose) {
         b._botEscapeAt = b.t + 0.25; b._botEscapeX = bx; b._botEscapeZ = bz;
@@ -661,6 +670,30 @@ export function brain(b, inp) {
     if (!ch || ch.e !== e) b._botChase = { e, d, t: b.t };
     else if (d < ch.d - 1) { ch.d = d; ch.t = b.t; }
     else if (b.def.botSkipStuckFoe && d > 3.2 && b.t - ch.t > 6) { ign.set(e, b.t + 20); b._botChase = null; }
+    // 12/01 実機 clear32 の桶狭間（討たれる前の二十m 内に敵 104・味方 6）：近い敵を四十m 先まで追い、味方の列を離れて今川の塊の真ん中（敵 90）へ一人で歩き入っていた。
+    //   人は味方より先に敵の塊へ踏み込まない。追う敵が五m より遠く、その周り十m に敵が八人以上いて、本人の十m 内の味方が二人以下なら、
+    //   後ろの味方（四十m 内）の所へ戻ってから寄せる（敵の数・強さは変えない）
+    //   味方が動かず二十五秒控え続けたら、二十秒は控えずに寄せる（味方の止まる戦で立ち尽くさない）
+    if (b._botHoldLast != null && b.t - b._botHoldLast > 5) b._botHoldSince = null;
+    if (b._botHoldSince != null && b.t - b._botHoldSince > 25) { b._botHoldOff = b.t + 20; b._botHoldSince = null; }
+    if (d > 5 && !p.mounted && !(b._botHoldOff > b.t)) {
+      let ef = 0, al = 0, mate = null, md = 1600;
+      for (const o of b.army.units) {
+        if (o === u || !o.alive || o.gone || o.downed || o.isStruct || o.noTarget || o.type === 'dummy') continue;
+        const ox = o.pos.x - u.pos.x, oz = o.pos.z - u.pos.z;
+        if (o.team === u.team) {
+          if (o.fleeing || o.type === 'porter' || o.civ) continue;
+          const dd = ox * ox + oz * oz;
+          if (dd < 100) al++;
+          // 敵の塊より手前（本人から見て敵と反対の側か、敵より遠くない）の味方だけ
+          if (dd < md && dd > 16 && ox * (e.pos.x - u.pos.x) + oz * (e.pos.z - u.pos.z) < d * 2) { md = dd; mate = o; }
+        } else if (!o.fleeing && (o.pos.x - e.pos.x) ** 2 + (o.pos.z - e.pos.z) ** 2 < 100) ef++;
+      }
+      if (ef >= 8 && al <= 2 && mate) {
+        b._botHoldSince ??= b.t; b._botHoldLast = b.t;
+        goTo(p, inp, mate.pos.x, mate.pos.z, 3); b._botHeldBack = (b._botHeldBack || 0) + 1; return;
+      }
+    }
     p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
     if (d > 2.4) inp.k.add('KeyW');
     if (d < 3.2 && Math.random() < 0.5) inp.leftPressed = true;
