@@ -1,0 +1,187 @@
+// どの場（自分の頁・itch.io・Poki・CrazyGames ほか）で遊ばれているかを見て、課金と広告の作りを替える（kaito 12/01「もっと表面積を増やそう」）。
+// 一つの zip を全部の Web の場に上げる。場は頁の置き場（hostname）で決まる。?platform=poki などで試せる。手順は docs/status/platforms.md
+// 12/02 kaito「俺のウェブサイトだけは全部遊べるように。ほかの一般公開は Stripe も含めてお金を取る・アプリと同じ値段」：
+//   own＝kaito のサイト（kaitoseto1129.github.io をそのまま開いた時）は全部無料。itch.io の枠（?platform=itch）やほかの場に置いた写しは pay か ads
+// 群：pay＝無料の4戦（稲生・桶狭間・森部・墨俣）の先を Stripe で買い切り（App Store の完全版と同じ値段）
+//     ads＝全部の戦を開け、戦の終わりに場の SDK の広告（場の決まりで外の買い場を出せない所）
+//     free＝全部の戦を開ける（場の側が広告を出す所・無料の入口として出す所）
+
+// Stripe の Payment Link（kaito が Stripe で ¥800 の品を作って入れる）。空の間は Web の鍵は今まで通り掛けない。
+// Payment Link の「支払い後」は「自分の頁へ移す」にして、行き先を <頁>?paid=stripe&cs={CHECKOUT_SESSION_ID} にする。
+// verifyUrl：platforms/web/stripe_verify_worker.js を Cloudflare Workers に置いた口（空なら鍵の形だけを見る）
+export const STRIPE = { link: '', verifyUrl: '', api: '' };
+// api：platforms/web/stripe_verify_worker.js を置いた Worker の住所（platforms/web/stripe_setup.sh が書く）。入ると完全版・豊臣編・徳川編・全部入り・見た目の品の全部を
+//   アプリと同じ値段で Stripe Checkout で売る（別の窓で払い、この頁は払いが済むのを Worker に聞いて開く。枠の中の場でも動く）
+// GameDistribution の gameId（場で品を作ると出る。空の間は広告を出さない）
+export const GD_GAME_ID = '';
+
+const HOSTS = [
+  ['poki', /(^|\.)poki(-gdn)?\.com$/],
+  ['crazygames', /(^|\.)crazygames\.[a-z.]+$/],
+  ['gamedistribution', /(^|\.)gamedistribution\.com$/],
+  ['yandex', /(^|\.)(yandex\.[a-z.]+|playhop\.com)$/],
+  ['itch', /(^|\.)(itch\.zone|itch\.io|hwcdn\.net)$/],
+  ['newgrounds', /(^|\.)(ungrounded\.net|newgrounds\.com)$/],
+  ['armorgames', /(^|\.)armorgames\.com$/],
+  ['kongregate', /(^|\.)(konggames|kongregate)\.com$/],
+  ['freem', /(^|\.)freem\.ne\.jp$/],
+  ['plicy', /(^|\.)plicy\.net$/],
+];
+// 12/02：自分の頁（own）だけ無料。名の分からない置き場（web＝ほかの人の場に置いた写し）と、外の買い場を出せる場は pay。外の買い場を禁じる場（Poki・CrazyGames・GD・Yandex）は広告で取る
+const GROUP = { own: 'free', web: 'pay', itch: 'pay', poki: 'ads', crazygames: 'ads', gamedistribution: 'ads', yandex: 'ads', newgrounds: 'pay', armorgames: 'pay', kongregate: 'pay', freem: 'pay', plicy: 'pay' };
+export const OWN_HOSTS = ['kaitoseto1129.github.io'];
+// ほかのサイトの枠の中か（itch.io などは自分の頁を枠で開く）
+const foreignFrame = () => { try { return window.top !== window && window.top.location.hostname !== location.hostname; } catch (e) { return true; } };
+
+const q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(); } })();
+export const PLATFORM = (() => {
+  try {
+    const o = q.get('platform') || window.__risshinPlatform;
+    if (o && GROUP[o]) return o;
+    const h = location.hostname || '';
+    for (const [k, re] of HOSTS) if (re.test(h)) return k;
+    if (OWN_HOSTS.includes(h) && !o && !foreignFrame()) return 'own';
+  } catch (e) {}
+  return 'web';
+})();
+export const platformGroup = () => GROUP[PLATFORM] || 'free';
+// 試し：?webpay=1 で Stripe の鍵が空でも買う札を出す（Gumroad の品へ落ちる）
+const forcePay = q.get('webpay') === '1';
+export const webPayOn = () => platformGroup() === 'pay' && (!!STRIPE.link || !!STRIPE.api || forcePay);
+// Worker の Checkout で、全部の品をアプリと同じ値段で売れる時
+export const stripeApiOn = () => platformGroup() === 'pay' && !!STRIPE.api;
+// 買う釦の行き先（同じ頁に戻れない iframe の場は新しいタブで開き、戻った頁の鍵を貼ってもらう）
+export const stripeHref = () => (STRIPE.link ? `${STRIPE.link}${STRIPE.link.includes('?') ? '&' : '?'}client_reference_id=risshin_${PLATFORM}` : '');
+
+// Stripe の鍵（Checkout の session id）を確かめる。verifyUrl があれば Stripe に聞き、無ければ形だけを見る
+export async function verifyStripeKey(key) {
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,}$/.test(key)) return false;
+  if (!STRIPE.verifyUrl) return true;
+  const r = await fetch(`${STRIPE.verifyUrl}?cs=${encodeURIComponent(key)}`);
+  if (!r.ok) throw new Error('verify');
+  const j = await r.json();
+  return j && j.paid === true;
+}
+
+// Worker で鍵を確かめ、開く品の ID を返す（払っていない・払い戻した物は []）。つながらない時は投げる
+const STRIPE_KEYS = 'risshin_stripe_keys';
+export async function verifyStripePids(key) {
+  if (!STRIPE.api || !/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(key)) return [];
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(`${STRIPE.api}/verify?key=${encodeURIComponent(key)}`, { signal: ctl.signal });
+    if (r.status === 429 || r.status >= 500) throw new Error('verify');
+    const j = await r.json();
+    const pids = r.ok && j && j.paid === true && Array.isArray(j.pids) ? j.pids : [];
+    if (pids.length) try { const a = JSON.parse(localStorage.getItem(STRIPE_KEYS) || '[]'); if (!a.includes(key)) a.push(key); localStorage.setItem(STRIPE_KEYS, JSON.stringify(a.slice(-50))); } catch (e) {}
+    return pids;
+  } finally { clearTimeout(t); }
+}
+// 一つの品を Stripe で買う。払いが済めば { pids, key }、取りやめ・窓を閉じた・失敗は null
+// 窓は押した時のうちに開く（後で開くとブラウザに止められる）。Stripe の画面は枠の中に出せないので必ず別の窓
+export async function stripeBuy(pid, { onWindow } = {}) {
+  if (!stripeApiOn()) return null;
+  let w = null;
+  try { w = window.open('', '_blank'); if (w) w.document.write('<meta charset="utf-8"><p style="font:16px sans-serif;padding:24px">支払いの画面を開いています…</p>'); } catch (e) {}
+  let s;
+  try {
+    const r = await fetch(`${STRIPE.api}/checkout`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid, platform: PLATFORM }) });
+    s = await r.json();
+    if (!r.ok || !s || !s.url || !/^cs_(test|live)_/.test(s.id)) throw new Error('checkout');
+  } catch (e) { try { w && w.close(); } catch (_) {} return null; }
+  if (w && !w.closed) w.location.href = s.url; else w = window.open(s.url, '_blank');
+  onWindow && onWindow(!!w, s.url);
+  // 払いが済むまで聞く（3秒ごと・最長30分）。窓が閉じたら最後に一度だけ聞いて終える
+  for (const until = Date.now() + 30 * 60e3; Date.now() < until;) {
+    await new Promise((ok) => setTimeout(ok, 3000));
+    const closed = !!w && w.closed;
+    let pids = [];
+    try { pids = await verifyStripePids(s.id); } catch (e) {}
+    if (pids.length) return { pids, key: s.id };
+    if (closed) return null;
+  }
+  return null;
+}
+
+// Stripe から戻った時（?paid=stripe&cs=…）：印を残し、ほかの端末で使う鍵を一度だけ見せる
+async function stripeReturn() {
+  const cs = q.get('cs');
+  if (q.get('paid') !== 'stripe' || !cs) return;
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  let ok = false;
+  try { ok = await verifyStripeKey(cs); } catch (e) { ok = false; }
+  const el = document.createElement('div');
+  el.setAttribute('role', 'dialog');
+  el.style.cssText = 'position:fixed;inset:0;z-index:9200;display:flex;align-items:center;justify-content:center;background:rgba(10,8,6,.84);padding:12px;box-sizing:border-box';
+  el.innerHTML = `<div style="max-width:520px;width:100%;background:#1c1813;color:#f1e8d6;border:1px solid #8a7348;border-radius:8px;padding:14px 16px;font-size:15px;line-height:1.6">
+    <p style="margin:0 0 6px;font-size:17px">${ok ? '完全版が開きました' : '購入を確かめられませんでした'}</p>
+    <p style="margin:0 0 6px">${ok ? 'ほかの端末やほかの場では、この鍵を「買った鍵を入れる」に貼ってください。' : '少し後で、この鍵を「買った鍵を入れる」に貼ってください。'}</p>
+    <input readonly value="${cs.replace(/[^A-Za-z0-9_]/g, '')}" style="display:block;box-sizing:border-box;width:100%;min-height:44px;padding:8px;font-size:14px;background:#14120f;color:#f1e8d6;border:1px solid #c2a25a;border-radius:4px">
+    <button class="btn primary" style="min-height:44px;margin-top:10px;padding:0 16px">遊びにもどる</button></div>`;
+  el.querySelector('button').onclick = () => el.remove();
+  if (ok) { try { localStorage.setItem('risshin_full', '1'); localStorage.setItem('risshin_stripe_cs', cs); } catch (e) {} }
+  const put = () => document.body.appendChild(el);
+  if (document.body) put(); else addEventListener('DOMContentLoaded', put, { once: true });
+}
+
+// ── 場の SDK（読み込みの合図・遊びの始まりと終わり・戦の合間の広告）──
+const loadScript = (src) => new Promise((ok, ng) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = ng; document.head.appendChild(s); });
+let sdk = null;          // { loaded(), start(), stop(), ad() → Promise }
+let lastAd = 0;
+const AD_GAP = 180000;   // 広告は三分に一度まで（場の側でも間を空ける）
+
+async function setupSdk() {
+  const g = platformGroup();
+  if (g !== 'ads') return;
+  try {
+    if (PLATFORM === 'poki') {
+      await loadScript('https://game-cdn.poki.com/scripts/v2/poki-sdk.js');
+      const P = window.PokiSDK; await P.init().catch(() => {});
+      sdk = { loaded: () => P.gameLoadingFinished(), start: () => P.gameplayStart(), stop: () => P.gameplayStop(), ad: () => P.commercialBreak() };
+    } else if (PLATFORM === 'crazygames') {
+      await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js');
+      const C = window.CrazyGames.SDK; await C.init();
+      sdk = { loaded: () => C.game.loadingStop(), start: () => C.game.gameplayStart(), stop: () => C.game.gameplayStop(),
+        ad: () => new Promise((ok) => C.ad.requestAd('midgame', { adFinished: ok, adError: ok })) };
+      try { C.game.loadingStart(); } catch (e) {}
+    } else if (PLATFORM === 'gamedistribution') {
+      if (!GD_GAME_ID) return;
+      let done = null;
+      window.GD_OPTIONS = { gameId: GD_GAME_ID, onEvent: (e) => { if (/SDK_GAME_START|AD_ERROR|ALL_ADS_COMPLETED/.test(e && e.name) && done) { const d = done; done = null; d(); } } };
+      await loadScript('https://html5.api.gamedistribution.com/main.min.js');
+      sdk = { loaded() {}, start() {}, stop() {}, ad: () => new Promise((ok) => { done = ok; try { window.gdsdk.showAd(); } catch (e) { done = null; ok(); } setTimeout(() => { if (done === ok) { done = null; ok(); } }, 60000); }) };
+    } else if (PLATFORM === 'yandex') {
+      await loadScript('/sdk.js');
+      const Y = await window.YaGames.init();
+      sdk = { loaded: () => Y.features && Y.features.LoadingAPI && Y.features.LoadingAPI.ready(),
+        start: () => Y.features && Y.features.GameplayAPI && Y.features.GameplayAPI.start(), stop: () => Y.features && Y.features.GameplayAPI && Y.features.GameplayAPI.stop(),
+        ad: () => new Promise((ok) => Y.adv.showFullscreenAdv({ callbacks: { onClose: ok, onError: ok, onOffline: ok } })) };
+    }
+  } catch (e) { sdk = null; }
+}
+const call = (k) => { try { sdk && sdk[k] && sdk[k](); } catch (e) {} };
+export async function adBreak() {
+  if (!sdk || Date.now() - lastAd < AD_GAP) return;
+  lastAd = Date.now();
+  const { duck } = await import('./audio.js');
+  duck(true);
+  try { await sdk.ad(); } catch (e) {}
+  duck(false);
+}
+
+function wrap(obj, name, after) {
+  const f = obj && obj[name];
+  if (typeof f !== 'function') return;
+  obj[name] = function (...a) { const r = f.apply(this, a); try { after.apply(this, a); } catch (e) {} return r; };
+}
+// main.js が遊びの支度の後に一度呼ぶ
+export function initPlatform(game) {
+  stripeReturn();
+  if (platformGroup() !== 'ads') return;
+  setupSdk().then(() => {
+    call('loaded');
+    wrap(game, 'startBattle', () => { if (!window.__memReloading) call('start'); });
+    wrap(game, 'endBattle', () => { call('stop'); setTimeout(adBreak, 1500); });
+    wrap(game, 'title', () => call('stop'));
+  });
+}
