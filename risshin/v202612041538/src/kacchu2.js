@@ -1,0 +1,309 @@
+// 具足を根から（kaito 12/02）：Blender で板を一枚ずつ厚みのある形として組んだ当世具足（tools/kacchu2_build.py。仕様は docs/status/kacchu_order/spec.md）。
+//   胴（桶側・長側五段・立挙・胸板・押付板・脇板・肩上）・草摺七間五段・当世袖・筋兜（鉢・眉庇・錣四段・吹返・前立）・面頬と垂・佩楯・脛当・籠手・上帯。
+//   形：src/bin/kacchu2.bin（LOD0・1・2 の三つの形。骨と Bind Pose は K705 の体と同じ＝k705_bushou.js の骨の並び・逆行列をそのまま使う）
+//   絵：src/bin/tex/kacchu2_{col,nrm,orm,msk}（2K の Base Color・Normal・ORM・Color Mask。ASTC があれば ASTC、無ければ jpg）
+//   色：Color Mask（R 漆・G 縅・B 布）で、家の漆・人ごとの縅・小袖の色へ（色違いごとに絵を持たない）。
+// 既定は今の形のまま。?kacchu2=1 で名の無い侍（徒歩・馬上）に着せる（兜・面頬・首元は形に入っているので、今の兜の作りは付けない）
+import * as THREE from 'three';
+import { GLTFLoader } from './glb_loader.js';
+import { assetBytes, compressedTex } from './bin_assets.js';
+import { MEM_TIGHT } from './settings.js';
+import { unitContour } from './units_model.js';
+import { KAO1204, kaoBusho, kaoBushoU } from './k1204_kao.js';   // 1.11「平たい顔」：武将の顔を立体に（眉・目・くぼみの陰・髪）
+
+// kacchu5（12/02）：形・UV・骨・ORM・マスクは同じまま、色と法線だけ AI（Rodin）の具足 2001.642 から焼き写した絵（tools/kacchu5_build.py）。?kacchu5=1
+//   色は手本の配色が主。色替えは布と、朱の漆の家（赤備え）だけ効かせる（?k5tint=1 で漆・縅も人ごとの色へ）
+export const K5_ON = typeof location !== 'undefined' && /[?&]kacchu5=1/.test(location.search);
+const K5_TINT = typeof location !== 'undefined' && /[?&]k5tint=1/.test(location.search);
+// kacchu6（12/02）：騎馬の侍だけ。同じ形に、Rodin の騎馬武者の具足（Met の朽葉糸の具足 DT11520〜22 から）の色と法線を焼き写した絵（tools/kacchu5_build.py --src=kiba）。?kacchu6=1
+//   徒歩の侍は ?kacchu2=1・?kacchu5=1 の指定のまま（無ければ今の形）
+export const K6_ON = typeof location !== 'undefined' && /[?&]kacchu6=1/.test(location.search);
+export const K2_ON = typeof location !== 'undefined' && (/[?&]kacchu2=1/.test(location.search) || K5_ON);
+// kacchu7（kaito 12/03 の七種類の手本）：?kacchu7=1 で、足軽（槍・弓・鉄砲）・雑兵・侍（足軽大将）・騎馬武者・武将を、同じ作りの形へ。
+//   足軽＝kacchu2_ashigaru（鉄の陣笠・手拭い・黒漆の桶側胴・袖印・茶の裁着袴）／雑兵＝kacchu2_zohyo（腹巻の胴・鉢巻）／侍＝kacchu2_taisho（頭形兜・金の胸板・紺の縅）
+//   騎馬武者＝侍の形（kacchu2）に kacchu5 の絵（黒っぽい具足）／武将＝kacchu2_busho（奥平信昌の具足）
+//   12/03 kaito「今日全部アプリに入れよう。今のやつはクソだから」＝既定で入。?kacchu7=0 で前の形
+export const K7_ON = typeof location === 'undefined' ? false : !/[?&]kacchu7=0/.test(location.search);
+// 携帯は絵の持ち分を抑える：弓・鉄砲足軽の形は槍足軽の形で代える（持ち物の違いだけ）
+const A5_ORM = typeof location === 'undefined' || !/[?&]a5=0(&|$)/.test(location.search);   // youken A5：束の兵の色に鉄と陰（ORM）を
+// youken B1（12/04 クラウドす・kaito「甲冑のテカリがイラストっぽい」）：漆が鏡のように空を映し（envMap 2.2）、板が一枚残らず同じ照りで塗りたての玩具に見えた。
+//   本物の当世具足は：漆は半艶（擦れて曇る）・鉄は黒錆で鈍い・糸と布は照らない・下（草摺・佩楯・脛）ほど泥と土埃。
+//   粗さの下限（漆0.42・鉄0.5・糸布0.85）・板ごと人ごとの擦れのむら・下ほど泥（色を少し落とし、照りを消す）・空の映り込み 2.2→1.25。?b1=0 で前
+const B1_ON = typeof location === 'undefined' || !/[?&]b1=0(&|$)/.test(location.search);
+const K7_KINDS = MEM_TIGHT ? ['ashigaru', 'zohyo', 'taisho', 'busho'] : ['ashigaru', 'ashigaru_yumi', 'ashigaru_teppo', 'zohyo', 'taisho', 'busho'];
+export const k7Ready = () => !!(K2.ready && K2.v && K2.v.ashigaru);
+export function k7Kind(u, L) { const t = u && u.type; const k = L && L.hat === 'hachimaki' ? 'zohyo' : t === 'bow' ? 'ashigaru_yumi' : t === 'gun' ? 'ashigaru_teppo' : 'ashigaru'; return K2.v && K2.v[k] ? k : 'ashigaru'; }
+export const K2_ANY = K2_ON || K6_ON || K7_ON;
+const K705_HAK = typeof location === 'undefined' || !/[?&]k705ashi=0/.test(location.search);
+const K1204_RIDER = typeof location === 'undefined' || !/[?&]k1204rider=0/.test(location.search);
+export const K2 = { ready: false, lod: null, tex: null, err: null, n: 0 };
+// K744 顔と肌（12/04 クラウドし・朝の表「顔は平たいまま」・K632「画像がみんな死んでるみたい」）：kacchu7 の足軽・雑兵・侍・武将の顔は、
+//   ①目が黒い切れ目だけ＝眼球の焼いた AO（ORM の R）がほぼ0（34/255 と 0）で、笠と眉の影の中で間接光が全部消えて白目が真っ黒
+//   ②眉が一本も無い（焼いた顔の絵に眉が無い）③顔と手が白い桃色の人形の肌、の三つで、目の死んだ平たい顔に見えた。
+//   形の座標（position・骨の前の立ち姿。目の中 |x| 0.033・y 1.846・z -0.157・前は -z は七つの形で同じ）で、
+//   ①眼球の球の内だけ AO を 0.8 へ戻し、白目を生成りへ、②目の上に眉頭の太い毛の帯と目の周りの窪みの影、③頭と手の肌（赤みのある色）を日焼けへ。
+//   形と絵は増やさない（材質の中だけ・描き方は一つ）。?k2kao=0 で前
+const K2KAO = typeof location === 'undefined' || !/[?&]k2kao=0(&|$)/.test(location.search);
+const K2KAO_F = `
+      float k2Eye = 0.0;
+      {
+        vec3 kp = vK2P; float ax = abs(kp.x);
+        float er = length(vec3(ax - 0.033, kp.y - 1.846, kp.z + 0.157));
+        if (er < 0.0185 && kp.z < -0.145) {
+          k2Eye = 1.0;
+          float lw = dot(diffuseColor.rgb, vec3(0.333));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.77, 0.70) * clamp(lw / 0.6, 0.6, 1.15), smoothstep(0.35, 0.55, lw));   // 灰の白目 → 生成り
+        } else if (kp.y > 1.72 || kp.y > 1.6 && ax < 0.13 || ax > 0.78 && kp.y > 1.45) {
+          vec3 c2 = diffuseColor.rgb;
+          float skin = step(0.18 * c2.r, c2.r - c2.g) * step(c2.b, c2.g) * step(0.12, c2.r);
+          if (skin > 0.5) diffuseColor.rgb = c2 * vec3(0.84, 0.70, 0.57);   // 外で戦う男の日に焼けた肌
+          if (kp.z < -0.165 && abs(kp.y - 1.858) < 0.02 && ax < 0.06) {
+            float dy = kp.y - 1.846, s = clamp((ax - 0.013) / 0.04, 0.0, 1.0);
+            float by = 0.0138 + 0.0042 * sin(s * 2.6) - 0.002 * s, bh = mix(0.0048, 0.0022, s);
+            float hair = 0.8 + 0.2 * sin(ax * 2600.0 + dy * 900.0);
+            float brow = (1.0 - smoothstep(bh * 0.3, bh, abs(dy - by))) * smoothstep(0.009, 0.014, ax) * (1.0 - smoothstep(0.05, 0.056, ax)) * skin;
+            float cr = length(vec2((ax - 0.033) * 0.8, dy));
+            float cav = smoothstep(0.009, 0.013, cr) * (1.0 - smoothstep(0.013, 0.02, cr)) * (dy > 0.0 ? 1.0 : 0.5) * skin;
+            diffuseColor.rgb *= 1.0 - 0.16 * cav;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.034, 0.026) * hair, brow * 0.8);
+          }
+        }
+      }`;
+const K2KAO_AO = `vec3 k2IdPre = reflectedLight.indirectDiffuse;
+      #include <aomap_fragment>
+      if (k2Eye > 0.5) reflectedLight.indirectDiffuse = k2IdPre * 0.8;`;
+// K737（12/04 iMac 重さ）：具足の絵の ASTC（tools/k737_kacchu_astc.py）を読む。前は ASTC の版が無く、携帯も jpg を戻した生の絵だった。?k737tex=0 で前
+const K737TEX = typeof location === 'undefined' || !/[?&]k737tex=0(&|$)/.test(location.search);
+async function tex(name, srgb, small) {
+  const t = K737TEX ? await compressedTex(name, { srgb, anisotropy: 4, wrap: THREE.RepeatWrapping }).catch(() => null) : null;
+  if (t) return t;
+  const r = await fetch(new URL('./bin/tex/' + name + '.jpg.bin', import.meta.url));
+  if (!r.ok) throw new Error('絵が無い ' + name);
+  const blob = new Blob([await r.arrayBuffer()], { type: 'image/jpeg' });
+  const bmp = await createImageBitmap(blob, small ? { resizeWidth: small, resizeHeight: small, resizeQuality: 'high' } : undefined);
+  const x = new THREE.Texture(bmp);
+  x.flipY = false; x.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.anisotropy = 4;
+  x.wrapS = x.wrapT = THREE.RepeatWrapping; x.needsUpdate = true;   // 陣羽織の面は u を 1 ずらしてある
+  return x;
+}
+// 束ねて描く兵（crowd_vat.js）の頂点の色を引くための 256 角の画素
+async function pix(name) {
+  try {
+    const r = await fetch(new URL('./bin/tex/' + name + '.jpg.bin', import.meta.url)); if (!r.ok) return null;
+    const bmp = await createImageBitmap(new Blob([await r.arrayBuffer()], { type: 'image/jpeg' }), { resizeWidth: 256, resizeHeight: 256, resizeQuality: 'high' });
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, 256, 256); bmp.close?.();
+    return cx.getImageData(0, 0, 256, 256).data;
+  } catch (e) { return null; }
+}
+// youken A5：ORM の画素（256 角×4 バイト）を一画素一バイト（上の6ビット＝陰・下の2ビット＝2 鉄／1 照る面／0 ほか）に詰める（携帯の記憶を増やさない）
+function ormPack(d) { if (!d) return null; const n = d.length >> 2, q = new Uint8Array(n); for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; q[i] = (R >> 2) << 2 | (B > 128 ? 2 : G < 150 ? 1 : 0); } return q; }
+// K742（12/04 クラウドし・kaito「兵の見た目が気持ち悪い」の残り①）：足軽三種（kacchu2_ashigaru*）の陣笠が頭の上 7cm に浮き、縁も目の 5cm 上で、
+//   横から見ると笠の下に頭の頂との隙が黒く空き、小さく平たく高く載った皿に見えた（手本 docs/kaito_refs_all/20261126/ashigaru_ref_figure_yari.png は
+//   眉まで深く被る円錐）。笠（頭の骨だけに付き、頭の軸から 17cm より外に届く繋がった殻＝笠・縁・裏）を、頂を 3.6cm・縁を 3cm 下げ（縁は目の 2cm 上＝眉）、
+//   横へ 6% 広げる。笠の内に入る頭の頂・手拭いの巻きは笠の裏の 6mm 下まで押し下げる（見えない所）。頂点の数・並び・uv・重みは変えない。?k742kasa=0 で前
+const K742SIRO = typeof location === 'undefined' || !/[?&]k742siro=0(&|$)/.test(location.search);
+const SIRO_U = { ashigaru: [0.29, 0.52], ashigaru_yumi: [0.34, 0.64], ashigaru_teppo: [0.34, 0.64] };   // K742② 袖印・手拭いの晒しの箱の u の幅（絵の上の段・v＜0.09）
+const K742KASA = typeof location === 'undefined' || !/[?&]k742kasa=0(&|$)/.test(location.search);
+function k742Kasa(lg, bones) {
+  const hi = bones.findIndex((b) => /Head$/.test(b.name)); if (hi < 0) return 0;
+  const P = lg.attributes.position, SI = lg.attributes.skinIndex, SW = lg.attributes.skinWeight, I = lg.index && lg.index.array; if (!P || !SI || !SW || !I) return 0;
+  const n = P.count, hw = new Float32Array(n);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) if (SI.getComponent(i, c) === hi) hw[i] += SW.getComponent(i, c);
+  let ap = -1; for (let i = 0; i < n; i++) if (hw[i] > 0.99 && (ap < 0 || P.getY(i) > P.getY(ap))) ap = i;
+  if (ap < 0) return 0;
+  const ax = P.getX(ap), az = P.getZ(ap), RX = 0.215, RZ = 0.235;
+  const ell = (i) => Math.hypot((P.getX(i) - ax) / RX, (P.getZ(i) - az) / RZ);
+  // 笠の殻：頭の軸から外（楕円で 0.75 より外）に届く頭だけの頂点から、面で繋がる頂点を辿る
+  const nb = new Map(); const link = (a, b) => { let s = nb.get(a); if (!s) nb.set(a, s = []); s.push(b); };
+  for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2]; if (hw[a] > 0.99 && hw[b] > 0.99 && hw[c] > 0.99) { link(a, b); link(b, c); link(c, a); link(b, a); link(c, b); link(a, c); } }
+  const H = new Uint8Array(n), st = [];
+  for (let i = 0; i < n; i++) if (hw[i] > 0.99 && ell(i) > 0.75 && P.getY(i) > P.getY(ap) - 0.25) { H[i] = 1; st.push(i); }
+  while (st.length) { const i = st.pop(); for (const j of nb.get(i) || []) if (!H[j]) { H[j] = 1; st.push(j); } }
+  let za = -1e9, zb = 1e9, cnt = 0; for (let i = 0; i < n; i++) if (H[i]) { cnt++; za = Math.max(za, P.getY(i)); zb = Math.min(zb, P.getY(i)); }
+  if (cnt < 40 || za - zb > 0.3) return 0;   // 笠が無い形（鉢巻・兜）は触らない
+  zb += 0.007;   // 縁の折り返しの下 7mm
+  const S = 1.06, za2 = za - 0.036, zb2 = zb - 0.03;
+  const prof = (t, A, B) => A - (A - B) * Math.pow(Math.min(1, t), 1.18);
+  for (let i = 0; i < n; i++) if (H[i]) {
+    const t = Math.pow(ell(i), 1 / 0.92), dz = P.getY(i) - prof(t, za, zb);
+    P.setXYZ(i, ax + (P.getX(i) - ax) * S, prof(t, za2, zb2) + dz, az + (P.getZ(i) - az) * S);
+  }
+  // 笠の内に入った頭の頂・手拭いの巻きを笠の裏の 6mm 下へ
+  for (let i = 0; i < n; i++) if (!H[i] && hw[i] >= 0.5) {
+    const e = ell(i) / S; if (e >= 1) continue;
+    const lim = prof(Math.pow(e, 1 / 0.92), za2, zb2) - 0.011;
+    if (P.getY(i) > lim) P.setY(i, lim);
+  }
+  // うなじへ垂れる手拭い（頭 0.7・首 0.3 の重みの布）：耳の後ろから横へ張り出した板に見えた（横から見て耳の後ろに立つ生成りの板）。
+  //   後ろの真ん中へ幅を 72% に寄せ、裾ほど首へ 1.5cm 寄せて、笠の下から首の後ろに沿って垂れる布に
+  const ni = bones.findIndex((b) => /Neck$/.test(b.name)), D = [];
+  if (ni >= 0) for (let i = 0; i < n; i++) { if (H[i] || Math.abs(hw[i] - 0.7) > 0.02) continue;
+    let w = 0; for (let c = 0; c < 4; c++) if (SI.getComponent(i, c) === ni) w += SW.getComponent(i, c); if (Math.abs(w - 0.3) < 0.02) D.push(i); }
+  if (D.length >= 8) {
+    const Nn = lg.attributes.normal; let sx = 0, sz = 0, y0 = 1e9, y1 = -1e9;
+    for (const i of D) { const dx = P.getX(i) - ax, dz = P.getZ(i) - az, l = Math.hypot(dx, dz) || 1; sx += dx / l; sz += dz / l; y0 = Math.min(y0, P.getY(i)); y1 = Math.max(y1, P.getY(i)); }
+    const fm = Math.atan2(sx, sz);
+    for (const i of D) { const dx = P.getX(i) - ax, dz = P.getZ(i) - az, r = Math.hypot(dx, dz), f = Math.atan2(dx, dz);
+      let d = f - fm; d = Math.atan2(Math.sin(d), Math.cos(d)); const f2 = fm + d * 0.72, t = (y1 - P.getY(i)) / Math.max(1e-4, y1 - y0), r2 = Math.max(0.05, r - 0.015 * t);
+      P.setX(i, ax + Math.sin(f2) * r2); P.setZ(i, az + Math.cos(f2) * r2);
+      if (Nn) { const a = f2 - f, c = Math.cos(a), s = Math.sin(a), nx = Nn.getX(i), nz = Nn.getZ(i); Nn.setX(i, nx * c + nz * s); Nn.setZ(i, -nx * s + nz * c); } }
+    if (Nn) Nn.needsUpdate = true;
+  }
+  P.needsUpdate = true;
+  return cnt;
+}
+async function loadGeo(bin) {
+  const buf = await assetBytes(bin);
+  const ab = buf.byteOffset === 0 && buf.byteLength === buf.buffer.byteLength ? buf.buffer : buf.slice().buffer;
+  const g = await new GLTFLoader().parseAsync(ab, '');
+  const ms = []; g.scene.traverse((o) => { if (o.isSkinnedMesh) ms.push(o); });
+  ms.sort((a, b) => (a.name < b.name ? -1 : 1));
+  if (ms.length < 3) throw new Error('具足の形が足りない ' + bin);
+  return ms.map((m, i) => {
+    const lg = m.geometry;
+    lg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.3);
+    lg.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -0.1, -1), new THREE.Vector3(1, 2.1, 1));
+    lg.userData.k705 = i; lg.userData.k2 = i;
+    if (K742KASA && /^kacchu2_ashigaru/.test(bin)) lg.userData.k742kasa = k742Kasa(lg, m.skeleton.bones);
+    return lg;
+  });
+}
+let loading = null;
+export function loadK2() {
+  if (loading) return loading;
+  loading = (async () => {
+    K2.lod = await loadGeo('kacchu2');
+    const sm = MEM_TIGHT ? 1024 : 0, k5 = K5_ON || K7_ON;
+    const [col, nrm, orm, msk] = await Promise.all([tex(k5 ? 'kacchu5_col' : 'kacchu2_col', true, sm), tex(k5 ? 'kacchu5_nrm' : 'kacchu2_nrm', false, sm), tex('kacchu2_orm', false, 1024), tex('kacchu2_msk', false, 1024)]);
+    K2.tex = { col, nrm, orm, msk };
+    if (K6_ON) { const [c6, n6] = await Promise.all([tex('kacchu6_col', true, sm), tex('kacchu6_nrm', false, sm)]); K2.tex6 = { col: c6, nrm: n6, orm, msk }; }
+    if (K7_ON) {
+      K2.v = {};
+      for (const n of K7_KINDS) {
+        try {
+          const b = 'kacchu2_' + n;
+          const s2 = MEM_TIGHT ? 512 : 1024;
+          const [lod, c, nr, o, mk, pc, pm, po] = await Promise.all([loadGeo(b), tex(b + '_col', true, sm), tex(b + '_nrm', false, s2), tex(b + '_orm', false, s2), tex(b + '_msk', false, s2), pix(b + '_col'), pix(b + '_msk'), A5_ORM ? pix(b + '_orm').then(ormPack) : null]);
+          const v = K2.v[n] = { lod, tex: { col: c, nrm: nr, orm: o, msk: mk }, px: pc, pm, po };
+          if (n === 'busho') {   // 陣羽織（u が 1 より上の三角）を着ない武将の段
+            v.lodN = lod.map((lg) => { const I = lg.index.array, U = lg.attributes.uv, keep = []; for (let t = 0; t < I.length; t += 3) if (U.getX(I[t]) < 1) keep.push(I[t], I[t + 1], I[t + 2]);
+              const g = new THREE.BufferGeometry(); for (const k in lg.attributes) g.setAttribute(k, lg.attributes[k]); g.setIndex(new THREE.BufferAttribute((lg.index.array.constructor === Uint32Array ? Uint32Array : Uint16Array).from(keep), 1));
+              g.boundingSphere = lg.boundingSphere; g.boundingBox = lg.boundingBox; g.userData.k705 = lg.userData.k705; g.userData.k2 = lg.userData.k2; return g; });
+          }
+        } catch (e) { console.warn('具足（' + n + '）を読めませんでした', e); }
+      }
+    }
+    K2.ready = true;
+  })().catch((e) => { K2.err = String(e && e.stack || e).slice(0, 300); console.warn('具足（kacchu2）を読めませんでした', e); });
+  return loading;
+}
+// sp.k7（kacchu7 の種類）の形。無ければ侍の形
+export function k2Lods(sp) { const v = sp && sp.k7 && K2.v && K2.v[sp.k7]; return v ? (v.lodN && !sp.haori ? v.lodN : v.lod) : K2.lod; }
+// 束ねて描く中景の兵（crowd_vat.js → k697_body.js k697VatGeo）用の入れ物：種類ごとの段と、頂点の色（絵の色に、漆・縅・布の色替えを掛けた物）
+//   names・inv・bind は K705 の体の物（呼ぶ側が渡す）。spec(tint) は k705SamSpec
+const VATK = {}, VC = [0, 0, 0];
+const s2l = (x) => Math.pow(x / 255, 2.2);
+export function k2VatK(kind, K705, spec) {
+  const v = K2.v && K2.v[kind]; if (!v || !v.px || !K705.ready) return null;
+  if (VATK[kind]) return VATK[kind];
+  const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b, cl = (x, a, b) => Math.min(b, Math.max(a, x));
+  const SP = new Map(), C = new THREE.Color();
+  return (VATK[kind] = { ready: true, vkey: kind, names: K705.names, inv: K705.inv, bind: K705.bind, vatLod: [v.lod[0], v.lod[1]],
+    vatCol(u, w, T, out) {
+      const x = Math.min(255, Math.max(0, Math.floor((u - Math.floor(u)) * 256))), y = Math.min(255, Math.max(0, Math.floor((w - Math.floor(w)) * 256))), o = (y * 256 + x) * 4;
+      let r = s2l(v.px[o]), g = s2l(v.px[o + 1]), b = s2l(v.px[o + 2]);
+      if (v.pm) {
+        let sp = SP.get(T); if (!sp) { const q = spec(T); sp = { lac: C.set(q.lac).toArray(), lace: C.set(q.lace).toArray(), cloth: C.set(q.cloth).toArray() }; SP.set(T, sp); }
+        const l = lum(r, g, b), mr = v.pm[o] / 255, mg = v.pm[o + 1] / 255, mb = v.pm[o + 2] / 255;
+        const kr = cl(l / 0.0058, 0.35, 3.2), kg = cl(l / 0.075, 0.35, 1.8), kb = cl(l / 0.055, 0.4, 1.7);
+        r += ((sp.lac[0] + 0.02) * kr - r) * mr; g += ((sp.lac[1] + 0.02) * kr - g) * mr; b += ((sp.lac[2] + 0.02) * kr - b) * mr;
+        r += ((sp.lace[0] * 1.25 + 0.01) * kg - r) * mg; g += ((sp.lace[1] * 1.25 + 0.01) * kg - g) * mg; b += ((sp.lace[2] * 1.25 + 0.01) * kg - b) * mg;
+        r += (sp.cloth[0] * kb - r) * mb; g += (sp.cloth[1] * kb - g) * mb; b += (sp.cloth[2] * kb - b) * mb;
+        if (K705_HAK && kind === 'ashigaru' && x < 69 && y > 66 && y < 115 && mr < 0.25 && mg < 0.25 && mb < 0.25 && r > b * 1.3) { const kh = 0.8 * cl(l / 0.025, 0.4, 1.7); r = sp.cloth[0] * kh; g = sp.cloth[1] * kh; b = sp.cloth[2] * kh; }   // K705① 足軽の裁着袴（近い人と同じ）
+      }
+      if (K742SIRO && SIRO_U[kind] && y < 23 && x > SIRO_U[kind][0] * 256 && x < SIRO_U[kind][1] * 256 && (!v.pm || v.pm[o] < 64 && v.pm[o + 1] < 64 && v.pm[o + 2] < 64)) { const l2 = lum(r, g, b), mx = Math.max(r, g, b); if (l2 > 0.18 && mx - Math.min(r, g, b) < 0.35 * mx) { const k = cl(l2 / 0.45, 0.7, 1.15); r = 0.135 * k; g = 0.11 * k; b = 0.078 * k; } }   // K742② 束の兵も袖印・手拭いの晒しを煤けた生成りへ（近い人と同じ）
+      // youken A5（12/03 クラウド Sanae・kaito「遠くでは黒い兵なのに近づくと見た目が変わる」）：近い人の材質（k2Material）は ORM の鉄（B）と陰（R）で
+      //   陣笠・籠手の鉄を照りの鉄に、窪みを暗く描くが、束の頂点の色は絵の色のまま＝鉄の陣笠が明るい灰茶の笠に見え、近づくと黒い鉄の笠に替わった。
+      //   束でも陰を掛け、鉄の所は束の鉄の材質（mk 3）で描く。?a5=0 で前
+      if (K2.vatSkin) { VC[0] = r; VC[1] = g; VC[2] = b; K2.vatSkin(kind, v, o, VC); r = VC[0]; g = VC[1]; b = VC[2]; }   // 1.11 平たい顔（12/04 F13）：束の兵の顔も日焼けの肌・髪・眉の帯へ（k705_kao.js）
+      if (v.po) { const q = v.po[o >> 2], ao = 0.35 + 0.65 * (q >> 2) / 63; r *= ao; g *= ao; b *= ao; out[0] = r; out[1] = g; out[2] = b; const k = q & 3; return k === 2 ? 3 : k === 1 && v.pm && v.pm[o] > 128 ? 1 : 0; }   // 鉄＝束の鉄（3）・照る漆（マスクの R・粗さが低い）＝束の漆（1）・ほか＝布
+      out[0] = r; out[1] = g; out[2] = b; return 0;
+    } });
+}
+const K5_REF = [0.19, 0.075, 0.055];   // kacchu5 の漆・縅・布の明るさの物差し（kacchu5_build.py が出す数）
+const MATS = new Map();
+// sp：k705_bushou.js の k705Spec・k705SamSpec（lac 漆・lace 縅・cloth 布）
+export function k2Material(sp) {
+  const k6 = K6_ON && !!sp.kiba && !!K2.tex6, v7 = sp.k7 && K2.v && K2.v[sp.k7];
+  // 12/04 クラウドさ（1.11『武将の見た目（騎馬武者と分ける）』）：名の無い騎馬武者（sp.kiba）の兜の金の前立を黒漆の練革に。金の立物は名のある武将の印（設楽原で名の無い赤備え61騎が金の立物・名のある武将は立物無しで、見分けが付かなかった）。?k1204rider=0 で前
+  const kin = K1204_RIDER && !!sp.kiba && !v7;
+  const key = [sp.lac, sp.lace, sp.cloth, k6 ? 6 : 0, v7 ? sp.k7 : '', sp.haori || 0, kin ? 'k' : '', K742SIRO ? 's' : '', sp.kao ? sp.kao.join(',') : ''].join('|');
+  // K705①（12/04 iMac 足軽の服の係）：槍足軽の形（kacchu2_ashigaru）は裁着袴の絵がマスクの外（茶の焼き込みのまま）で、家の布の色が袖にしか乗らなかった。袴の升（u＜0.27・0.26＜v＜0.45 の茶）も布として家の色へ（小袖より暗く）。?k705ashi=0 で前
+  const hak = K705_HAK && sp.k7 === 'ashigaru';
+  // K742②（12/04 クラウドさ）：足袋は今の足軽（kacchu7）では草鞋の茶で白く浮かない（docs/status/k742/siro_1204_mae_ato.jpg）。白く浮いて見えたのは肩の袖印と首の後ろの手拭い＝
+  //   晒しの白の箱が黒漆と茶の中で一番明るく、群れの中で紙の札のように浮いた（手本 docs/kaito_refs_all/20261126/ashigaru_ref_figure_yari.png に白い四角は無い）。
+  //   絵の上の段（u 0.29〜0.52・v＜0.09＝袖印・手拭いの升）の明るく彩の無い布だけ、汗と土で煤けた生成りへ沈める（形・絵は変えない）。?k742siro=0 で前
+  //   12/04 クラウドす：PC の弓・鉄砲足軽の形（kacchu2_ashigaru_yumi・_teppo）は絵の並びが違い、晒しの箱が u 0.35〜0.63 にあって白のままだった。種類ごとの幅（SIRO_U）で同じく沈める
+  const siro = K742SIRO && SIRO_U[sp.k7];
+  let m = MATS.get(key); if (m) return m;
+  const T = v7 ? v7.tex : k6 ? K2.tex6 : K2.tex;
+  m = new THREE.MeshStandardMaterial({ map: T.col, normalMap: T.nrm, aoMap: T.orm, roughnessMap: T.orm, metalnessMap: T.orm, roughness: 1, metalness: 1, side: THREE.DoubleSide });
+  m.normalScale.set(1.3, 1.3); m.aoMapIntensity = 1; m.envMapIntensity = B1_ON ? 1.25 : 2.2;   // 黒漆は空の映り込みで板の形が読める（B1：映り込みは控えめに・半艶）
+  // 色替えの効き（漆・縅・布）と、明るさの物差し。kacchu5 は焼き写した手本の色を残す
+  const lc = new THREE.Color(sp.lac), lh = lc.getHSL({}), red = lh.s > 0.45 && (lh.h < 0.05 || lh.h > 0.95) && lh.l > 0.03;
+  const k5 = (K5_ON || K7_ON) && !v7;
+  const amt = k6 ? new THREE.Vector3(0, 0, 1) : !k5 || K5_TINT ? new THREE.Vector3(1, 1, 1) : new THREE.Vector3(red ? 1 : 0, 0, 1);   // kacchu6 は手本の朽葉の具足の色のまま（布だけ人ごと）
+  const ref = k5 && !k6 ? new THREE.Vector3(K5_REF[0], K5_REF[1], K5_REF[2]) : new THREE.Vector3(0.0058, 0.075, 0.055);
+  const U = { uK2Haori: { value: new THREE.Color(sp.haori || 0x3a3028) }, uK2Amt: { value: amt }, uK2Ref: { value: ref }, uK2Msk: { value: T.msk }, uK2Lac: { value: new THREE.Color(sp.lac) }, uK2Lace: { value: new THREE.Color(sp.lace) }, uK2Cloth: { value: new THREE.Color(sp.cloth) }, uK2Kin: { value: kin ? 1 : 0 }, uK2Hak: { value: hak ? 1 : 0 }, uK2Siro: { value: siro ? new THREE.Vector3(1, siro[0], siro[1]) : new THREE.Vector3() } };
+  const kao = KAO1204 && !!v7 && sp.k7 === 'busho';
+  if (kao) Object.assign(U, kaoBushoU(key, sp.kao));
+  m.userData.k2U = U;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    // youken A5（12/03 クラウド Sanae）：束の兵（crowd_vat・units_model の MAT）と骨の人のほかの材質（humans_materials・兜）は補光と縁の光（unitContour）を受けるのに、
+    //   この新しい具足の体だけ受けず、近づいて骨の人に替わると同じ兵が一段暗い黒の塊に替わった（姉川・設楽原）。同じ補光を掛ける。?a5=0 で前
+    if (A5_ORM) unitContour(sh);
+    if (B1_ON) {   // youken B1：形の高さ（骨の前の立ち姿の y・足元 0〜頭 1.7m）を渡し、下ほど泥
+      // 12/04 クラウドせ（1.11 一番「近づくと兵が消える」）：下の前立の直し（K1204_RIDER）も vK2Y を宣言して渡すので、ここでも宣言すると二重の宣言で
+      //   描き方の組み立てが失敗し、新しい具足の体（騎馬武者・侍・武将）が全部描かれず、馬と槍と指物だけが残った。高さは下の一つ（骨の前の立ち姿の y）を使う
+      sh.fragmentShader = 'float k2h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat k2n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(k2h(i), k2h(i + vec2(1.0, 0.0)), f.x), mix(k2h(i + vec2(0.0, 1.0)), k2h(i + vec2(1.0, 1.0)), f.x), f.y); }\n' + sh.fragmentShader;
+    }
+    // 絵の既定の色（黒漆・紅糸・鼠の布）の明るさを物差しに、板の照り・糸目・織り目の濃淡を残して色だけ替える
+    sh.vertexShader = 'varying float vK2Y;\n' + (K2KAO ? 'varying vec3 vK2P;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>${K2KAO ? '\n      vK2P = position;' : ''}
+      #ifdef USE_SKINNING
+        vK2Y = (bindMatrix * vec4(position, 1.0)).y;
+      #else
+        vK2Y = 0.0;
+      #endif`);
+    if (K2KAO) sh.fragmentShader = 'varying vec3 vK2P;\n' + sh.fragmentShader.replace('#include <aomap_fragment>', K2KAO_AO);
+    sh.fragmentShader = 'varying float vK2Y; uniform sampler2D uK2Msk; uniform vec3 uK2Lac, uK2Lace, uK2Cloth, uK2Amt, uK2Ref, uK2Haori; uniform float uK2Kin, uK2Hak; uniform vec3 uK2Siro;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 mk = texture2D(uK2Msk, vMapUv).rgb * uK2Amt;
+        float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        vec3 c = diffuseColor.rgb;
+        vec3 mk0 = texture2D(uK2Msk, vMapUv).rgb;
+        if (uK2Kin > 0.5 && vK2Y > 1.66 && max(mk0.r, max(mk0.g, mk0.b)) < 0.3 && c.r > 0.08 && c.r > c.b * 1.8 && c.g > c.b * 1.2) c = vec3(0.018) * clamp(l / 0.25, 0.6, 2.4);   // 金の前立 → 黒漆
+        c = mix(c, (uK2Lac + vec3(0.02)) * clamp(l / uK2Ref.x, 0.35, 3.2), mk.r);
+        c = mix(c, (uK2Lace * 1.25 + vec3(0.01)) * clamp(l / uK2Ref.y, 0.35, 1.8), mk.g);
+        c = mix(c, uK2Cloth * clamp(l / uK2Ref.z, 0.4, 1.7), mk.b);
+        if (uK2Hak > 0.5 && vMapUv.x < 0.27 && vMapUv.y > 0.26 && vMapUv.y < 0.45 && max(mk0.r, max(mk0.g, mk0.b)) < 0.25 && c.r > c.b * 1.3) c = uK2Cloth * 0.8 * clamp(l / 0.025, 0.4, 1.7);   // 足軽の裁着袴
+        if (uK2Siro.x > 0.5 && vMapUv.y < 0.09 && vMapUv.x > uK2Siro.y && vMapUv.x < uK2Siro.z && max(mk0.r, max(mk0.g, mk0.b)) < 0.25) { float mxs = max(c.r, max(c.g, c.b)), mns = min(c.r, min(c.g, c.b)); if (l > 0.18 && (mxs - mns) < 0.35 * mxs) c = vec3(0.135, 0.11, 0.078) * clamp(l / 0.45, 0.7, 1.15); }   // K742② 袖印・手拭いの晒し → 煤けた生成り
+        if (vMapUv.x > 1.0) c = uK2Haori * clamp(l / 0.2, 0.55, 1.5);   // 陣羽織：布の織り目の濃淡のまま武将の羽織の色へ
+        diffuseColor.rgb = c;
+      }` + (K2KAO ? (kao ? '\n      float k2Eye = 0.0;   // 武将の形の顔は k1204_kao.js（F14）が描く。ここの日焼けと眉を重ねると二重になる' : K2KAO_F) : '') + (B1_ON ? `
+      float k2Wear = k2n(vMapUv * 38.0) * 0.6 + k2n(vMapUv * 170.0) * 0.4;   // 擦れ・曇りのむら（板ごと・場所ごと）
+      float k2Mud = (1.0 - smoothstep(0.08, 0.75, vK2Y)) * (0.55 + 0.45 * k2n(vMapUv * 60.0 + 3.1));   // 下ほど泥と土埃
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.085, 0.065), k2Mud * 0.32);
+      diffuseColor.rgb *= 0.93 + 0.07 * k2Wear;` : '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (B1_ON ? `
+      {
+        vec3 mk1 = texture2D(uK2Msk, vMapUv).rgb;
+        float rlo = max(mix(0.42, 0.85, max(mk1.g, mk1.b)), 0.5 * step(0.5, texture2D(metalnessMap, vMetalnessMapUv).b));   // 漆は半艶・鉄は黒錆で鈍い・糸と布は照らない
+        roughnessFactor = max(roughnessFactor, rlo) + (k2Wear - 0.5) * 0.16 + k2Mud * 0.45;
+        roughnessFactor = clamp(roughnessFactor, 0.0, 1.0);
+      }` : ''));
+    if (kao) kaoBusho(sh, A5_ORM);
+  };
+  m.customProgramCacheKey = () => (A5_ORM ? 'kacchu2c5' : 'kacchu2c') + 'k' + (B1_ON ? 'b1' : '') + (K2KAO ? 'kao' : '') + (kao ? 'b' : '');
+  MATS.set(key, m);
+  return m;
+}

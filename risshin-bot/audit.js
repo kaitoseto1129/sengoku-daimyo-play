@@ -236,7 +236,8 @@ export class Auditor {
           && record.lost >= record.own * 0.4) this.add('辻褄', 'outnumbered:' + (g.name || g.label || g.id), '数で勝る隊が、小勢に一方的に削られて崩れた', `${g.name || g.label || '部隊'} 損害が出始めた時${record.own} 対 戦った敵は最多${record.foes}（${record.lost}を失った）`, '兵の数の差が、削り合いと士気に効くようにする');
       }
       // 号令だけでなく、兵が本当に戦っている時だけ（units.js は崩れた隊を毎コマ flee に戻すので、号令は一瞬ずれることがある）
-      if (g.routed && n > 0 && g.units.some((u) => u.alive && !u.fleeing && (u.target || u.atk))) this.add('辻褄', 'routFight:' + (g.name || g.id), '崩れた部隊が、また戦っている', `${g.name || g.label || '部隊'}（号令：${g.order}）`, '崩れた部隊の号令を上書きしない');
+      // 12/04 クラウドか：討つと決めた名のある将が死ぬまで斬り込む（u.lastStand・army_think.js doomStandThink）のは崩れの戦いに数えない
+      if (g.routed && n > 0 && g.units.some((u) => u.alive && !u.fleeing && !u.lastStand && (u.target || u.atk))) this.add('辻褄', 'routFight:' + (g.name || g.id), '崩れた部隊が、また戦っている', `${g.name || g.label || '部隊'}（号令：${g.order}）`, '崩れた部隊の号令を上書きしない');
     }
     // 任務の札：果たした任務が失敗に変わる
     for (const o of b.objectives) {
