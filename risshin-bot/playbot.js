@@ -1632,7 +1632,7 @@ class TouchPad {
         if (!this.shown(tc) || !this.shown(btn('atk'))) continue;
         if (p.mounted && k === 'KeyF') continue;
         // 11/16 クラウドさ（K340 三方ヶ原 act bot「乗る」の丸が出ない★）：乗れる身分でなく手綱を取れる空馬も無い時は、乗り降りの丸を隠すのが決まり（touch.js hide(btn.mount)）。連打の気まぐれな R を数えない。
-        if (k === 'KeyR' && !p.mounted && !p.canRide && !p.takeO) continue;
+        if (k === 'KeyR' && !p.mounted && !p.canRide && !p.takeO && !p.callO) continue;
         // 11/16 クラウドさ（K340 三方ヶ原「乗る」の丸★の本当の訳）：戦の画面の丸は攻撃と守りだけ（touch.js・kaito 10/23 Simple）。乗り降りは馬へ寄れば乗る（autoMountAt）・降りる札で。丸が無いのが決まりなので数えない
         if (k === 'KeyR' && !this.ctx.b?.def?.town && !this.ctx.b?.def?.dojo) continue;
         // 馬上で降りる案内の札（hud.js の .dismount-action）が出ている間は、乗り降りの丸を隠してその札で降りる（touch.js guidedDismount）。人と同じく札を押す
