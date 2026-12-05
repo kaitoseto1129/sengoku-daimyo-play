@@ -161,7 +161,10 @@ function survive(b, inp) {
       if (value < score) { score = value; mate = o; md = d; }
     }
   }
-  const hurt = u.hp < u.maxHp * 0.6, critical = u.hp <= u.maxHp * 0.35, tired = p.sta < p.maxSta * 0.22;
+  // 12/05 17:20 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile POSLOG）：戦が命の下限（hpFloor・真田丸③の三割）を敷いた間、塀の鉄砲で下限すれすれに留まると
+  //   「六割割れの手負い」が解けず、丸の東で速さ0のまま六十〜百二十秒避け続けた（西へ回る段が本人抜きで過ぎた）。下限から一割の内で、六歩内に刃の敵がいない時は手負いと数えない
+  const floored = u.hpFloor > 0 && u.hp <= u.maxHp * (u.hpFloor + 0.1) && !(foe && fd < 6);
+  const hurt = !floored && u.hp < u.maxHp * 0.6, critical = !floored && u.hp <= u.maxHp * 0.35, tired = p.sta < p.maxSta * 0.22;
   // 布は二枚。手当ての間は四十五秒あけ、味方の後ろで止まって縛る。
   const canTreat = p.treatmentLeft > 0 && !(p.treatmentNext > b.t) && !p.mounted &&
     !(b.def.botTreatmentPoint && b.botTreatNext === Infinity);
