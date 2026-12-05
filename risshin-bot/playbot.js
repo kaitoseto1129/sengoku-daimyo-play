@@ -2758,10 +2758,11 @@ async function playPersona(game, spec, aud, c) {
   b.army.kill = (t, src) => {
     // 11/29 クラウド岩村：討ち取りは本当に倒れた時だけ数える（K708 の関所に止められた倒しの呼び出しを数えて 2704人 になった）。止められた呼び元は rep.k708Miss に
     const wasAlive = !!(t && t.alive && !t.gone);
+    const wasFlee = !!(t && (t.fleeing || t.group?.routed));   // 12/05 クラウド 田野：逃げる者の討ち取りを歯ごたえの数から分ける
     // K189：名のある敵の将の討ち取りが、本人の手柄か味方に取られたかを数える（味方なら本人との間合いと待った秒も）
     const nm = t && t.alive && t.name && t.team !== P.team && (t.type === 'busho' || t.isOfficer || t.isTaisho);
     const r = kill0(t, src);
-    if (wasAlive && !t.alive) { if (src === P) rep.kills++; else if (src && src.team === P.team && t.team !== P.team) rep.allyKills = (rep.allyKills || 0) + 1; }
+    if (wasAlive && !t.alive) { if (src === P) { rep.kills++; if (wasFlee) rep.fleeKills = (rep.fleeKills || 0) + 1; } else if (src && src.team === P.team && t.team !== P.team) rep.allyKills = (rep.allyKills || 0) + 1; }
     else if (t && (src === P || (src && src.team === P.team))) { const M = rep.k708Miss ||= { n: 0, by: {} }; M.n++; if (M.n % 25 === 1) { const ls = (new Error().stack || '').split('\n'); const cs = []; for (let i = 2; i < ls.length && cs.length < 3; i++) { const m = /\/src\/([\w/.-]+\.js):(\d+)/.exec(ls[i]); if (m && !/playbot|k708_real_death/.test(m[1])) cs.push(m[1].replace(/\.js$/, '') + ':' + m[2]); } const c = cs.join('<') || '?'; M.by[c] = (M.by[c] || 0) + 1; } }
     if (nm && !t.alive) {
       const NK = rep.namedKill ||= { me: 0, ally: 0, other: 0, list: [] };
@@ -2986,7 +2987,7 @@ async function playPersona(game, spec, aud, c) {
     if (combatSwings > 30 && (rep.hitSwings || 0) < combatSwings * 0.2) c.add(`act-miss:${spec.id}`, '突いても、なかなか当たらない', `${rep.attacks}回振り、門・柵に当たった振り${rep.structSwings || 0}回、兵に当たった振り${rep.hitSwings || 0}回`, 2, { cat: '使いづらい', fix: '狙いの補助と、敵まで通れる道・間合いを確かめる' });
     // まだ戦っている相手や、味方が討った相手への突きを討ち取りの回数に混ぜない。
     if (rep.finishedFoes >= 3 && rep.finishedHits / rep.finishedFoes > 6) c.add(`act-tanky:${spec.id}`, '一人倒すのに何度も突かされる', `平均 ${(rep.finishedHits / rep.finishedFoes).toFixed(1)}回で一人`, 1, { cat: '使いづらい', fix: '足軽は2〜3突きで倒れるくらいに' });
-    if (!rep.down && rep.kills >= 15 && !(hurtSum >= 0.5)) c.add(`act-easy:${spec.id}`, '歯ごたえがない（無傷で大勢倒せる）', `${rep.kills}人を無傷で討った`, 1, { cat: '使いづらい', fix: '敵の打ち返し・囲み方を強める' });
+    if (!rep.down && rep.kills >= 15 && !(hurtSum >= 0.5)) c.add(`act-easy:${spec.id}`, '歯ごたえがない（無傷で大勢倒せる）', `${rep.kills}人を無傷で討った${rep.fleeKills ? `（うち逃げる者${rep.fleeKills}）` : ''}`, 1, { cat: '使いづらい', fix: '敵の打ち返し・囲み方を強める' });
     if (rep.down && rep.time < 120) c.add(`act-hard:${spec.id}`, '始まってすぐやられる（難しすぎ）', `${rep.time}秒で倒れた（${rep.hurt || '―'}）`, 2, { cat: '使いづらい' });
     if (rep.hits > 10 && !c.feel) c.add('act-nofeel', '当たった手応え（止め・揺れ）が感じられない', `${rep.hits}回当てて、ヒットストップが一度も無い`, 2, { cat: '使いづらい', fix: 'battle.js の onPlayerLanded の hitstop を確かめる' });
     if (c.mountTry && !c.rode) c.add(`act-mountfail:${spec.id}`, '馬に乗ろうとしても乗れなかった', `${c.mountTry}回試した・最後 ${Math.round(c.mountT || 0)}秒${b.player?.catchWhy ? '・訳 ' + b.player.catchWhy : b.player?.catching ? '・手綱の途中で終わり' : ''}`, 2, { cat: '使いづらい', fix: '乗れない時は理由を字幕で' });
