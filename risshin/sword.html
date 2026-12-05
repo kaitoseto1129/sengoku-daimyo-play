@@ -45,7 +45,7 @@
   </section>
   <p id="st" role="status" aria-live="polite"></p>
 </main>
-<script src="./v202612051402/src/vendor/peerjs.min.js"></script>
+<script src="./v202612051507/src/vendor/peerjs.min.js"></script>
 <label id="hap" aria-hidden="true" style="position:fixed;left:-99px;top:0;opacity:0"><input type="checkbox" switch tabindex="-1"></label>
 <script>
 (() => {
@@ -171,6 +171,10 @@
   setInterval(() => { if (lastM !== '0.00,0.00' && lastM !== '') send({ t: 'm', x: +lastM.split(',')[0], y: +lastM.split(',')[1] }); }, 250);   // 止まった印を取りこぼさない
   setInterval(() => { if (guard) send({ t: 'g', on: true }); send({ t: 'p', ts: Date.now(), rtt }); }, 250);   // 構えの伝え直し・生きている印と往復の遅れ
 
+  // K687②：つながっている間は画面を消さない（iOS 16.4〜・Android の Chrome）。頁へ戻った時に取り直す
+  let wake = null;
+  const keepAwake = async () => { try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) { wake = null; } };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && conn && conn.open) keepAwake(); });
   $('go').onclick = async () => {
     try {
       if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -182,10 +186,16 @@
     $('go').disabled = true;
     let ps = null; try { ps = JSON.parse(new URLSearchParams(location.search).get('ps') || 'null'); } catch (e) { ps = null; }
     const peer = ps ? new Peer(ps) : new Peer();
+    // K687（12/05 クラウド）：実機で「使えない」の元を三つ塞ぐ。①つながらない時に『つないでいます…』のまま黙る→15秒で訳と手を出す
+    //   ②振るだけでは画面に触れないので iPhone が30秒〜1分で画面を消し、頁が止まって戦の中で切れる→つながっている間は画面を消さない（Wake Lock）
+    //   ③受け渡し所から外れたら繋ぎ直す
+    const failT = setTimeout(() => { if (!(conn && conn.open)) { say('つながりません。パソコンと携帯を同じ Wi-Fi にして、パソコンの QR を読み直してください'); $('go').disabled = false; } }, 15000);
+    peer.on('disconnected', () => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) { /* 次の押しで */ } });
     peer.on('open', () => {
       // 振りは待たせず送る（reliable:false＝順番待ちをしない。遅れ 100ms 以下のため）
       conn = peer.connect('risshin-sword-' + room, { reliable: false, serialization: 'json' });
       conn.on('open', () => {
+        clearTimeout(failT); keepAwake();
         say('');
         $('start').hidden = true; $('play').hidden = false;
         addEventListener('devicemotion', onMotion);
@@ -197,7 +207,7 @@
         else if (m.t === 'step') { buzz(18); }
         else if (m.t === 'hit') { buzz(35); flash('cut', 220); }
       });
-      conn.on('close', () => { say('切れました。パソコンの QR を読み直してください'); $('play').hidden = true; $('start').hidden = false; $('go').disabled = false; });
+      conn.on('close', () => { try { wake && wake.release(); } catch (e) { /* 消えた */ } say('切れました。パソコンの QR を読み直してください'); $('play').hidden = true; $('start').hidden = false; $('go').disabled = false; });
     });
     peer.on('error', () => { say('つなげませんでした。パソコンの QR を読み直してください'); $('go').disabled = false; });
   };
