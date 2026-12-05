@@ -1914,6 +1914,8 @@ const HABIT = {
       // 口笛は馬を呼ぶ操作。近くで手綱を取る時だけ乗馬を試したと数える。
       if (p.takeO || Math.hypot(p.loose.x - u.pos.x, p.loose.z - u.pos.z) < 3.2) {
         c.mountTry = (c.mountTry || 0) + 1;
+        // 12/05 クラウド 道明寺の持ち主（act bot 1009-2 ★★「乗れなかった」1回・158秒・訳なし）：押した時の様子を報告に残す（距・将の馬か・敵が近いか・指か）
+        { const hp = p.takeO?.h?.position || p.loose; c.mountWhy = `押した時 ${p.takeO ? (p.takeO.lord ? '将の馬' : '空馬') : '自分の馬'}・距${hp ? Math.hypot(hp.x - u.pos.x, hp.z - u.pos.z).toFixed(1) : '?'}m${b.army.nearestEnemy(u, 6) ? '・敵6m内' : ''}${isTouch ? '・指' : ''}${p.canRide ? '' : '・身分無し'}`; }
         // 手綱取りが始まるコマから止まる。後の敵追いで走り抜けない。
         inp.k.delete('KeyW'); inp.k.delete('KeyS'); inp.k.delete('KeyA'); inp.k.delete('KeyD'); inp.k.delete('KeyE');
         inp.runHeld = false; inp.leftPressed = false; inp.chargeHold = false; c.charge = 0;
@@ -2994,12 +2996,12 @@ async function playPersona(game, spec, aud, c) {
     if (!rep.down && rep.kills >= 15 && !(hurtSum >= 0.5)) c.add(`act-easy:${spec.id}`, '歯ごたえがない（無傷で大勢倒せる）', `${rep.kills}人を無傷で討った${rep.fleeKills ? `（うち逃げる者${rep.fleeKills}）` : ''}`, 1, { cat: '使いづらい', fix: '敵の打ち返し・囲み方を強める' });
     if (rep.down && rep.time < 120) c.add(`act-hard:${spec.id}`, '始まってすぐやられる（難しすぎ）', `${rep.time}秒で倒れた（${rep.hurt || '―'}）`, 2, { cat: '使いづらい' });
     if (rep.hits > 10 && !c.feel) c.add('act-nofeel', '当たった手応え（止め・揺れ）が感じられない', `${rep.hits}回当てて、ヒットストップが一度も無い`, 2, { cat: '使いづらい', fix: 'battle.js の onPlayerLanded の hitstop を確かめる' });
-    if (c.mountTry && !c.rode) c.add(`act-mountfail:${spec.id}`, '馬に乗ろうとしても乗れなかった', `${c.mountTry}回試した・最後 ${Math.round(c.mountT || 0)}秒${b.player?.catchWhy ? '・訳 ' + b.player.catchWhy : b.player?.catching ? '・手綱の途中で終わり' : ''}`, 2, { cat: '使いづらい', fix: '乗れない時は理由を字幕で' });
+    if (c.mountTry && !c.rode) c.add(`act-mountfail:${spec.id}`, '馬に乗ろうとしても乗れなかった', `${c.mountTry}回試した・最後 ${Math.round(c.mountT || 0)}秒${b.player?.catchWhy ? '・訳 ' + b.player.catchWhy : b.player?.catching ? '・手綱の途中で終わり' : ''}${c.mountWhy ? '・' + c.mountWhy : ''}`, 2, { cat: '使いづらい', fix: '乗れない時は理由を字幕で' });
     // 乗れない身分や、船上・寺の中の戦では、空馬を足す必要はない。
     if (b.player?.canRide && !b.def.noHorse && !c.mountTry && !c.rode && !c.looseSeen) c.add('act-nohorse', '馬に乗れる場面がなかった', name, 1, { cat: '使いづらい', fix: '空馬（主を失った馬）をもう少し置く' });
     if (c.invulnHit) c.add(`act-invuln:${c.invulnHit}`, '武将に斬りかかっても、傷がつかない（不死身）', c.invulnHit, 2, { cat: '辻褄', fix: '討てない武将なら、斬りかかれない理由を見せる' });
     if (rep.time > 180 && rep.kills < rep.time / 60) c.add(`act-dull:${spec.id}`, '斬り合う相手が少なくて退屈', `${Math.round(rep.time / 60)}分で${rep.kills}人`, 1, { cat: '使いづらい' });
-    c.feel = 0; c.invulnHit = null; c.mountTry = 0; c.rode = false; c.looseSeen = false; c.bushoMin = 0;
+    c.feel = 0; c.invulnHit = null; c.mountTry = 0; c.mountWhy = null; c.rode = false; c.looseSeen = false; c.bushoMin = 0;
   }
   if (per.key === 'sen' && !b.squad.length && !c.sqSeen && spec.kind !== 'dojo') c.add(`sen-nosquad:${spec.id}`, 'この戦では号令できる組が無い（指揮する所が無い）', name, 1, { cat: '使いづらい' });
   c.sqSeen = false;
