@@ -2182,6 +2182,10 @@ function watchStep(b, dt, c) {
     P.last = mkKey && mp ? { key: mkKey, d: dist(mp, u.pos) } : null;
     const PF = mkKey && P.first.get(mkKey);
     if (PF && !PF.done) {
+      // 12/05 クラウド 田野の持ち主：続きの段の間など印が消えていた時間は「180秒」に数えない（田野で▼ (120,2) が 176秒に立ち、続きの段の間は消え、
+      //   453秒の終わりに同じ所へ出直しただけで「180秒で19m」と数えていた）。見えていた時だけの180秒にする
+      if (PF.seenAt != null && t - PF.seenAt > 5) PF.t += t - PF.seenAt;
+      PF.seenAt = t;
       const d = dist(mp, u.pos); PF.best = Math.min(PF.best, d);
       if (d <= 10) { PF.done = true; P.reached++; }
       else if (t - PF.t > 180) { PF.done = true; P.bad.push(`${Math.round(PF.t)}秒 ${mkLab}（180秒で最も近づけたのは${Math.round(PF.best)}m）`); }
