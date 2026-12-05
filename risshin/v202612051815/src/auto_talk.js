@@ -1,0 +1,131 @@
+// P8 自動の会話の部品（K419・K400・K388）：名のある味方の武将のそばへ行くと台詞が自動で進む。
+//   使い方：registerAutoTalk(rt, { key, who:'長宗我部元親'（味方の名 or {x,z}）, radius:3.5, timeout:null（戦の秒・来なくても始める）,
+//            minT:0, lines:[[話し手, 台詞, 前の台詞からの間(秒), 見せる秒, 'taiko'（鳴らす合図・省略可）], ...], face:true, onDone })
+//   say：話す関数を替える時（本能寺は聞こえる所だけ話す honnoSay）。一度だけ。同時に流れるのは一つ。話は rt.say（頭上の吹き出し・字幕）。太鼓の合図（K400）は行ごとに一回だけ。
+import { sfx } from './audio.js';
+import { BATTLES } from './state.js';
+import { LANG, addEn, tr } from './i18n.js';
+
+const pos2 = (rt, who) => {
+  if (who && typeof who.x === 'number') return who;
+  const list = rt.army?.units || [];
+  for (const u of list) if (u.alive && u.team === 0 && u.name && (u.name === who || u.name.endsWith(who))) return u;
+  return null;
+};
+
+// K400 戦ごとの登録表（戦の前の話のある戦）：key は戦の id。名のある味方のそばへ行くと吹き出し（＋太鼓）が一度だけ
+//   本能寺（b_honnoji.js）は自前の段で honnoK419 から playAutoTalk を呼ぶので、ここには入れない
+export const AUTO_TALKS = {
+  t06_hetsugi: [{ key: 'k400_motochika', who: '長宗我部元親', radius: 12, minT: 25, lines: [['長宗我部元親', '信親を守れ！　先手を支えよ！', 0, 2.8, 'taiko']] }],
+  t03_komaki: [{ key: 'k400_ikeda', who: '池田恒興', radius: 12, minT: 25, lines: [['池田恒興', '中入りぞ！　遅れるな、続け！', 0, 2.6, 'taiko']] }],
+};
+
+export function playAutoTalk(rt, spec, guard = () => true) {
+  const F = rt.flags, A = F.autoTalk || (F.autoTalk = { list: [], running: false });
+  if (A.running) return false;
+  A.running = true;
+  const nb = typeof spec.who === 'string' ? pos2(rt, spec.who) : null;
+  if (spec.face !== false && nb && nb.pos && rt.player?.u) { const q = rt.player.u.pos; nb.heading = nb.facing = Math.atan2(q.x - nb.pos.x, q.z - nb.pos.z); }
+  let at = 0.2;
+  const last = spec.lines.length - 1;
+  spec.lines.forEach(([sp, text, gap, dur, cue], i) => {
+    if (i) at += gap ?? 2.8;
+    rt.after(at, () => {
+      if (rt.over || !guard()) { A.running = false; return; }
+      if (cue) { try { sfx(cue, 0.9); } catch (e) { /* 音が無くても進む */ } }
+      (spec.say || ((a, b, c) => rt.say(a, b, c)))(sp, text, dur ?? 2.5);
+      if (!spec.say) { const su = pos2(rt, sp); if (su && su.pos) showBubble(rt, su, text, dur ?? 2.5); }
+      if (i === last) rt.after((dur ?? 2.5) + 0.3, () => { A.running = false; if (spec.onDone) spec.onDone(); });
+    });
+  });
+  return true;
+}
+
+export function registerAutoTalk(rt, spec) {
+  const A = rt.flags.autoTalk || (rt.flags.autoTalk = { list: [], running: false });
+  if (!A.list.some((s) => s.key === spec.key)) A.list.push({ ...spec, done: false });
+}
+
+// 毎コマ（battle.js の場面の所から）：着いたか、時が来たら始める
+export function autoTalkTick(rt) {
+  // 12/05 クラウド K400：戦の定義（rt.def）には id が無く、登録表（戸次川の元親・小牧の池田）が一度も読まれていなかった。戦の表（BATTLES）の id を引く
+  const id = rt._autoTalkId ?? (rt._autoTalkId = rt.def?.id || BATTLES[rt.index]?.id || null);
+  if (id && AUTO_TALKS[id] && !rt.flags.autoTalkReg) { rt.flags.autoTalkReg = 1; for (const sp of AUTO_TALKS[id]) registerAutoTalk(rt, sp); }
+  if (id && !AUTO_TALKS[id]) genericTalk(rt, id);
+  bubbleTick(rt);
+  const A = rt.flags.autoTalk;
+  if (!A || !A.list.length || A.running || rt.over || !rt.player?.u?.alive) return;
+  const p = rt.player.u.pos;
+  for (const s of A.list) {
+    if (s.done || rt.t < (s.minT || 0)) continue;
+    const u = pos2(rt, s.who);
+    const near = u && Math.hypot(p.x - (u.pos?.x ?? u.x), p.z - (u.pos?.z ?? u.z)) <= (s.radius ?? 3.5);
+    if (near || (s.timeout != null && rt.t >= s.timeout)) { s.done = true; playAutoTalk(rt, s); return; }
+  }
+}
+
+// 12/05 クラウド K400（kaito 11/20「武将から吹き出しが出てよい。合図に太鼓を使ってよい」・全戦）：登録表に無い戦でも、
+//   斬り合いの始まった後（二十五秒より後・静かな段と本能寺の前夜を除く・本人の四十 m 内に敵）に名のある味方の武将（徒・馬の将）のそばへ寄ると、
+//   その将が一度だけ短い下知を吹き出しで言い（十二 m 内の一番近い将）、太鼓を一つ打つ（同時に一つまで＝playAutoTalk の running）。一秒に一度だけ調べる。
+const GEN_LINES = { push: '押し出せ！　遅れるな！', hold: '退くな！　ここで支えよ！', back: '退け！　殿を崩すな！' };
+function genericTalk(rt, id) {
+  const F = rt.flags;
+  if (F.k400gen || id === 'honnoji' || rt.def?.noAutoTalk || rt.over || rt.t < 25) return;
+  if ((F.k400genT || 0) > rt.t) return;
+  F.k400genT = rt.t + 1;
+  if (F.beforeWar || F.calm || F.k15stage === 'zenya' || F.k15stage === 'shizuka' || rt.def?.calmStage?.(rt)) return;
+  if (F.autoTalk?.running) return;
+  const me = rt.player?.u; if (!me?.alive) return;
+  const us = rt.army?.units || [];
+  let lord = null, ld = 12 * 12, foe = false;   // 下知の声の届く十二 m
+  for (const u of us) {
+    if (!u.alive || u.gone || u.isStruct) continue;
+    const dx = u.pos.x - me.pos.x, dz = u.pos.z - me.pos.z, d2 = dx * dx + dz * dz;
+    if (u.team !== me.team) { if (!foe && d2 < 40 * 40 && !u.fleeing) foe = true; continue; }
+    if (u !== me && (u.isLord || u.type === 'busho') && u.name && !u.isPlayer && !u.isSub && !u.isTomo && d2 < ld) { ld = d2; lord = u; }
+  }
+  if (!lord || !foe) return;
+  const o = lord.group?.order || '';
+  const text = o === 'retreat' || lord.group?.retreating ? GEN_LINES.back : o === 'hold' || o === 'yari' ? GEN_LINES.hold : GEN_LINES.push;
+  F.k400gen = 1;
+  playAutoTalk(rt, { who: lord.name, lines: [[lord.name, text, 0, 2.6, 'taiko']] });
+}
+
+// 12/05 クラウド K400（kaito 11/20「武将から吹き出しが出てよい。※字は出さないより先。短く、同時に一つまで」）：
+//   戦は台詞の字を出さない決まり（battle.js の say は声だけ）なので、上の自動の下知は声だけで画に出ていなかった。
+//   下知の一行だけ、言った将の頭の上に小さな吹き出しを出す（同時に一つ・言い終わる秒で消す・将が画面の外や後ろなら隠す）。英語で訳の無い字は出さない。
+addEn([
+  ['押し出せ！　遅れるな！', 'Push forward! Keep up!'], ['退くな！　ここで支えよ！', 'Hold! Stand your ground!'], ['退け！　殿を崩すな！', 'Fall back! Keep the rearguard together!'],
+  ['信親を守れ！　先手を支えよ！', 'Protect Nobuchika! Hold the vanguard!'], ['中入りぞ！　遅れるな、続け！', 'Into their lands! Follow me, keep up!'],
+]);
+const JA_RE = /[\u3040-\u30ff\u4e00-\u9fff]/;
+let bub = null, bubV = null;
+function showBubble(rt, u, text, dur) {
+  const shown = tr(text);
+  if (LANG === 'en' && JA_RE.test(shown)) return;
+  if (typeof document === 'undefined') return;
+  if (!bub || !bub.isConnected) {
+    bub = document.createElement('div'); bub.id = 'k400-bubble'; bub.setAttribute('aria-live', 'polite');
+    bub.style.cssText = 'position:fixed;left:0;top:0;z-index:58;pointer-events:none;transform:translate(-50%,-100%);max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+      + 'padding:6px 12px;border-radius:10px;background:rgba(250,244,230,.95);color:#1c150e;font:700 15px/1.35 serif;box-shadow:0 2px 6px rgba(0,0,0,.35);display:none';
+    const tail = document.createElement('i');
+    tail.style.cssText = 'position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:rgba(250,244,230,.95)';
+    bub.appendChild(document.createElement('span')); bub.appendChild(tail);
+    (document.getElementById('hud') || document.body).appendChild(bub);
+  }
+  bub.firstChild.textContent = shown;
+  rt.flags._k400bub = { u, until: rt.t + Math.max(2.2, dur) };
+  bubbleTick(rt);
+}
+function bubbleTick(rt) {
+  const B = rt.flags._k400bub;
+  if (!B || !bub) return;
+  const u = B.u, cam = rt.camera;
+  if (rt.over || rt.t > B.until || !u.alive || u.gone || !cam) { bub.style.display = 'none'; rt.flags._k400bub = null; return; }
+  const v = bubV || (bubV = new cam.position.constructor());
+  v.set(u.pos.x, (u.pos.y || 0) + (u.mounted ? 3.2 : 2.3), u.pos.z).project(cam);
+  if (v.z > 1 || v.x < -0.95 || v.x > 0.95 || v.y < -0.9 || v.y > 0.95) { bub.style.display = 'none'; return; }
+  const w = window.innerWidth, h = window.innerHeight;
+  bub.style.left = ((v.x + 1) / 2 * w).toFixed(0) + 'px'; bub.style.top = ((1 - v.y) / 2 * h - 8).toFixed(0) + 'px';
+  bub.style.display = 'block';
+}
