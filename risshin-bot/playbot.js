@@ -488,6 +488,39 @@ function retreatRun(b) {
   return R.until > b.t ? q : null;
 }
 // 戦ごとの遊び方（素直な遊び手を真似る）
+// 12/05 owner-4（司令塔の決め。実機の流しで桶狭間・高遠が突撃の段で敵の中へ深入りして討たれた）：突撃の段だけの共通の締め。bot の動きだけで、戦の難しさは変えない。
+//   敵が12歩内に四人以上で味方が8歩内に二人いない（列より前へ出た）時と、命が半分を割った時は、敵から離れた側の味方まで下がる。
+//   命の方は十二秒下がったら十二秒は戦に戻る（手当ての布が無いまま後ろで立ち続けると段が進まない）
+function leash(b, inp) {
+  if (b.phase !== 'assault' || b.def.botDefendsFort || b.def.botEvacuating?.(b)) return false;
+  const p = b.player, u = p.u;
+  let foes = 0, near = 0, fx = 0, fz = 0;
+  for (const o of b.army.units) {
+    if (o === u || !o.alive || o.fleeing || o.downed || o.noTarget || o.isStruct || o.group?.hidden || o.group?.routed || o.type === 'porter' || Math.abs(o.pos.y - u.pos.y) > 3) continue;
+    const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
+    if (o.team === u.team) { if (d < 8) near++; }
+    else if (d < 12) { foes++; fx += o.pos.x; fz += o.pos.z; }
+  }
+  if (foes >= 4 && near < 2) b.botDeepUntil = b.t + 3;
+  if (u.hp < u.maxHp * 0.5 && !(b.botLowCd > b.t)) { b.botLowUntil = b.t + 12; b.botLowCd = b.t + 24; }
+  if (!(b.botDeepUntil > b.t) && !(b.botLowUntil > b.t && u.hp < u.maxHp * 0.5)) return false;
+  const cx = foes ? fx / foes : u.pos.x, cz = foes ? fz / foes : u.pos.z;
+  let mate = null, best = Infinity;
+  for (const o of b.army.units) {
+    if (o === u || !o.alive || o.team !== u.team || o.fleeing || o.downed || o.noTarget || o.isStruct || o.group?.hidden || o.group?.routed || o.type === 'porter' || o.rearWound || o.woundOut) continue;
+    const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
+    if (d > 48 || Math.abs(o.pos.y - u.pos.y) > 3 || b.army.wallBetween(u.pos, -1, o.pos)) continue;
+    const away = foes ? Math.min(16, Math.hypot(o.pos.x - cx, o.pos.z - cz)) : 0, score = d - away * 2;
+    if (score < best) { best = score; mate = o; }
+  }
+  if (!mate || Math.hypot(mate.pos.x - u.pos.x, mate.pos.z - u.pos.z) < 4) return false;
+  inp.axis = null; inp.leftPressed = false; inp.chargeHold = false; inp.k.delete('KeyE');
+  inp.k.delete('KeyS'); inp.k.delete('KeyA'); inp.k.delete('KeyD');
+  goTo(p, inp, mate.pos.x, mate.pos.z, 3);
+  inp.runHeld = true;
+  return true;
+}
+
 export function brain(b, inp) {
   // 11/26 クラウドか（K674 本能寺 act bot 1503）：K667 の「移るボタン」（b_opening.js askThen）を bot が押さず、二条御所へ移らないまま
   //   寺の北の通り (-135,58) で守りの段が四百秒進まず時間切れになった。人と同じく、出て一秒半読んでから押す
@@ -638,6 +671,7 @@ export function brain(b, inp) {
     return;
   }
   if (!b.def.botDefendsFort && cover(b, inp)) return;
+  if (leash(b, inp)) return;
   // 戦を濃くする段（b_depth.js）の間は、その段の的へ
   if (b.flags.dp && b.flags.dp.on && !b.def.botBrainDepth) { depthBot(b, inp, goTo); cover(b, inp); return; }
   // 戦ごとの遊び方があればそれを使う（b_*.js の def.botBrain）
