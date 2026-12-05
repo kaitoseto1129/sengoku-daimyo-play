@@ -80,7 +80,9 @@ function survive(b, inp) {
   // 落ちのびる下知の間は、居残る味方へ戻らず、戦ごとの退き口をたどる。
   if (b.def.botEvacuating?.(b)) { b.botSurviveUntil = 0; return false; }
   // 名乗って来た将との一騎討ち（設楽原 saigo.js）の間は、深手になるまで退かずに受けて立つ（退いて時切れの討死になっていた）
-  if (b.def.botDuel?.(b) && u.hp > u.maxHp * 0.35) { b.botSurviveUntil = 0; return false; }
+  // 戦が命の下限を残して山場を運ぶ間（botDuel が 'hard' を返す時）は、三割五分を割っても受けて立つ（12/05 真田丸⑤）
+  const duel = b.def.botDuel?.(b);
+  if (duel && (duel === 'hard' || u.hp > u.maxHp * 0.35)) { b.botSurviveUntil = 0; return false; }
   // 砦の道順は戦専用の頭に任せる。深手の時は共通の退避を優先する。
   // 堀と囲いの退き道を戦の頭が持つ所（botOwnRetreat）では、三割を切っても任せる（諏訪原の空堀の底で共通の退きがさまよった）
   if (b.def.botDefendsFort && (u.hp > u.maxHp * 0.3 || b.def.botOwnRetreat?.(b))) { b.botSurviveUntil = 0; return false; }
