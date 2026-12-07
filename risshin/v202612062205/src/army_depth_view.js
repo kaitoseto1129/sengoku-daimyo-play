@@ -37,14 +37,14 @@ function dustMaterial() {
 export function depthSetup(rt, plan) {
   const W = rt.world;
   const V = { plan, A: makeDepthArmy({ ...plan.A, team: plan.A.team ?? 0 }), B: plan.B ? makeDepthArmy({ ...plan.B, team: plan.B.team ?? 1 }) : null,
-    vis: new Map(), flags: [], honjin: [], couriers: [], dust: [], names: [], t: 0, left: BUDGET, bigLeft: plan.bigFlags ?? BIG_FLAGS };   // plan.bigFlags：大名の陣が多い戦（真田丸の包囲 27備）は全ての陣に幟を
+    vis: new Map(), flags: [], honjin: [], couriers: [], dust: [], names: [], t: 0, left: BUDGET * (plan.budgetK || 1), bigLeft: plan.bigFlags ?? BIG_FLAGS };   // plan.bigFlags：大名の陣が多い戦（真田丸の包囲 27備）は全ての陣に幟を
   const lf = W.lastFocus; W.lastFocus = rt.def.spawn ? { x: rt.def.spawn.x, z: rt.def.spawn.z } : lf;
   // plan.byMen：布陣図どおりの兵数の比で軽い兵を配る（kaito 11/9「布陣図通りの兵数」docs/fujin_all_1109.md）。
   //   両軍の描く備の名目の兵数を足し、予算に収まる一人あたりの数で割る。三万の本陣と二千の備が 15:1 に見える。書かない戦は今のまま。
   if (plan.byMen) {
     let tot = 0;
     for (const D of [V.A, V.B]) if (D) for (const s of D.sonae) if (s.o.show !== false && (!s.o.bind || tailOn(V, s))) tot += Math.max(0, s.men) * (s.o.bind ? TAIL_SHARE : 1);
-    V.menK = tot > 0 ? Math.min(1 / 25, BUDGET * 0.92 / tot) : 0;   // 上限 二十五人に一人（11/10 クラウド厚み係：四十人に一人では予算の三割しか使わない戦が多かった）
+    V.menK = tot > 0 ? Math.min(1 / 25, BUDGET * (V.plan.budgetK || 1) * 0.92 / tot) : 0;   // 上限 二十五人に一人（11/10 クラウド厚み係：四十人に一人では予算の三割しか使わない戦が多かった）
   }
   try {
     for (const D of [V.A, V.B]) if (D) buildSide(rt, V, D);
@@ -123,7 +123,7 @@ function buildSide(rt, V, D) {
         kind, seed: 7100 + D.team * 97 + s.i * 7, host: false, farFill: true, flagRate: P.flagRate ?? 0.18,
         // 12/06 K781（関ヶ原の大谷・小西・宇喜多の二の備…）：表の sayuFar の戦は noFake でも軽い備を描く。本人の 80m の内は描かない（K781 の左右の翼と同じく霧の手前で見える。近い備の前の列は本物＝depth_real.js）。?k781jin=0 で前
         ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar } : {}) });
-      if (g?.army) g.army.noWake = true;
+      if (g?.army) { g.army.noWake = !V.plan.wake; if (V.plan.wake) g.army.wakeOn = true; }   // 12/06 plan.wake：近づいた備は本物の兵へ替わる
       if (g && s.state === ST.AWAY) g.visible = false;
     }
     let flag = null;

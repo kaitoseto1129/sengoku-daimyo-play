@@ -63,7 +63,8 @@ export const DEPTH = {
   honjinView: { A: false, B: false },   // 本陣の幕と総大将は戦のファイルが作る
   bindTail: true,   // 本物の隊にも後方の列を付ける。先鋒・旗本を少人数だけにせず、共通の人数予算と近距離の非表示を守る。
   byMen: true,   // 軽い兵を兵数の比で配る（家康の三万が一番大きく、二千の備は小さく。docs/fujin/k06_sekigahara.md）
-  sayuFar: true,   // 12/06 K781：noFake でも 80m より遠い備の軽い兵を描く（army_depth_view.js。左右・奥に布陣どおりの軍勢が見える）
+  sayuFar: 55, wake: true, budgetK: 2.5,   // 12/06 kaito「近づいたら本物になる」：55m の内は描かず、60m で本物へ替える（b_k06 の wakeSwap）
+  sayuFar_was: true,   // 12/06 K781：noFake でも 80m より遠い備の軽い兵を描く（army_depth_view.js。左右・奥に布陣どおりの軍勢が見える）
 };
 // 布陣図の総数に合わせる（kaito 11/9：東軍約七万五千・西軍約八万二千）。各家の史料の数を足すと東軍は九万を越えるので、比を保って七万五千に縮める。
 // 西軍は表の六万と、表に入らない小早川一万五千・麓の四家・島津（k06/jindate.js の軽い大軍）で約八万二千。

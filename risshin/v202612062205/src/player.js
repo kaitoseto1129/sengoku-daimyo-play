@@ -36,9 +36,10 @@ import { PlayerMelee } from './player_melee.js';
 import { PlayerCommand } from './player_command.js';
 import { PlayerView } from './player_view.js';
 import { PlayerCamera } from './player_camera.js';
-import { dressLook, wornHorseKind } from './cosmetics.js';
+import { dressLook, wornHorseKind, worn } from './cosmetics.js';
 import { missionTarget } from './mission_pin_target.js';
 import { bladeBloodTick, spearBloodTick } from './blade_blood.js';
+const K203_LEAD = typeof location !== 'undefined' && /[?&]k203lead\b/.test(location.search);   // K780：手を離した本人の自動の歩み（K203）は ?k203lead の時だけ
 const AAA55 = typeof location === 'undefined' || !/[?&]aaa55=0/.test(location.search);   // motion_aaa 55 本人の足音を歩みの拍子に合わせる（下の足音）。?aaa55=0 で前
 const SPEAR_SWING = { kthrust: 'thrust', nagi: 'sweep', kara: 'slam', kesa: 'sweep', gyaku: 'sweep' };   // K320
 // 刃の軌跡（Player.trailTick）の材質と使い回しのベクトル
@@ -684,7 +685,7 @@ function shopWear(G, L) {
 //   （陣笠・御貸具足の桶側胴・籠手。足軽の群れと同じ loanSimple の作り）。戦の中の本人は K155 の通り 9月の甲冑のまま
 export function playerLook(G, stepOverride, opt) {
   const { g } = gearStep(G, stepOverride);
-  const lowRank = !!(opt && opt.rankDress) && g <= 1;
+  const lowRank = !!(opt && opt.rankDress) && g <= 1 && !worn('crest') && !worn('armor');   // 12/06 kaito「これどうにかして」：前立て・具足の品を着けた時は陣笠の体に箱の兜が乗って崩れた。戦の中と同じ甲冑で見せる
   const R = GEAR[g];
   const bl = BODY_LOOK[ITEMS[G.equip.body].look];
   const wItem = ITEMS[G.equip.weapon];
@@ -1334,7 +1335,8 @@ export class Player {
     //   何か押せばすぐ自分の足に戻る。近くに敵がいる時・梯子・櫓の上・手当て・馬上・def.noAutoLead の戦は歩かせない
     this.idleIn = mlen > 0 || input.left || input.right || input.leftPressed || input.guardHeld ? 0 : (this.idleIn || 0) + dt;
     // 始まりは十秒で組と歩き出す（K204・K151「始まりで10秒動かない／20秒でバグと思われ離脱」11/14）
-    if (mlen === 0 && this.idleIn > (rt.t < 45 ? 10 : 30) && !treating && !u.climb && !u._towerTop && !this.mounted && !rt.def.noAutoLead && !rt.over && !rt.choice) {   // K361 12/05：櫓の上では組と歩き出さない（登り終えて手を止めると櫓から歩き落ちた）
+    // K780（kaito 12/06「ミッション何もしなくても進んでしまう」）：手を離した本人を行き先へ歩かせるのはやめた。段は本人の足で進む（?k203lead で前の通り）
+    if (K203_LEAD && mlen === 0 && this.idleIn > (rt.t < 45 ? 10 : 30) && !treating && !u.climb && !u._towerTop && !this.mounted && !rt.def.noAutoLead && !rt.over && !rt.choice) {   // K361 12/05：櫓の上では組と歩き出さない（登り終えて手を止めると櫓から歩き落ちた）
       const G = rt.missionGuide;
       // 戦ごとの行き先（印の無い段でも本人が居ないと済まない所。長島の拠点 11/14）→ 案内の印 → 金のピン（missionPin だけで行き先を出す戦。関ヶ原 11/14）
       let LT = rt.def.autoLeadTarget?.(rt);
