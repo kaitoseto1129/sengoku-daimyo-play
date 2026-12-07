@@ -44,6 +44,7 @@ import { ArmyFx } from './army_fx.js';
 import { ArmyRanged } from './army_ranged.js';
 import { ArmyGroups } from './army_groups.js';
 import { ArmyThink } from './army_think.js';
+const K789B_U = typeof location === 'undefined' || !/[?&]k789b=0(&|$)/.test(location.search);   // K789 23 騎射の騎馬。?k789b=0 で前
 import { ThinkBudget } from './army_budget.js';
 import { ArmyDuel } from './army_duel.js';
 import { ArmyMove, fordWay } from './army_move.js';
@@ -889,7 +890,8 @@ export class Army {
     // 名のある武将の得物と振るい方（named_gear.js）。戦が得物を指した時はそちら
     const gear = o.name && ['busho', 'samurai', 'cavalry'].includes(u.type) ? NAMED_GEAR[o.name.replace(/^.* /, '')] : null;
     // 12/1 K742 僧兵：薙刀（'naginata'）は得物の型に無く手ぶらになっていた→長柄（spear）で持たせ、人の作りで薙刀の形に替える（humans_runtime.js）
-    const naginataW = (o.weapon || gear?.weapon) === 'naginata', gearWeapon = naginataW ? 'spear' : o.weapon || gear?.weapon || t.weapon;
+    const naginataW = (o.weapon || gear?.weapon) === 'naginata';
+    let gearWeapon = naginataW ? 'spear' : o.weapon || gear?.weapon || t.weapon;
     // 大名・名将（gen.lord）：自分から斬り合いに出ず、指図は後ろから（army_think.js の持ち場判定で使う）
     u.isLord = !!gen.lord;
     u.namedShadow = !!gen.face || u.type === 'busho';
@@ -898,6 +900,9 @@ export class Army {
     const horoCav = u.type === 'cavalry' && o.flag === undefined && (g._horoN || 0) < 2 && g.units.some((x) => x.type === 'busho');
     if (horoCav) g._horoN = (g._horoN || 0) + 1;
     cavalryRole(u, g, o, horoCav);
+    // K789 23 騎射（12/07 クラウド）：馬上で戦う名の無い騎馬の六騎に一騎（一つの戦で八騎まで）は弓を持ち、馬を流しながら左へ射る（army_think.js kisha）。def.noKisha で無し・?k789b=0 で前
+    if (K789B_U && u.type === 'cavalry' && !o.name && !o.weapon && !gear && !horoCav && u.horseBattle === 'mounted' && !u.isPlayer && !g.isPlayerSquad && !this.world.def.noKisha &&
+        (this._kishaN = (this._kishaN || 0) + 1) % 6 === 3 && this._kishaN < 48) { gearWeapon = 'bow'; u.kisha789 = true; u.range = 45; u.cdBase = 3.4; }
     // 見た目の組み合わせ（一人ずつ変えるが、形の数が増えすぎないよう六通りに束ねる）
     const detail85 = true && !u.isPlayer && !gen.face && u.type !== 'dummy';
     // 顔のある名将は名で決める（支度で作り置いた姿と、出る時の姿をそろえる。army_reserve.js）

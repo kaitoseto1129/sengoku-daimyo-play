@@ -1232,7 +1232,8 @@ const k04_kuisegawa = {
       // 旗の横で実際に防戦した後、敵が途切れて打ち合いの秒が増えなくても、二分で退けの下知を出す。
       // 旗の十〜二十四mで防戦した後に押し離された場合も、到着の台詞を聞いていないだけで下知が止まらないようにする。
       // 旗へ届かず戦場で戦い続けても、家康の退却命令は止まらない。
-      if (F.defended && (F.nearT > 80 && el > 85 || el > 120 && dist(this.defensePoint(rt), P.pos) < 24) || el > 260 && dist(this.defensePoint(rt), P.pos) < 24 || el > 300) this.closeRing(rt);
+      // 旗の横で防戦した後に敵を追って押し離されても、退却の下知は届く。
+      if (F.defended && (F.nearT > 80 && el > 85 || el > 120) || el > 260 && dist(this.defensePoint(rt), P.pos) < 24 || el > 300) this.closeRing(rt);
     // 川幅は中心線から両側十二。水中の x=52 で渡り終えた扱いにしない。
     } else if (F.step === 4) {
       // 岸を離れた間は待ち時間に数えない。川へ戻って再び上がった時も、手勢を待つ。

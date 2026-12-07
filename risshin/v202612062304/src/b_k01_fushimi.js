@@ -271,7 +271,7 @@ function requirePresence(s, contactNames = null) {
     }
     // 寄せが全部出た後、持ち場から六十歩より遠くへ迷い出た組は崩す。最後の防衛の「天守へ寄せる宇喜多勢」十五人が
     //   大手門の外 (15,92) に居残り、本人が元忠殿の旗の下に十二分立っても段が終わらなかった（11/11 クラウドす act bot）
-    if (s.kind === 'hold' && C.at && C.waves && !C.waves.some((w) => !w.if) && el > 20 && !(C.k01StrayT > el)) {
+    if (s.kind === 'hold' && C.at && C.waves && !C.waves.some((w) => !w.if || w.k01Required) && el > 20 && !(C.k01StrayT > el)) {
       C.k01StrayT = el + 2;
       for (const g of C.groups) {
         if (g.routed || !g.count) continue;
@@ -302,6 +302,7 @@ function requirePresence(s, contactNames = null) {
         if (C.k01InPlace && el > (s.max || 60) + 60 && !g.units.some((u) => u.alive && !u.fleeing && Math.hypot(u.pos.x - C.at.x, u.pos.z - C.at.z) < (C.botRadius || 14) + 8)) { g.noRout = false; g.morale = 0; }
       }
     }
+    // 混戦を避けて遅らせた必須の寄せは、最後の出番まで待つ。
     // 接敵を待つ間も後続の寄せは実際の経過で出す。守備の刻だけを
     // 止めると、後の波が出ず、接敵も段の完了も待ち続ける。
     if (s.kind === 'hold') C.waveElapsed = el;
@@ -352,7 +353,7 @@ function requirePresence(s, contactNames = null) {
     // 11/18 クラウド持ち主：空きの時だけ出る手（if 付き）は待たない。⑨の空きの手を百十二秒まで延ばしたら、段の終わりまで延びた
     // 12/05 05:00 UTC クラウド伏見の一時間の持ち主（act bot --mobile 3本：⑨本丸＋⑩元忠殿の旗が二段で146〜186秒＝守る刻 36・30秒に段の長さ＋5秒（刻＋40秒）の待ちが重なり、
     //   守る段はみな刻の二倍余りに延び一戦が675〜886秒）：接敵の後に持ち場で刻だけ守ったら、段に入って刻＋15秒で済ませる（守る刻・寄せの数と刃は同じ）
-    if (s.kind === 'hold' && C.k01Engaged && !C.waves?.some((w) => !w.if) &&
+    if (s.kind === 'hold' && C.k01Engaged && !C.waves?.some((w) => !w.if || w.k01Required) &&
       (C.k01InT || 0) >= (k01Late(rt) ? 6 : s.max - 35) && el >= (k01Late(rt) ? 20 : s.max - 20)) finished = true;
     // 関所 2（11/10）：寄せが全部出て全部崩れた後も、本人が持ち場に立ち続けたら守り抜いた事にする。
     //   二の丸の西の小早川勢が石垣の外（太鼓の丸）で上林の手と斬り合ったまま崩れ、本人に届かず、段が十分以上終わらなかった
@@ -360,17 +361,17 @@ function requirePresence(s, contactNames = null) {
     // 共通の守備段は残兵二人以下・全員敗走も退けた扱いにする。
     // ここだけ全滅を待つと、接敵前に味方が主力を崩した段が終わらない。
     // 持ち場を離れたら待ち直し、必要な在陣時間も水増ししない。
-    if (s.kind === 'hold' && !contactNames && !C.k01Engaged && p.alive && inPlace && d < (C.botRadius || 14) + 8 && C.waves && !C.waves.some((w) => !w.if) &&
+    if (s.kind === 'hold' && !contactNames && !C.k01Engaged && p.alive && inPlace && d < (C.botRadius || 14) + 8 && C.waves && !C.waves.some((w) => !w.if || w.k01Required) &&
       C.groups.length && C.groups.every((g) => !g._dpFill && (g.routed || g.count <= 2 || g.units.every((u) => !u.alive || u.fleeing)))) {
       C.k01ClearT = (C.k01ClearT || 0) + dt;
       if (C.k01ClearT >= 12) C.k01Engaged = true;
     } else C.k01ClearT = 0;
     // 11/14 クラウドゆ act bot：本丸の段で本人が持ち場 (0,-45) に四百七十秒立ち続けても寄せが本人の三十歩・同じ高さに来ず、接敵の記憶が付かず 1260秒で切り上げ。
     //   寄せが全部出て段の長さ＋四十五秒、本人が持ち場に立つなら接敵した事にする（詰まらない決まり。甲賀衆・長束勢の段は除く）
-    if (s.kind === 'hold' && !contactNames && !C.k01Engaged && p.alive && inPlace && d < (C.botRadius || 14) + 8 && C.waves && !C.waves.some((w) => !w.if) && el > (s.max || 60) + 45) C.k01Engaged = true;
+    if (s.kind === 'hold' && !contactNames && !C.k01Engaged && p.alive && inPlace && d < (C.botRadius || 14) + 8 && C.waves && !C.waves.some((w) => !w.if || w.k01Required) && el > (s.max || 60) + 45) C.k01Engaged = true;
     // 11/17 K358 iMac n-kwatch：甲賀衆・長束勢の段（二の丸の東）だけ救いが無く、act bot は持ち場 (7,-7) に八百秒立ったまま 1260秒で打ち切り（寄せ手が本人まで来なかった）。
     //   寄せが全部出て段の長さ＋七十五秒、本人が持ち場に立ち続けたら、両方と当たった事にする（それまでは今までどおり接敵を待つ）
-    if (s.kind === 'hold' && contactNames && !C.k01Engaged && p.alive && inPlace && d < (C.botRadius || 14) + 8 && C.waves && !C.waves.some((w) => !w.if) && el > (s.max || 60) + 75) C.k01Engaged = true;
+    if (s.kind === 'hold' && contactNames && !C.k01Engaged && p.alive && inPlace && d < (C.botRadius || 14) + 8 && C.waves && !C.waves.some((w) => !w.if || w.k01Required) && el > (s.max || 60) + 75) C.k01Engaged = true;
     // 到着した記憶だけでは足りない。屋敷を離れた後に味方が番兵を
     // 倒しても、遠くから火を掛けたり、次の持ち場へ進めたりしない。
     // 敵を追い払った後は持ち場へ戻す。無関係な敵を追って塀の上で
@@ -381,7 +382,7 @@ function requirePresence(s, contactNames = null) {
     // 11/18 クラウド kaito2（K365・全戦の一枚表）：百五十秒×九段＝千三百五十秒が打ち切り（1260秒）を越え、act bot が⑧で時切れの失敗（1049秒に⑧）。百二十秒に（九段で千八十秒）
     // 刻限でも守備の持ち場と接敵、必須の寄せを飛ばさない。
     const k01HoldReady = s.kind === 'hold' && inPlace && C.k01Engaged &&
-      (C.k01InT || 0) >= (k01Late(rt) ? 6 : s.max - 35) && !C.waves?.some((w) => !w.if);
+      (C.k01InT || 0) >= (k01Late(rt) ? 6 : s.max - 35) && !C.waves?.some((w) => !w.if || w.k01Required);
     // 戦う段や退く段は、刻限だけで敵や行き先を飛ばさない。
     if (el > 120 && p.alive && k01HoldReady) return true;
     // 11/18 クラウド K358（指示書の15分）：段ごとの上限があっても段が十二あり、まとめの枝の act bot で 1260 秒の打ち切りになった。
@@ -1375,7 +1376,7 @@ const k01_fushimi = {
           // 11/28 11:10 UTC クラウド伏見の一時間の持ち主（?lang=en・--mobile の act bot 3本に1本：560秒 ⑥二の丸の東 (5,8) で長束勢・甲賀衆・小早川勢の三組に
           //   同時に囲まれ倒れた）：家忠の討死の知らせは二十二秒のまま。西から入る小早川勢は、本人の二十m 内に立つ寄せ手が八人を切ってから入れる（遅くとも三十八秒）
           { t: 22, say: ['使番', '松平殿、討死！'], foes: () => { this.ieFall(rt); return []; } },
-          ...((kob) => [22, 26, 30, 34, 38].map((t, i, a) => ({ t, if: (r) => { if (kob.done) return false; const p = r.player.u.pos;
+          ...((kob) => [22, 26, 30, 34, 38].map((t, i, a) => ({ t, k01Required: i === a.length - 1, if: (r) => { if (kob.done) return false; const p = r.player.u.pos;
             const n = r.army.units.filter((u) => u.alive && u.team === 1 && !u.fleeing && !u.isStruct && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 20).length;
             if (n >= 8 && i < a.length - 1) return false; kob.done = true; return true; },
             foes: () => [keep('二の丸の西を破った小早川勢', { x: -18, z: -8 }, 'kobayakawa', [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 8 }], { dmg: 0.24 })] })))({}),
@@ -1447,7 +1448,7 @@ const k01_fushimi = {
           //   脇の二組は本人から十四m より近い時だけ、本人から湧く所への向きのまま十四m 先へずらして出す。数と刃は同じ
           // 11/28 10:50 UTC クラウド伏見の一時間の持ち主（?lang=en・--mobile の act bot 3本に1本：589秒、本丸の口の内 (−1,−28) で侍大将と斬り合う間に
           //   長束勢に背と横から足軽の一太刀二十を続けて受け命84→0）：脇の二組は、本人の二十m 内に立つ寄せ手が八人を切ってから出す（遅くとも三十秒。数と刃は同じ）
-          ...((sd) => [14, 18, 22, 26, 30].map((t, i, a) => ({ t, if: (r) => { if (sd.done) return false; const p = r.player.u.pos;
+          ...((sd) => [14, 18, 22, 26, 30].map((t, i, a) => ({ t, k01Required: i === a.length - 1, if: (r) => { if (sd.done) return false; const p = r.player.u.pos;
             const n = r.army.units.filter((u) => u.alive && u.team === 1 && !u.fleeing && !u.isStruct && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 20).length;
             if (n >= 8 && i < a.length - 1) return false; sd.done = true; return true; },
           foes: () => [keep('西の丸から寄せる長束勢', k01Off(rt, { x: -14, z: -27 }), 'toyotomi', [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 4 }, { type: 'gun', n: 2 }], { dmg: 0.2 }), keep('東から寄せる島津勢', k01Off(rt, { x: 16, z: -27 }), 'shimazu', [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 4 }, { type: 'gun', n: 2 }], { dmg: 0.2 })] })))({}),
@@ -1484,7 +1485,7 @@ const k01_fushimi = {
             // 11/28 14:55 UTC クラウド伏見の一時間の持ち主（K582・英語の act bot --mobile 14:35 の回 658秒：⑨から残った宇喜多の侍大将と (11,−55) で斬り合う間に
             //   この組が湧き、横から侍大将の二十四・背から足軽の二十を七秒に五つ受け命100→0）：侍大将が本人の十二m 内に生きている間は、この組を待たせる
             //   （⑨の脇の二組と同じ形。遅くとも三十五秒で出す。数と刃は同じ）
-            ...((sd) => [15, 19, 23, 27, 31, 35].map((t, i, a) => ({ t, if: (r) => { if (sd.done) return false; const p = r.player.u.pos;
+            ...((sd) => [15, 19, 23, 27, 31, 35].map((t, i, a) => ({ t, k01Required: i === a.length - 1, if: (r) => { if (sd.done) return false; const p = r.player.u.pos;
               if (i < a.length - 1 && r.army.units.some((u) => u.alive && u.name === '宇喜多の侍大将' && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 12)) return false; sd.done = true; return true; },
             foes: () => [keep('天守へ寄せる小早川勢', { x: 3, z: Math.max(-29, k01Lead(rt2)) }, 'kobayakawa', [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 6 }], { dmg: 0.15, seek: 30 })] })))({}),
             // 11/18 クラウドさ（act bot 785秒：⑨から遅れて旗に着くと、一・二の手は崩れて逃げた後で六秒なにも起きない）：旗の二十五m 内に寄せ手が居ない時だけ、本丸の口から次の手

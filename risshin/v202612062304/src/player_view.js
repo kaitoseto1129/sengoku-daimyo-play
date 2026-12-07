@@ -18,6 +18,32 @@ const NEAR_FLAG_OFF = typeof location !== 'undefined' && /[?&]k111tri=0/.test(lo
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b);
 const SPLINE1206 = typeof location === 'undefined' || !/[?&]spline1206=0(&|$)/.test(location.search);   // 12/06 倒した槍・馬上の自分の槍の線
 const _spearBox = new THREE.Box3();   // 手前の長柄の測り（毎コマ new しない）
+// 12/06 K787（kaito の写真・関ヶ原 k06 任務5・馬上の一人称）：画面の下から地平まで太い黒と茶の帯と白い刃が大きく写った。
+//   すぐ脇を駆ける騎馬・槍の手の長柄（敵も・倒れた兵の落ち槍も）が目の数十 cm を通ると、一本の柄が画面を貫く帯になる。
+//   一人称の間は、敵味方・生死を問わず、得物・旗竿のどこかが目の 0.9m 内に来た物を描く間だけ避ける（当たり・兵は変えない）。?k787=0（または __apx.k787off）で前
+const FP_POKE_OFF = typeof location !== 'undefined' && /[?&]k787=0\b/.test(location.search);
+const FP_POKE_R = 0.9;
+const _pokeLocal = new WeakMap(), _pokeInv = new THREE.Matrix4(), _pokeM = new THREE.Matrix4(), _pokeB = new THREE.Box3(), _pokeV = new THREE.Vector3();
+// 部品の手もとの向きでの箱（柄の長さの向きに細い箱）は一度だけ測り、目との近さは毎コマ目を部品の向きへ移して測る（斜めの長柄の大きな世界の箱で誤らない）
+function pokeDist(part, eye) {
+  let lb = _pokeLocal.get(part);
+  _pokeInv.copy(part.matrixWorld).invert();
+  if (!lb) {
+    lb = new THREE.Box3();
+    // 子の世界の行列は描かれていない間（遠い・束で描く兵）古いままのことがあるので、部品から子までの手もとの行列を掛け合わせて測る
+    part.traverse((q) => {
+      if (!q.isMesh || !q.geometry) return;
+      if (!q.geometry.boundingBox) q.geometry.computeBoundingBox();
+      _pokeM.identity();
+      for (let z = q; z && z !== part; z = z.parent) { if (z.matrixAutoUpdate) z.updateMatrix(); _pokeM.premultiply(z.matrix); }
+      _pokeB.copy(q.geometry.boundingBox).applyMatrix4(_pokeM);
+      lb.union(_pokeB);
+    });
+    _pokeLocal.set(part, lb);
+  }
+  if (lb.isEmpty()) return Infinity;
+  return lb.distanceToPoint(_pokeV.copy(eye).applyMatrix4(_pokeInv)) * part.matrixWorld.getMaxScaleOnAxis();
+}
 
 // 幕も視点だけは遮る。敵の発見や攻撃の見通しは従来のまま。
 const cameraWallBlocked = (rt, a, b) => sightWallBlocked(rt, a, b, a.y, b.y, true, true);
@@ -933,6 +959,12 @@ export class PlayerView {
         }
         if (o.look?.standard && this.flagObstructs(o.standardFlag, cam, flagRadius)) this.fadeNearFlag(o.wpn);
         continue;
+      }
+      // K787：一人称の間、目の 0.9m 内を通る他の兵の得物・落ち槍・旗竿を描く間避ける（敵も。目に刺さる近さでは構えも読めず、画面を貫く帯になる）
+      if (!FP_POKE_OFF && !globalThis.__apx?.k787off && this.fpK > 0.5 && o !== this.u && dx * dx + dz * dz < 64) {
+        for (const part of [o.wpn, o.dropped, o.flag, o.standardFlag, o.uma, o.human?.parts?.pole]) {
+          if (part?.visible && pokeDist(part, cpF) < FP_POKE_R) this.hideNearFlag(part);
+        }
       }
       // 肩越しを横切る長柄を描く間だけ避ける。稲生・森部の敵の得物は残し、構えを読めるようにする。
       const longRadius = this.rt.def.nearLongWeaponRadius || 0;

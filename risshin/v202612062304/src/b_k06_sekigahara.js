@@ -28,7 +28,8 @@ import { enemyGroup, allyGroup, gauss, nm, wallLine } from './bhelp.js';
 import { depthReserve, frontFill } from './depth_reserve.js';
 import { realFocus } from './real_focus.js';   // K749 本物の兵の枠を本人の周りへ（天王寺の物差し）
 import { isTouch as TOUCH } from './touch.js';
-import { realCapOf } from './device_tier.js';   // K564 記憶の予算
+import { realCapOf } from './device_tier.js';
+import { PC_WIDE } from './settings.js';   // K564 記憶の予算
 import { KIT } from './b_nagashinojo.js';
 import * as THREE from 'three';
 import { nobori as noboriRaw, jinCamp, umaFollow } from './props.js';
@@ -222,7 +223,7 @@ const nOf = (...gs) => gs.reduce((n, g) => n + (alive(g) ? g.count : 0), 0);
 // 笹尾山の旗本のうち、山（本陣）から七十歩の内で踏みとどまる兵だけ（遠くへ散った兵を追い回させない・11/8 流しで西の山奥まで追った）
 const nAt = (at, ...gs) => gs.reduce((n, g) => n + (alive(g) ? g.units.filter((u) => u.alive && !u.gone && !u.fleeing && Math.hypot(u.pos.x - at.x, u.pos.z - at.z) < 70).length : 0), 0);
 // 本物の兵は同時に REAL_CAP まで。新手を出す前に、逃げた隊・遠い隊から遠くの姿へ戻す（近づけばまた本物）
-const REAL_CAP = 250;
+const REAL_CAP = PC_WIDE ? 500 : 250;   // 12/06 kaito「いいよ」（パソコンだけ本物の上限を500へ。近づいた備を本物で埋める）
 const realCount = (rt) => rt.army.units.reduce((n, u) => n + (u.alive && !u.gone && u.type !== 'porter' ? 1 : 0), 0);
 //   逃げて遠ざかった名の無い兵は、先に戦場の外へ出た事にする（崩れた隊が枠をふさがない）
 const room = (rt, n) => {
@@ -577,7 +578,7 @@ const k06_sekigahara = {
     // 移籍後の人数に損耗率を掛けると、寝返るたび総数が増えてしまう。
     return { a: 75000 + turned - Math.round(75000 * k * 0.12) - (F.ak || 0) * 30, a0: 75000, b: Math.max(0, 82000 - Math.round(63000 * k) - turned - (F.ek || 0) * 30), b0: 82000 };
   },
-  wakeSwap: true, wakeRoom: 420,   // 12/06 kaito「近づいたら本物になる」：遠い備は描いた兵、60m に入れば本物へ替える（battle_army_kit.js）
+  wakeSwap: true, wakeRoom: REAL_CAP, realCap: REAL_CAP,   // 12/06 kaito「近づいたら本物になる」：遠い備は描いた兵、60m に入れば本物へ替える（battle_army_kit.js）
   world: {
     chargeDust: true,   // 11/21 K467 k365-cloud-33：寄せる大勢の後ろに泥しぶきの霞（ぬかるみ・world_haze chargeCloud）
     autumn: true,   // 11/19 史実照らし（docs/reki_sky_1119.md）：旧暦九月＝太陽暦十月。枯れ色の草と色づく木
@@ -1510,7 +1511,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     const F = rt.flags;
     // 本陣手前で島津が止まった時は、受け合いを始められる距離へ案内する。
     const leader = F.shima?.leader;
-    if (!F.shiEngaged && !F.ending && rt.t - F.s11t >= 120 && leader?.alive && !leader.gone && near(leader.pos, HOLD5, 90) && near(P, HOLD5, 90)) return leader.pos;
+    if (!F.shiEngaged && !F.ending && (F.shiAt || rt.t - F.s11t >= 120) && leader?.alive && !leader.gone && near(leader.pos, HOLD5, 90) && near(P, HOLD5, 90)) return leader.pos;
     if (!F.shiEngaged || F.ending || !near(P, HOLD5, 80)) return HOLD5;
     const ok = (u) => u.alive && !u.gone && !u.fleeing && !u.invuln && !u.noTarget && !u.campProtected && near(u.pos, HOLD5, 60);
     let best = null, bd = Infinity;
@@ -1918,7 +1919,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     //   起きている遠さ（seeR）を霧の端＋十五m に合わせる（霧の奥で見えない組は眠り、霧が晴れるにつれ霧の端から同じ組へ戻る。晴れた後は今の 230m）
     //   眠らせる遠さ（sleepR 150）・起こす遠さ（wakeR 130）も霧の中は霧の端＋十五m（下限百五m）と、その二十m 手前に（霧の奥の福島・藤堂の後ろの名無しを列へ回す）
     const fogR = Math.max(105, Math.min(230, (rt.scene?.fog?.far ?? 230) + 15));
-    realFocus(rt, { fillMarch: true, seeR: Math.max(110, fogR), sleepR: Math.min(150, fogR), wakeR: Math.min(130, fogR - 20), sleepGuards: true, foeOk: (r, g) => !!g._fjR || /新手|二番手/.test(g.name || '') });
+    realFocus(rt, { cap: REAL_CAP, fillMarch: true, seeR: Math.max(110, fogR), sleepR: Math.min(150, fogR), wakeR: Math.min(130, fogR - 20), sleepGuards: true, foeOk: (r, g) => !!g._fjR || /新手|二番手/.test(g.name || '') });
     // 11/21 クラウド k06 持ち主 K564：二陣・前の補充（depthReserve・frontFill）も、出す前に room で上限250の枠を空ける（段2〜4 の生きた兵 261〜304 の残り）
     // 11/13 司令塔 K001・K075：激突の段は、敵の二陣・味方の二陣が本人の前後で待ち、薄い所へ一組ずつ出る（depth_reserve.js）
     // 宇喜多の補充は中央の交戦中だけ。退く段・右翼への移動・大谷の反転中には行く手を埋めない。

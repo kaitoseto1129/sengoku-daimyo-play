@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { nearHideRequest, ARMY_REAL_P, ARMY_REAL_R, ARMY_REAL_NEAR } from './world.js';
 import { LIGHT_HIDE_R } from './world_army_shader.js';
+import { sleepFarFor } from './real_focus.js';
 import { jinCamp, village } from './props.js';
 import { flagTexture } from './textures.js';
 import { horseStyleFor } from './units_model.js';
@@ -78,7 +79,7 @@ function wake(rt) {
   if (P) { ARMY_REAL_P.value.set(P.pos.x, P.pos.z); ARMY_REAL_R.value = LIGHT_HIDE_R; }
   // 11/5 BQ（九の5）：近づくと軽い兵が本物に替わる仕組みは全戦でやめる。軽い兵は 150m の外だけに描き（world.js FAKE_NEAR）、
   //   近づいても替えない。消した分を本物の兵で補わない（重さを増やさない）。戦う兵は戦の台本の隊だけ
-  if (!WAKE_SWAP && !(rt.def && rt.def.wakeSwap)) return;   // 12/06 kaito「近づいたら本物になる」：def.wakeSwap の戦だけ替える
+  if (!WAKE_SWAP && !(rt.def && rt.def.wakeSwap) && !rt.flags.depth?.plan?.wake) return;   // 12/07 K798：陣立て表の wake の戦（army_depth_view.js wakePlan）も替える   // 12/06 kaito「近づいたら本物になる」：def.wakeSwap の戦だけ替える
   // 籠城の戦（def.noWake）では替えない：塀の内から見える寄せ手の大軍が、次々に本物の兵になって塀へ来ないように
   //   ただし本物の隊の後ろの控え（av_host.js の wakeAlways）は、近づけば本物に替える（11/3 AV4「近づくと消える」をやめる）
   const only = !!(rt.def && rt.def.noWake);
@@ -158,15 +159,17 @@ function wake(rt) {
     // 敵の人数で替えを止めず、両軍に枠を渡す。隣の味方の隊も毎回少しずつ替える。
     // 戦ごとの味方・敵の人数調整を保ち、近くの両軍へ枠を残す。
     const wakeBias = team === P.team ? (rt.def.wakeAllyNear ?? 1) : (rt.def.wakeFoeNear ?? 1);
-    const want = A.people ? A.n - A.took : Math.round(12 * wakeBias);
+    const want = A.people ? A.n - A.took : Math.round((rt.def.wakeSwap ? 30 : 12) * wakeBias);   // 12/06 wakeSwap の戦は一度に 30 人ずつ（近くを早く本物で埋める）
     if (!A.people && !A.wakeNeed) continue;
     // 近くに両軍がある時、味方60人・敵48人の枠を先に確保する。
     // 軽い前線にも両軍20人分を残し、控えだけで上限を埋めない。
     const clashNear = (rt.world.clashes || []).some((C) => C.wakeEnabled && !C.winner && C.blockNear(P.pos.x, P.pos.z).d < WAKE_R);
     const reserve = team === P.team ? (needFoe ? Math.max(0, 48 - foe) : 0) : (needAlly ? Math.max(0, 60 - ally) : 0);
-    const room = Math.min(WAKE_ROOM, rt.def.wakeRoom ?? WAKE_ROOM) - Math.max(reserve, clashNear ? Math.max(0, 40 - clashLive) : 0);
+    const room = (rt.def.wakeSwap ? (rt.def.wakeRoom ?? WAKE_ROOM) : Math.min(WAKE_ROOM, rt.def.wakeRoom ?? WAKE_ROOM)) - Math.max(reserve, clashNear ? Math.max(0, 40 - clashLive) : 0);
     // 枠が足りなければ、プレイヤーから遠い「戻せる」本物の兵（wake で替えた兵）を大軍の中へ帰して空ける（room は守る）
     if (room - alive < want) alive -= recycle(rt, want - (room - alive), P);
+    // 12/06 kaito「近くは必ず生きていないと」：それでも足りなければ、遠く画面の外の台本の兵を眠らせて空ける（def.wakeSwap の戦）
+    if (room - alive < want && rt.def.wakeSwap) alive -= sleepFarFor(rt, want - (room - alive));
     const n = Math.min(want, room - alive);
     const pts = [];
     if (n >= 1) {

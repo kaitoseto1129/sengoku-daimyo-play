@@ -38,7 +38,7 @@ export const MORE2 = {
       [[10, '有馬の侍', '堤の陰から蒲生の鉄砲が来るぞ。間を詰めよ！', 'Gamo guns from behind the embankment. Close in!', [['堤の陰の鉄砲', 'Embankment gunners', 'S1A3G4', 0.6, 'hunt', 'ishida']]]]],
   ]),
   k05_ueda: rows([
-    ['榊原康政', '神川の際の草むらが揺れる。真田の伏せじゃ', 'The grass by the Kami river is moving. A Sanada ambush.', '神川の伏兵', 'Kami river ambush', '神川の草むらに伏せた真田の手', 'Sanada men hidden in the reeds by the Kami river', '神川の草むらに伏せた真田勢を払え', 'Clear the Sanada troops hiding in the reeds', '真田の侍', '川を渡らせてから挟め。まだ撃つな！', "Let them cross, then pinch them. Don't fire yet!", [['川際の伏兵', 'Riverbank ambushers', 'S2A8G4', 0.4], ['草むらの槍組', 'Reed spearmen', 'S2A8', -0.5]]],
+    ['榊原康政', '神川の際の草むらが揺れる。真田の伏せじゃ', 'The grass by the Kami river is moving. A Sanada ambush.', '神川の伏兵', 'Kami river ambush', '神川の草むらに伏せた真田の手', 'Sanada men hidden in the reeds by the Kami river', '神川の草むらに伏せた真田勢を払え', 'Clear the Sanada troops hiding in the reeds', '真田の侍', '川を渡らせてから挟め。まだ撃つな！', "Let them cross, then pinch them. Don't fire yet!", [['川際の伏兵', 'Riverbank ambushers', 'S2A8G4', 0.4], ['草むらの槍組', 'Reed spearmen', 'S2A8', -0.5, 'hunt']], 45],
   ]),
   k08_osaka_kizu: rows([
     // 櫓の鉄砲は持ち場から撃ち、槍組が迎え撃つ。鉄砲まで本人を追うと至近距離に固まり連続で撃たれる。

@@ -36,8 +36,18 @@ function dustMaterial() {
 }
 
 // 戦の setup の後に呼ぶ。plan = { A: 表, B: 表, honjinView: { A: true, B: false } }。返す V を rt.flags.depth に置く。
+// 12/07 K798（kaito「関ヶ原は軍勢がひしめき合う大合戦。もちろん関ヶ原だけじゃなく」）：関ヶ原の K795「遠い備は描いた兵、60m に入れば本物へ」を
+//   陣立て表のある戦すべての既定に。表に wake を書かない戦は wake:true・sayuFar 6（関ヶ原の今の値。足もと 6m の外は描いたまま、
+//   本物の枠〔def.wakeRoom〕が空いていれば 60m で本物へ替わる。枠が埋まっていても描いた兵は消えない＝K799「近づいたら消えたら許さない」）。
+//   籠城の戦（def.noWake）と表で wake:false と書いた戦は前のまま。本物の上限は def.wakeRoom（既定 250）。?k798=0 で前
+const K798 = () => !/[?&]k798=0\b/.test(globalThis.location?.search || '');
+function wakePlan(rt, plan) {
+  if (!plan || plan.wake !== undefined || rt.def?.noWake || !K798()) return plan;
+  return { ...plan, wake: true, sayuFar: plan.sayuFar === undefined || plan.sayuFar === true ? 6 : plan.sayuFar };
+}
 export function depthSetup(rt, plan) {
   const W = rt.world;
+  plan = wakePlan(rt, plan);
   const V = { plan, A: makeDepthArmy({ ...plan.A, team: plan.A.team ?? 0 }), B: plan.B ? makeDepthArmy({ ...plan.B, team: plan.B.team ?? 1 }) : null,
     vis: new Map(), flags: [], honjin: [], couriers: [], dust: [], names: [], t: 0, left: BUDGET * bk(plan), bigLeft: plan.bigFlags ?? BIG_FLAGS };   // plan.bigFlags：大名の陣が多い戦（真田丸の包囲 27備）は全ての陣に幟を
   const lf = W.lastFocus; W.lastFocus = rt.def.spawn ? { x: rt.def.spawn.x, z: rt.def.spawn.z } : lf;
@@ -124,7 +134,7 @@ function buildSide(rt, V, D) {
       g = W.addDistantArmy({ x: s.x, z: s.z, w: wide, d: deep, count: n, facing: D.facing, armor: s.armor ?? P.armor, flag: s.flag || P.flag, team: D.team,
         kind, seed: 7100 + D.team * 97 + s.i * 7, host: false, farFill: true, flagRate: P.flagRate ?? 0.18,
         // 12/06 K781（関ヶ原の大谷・小西・宇喜多の二の備…）：表の sayuFar の戦は noFake でも軽い備を描く。本人の 80m の内は描かない（K781 の左右の翼と同じく霧の手前で見える。近い備の前の列は本物＝depth_real.js）。?k781jin=0 で前
-        ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar } : {}) });
+        ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar, ...(V.plan.wake ? { fakeStag: 4 } : {}) } : {}) });
       if (g?.army) { g.army.noWake = !V.plan.wake; if (V.plan.wake) g.army.wakeOn = true; }   // 12/06 plan.wake：近づいた備は本物の兵へ替わる
       if (g && s.state === ST.AWAY) g.visible = false;
     }
@@ -213,7 +223,7 @@ function buildTail(rt, V, D, s) {
   const g = W.addDistantArmy({ x: cl(s.x), z: cl(s.z), w: wide, d: deep, count: n, facing: D.facing, armor: s.armor ?? D.P.armor, flag: s.flag || D.P.flag, team: D.team,
     kind: 'mixed', seed: 7300 + D.team * 97 + s.i * 7, host: false, farFill: true, flagRate: D.P.flagRate ?? 0.18,
     // 12/06：noFake の戦（関ヶ原）は sayu で無いと空の入れ物になり、本物の隊の後ろの厚い層が一人も出なかった
-    ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar } : {}) });
+    ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar, ...(V.plan.wake ? { fakeStag: 4 } : {}) } : {}) });
   if (!g) return;
   if (g.army) { g.army.noWake = !V.plan.wake; if (V.plan.wake) g.army.wakeOn = true; }
   g.visible = false;

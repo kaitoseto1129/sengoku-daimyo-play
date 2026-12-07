@@ -56,7 +56,25 @@ function strikePhase(u, w, name) {
 }
 // 一回きりの動き（斬る・突く・受ける・よろける・弓・鉄砲）の、録った動きの上の時刻（0〜1）と強さ。今どれを使うかも決める
 //   よろける＞受ける＞斬る・突く＞弓・鉄砲 の順
+// K789 残り（12/07 クラウド）：Blender の骨で作った組討ち（kumiA・kumiB）・騎射（kisha）・馬上の通過突きの後の引き（hiki）。?k789b=0 で前
+export const K789B = typeof location === 'undefined' || !/[?&]k789b=0(&|$)/.test(location.search);
+// 馬上で使う録った動き（上体だけ。脚は rideHuman が鞍へ戻して曲げる）：通過突きの後の引き＞騎射
+function mountShot(u) {
+  const hk = u.hiki789;
+  if (hk && hk.t < hk.dur && MOCAP.clips.hiki) { const p = clamp01(hk.t / hk.dur); return { n: 'hiki', t: p, k: 0.75 * (p < 0.8 ? 1 : (1 - p) / 0.2) }; }
+  const a = u.atk && u.atk.bow ? u.atk : null;
+  if (MOCAP.clips.kisha && (a && a.dur > 0 || u.relT > 0)) {
+    const [, rel] = MOCAP.mk.kisha;
+    // 番え〜会（引きの時計の 0〜1）を録った動きの 0〜離れへ、離れの後（残心 0.55 秒）は離れ〜終わりへ
+    const t = a ? lerp(0, rel, clamp01(1 - Math.max(0, a.t) / a.dur)) : lerp(rel, 1, clamp01(1 - u.relT / 0.55));
+    return { n: 'kisha', t, k: 0.85 * (a ? clamp01((1 - a.t / a.dur) * 5) : clamp01(u.relT / 0.25)) };
+  }
+  return null;
+}
 function oneShot(h, u, w, M, dt) {
+  // 組討ち：二人で同じ時計（u.kumi789.t）の上を、攻め手は kumiA・受け手は kumiB で（army_think.js kumiTick）
+  const K = K789B && u.kumi789;
+  if (K && MOCAP.clips[K.role]) { const p = clamp01(K.t / K.dur); return { n: K.role, t: p, k: 0.92 * clamp01(K.t / 0.18) * (p < 0.94 ? 1 : (1 - p) / 0.06 * 0.6 + 0.4) }; }
   // よろける：当たって崩れる間（受けた時・膝をつく時は除く）
   const ht = u.hit;
   if (ht && ht.res !== 'block' && ht.kind !== 'kneel' && ht.kind !== 'flinch' && ht.t < ht.dur) {
@@ -102,12 +120,14 @@ export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen) 
   // 本人（look.hero9）は 9/29 の侍大将の動きのまま、録った動きを混ぜない（kaito 10/31「動きがめっちゃスムーズだった」）
   const noMc = h.noMocap || window.__apx?.nomocap || (u.isPlayer && !!u.look?.hero9);
   if (!MOCAP.ready || noMc && !h.mc) return OUT;
-  const off = noMc || fallen || h.far || u.mounted || u.climb || u.downed || u.perch || u.naka || reduceMotion() || (u.isPlayer && (u.fpk || 0) > 0.5);
+  // K789B：馬上でも、騎射（弓の兵）と通過突きの後の引きだけは上体に録った動きを混ぜる
+  const mnt = K789B && u.mounted && !noMc && !fallen && !h.far && !reduceMotion() && (u.hiki789 || w === 'bow' && !u.isPlayer);
+  const off = noMc || fallen || h.far || u.mounted && !mnt || u.climb || u.downed || u.perch || u.naka || reduceMotion() || (u.isPlayer && (u.fpk || 0) > 0.5);
   const M = h.mc || (h.mc = { act: {}, ki: 0, ka: 0, kw: 0, one: null, idle: h.seed < 0.5 ? 'wait' : 'shift' });
   if (off && !M.ki && !M.ka && !M.kw) return OUT;
   const s = Math.min(1, dt * 6);
   // 一回きりの動き
-  const o = off || u.dragging ? null : oneShot(h, u, w, M, dt);
+  const o = off || u.dragging ? null : mnt ? mountShot(u) : oneShot(h, u, w, M, dt);
   if (o) {
     if (M.one && M.one !== o.n && M.act[M.one]) { M.act[M.one].setEffectiveWeight(0); M.ka *= 0.5; }
     M.one = o.n;
@@ -119,7 +139,7 @@ export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen) 
   if (M.ka < 0.002 && !want) M.ka = 0;
   if (M.one && M.act[M.one]) M.act[M.one].setEffectiveWeight(M.ka);
   // 物を抱えて歩く・走る：大きな旗（馬印）を持つ者・負った仲間を担いで退く者
-  const hold = !off && (!!u.uma || !!u.dragging) ? 0.85 : 0;
+  const hold = !off && !u.mounted && (!!u.uma || !!u.dragging) ? 0.85 : 0;
   M.kw += (hold - M.kw) * s;
   if (M.kw < 0.002 && !hold) M.kw = 0;
   if (M.kw > 0 || M.act.walkHold) {
@@ -133,7 +153,7 @@ export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen) 
   // K744 二（12/1 iMac 段0）：録った待ち（wait・shift）は腰を 15cm 落とした構えの立ち方で、当世具足の武将（K705 の体）が床几も無いのに
   //   腰掛けたように膝を曲げて写った（頭 1.35m・侍は 1.51m。docs/status/k744/kbs/busho_*_mae）。武将は K697 の立ち姿（Idle）のまま堂々と立たせる
   // K744 侍（12/1）：抜き身で腰を落として待つ侍（h.readyK）は、録った待ち（体を横へ向ける）を二割五分まで。そのままでは構えの脚の曲げと向きが合わず、膝が交わった
-  const iw = off || h.vatRig || u.uma || (h.k705 || K744KI) && !engaged && K744N ? 0 : engaged ? 0.4 : h.readyK > 0.3 ? 0.25 : 0.85;
+  const iw = off || u.mounted || h.vatRig || u.uma || (h.k705 || K744KI) && !engaged && K744N ? 0 : engaged ? 0.4 : h.readyK > 0.3 ? 0.25 : 0.85;
   M.ki += (iw - M.ki) * (u.portrait ? 1 : s);
   if (M.ki < 0.002 && !iw) M.ki = 0;
   const ia = M.ki > 0 || M.act[M.idle] ? act(h, M.idle) : null;
@@ -143,6 +163,7 @@ export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen) 
   OUT.ki = M.ki; OUT.ka = M.ka; OUT.kw = M.kw;
   h.mcAtk = M.one === 'cut' || M.one === 'cut2' || M.one === 'thrust' ? M.ka : 0;
   h.mcHit = M.one === 'stagger' ? M.ka : 0;
+  h.mcKisha = M.one === 'kisha' ? M.ka : 0;
   return OUT;
 }
 // 斬られて倒れる：army_anim.js が選んだ倒れ方（u.death.mc）を、骨の動き全部で使う（根元の傾きは army_anim.js が同じ録った動きから回す）。

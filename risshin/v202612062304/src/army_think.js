@@ -28,6 +28,13 @@ import { S } from './settings.js';
 import { pacingOrderActive } from './battle_pacing.js';
 import { retinueThink } from './army_retinue.js';
 const K789 = typeof location === 'undefined' || !/[?&]k789=0(&|$)/.test(location.search);   // 12/06 kaito 戦闘動作の要件書（docs/kaito_motion_1206.md）。?k789=0 で前
+// K789 残り（12/07 クラウド・?k789b=0 で前）：鍔迫りから組討ちへ（Blender の骨の kumiA・kumiB）・騎射の騎馬・通過突きの後の引き
+const K789B = typeof location === 'undefined' || !/[?&]k789b=0(&|$)/.test(location.search);
+const KUMI_DUR = 2.6, KUMI_HIT = 2.0, KUMI_MAX = 3;
+const KISHA_ANG = 1.1;   // 騎射の馬の向き：的の向きから右へ（＝的は馬の左前〜左横。正の向きは右回り）   // 組討ちの長さ・崩す時刻（Blender の動きの印と同じ）・同時に組む組の上限（要件書 54：2〜4組）
+// 組討ちに入れる人：徒歩・本人でない・倒れていない・近景（要件書 53 の A＝近くの質の対象）
+const kumiOk = (army, u) => u.alive && !u.isPlayer && !u.mounted && !u.fleeing && !u.downed && !u.climb && !u.perch && !u.dragging && !u.kumi789 &&
+  !(u.pinT > army.time) && u.camD < 40 && (u.wpnKind || u.lookWeapon) !== 'gun' && (u.wpnKind || u.lookWeapon) !== 'bow';
 // K789 48 負傷：命が半分を切った者ほど手が遅い（0〜1）
 const wound789 = (u) => K789 && u.maxHp > 0 && u.hp < u.maxHp * 0.5 ? Math.min(1, (0.5 - u.hp / u.maxHp) / 0.4) : 0;
 // 12/04 クラウドか（kaito 長篠の続き(1)「真田信綱が背を向けて横へ歩いて行く＝ありえない。名のある将は討たれるまで背を向けない」）：
@@ -1536,6 +1543,91 @@ export const ArmyThink = {
   },
 
   // 騎馬：助走をつけて突っ込み、当てたら駆け抜けて離れ、向きを変えてまた寄せる
+  // K789 5・6・7 組討ちの始め（A＝攻め手・B＝受け手）。脇（1.2m 内）に人が詰まっていれば組まない（要件書 14「まわりに空きがある」）
+  kumiStart(A, B) {
+    let crowd = 0;
+    this.forNear(A.pos.x, A.pos.z, 1.0, (o) => { if (o !== A && o !== B && o.alive && o.pos && Math.hypot(o.pos.x - A.pos.x, o.pos.z - A.pos.z) < 1.0) crowd++; });
+    if (crowd > 3) return false;
+    const S = this._kumi789 || (this._kumi789 = new Set());
+    A.kumi789 = { o: B, role: 'kumiA', t: 0, dur: KUMI_DUR, hit: false, tried: false };
+    B.kumi789 = { o: A, role: 'kumiB', t: 0, dur: KUMI_DUR };
+    S.add(A);
+    for (const x of [A, B]) { x.atk = null; x.swing = null; x.bind = null; x.stagger = 0; x.bindPoseT = 0; x.target = x === A ? B : A; }
+    A.heading = A.kumi789.h = Math.atan2(B.pos.x - A.pos.x, B.pos.z - A.pos.z);
+    // 無敵にしない（要件書 15）：受け手の近くの手の空いた味方は、組み付いた攻め手へ打ちかかる（割り込み）
+    this.forNear(B.pos.x, B.pos.z, 7, (o) => {
+      if (o === B || !o.alive || o.team !== B.team || o.isPlayer || o.fleeing || o.mounted || o.kumi789 || o.atk || o.swing || o.downed || Math.random() > 0.5) return;
+      if (o.type === 'gun' || o.type === 'bow' || o.type === 'porter') return;
+      o.target = A; o.aiT = 0;
+    });
+    if (A.camD < 40) this.play('swing', A.pos, 0.35);
+    return true;
+  },
+  // K789 14 組討ちへ移る条件（鍔迫りの外）：とても近い（1.3m 内）所で受け合った・相手がよろめいた時に、ときどき組み付く
+  kumiTry(u, t, p) {
+    if (!t || t.isStruct || !t.pos || t.team === u.team || (this._kumi789?.size || 0) >= KUMI_MAX || !kumiOk(this, u) || !kumiOk(this, t)) return false;
+    if (this.distTo(u, t) > 1.3 || Math.random() > p || this.wallBetween(u.pos, -1, t.pos)) return false;
+    return this.kumiStart(u, t);
+  },
+  // 組討ちの時計を進める。組んだままなら true（その間は歩かず・打たない）
+  kumiTick(u, dt) {
+    const K = u.kumi789, o = K.o, oK = o && o.kumi789;
+    if (!u.alive || u.gone || u.fleeing || u.downed || !o || !o.alive || o.gone || o.fleeing || !oK || oK.o !== u) { this.kumiEnd(u, null); return false; }
+    if (K.role === 'kumiB') {
+      // 受け手は攻め手の胸の前（0.78m）へ寄せ、向き合わせる（二人の根元を合わせる。要件書 41）
+      const f = oK.h ?? o.heading, tx = o.pos.x + Math.sin(f) * 0.78, tz = o.pos.z + Math.cos(f) * 0.78;
+      if (!this.world.walkable || this.world.walkable(tx, tz)) { const k = oK.t < 0.25 ? Math.min(1, dt * 10) : 1; u.pos.x += (tx - u.pos.x) * k; u.pos.z += (tz - u.pos.z) * k; }
+      u.heading = f + Math.PI;
+      return true;
+    }
+    K.t += dt; oK.t = K.t;
+    if (K.h != null) u.heading = K.h;
+    // 本人が解く：受け手が力で勝れば、胸へ入られる前に突き放す
+    if (!K.tried && K.t > 0.9) { K.tried = true; if (o.hp / o.maxHp > u.hp / u.maxHp * 1.25 && Math.random() < 0.35) { this.kumiEnd(u, 'shake'); return false; } }
+    // 崩す（腰を入れて足を刈る）：受け手に重い一撃（倒し技）
+    if (!K.hit && K.t >= KUMI_HIT) { K.hit = true; this.damage(o, o.maxHp * 0.22 + (u.dmg || 10) * 0.5, u, { kind: 'blunt' }); if (!o.alive) { this.kumiEnd(u, null); return false; } }
+    if (K.t >= K.dur) { this.kumiEnd(u, 'done'); return false; }
+    return true;
+  },
+  // 組討ちの終わり。done：受け手は膝をついたまま崩れ、攻め手はすぐ打つ／cut・shake：割り込まれた・解かれた＝二人は離れる
+  kumiEnd(u, why) {
+    const K = u.kumi789;
+    if (!K) return;
+    const o = K.o;
+    u.kumi789 = null;
+    if (o && o.kumi789 && o.kumi789.o === u) o.kumi789 = null;
+    const A = K.role === 'kumiA' ? u : o, B = K.role === 'kumiA' ? o : u;
+    if (A) this._kumi789?.delete(A);
+    if (!A || !B) return;
+    if (why === 'done') {
+      if (B.alive) { B.stagger = 1.1; B.lastKneelT = this.time; }
+      if (A.alive) { A.cd = Math.min(A.cd || 0, 0.15); if (B.alive) A.target = B; }
+    } else if (why === 'cut' || why === 'shake') {
+      for (const [x, y] of [[A, B], [B, A]]) {
+        if (!x.alive) continue;
+        const dx = x.pos.x - y.pos.x, dz = x.pos.z - y.pos.z, dl = Math.hypot(dx, dz) || 1;
+        x.push.x += dx / dl * 1.4; x.push.z += dz / dl * 1.4;
+        x.stagger = Math.max(x.stagger || 0, why === 'shake' && x === B ? 0.1 : 0.4);
+      }
+    }
+  },
+  // K789 23 騎射：馬上の弓は、的を馬の左（右へ 1.1 の向き＝左前から左横）に置いて常歩で流しながら射る。寄られたら離れ、遠ければ寄る
+  kisha(u, t, d, tp, dt) {
+    const r = u.ksResult || (u.ksResult = { want: null, speed: 0, face: null });
+    const P = u.ksPoint || (u.ksPoint = { x: 0, z: 0 });
+    const fa = this.faceTo(u, t);
+    if (d > 38) { r.want = tp; r.speed = u.speed * 1.2; r.face = null; return r; }
+    if (d < 9) { P.x = u.pos.x - (tp.x - u.pos.x) / Math.max(0.1, d) * 8; P.z = u.pos.z - (tp.z - u.pos.z) / Math.max(0.1, d) * 8; r.want = P; r.speed = u.run * 0.7; r.face = null; return r; }
+    const hd = fa + KISHA_ANG;
+    P.x = u.pos.x + Math.sin(hd) * 6; P.z = u.pos.z + Math.cos(hd) * 6;
+    r.want = P; r.speed = u.speed * 0.45; r.face = hd;
+    if (u.cd <= 0 && !u.atk && !(u.stagger > 0) && (u.arrowAmmo ?? 1) !== 0 && !this.wallBetween(u.pos, -1, t.pos)) {
+      const dur = 2.1 + Math.random() * 0.3;
+      u.atk = { t: dur, dur, target: t, bow: true, far: d > (u.range || 30) };
+      u.bowElev = d > 24 ? 0.3 : 0.06;
+    }
+    return r;
+  },
   cavalryHome(u) {
     const q = u._cvHome || (u._cvHome = { x: 0, z: 0 });
     if (!(u._cvHomeAt > this.time)) {
@@ -1610,7 +1702,12 @@ export const ArmyThink = {
       u.cd = u.cdBase * (0.85 + Math.random() * 0.3) * this.tierCd(u);
       u.charging = false; u.chargeCd = this.time + (was ? 3 : 1.5);
       // 駆け抜ける：突いたらそのまま前へ抜け、止まって斬り合わない
-      const h = u.heading + (was ? 0 : (u.id % 2 ? 0.8 : -0.8));
+      let h = u.heading + (was ? 0 : (u.id % 2 ? 0.8 : -0.8));
+      // K789 21 通過突き：馬は敵の真上へ突っ込まず横を通る（的の横へ 0.35 振って抜ける）。突いた後は槍を引いて手綱を取り直す（hiki）
+      if (K789B) {
+        if (was) { const lat = (t.pos.x - u.pos.x) * Math.cos(u.heading) - (t.pos.z - u.pos.z) * Math.sin(u.heading); h -= (Math.abs(lat) > 0.05 ? Math.sign(lat) : (u.id % 2 ? 1 : -1)) * 0.35; }
+        if (!u.isPlayer) u.hiki789 = { t: 0, dur: 1.0 };
+      }
       u.cv = 'out'; u.cvT = was ? 1.8 : 2.2;
       const dir = u.cvDir || (u.cvDir = { x: 0, z: 0 }); dir.x = Math.sin(h); dir.z = Math.cos(h);
       point.x = u.pos.x + dir.x * 10; point.z = u.pos.z + dir.z * 10;
@@ -1783,7 +1880,7 @@ export const ArmyThink = {
     // 下知や的の状態が変わったら、古い狙いをやめて判断し直す。
     if (u.atk && (!u.atk.target?.alive || u.atk.target.opened || u.atk.target.team === u.team ||
       !u.atk.target.isStruct && u.atk.target.noTarget ||
-      (u.atk.ranged || u.atk.bow) && !closeShot(this, u, u.atk.target) && (g.fire === false || u.atk.ranged && (this.gunHold(g, u, u.atk.target) || !gunArcAllows(this, g, u, u.atk.target))))) {
+      (u.atk.ranged || u.atk.bow) && !(K789B && u.kisha789) && !closeShot(this, u, u.atk.target) && (g.fire === false || u.atk.ranged && (this.gunHold(g, u, u.atk.target) || !gunArcAllows(this, g, u, u.atk.target))))) {
       u.atk = null; u.aiT = 0; u.cd = Math.min(u.cd, 0.2);
     }
     if (!u.isPlayer && !u.fleeing && !g.routed && !u.sidearm && !u.mounted && ((u.type === 'gun' && u.gunAmmo === 0) || (u.type === 'bow' && u.arrowAmmo === 0))) this.drawSidearm(u);
@@ -1825,6 +1922,7 @@ export const ArmyThink = {
     if (u.atk && (u.atk.ranged || u.atk.bow) && !u.atk.target.isStruct &&
         !targetSees(this, u, u.atk.target, u.atk.t <= dt)) { u.atk = null; u.cd = 0.4; }
     if (u.stagger > 0) u.stagger = Math.max(0, u.stagger - dt);
+    if (u.hiki789 && (u.hiki789.t += dt) > u.hiki789.dur) u.hiki789 = null;
     if (u.fallenLookLeft > 0) u.fallenLookLeft = Math.max(0, u.fallenLookLeft - dt);
     if (u.evLookLeft > 0) u.evLookLeft = Math.max(0, u.evLookLeft - dt);
     // 鍔迫り合いの決着：力（残りの体力）と運で押し勝った方が、相手を大きく崩す（膝をつかせる）
@@ -1834,10 +1932,19 @@ export const ArmyThink = {
           this.distTo(u, o) < 2.5 && !this.wallBetween(u.pos, -1, o.pos)) {
         const win = u.hp / u.maxHp * (0.6 + Math.random()) > o.hp / o.maxHp * (0.6 + Math.random());
         const lo = win ? o : u, hi = win ? u : o;
+        // K789 5 鍔迫りから組討ちへ：近い（1.6m 内）・二人とも組める・周りに空き（味方が脇に詰まっていない）時の半分は、押し勝った方が武器の腕を押さえて組み付く
+        if (K789B && this.distTo(u, o) < 1.6 && kumiOk(this, u) && kumiOk(this, o) && (this._kumi789?.size || 0) < KUMI_MAX && Math.random() < 0.7 && this.kumiStart(hi, lo)) { /* 組討ちへ */ }
+        else {
         lo.stagger = 1.0; lo.lastKneelT = this.time; hi.stagger = 0; hi.cd = Math.min(hi.cd, 0.1);
         const dx = lo.pos.x - hi.pos.x, dz = lo.pos.z - hi.pos.z, dl = Math.hypot(dx, dz) || 1;
         lo.push.x += dx / dl * 3; lo.push.z += dz / dl * 3;
+        }
       }
+    }
+    // 組討ちの間は二人を合わせた所に置き、歩かず・打たず（kumiTick が時計を進め、崩し・解けを決める）
+    if (u.kumi789 && this.kumiTick(u, dt)) {
+      u.atk = null; u.swing = null; u.bind = null; u.moveTo = null;
+      u.mv.x = u.mv.z = u.vel.x = u.vel.z = 0; u.push.x = u.push.z = 0; u.moving = 0; return;
     }
     if (u.pinT > this.time || u.downed) {
       u.target = null; u.atk = null; u.swing = null; u.bind = null; u.moveTo = null;
@@ -1929,7 +2036,7 @@ export const ArmyThink = {
         // 離れの〇・六秒前から的を固定する。倒れた的から別の人へ飛び移らない。
         if (tg && tg.isPlayer && a.t <= 0.6 && a.x === undefined) { a.x = tg.pos.x; a.y = tg.pos.y; a.z = tg.pos.z; }
         // 引く間は体を横に開く（左の肩を的へ）ので、向きを少し右へ
-        if (tg) face = this.faceTo(u, tg) + (a.dur - a.t > 0.8 ? 0.3 : 0);
+        if (tg) face = this.faceTo(u, tg) + (K789B && u.kisha789 && u.mounted ? KISHA_ANG : a.dur - a.t > 0.8 ? 0.3 : 0);
         if (a.t <= 0) {
           u.atk = null; u.relT = 0.55;
           if (tg) this.shoot(u, tg, null, a.x === undefined ? null : a);
@@ -1992,6 +2099,9 @@ export const ArmyThink = {
         want = u.cvPoint || (u.cvPoint = { x: 0, z: 0 });
         want.x = u.pos.x + u.cvDir.x * 10; want.z = u.pos.z + u.cvDir.z * 10; speed = u.run * 0.8;
         if (u.cvT <= dt) u.cv = 'in';
+      } else if (K789B && u.kisha789 && u.mounted && !t.isStruct && !u.fleeing) {
+        const r = this.kisha(u, t, d, tp, dt);
+        want = r.want; speed = r.speed; if (r.face != null) face = r.face;
       } else if (u.mounted && u.type === 'cavalry' && !t.isStruct && !u.fleeing) {
         const r = this.cavalry(u, t, d, tp, dt, near);
         want = r.want; speed = r.speed;

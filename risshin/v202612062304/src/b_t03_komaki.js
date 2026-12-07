@@ -370,6 +370,13 @@ const t03_komaki = {
   goalsVisibleRows: 5,   // 七段の順を保ち、今の目標から五件を並べる（九1）。共通の既定は一件だけ。
   hideGuideSteps: true,
   hideMissionDots: true,
+  // 12/07 クラウドろ K781：左右・奥の備（sayu_army.js）を布陣図（docs/fujin/t03_komaki.md）どおりに。
+  //   斬り合ったのは二重堀の砦の日根野・稲葉と中入りの池田・森・三好・堀 × 小牧山から出た酒井・榊原・本多・井伊。
+  //   羽柴秀吉の本陣・秀長・蒲生・加藤・細川・丹羽と、徳川家康・織田信雄の本陣は動かず睨み合っただけ＝二線に立たせる
+  sayu: {
+    first: /日根野|稲葉|池田|森長可|三好|堀秀政|酒井忠次|榊原|本多忠勝|井伊/,
+    still: (name) => /羽柴秀吉|羽柴秀長|蒲生|加藤光泰|細川|丹羽|織田信雄|徳川家康|家康/.test(name),
+  },
   goalSignNoLabel: true,   // ▼の上に「印へ進め」などの字を出さない（三の1・五の1）
   noCouriers: true,
   noTaisho: true,

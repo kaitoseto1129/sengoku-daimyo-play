@@ -1,4 +1,5 @@
 import { woundHit } from './wounds.js';
+const K789B = typeof location === 'undefined' || !/[?&]k789b=0(&|$)/.test(location.search);   // K789 残り（組討ち・騎射・馬上の引き）。?k789b=0 で前
 import { scriptedShotBlocked } from './projectile_cover.js';
 import { spearReach } from './weapon_reality.js';
 import { officerBroken } from './officer.js';
@@ -187,6 +188,8 @@ export const ArmyCombat = {
     // 史実で生き延びる武将（invuln）：遊び手の一撃だけは通る。ただし体力は最大の 35% で止まり、そこで手傷を負って退く。
     // 味方の兵や筋書きの弾は今まで通り甲冑で弾く（勝手に史実が崩れないように）
     if (t.invuln && !this.mayWound(t, src)) { if (out) out.res = 'armor'; return; }
+    // K789 7 組討ちは第三者に割り込まれる：組んだ相手でない者の一撃が通ったら、二人は離れる（kumiEnd は army_think.js）
+    if (t.kumi789 && K789B && t.kumi789.o !== src && this.kumiEnd) this.kumiEnd(t, 'cut');
     // 切岸を登る間・堀の底は受ける損が増える（堀の底は打つ者が 1.5m 以上高い時だけ。army_move の steer が置く。束21）
     if (t._tdef > 1 && (!t._tdefHigh || (src && src.pos && src.pos.y - t.pos.y >= 1.5))) amount *= t._tdef;
     const kind = opts.kind || 'thrust';
@@ -1588,11 +1591,16 @@ export const ArmyCombat = {
       const fw = (dx * Math.sin(t.heading) + dz * Math.cos(t.heading)) / dl;
       pHit = fw > 0.5 ? (t.guarding > 0 || t.guardFlash > 0 ? 0.5 : 0.66) : fw < -0.45 ? 0.9 : 0.82;
       if (t.fleeing || t.stagger > 0.3) pHit = Math.max(pHit, 0.9);
+      if (K789B && t.kumi789) pHit = Math.max(pHit, 0.92);   // K789 15 組討ち中は無敵にしない（受けもかわしも出来ない）
       if (t.group && t.group._reformT > this.time) pHit = Math.min(0.95, pHit + 0.12);
     }
-    if ((kind === 'slam' && yariMatch(u, t, this.time)) || Math.random() < (t.isPlayer || t.isStruct ? 0.9 : pHit)) realHit(this, () => this.damage(t, dmg, u, { kind, out: sw }));
+    if ((kind === 'slam' && yariMatch(u, t, this.time)) || Math.random() < (t.isPlayer || t.isStruct ? 0.9 : pHit)) {
+      realHit(this, () => this.damage(t, dmg, u, { kind, out: sw }));
+      // K789 14：打たれてよろめいた相手（とても近い）へは、ときどき組み付いて崩しにかかる
+      if (K789B && near && t.alive && !t.isStruct && t.stagger > 0.3 && this.kumiTry) this.kumiTry(u, t, 0.15);
+    }
     else if (t.isStruct) { if (sw) sw.res = 'miss'; }
-    else if (!t.fleeing && (!t.dropped || t.sidearm) && !t.downed && !(t.pinT > this.time) && !(t.stagger > 0.3) && !this.behindOf(t, u) && Math.random() < 0.6) {
+    else if (!t.fleeing && !t.kumi789 && (!t.dropped || t.sidearm) && !t.downed && !(t.pinT > this.time) && !(t.stagger > 0.3) && !this.behindOf(t, u) && Math.random() < 0.6) {
       // 受けられた：刃と刃・柄と柄が打ち合う
       if (sw) sw.res = 'block';
       t.guardFlash = 0.3;
@@ -1607,7 +1615,7 @@ export const ArmyCombat = {
         u.bind = { o: t, t: 0.6 };
         // 噛み合った二人は刃を高く合わせて胸を寄せ、押し合う姿にする（見た目だけ。army_anim.js）
         u.bindPoseT = t.bindPoseT = this.time + 0.6;
-      }
+      } else if (K789B && near && this.kumiTry) this.kumiTry(u, t, 0.2);   // K789 14：とても近くで受け合った時に組み付く
     } else {
       // かわされた：穂先・刃は体の脇を抜ける
       if (sw) sw.res = 'miss';

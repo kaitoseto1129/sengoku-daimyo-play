@@ -60,6 +60,12 @@ export const d13_toriitoge = lightBattle({
   minutes: 14,
   playerTaken: 0.3,   // 11/26 ヌ三：235秒で倒れたので0.45→0.3。前の 11/21 cloud-10（章の通し二回目：組の無い足軽の本人が囲まれ50〜131秒で倒れた）。敵は変えず、本人の受ける傷の割合だけ 0.6→0.45
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI },
+  // 12/07 クラウドぬ：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、峠で当たる今福・遠山・織田長益の手を先に。
+  //   武田信豊と木曾義昌の本陣は動かず二線に立つだけ（布陣図 fujin_sat_takeda.py d13。?k781sayu=0 で前）
+  sayu: {
+    first: /今福|遠山|織田長益/,
+    still: (name) => /武田信豊|木曾義昌/.test(name),
+  },
   world: {
     seed: 1582, time: 'day', snow: 0.5, winter: true, overcast: true, fogFar: 320,
     hills: [[0, 10, 60, 30], [60, 40, 40, 22], [-70, 40, 50, 20], [0, 160, 40, 6], [-48, -8, 24, 40], [42, -18, 20, 40]],

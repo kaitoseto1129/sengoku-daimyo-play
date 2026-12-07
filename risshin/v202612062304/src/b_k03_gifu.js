@@ -1547,9 +1547,12 @@ const k03_gifu = {
         if (g.team !== 1 || !/物見櫓の守り/.test(g.name || '')) continue;
         // 砦が落ちたら、櫓から離れていた兵も含めて守りの隊を退かせる。
         // 位置で選ぶと、隊が道へ出た回に次の門でいつまでも足止めする。
-        g._k03TowerRetired = true;
+        if (!g._k03TowerRetired) {
+          g._k03TowerRetired = true;
+          g.order = 'retreat'; g.stay = false; g.dest = { x: EXIT_E.x, z: EXIT_E.z };
+        }
         g.fire = false; g.peaceful = true; g.aggro = 0;
-        for (const u of g.units) if (u.alive && !u.gone) { u.noTarget = true; u.target = null; u.atk = null; if (dist(u.pos, P.pos) > 30) rt.army.despawn(u); }
+        for (const u of g.units) if (u.alive && !u.gone) { u.noTarget = true; u.target = null; u.atk = null; u.swing = null; u.bind = null; if (dist(u.pos, P.pos) > 30) rt.army.despawn(u); }
       }
     }
     // 11/28 16:05 UTC クラウド岐阜城：act bot（1557）の395秒、崩れた「織田秀信の近習」「百々綱家の逆襲」の、逃げない将（降る秀信・百々）が

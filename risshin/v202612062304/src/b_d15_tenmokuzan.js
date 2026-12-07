@@ -36,6 +36,12 @@ export const d15_tenmokuzan = lightBattle({
   minutes: 12,   // K658：段を足して人の速さで十二〜十五分
   playerTaken: 0.45,   // 11/21 cloud-10（章の通し二回目：組の無い足軽の本人が囲まれ50〜131秒で倒れた）。敵は変えず、本人の受ける傷の割合だけ 0.6→0.45
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: -Math.PI / 2 },
+  // 12/07 クラウドを：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、道で当たる土屋・小宮山と滝川の手を先に。
+  //   勝頼・信勝の旗本は動かず二線に立つだけ（布陣図 docs/fujin/d15_tenmokuzan.md。?k781sayu=0 で前）
+  sayu: {
+    first: /土屋|小宮山|滝川/,
+    still: (name) => /勝頼|信勝/.test(name),
+  },
   world: { seed: 15820311 },   // 下で織田家編の田野の world に置き換える（K651）
   // 11/21 cloud-41（章の通し）：通しの足軽が囲まれて十数秒で倒れる回が残った（受けの段・数十の槍）。敵は変えず、味方の刃を 0.25→0.45 に上げて味方が囲みを削る（本人の討ち取りは減ってもよい）
   allies: [

@@ -288,7 +288,11 @@ function rcvAt(rc) {
 }
 
 const YARI1206 = typeof location === 'undefined' || !/[?&]yari1206=0(&|$)/.test(location.search);   // 12/06 kaito 槍を傾けて駆ける
-export const K789 = typeof location === 'undefined' || !/[?&]k789=0(&|$)/.test(location.search);   // 12/06 kaito 戦闘動作の要件書（docs/kaito_motion_1206.md）。?k789=0 で前
+export const K789 = typeof location === 'undefined' || !/[?&]k789=0(&|$)/.test(location.search);
+const K789B = typeof location === 'undefined' || !/[?&]k789b=0(&|$)/.test(location.search);   // K789 残り（組討ち・騎射・馬上の引き）。?k789b=0 で前
+// 組討ちの刀（要件書 6 甲冑戦の詰めた構え）：攻め手は刀を右の腰へ引き寄せて切っ先を下へ（大きく振らない）、受け手は押さえられた右の腕ごと外へ引き出され、崩れると下げる
+const KISHA_HAND = -0.75;   // 騎射の弓の手を鞍の上で回す角（兵の根元は裏返しなので負＝乗り手の左。的は馬の左前。army_think.js KISHA_ANG と合わせる。写真 docs/status/k789/anegawa_kisha_ato.jpg）
+const KUMI_SW_A = [0.24, 0.98, 0.16, 0.35, 0.05, 0], KUMI_SW_B = [0.36, 1.18, 0.3, -0.15, -0.35, 0], KUMI_SW_B2 = [0.3, 0.85, 0.28, 0.6, 0, 0];   // 12/06 kaito 戦闘動作の要件書（docs/kaito_motion_1206.md）。?k789=0 で前
 export function cutReaction(H, id) {
   if (!H || H.res === 'armor' || H.res === 'block' || H.kind === 'kneel' || H.kind === 'flinch' ||
       !(H.wkind === 'kesa' || H.wkind === 'gyaku' || H.wkind === 'yoko' || H.wkind === 'sweep')) return 0;
@@ -376,6 +380,12 @@ function warpGlide(army, u, dt) {
 export const ArmyAnim = {
 
   animate(u, dt, near) {
+    // K789 組討ち：押し合い・離れの押しで二人の間がずれないよう、受け手を攻め手の胸の前（0.78m）へ描く前に置き直す
+    const K = K789B && u.kumi789;
+    if (K && K.role === 'kumiB' && K.t > 0.25 && u.alive && K.o?.alive && K.o.kumi789?.h != null) {
+      const o = K.o, f = o.kumi789.h, tx = o.pos.x + Math.sin(f) * 0.78, tz = o.pos.z + Math.cos(f) * 0.78;
+      if (!this.world.walkable || this.world.walkable(tx, tz)) { u.pos.x = tx; u.pos.z = tz; u.heading = f + Math.PI; }
+    }
     this.animateBody(u, dt, near);
     if (u.alive && !u.dying) keepWeaponOutOfWalls(this, u);
     warpGlide(this, u, dt);
@@ -1559,8 +1569,13 @@ export const ArmyAnim = {
     // 騎馬を受け止めた槍衾の者（checkYari）：石突を地に着け、穂先を馬の胸へ斜めに上げ、柄を手元へ引き寄せて踏ん張る
     if (u.planted > this.time && !u.isPlayer) { const k = Math.min(1, (u.planted - this.time) / 0.3); rx = rx * (1 - k) - 0.42 * k; ry = 0; ext = -0.25 * k; slide = Math.min(slide, -0.35 * k); }
     if (u.cheer > 0) { rx = -1.35; ext = 0.1 + Math.abs(Math.sin(this.time * 6)) * 0.15; }
+    // K789 21 通過突きの後：伸びた槍を脇へ引き寄せ（穂先を起こして手元を引く）、手綱を取り直してから構えへ戻す（u.hiki789。上体は録った hiki）
+    if (K789B && u.mounted && u.hiki789 && !u.isPlayer) {
+      const p = clamp01(u.hiki789.t / u.hiki789.dur), pull = Math.sin(Math.min(1, p / 0.35) * Math.PI / 2) * (p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35);
+      ext = Math.min(ext, -0.34 * pull); rx -= 0.32 * pull; ry *= 1 - pull; lift += 0.05 * pull;
+    }
     // 馬上で駆ける時は、槍を脇に抱えて穂先を前へ倒す（駆け込みの構え）。並足へ落とすと立て直す
-    if (u.mounted && !engaged && !a && !sw) {
+    if (u.mounted && !engaged && !a && !sw && !(K789B && u.hiki789)) {
       const v = u.isPlayer ? u.vel : u.mv, cs = v ? clamp01((Math.hypot(v.x, v.z) - 7) / 3) : 0;
       if (cs > 0) { rx += (-0.22 - rx) * cs; ry += (-0.1 - ry) * cs; ext += 0.12 * cs; }
     }
@@ -1849,6 +1864,7 @@ export const ArmyAnim = {
     // 斬り終わりと被弾は保ち、攻撃や防御の判定・逃げ足には触れない。
     if (this.world.def.routedFlightPose && (u.fleeing || routedPose(u.group))
       && !u.isPlayer && !u.mounted && !a && !sw && !u.hit && !(u.stagger > 0)) P = SWK.sage;
+    if (K789B && u.kumi789 && !u.mounted) P = u.kumi789.role === 'kumiA' ? KUMI_SW_A : u.kumi789.t < 1.7 ? KUMI_SW_B : KUMI_SW_B2;
     const saya = AAA21 ? sayaPose(u, dt, engaged, a, sw) : 0;
     if (saya === 1 || saya === 2) P = SAYA_HILT;
     const s = u.swp || (u.swp = P.slice());
@@ -2014,8 +2030,12 @@ export const ArmyAnim = {
     for (let i = 0; i < 5; i++) s[i] += (P[i] - s[i]) * kk;
     h.position.set(s[0], s[1] + oy, s[2]);
     h.rotation.set(s[3] - elev, s[4], 0);
+    // K789 23 騎射：馬は的を左に置いて流す（army_think.js kisha）。上体は録った kisha が腰から左へひねり、弓の手もその分だけ鞍の上で左へ回す（体ごとは回さない＝脚は鞍のまま）
+    const ks = K789B && u.mounted && u.kisha789 ? (ph === 'nock' ? 0.3 * k : ph === 'raise' ? 0.3 + 0.5 * k : ph === 'draw' || ph === 'kai' ? 0.8 + 0.2 * (ph === 'kai' ? 1 : k) : ph === 'zanshin' ? 1 - k : 0) : 0;
+    if (ks > 0) { const an = -KISHA_HAND * ks, c = Math.cos(an), sn = Math.sin(an), x = h.position.x, z = h.position.z; h.position.x = x * c + z * sn; h.position.z = -x * sn + z * c; h.rotation.y += an; }
     // 左の肩を的へ向けるように、上体を右へひねる
-    if (ph === 'raise' || ph === 'draw' || ph === 'kai') u.body.rotation.y = 0.45 * (ph === 'raise' ? k : 1);
+    if (ks > 0) u.body.rotation.y = 0;
+    else if (ph === 'raise' || ph === 'draw' || ph === 'kai') u.body.rotation.y = 0.45 * (ph === 'raise' ? k : 1);
     // 弦を引く所（弓の手の座標）と、右手の置き所（体の外の座標）
     const B = w && w.userData.bow;
     u.bowPh = ph; u.bowDraw = draw;

@@ -14,7 +14,24 @@ import { zaFan, zaPose } from './k697_za.js';
 import { rideHuman, attackBody, guardBody, GOU_TECH, TECH_OF, pickTech, startTech, TECH, techBody, sway } from './humans_combat.js';
 import { armsPose, reinPose, straightWrist, fpShoulderReset } from './humans_arms.js';
 import { syncBones } from './humans_bones.js';
-import { mocapStep, mocapDeath, MOCAP } from './humans_mocap.js';
+import { mocapStep, mocapDeath, MOCAP, K789B } from './humans_mocap.js';
+import { ik2 } from './humans_pose.js';
+// K789 15 組討ち：攻め手の左手は相手の武器の腕（右の前腕〜手首）を押さえ、崩す所では胴（右の胸）を押す。得物の右手は armsPose のまま
+const _kuP = new THREE.Vector3(), _kuQ = new THREE.Vector3(), _kuPole = new THREE.Vector3();
+function kumiHand(h, B, u) {
+  const K = u.kumi789, o = K.o;
+  if (K.role !== 'kumiA' || !o || !o.pos || h.far) return;
+  const p = K.t / K.dur, on = clamp01((p - 0.08) / 0.12) * (p < 0.9 ? 1 : clamp01((1 - p) / 0.1));
+  if (on <= 0.01) return;
+  const OB = o.human && o.human.bones;
+  if (OB && OB.RightForeArm && OB.RightHand) { OB.RightForeArm.getWorldPosition(_kuP); OB.RightHand.getWorldPosition(_kuQ); _kuP.lerp(_kuQ, 0.6); }
+  else _kuP.set(o.pos.x, o.pos.y + 1.15, o.pos.z);
+  // 胸へ入って崩す所（0.6〜）は、手首から相手の右の胸へ移す
+  if (OB && OB.Spine2 && p > 0.6) { OB.Spine2.getWorldPosition(_kuQ); _kuP.lerp(_kuQ, clamp01((p - 0.6) / 0.15)); }
+  B.LeftHand.getWorldPosition(_kuQ);
+  _kuP.lerp(_kuQ, 1 - on);
+  ik2(B.LeftArm, B.LeftForeArm, B.LeftHand, _kuP, _kuPole.copy(_right).multiplyScalar(-0.7).addScaledVector(_up, -1));
+}
 const FLS = typeof location === 'undefined' || !/[?&]fls=0/.test(location.search);
 // motion_aaa 8・9 横移動・後退（12/4 クラウドし）。?k89=0 で前
 export const K89 = typeof location === 'undefined' || !/[?&]k89=0/.test(location.search);
@@ -767,7 +784,7 @@ function driveHuman0(h, dt, fine = true, arms = true) {
   if (!fallen && !h.far) lookAround(h, B, dt, engaged, wIdle);
   if (h.expr && !h.far) faceExpr(h, u, dt, engaged);
   // 腕：武器の握りへ（本編の手の位置＝ u.hand）
-  if (arms && u.hand && !fallen && (!u.dragging || u.dragging.death?.mercyT != null) && u.wpn && u.wpn.parent) { if (!cmdPose(h, B, dt, time, w, engaged)) armsPose(h, B, dt, time, w); }
+  if (arms && u.hand && !fallen && (!u.dragging || u.dragging.death?.mercyT != null) && u.wpn && u.wpn.parent) { if (!cmdPose(h, B, dt, time, w, engaged)) armsPose(h, B, dt, time, w); if (K789B && u.kumi789) kumiHand(h, B, u); }
   else {
     if (h.cmdHid || h.saihai) cmdOff(h);
     // 12/04 F11（1.11「槍・刀が手から浮く」倒れ）：討たれて倒れ始めてから武器を落とすまでの間（army_anim の死に際 t<0.35）、武器は元の構えの所（u.hand）に残り、
