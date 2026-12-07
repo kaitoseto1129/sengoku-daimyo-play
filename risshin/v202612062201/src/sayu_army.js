@@ -17,7 +17,8 @@ import { farFireDots } from './props.js';
 import { seenClear } from './front_fill.js';
 const FIRE1206 = typeof location === 'undefined' || !/[?&]fire1206=0(&|$)/.test(location.search);
 
-const OFF = () => /[?&]k781sayu=0\b/.test(globalThis.location?.search || '');
+// 12/06 kaito（関ヶ原の写真に丸）「配置したことになってるけど実際の戦に反映されてない・近づいたら消える」：本人の周りに出す作り物の翼は既定で入れない（?k781sayu=1 で入れる）
+const OFF = () => !/[?&]k781sayu=1\b/.test(globalThis.location?.search || '');
 const MAX_SETS = 5;
 // 戦ごとの口 def.sayu.me（12/07 クラウドわ K781 本能寺）：翼の本人の側の人数の割合（0〜1）。本能寺の織田方は信長の供百人ほど（kaito AQ・AT）で、
 //   明智一万三千と同じ数の織田の備を翼に出さない。0.5 より小さい時は味方の二線も立てない。無い戦は前のまま（1）

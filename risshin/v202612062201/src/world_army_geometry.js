@@ -3,6 +3,40 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { jinkeiSlot } from './jinkei.js';
 import { TIER } from './device_tier.js';
 import { MIX, K_PORTER } from './army_mix.js';
+import { K781TOO_META, K781TOO_B64 } from './asset_k781toogata.js';
+// K781 頼み4（12/07 クラウド・kaito「遠くの兵が灰色の段ボールの板の様で、近い兵と同じ人に見えない」）：軽い兵（addDistantArmy・addClash・左右の翼）の体・脚・陣笠を、
+//   コードで組んだ筒と玉から、足軽 K697 の 3D の形を Blender で腕を下ろし段ごとに減らした形（tools/k781_toogata_b3.py → asset_k781toogata.js）へ替える。
+//   三角の数は段ごとに今の体の数の内。色は今の決め（armor・その陰・lite・腕と脚の布・肌・笠）を当てる＝家の色・一人ずつの色はそのまま。得物・竿・兜・荷は今の形。?k781geo=0 で前
+export const K781GEO = typeof location === 'undefined' || !/[?&]k781geo=0/.test(location.search || '');
+let K781BUF = null;
+function k781Body(P, lv, armor, faceHex = 0x7a5c46) {
+  const m = K781GEO && K781TOO_META[lv]; if (!m) return false;
+  if (!K781BUF) { const s = atob(K781TOO_B64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); K781BUF = u.buffer; }
+  const [nv, ni, o0] = m; let o = o0;
+  const take = (n) => { const r = o; o = (o + n + 3) & ~3; return r; };
+  const pos = new Float32Array(K781BUF, take(nv * 12), nv * 3), nb = new Int8Array(K781BUF, take(nv * 3), nv * 3);
+  const grp = new Uint8Array(K781BUF, take(nv), nv), prt = new Uint8Array(K781BUF, take(nv), nv), cb = new Uint8Array(K781BUF, take(nv * 3), nv * 3);
+  const idx = new Uint16Array(K781BUF, take(ni * 2), ni);
+  const arm = new THREE.Color(armor);
+  // 色の組 → 今の soldierGeo の色（1 漆・2 漆の陰・3 縅・4 腕の布・5 脚の布・6 脛・7 手・8 顔・9 陣笠）。0 は Blender で焼いた K697 の絵の色
+  const G = [null, arm, arm.clone().multiplyScalar(0.72), new THREE.Color(arm.clone().lerp(new THREE.Color(0x8a8070), 0.18).getHex()), new THREE.Color(0x5a4e3e),
+    new THREE.Color(0x4c4438), new THREE.Color(0x403a30), new THREE.Color(0x8a6a4e), new THREE.Color(faceHex), new THREE.Color(0x2c261e)];
+  const col = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), c = new THREE.Color();
+  for (let i = 0; i < nv; i++) {
+    const q = G[grp[i]] || c.setRGB(cb[i * 3] / 255, cb[i * 3 + 1] / 255, cb[i * 3 + 2] / 255, THREE.SRGBColorSpace);
+    col[i * 3] = q.r; col[i * 3 + 1] = q.g; col[i * 3 + 2] = q.b;
+    for (let k = 0; k < 3; k++) nrm[i * 3 + k] = nb[i * 3 + k] / 127;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(nv * 2), 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aPart', new THREE.BufferAttribute(Float32Array.from(prt), 1));
+  g.setIndex(Array.from(idx));
+  P.push(g);
+  return true;
+}
 // 12/05 クラウドさ（kaito 12/04「兵の群れにやられた。旗（指物）を持っていない兵は無しにして」）：軽い大軍・乱戦の塊の兵も全員が家の指物を背に差す
 //   （旗持ち・床几の大将・小者は除く）。乱数の並びは前と同じに引く（並び・色・兜は変えない）。?sashiall=0 で前（徒の指物は一割五分〜八割）
 // 12/05 クラウド F04（1.11「遠くの角ばった兵」・絵だけの軽い兵の 44m より先の形 x4）：胴・笠・兜が三角の筒で、遠目に板・とげに見えた（オンラインの騎馬の列）。
@@ -146,6 +180,7 @@ function soldierGeo(armor, near) {
     }
     g.translate(x, y, z); return g;
   };
+  if (!k781Body(P, near ? 'n' : lo ? 'l' : 'f', armor)) {   // K781：体・脚・陣笠は K697 の焼いた形
   // 脚：袴の腿（ふくらむ）・脚絆の脛（細い）・足
   for (const [sx, pt] of [[-0.11, 8], [0.11, 9]]) {
     armyPart(P, cyl(0.085, 0.07, 0.4, s, sx, 0.62, 0, 1), 0x4c4438, pt);
@@ -189,6 +224,7 @@ function soldierGeo(armor, near) {
   const kp = [[0.0, 0.13], [0.08, 0.115], [0.2, 0.07], [0.3, 0.02], [0.33, 0.0]].map(([r, y]) => new THREE.Vector2(r, y));
   const kasa = new THREE.LatheGeometry(lo ? [kp[0], kp[2], kp[4]] : kp, near ? 14 : lo ? 6 : 8); kasa.translate(0, 1.76, 0); armyPart(P, kasa, 0x2c261e, 1);
   const kb = new THREE.CylinderGeometry(0.33, 0.33, 0.012, near ? 14 : lo ? 6 : 8, 1, true); kb.translate(0, 1.757, 0); armyPart(P, kb, 0x1e1a14, 1);
+  }
   // 兜：鉢と、下へ広がる錣。近くでは金の前立
   const hachi = new THREE.SphereGeometry(0.14, near ? 10 : lo ? 5 : 7, near ? 5 : lo ? 2 : 3, 0, Math.PI * 2, 0, Math.PI / 2); hachi.translate(0, 1.75, 0); armyPart(P, hachi, 0x1c1a18, 2);
   const shikoro = new THREE.CylinderGeometry(0.15, 0.24, 0.12, near ? 12 : lo ? 5 : 7, 1, true, Math.PI * 0.3, Math.PI * 1.4); shikoro.translate(0, 1.72, -0.02); armyPart(P, shikoro, 0x24201c, 2);
@@ -225,6 +261,7 @@ function soldierGeoX(armor, xx = false) {
     // 高の、とても遠い塊（120m ほど先。人の背丈が八画素ほど）：74 面 → 45 面ほど。脚・胴（草摺と一つの筒）・頭・笠と兜・槍と背の旗の竿
     const P4 = [], a4 = new THREE.Color(armor);
     const cy = (rt, rb, h, seg, x, y, z) => { const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, true); g.translate(x, y, z); return g; };
+    if (!k781Body(P4, 'x4', armor, 0x6e5440)) {   // K781：体・脚・陣笠は K697 の焼いた形
     for (const [sx, pt] of [[-0.11, 8], [0.11, 9]]) armyPart(P4, cy(0.08, 0.055, 0.82, 3, sx, 0.41, 0), 0x4c4438, pt);
     // F04KAKU：胴を上下二段の三角の筒に（肩 0.25・腰 0.16・草摺の裾 0.26）。肩と腰のくびれで、遠目でも板でなく人の胴に見える（+6 面を下の穂先と笠・兜の段で返す）
     let dou; if (F04KAKU) { dou = new THREE.CylinderGeometry(0.25, 0.26, 0.86, 3, 2, true); const ps = dou.attributes.position; for (let i = 0; i < ps.count; i++) { const y = ps.getY(i); if (Math.abs(y) < 0.01) { ps.setX(i, ps.getX(i) * 0.62); ps.setZ(i, ps.getZ(i) * 0.62); ps.setY(i, 0.06); } } dou.rotateY(Math.PI); dou.translate(0, 1.15, 0); dou.computeVertexNormals(); }
@@ -237,6 +274,7 @@ function soldierGeoX(armor, xx = false) {
     // F04KAKU：頭は下向きの三角の錐（三面・顎へ細る）。三角二段の玉（六面）と遠目の大きさは同じで、胴の二段の分の面をここで返す
     const hd = F04KAKU ? new THREE.ConeGeometry(0.115, 0.26, 3, 1, true) : new THREE.SphereGeometry(0.11, 3, 2); if (F04KAKU) { hd.rotateX(Math.PI); hd.rotateY(Math.PI); } hd.translate(0, 1.72, 0.01); armyPart(P4, hd, 0x6e5440, 0);
     const ks = new THREE.ConeGeometry(0.33, 0.13, 3, 1, true); ks.translate(0, 1.825, 0); armyPart(P4, ks, 0x2c261e, 1);
+    }
     const helmet = new THREE.SphereGeometry(0.15, 3, 1, 0, Math.PI * 2, 0, Math.PI / 2); helmet.translate(0, 1.75, 0); armyPart(P4, helmet, 0x1c1a18, 2);
     // 槍の柄は前の通り。F04KAKU の時は、柄の先を穂先の高さまで伸ばし、穂先の三角の錐（三面・120m 先で一画素に満たない）を省く
     if (F04KAKU) { const sh = cy(0.016, 0.02, 4.3, 3, 0.3, 2.1, 0.14), ps = sh.attributes.position; for (let i = 0; i < ps.count; i++) if (ps.getY(i) > 4) ps.setY(i, 4.55); armyPart(P4, sh, 0x3b2a1a, 3); }
@@ -251,6 +289,7 @@ function soldierGeoX(armor, xx = false) {
     // 画質「低」の、いちばん遠い塊（66m より先。人の背丈が画面の 1/50）：94 面 → 60 面ほど。脚・胴・頭・笠と、槍の穂先の竿だけ（鉄砲・弓・背の旗の竿は、影絵では見分けが付かない）
     const P3 = [], a3 = new THREE.Color(armor), dk = a3.clone().multiplyScalar(0.72).getHex();
     const cy = (rt, rb, h, seg, x, y, z, open = true) => { const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, open); g.translate(x, y, z); return g; };
+    if (!k781Body(P3, 'x3', armor, 0x6e5440)) {   // K781：体・脚・陣笠は K697 の焼いた形
     for (const [sx, pt] of [[-0.11, 8], [0.11, 9]]) armyPart(P3, cy(0.08, 0.055, 0.82, 3, sx, 0.41, 0), 0x4c4438, pt);
     const sk = cy(0.19, 0.27, 0.34, 4, 0, 0.9, 0); sk.scale(1, 1, 0.8); armyPart(P3, sk, dk, 0);
     const dou = cy(0.21, 0.175, 0.5, 4, 0, 1.33, 0); dou.scale(1, 1, 0.74); armyPart(P3, dou, armor, 0);
@@ -260,6 +299,7 @@ function soldierGeoX(armor, xx = false) {
     for (const [sx, rx] of [[-1, 0], [1, -0.45]]) { const ar = cy(0.05, 0.042, 0.5, 3, 0, 0, 0); ar.rotateX(rx); ar.translate(sx * 0.29, 1.2, rx ? 0.08 : 0.02); armyPart(P3, ar, 0x5a4e3e, 0); }
     const hd = new THREE.SphereGeometry(0.105, 4, 2); hd.scale(0.95, 1.12, 1); hd.translate(0, 1.72, 0.01); armyPart(P3, hd, 0x6e5440, 0);
     const ks = new THREE.ConeGeometry(0.33, 0.13, 4, 1, true); ks.translate(0, 1.825, 0); armyPart(P3, ks, 0x2c261e, 1);
+    }
     const helmet = new THREE.SphereGeometry(0.15, 4, 2, 0, Math.PI * 2, 0, Math.PI / 2); helmet.translate(0, 1.75, 0); armyPart(P3, helmet, 0x1c1a18, 2);
     armyPart(P3, cy(0.016, 0.02, 4.3, 3, 0.3, 2.1, 0.14), 0x3b2a1a, 3);
     const ho3 = new THREE.ConeGeometry(0.035, 0.3, 3, 1, true); ho3.translate(0.3, 4.4, 0.14); armyPart(P3, ho3, 0x9a9a98, 3);
@@ -269,6 +309,7 @@ function soldierGeoX(armor, xx = false) {
   }
   const P = [], arm = new THREE.Color(armor), dark = arm.clone().multiplyScalar(0.72).getHex(), lite = arm.clone().lerp(new THREE.Color(0x8a8070), 0.18).getHex();
   const cyl = (rt, rb, h, seg, x, y, z, open = true) => { const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, open); g.translate(x, y, z); return g; };
+  if (!k781Body(P, xx ? 'xx' : 'x', armor, 0x6e5440)) {   // K781：体・脚・陣笠は K697 の焼いた形
   for (const [sx, pt] of [[-0.11, 8], [0.11, 9]]) armyPart(P, cyl(0.08, 0.055, 0.82, xx ? 3 : 4, sx, 0.41, 0), 0x4c4438, pt);
   // 胴は六角（四角・五角の筒は遠目に黒い板に見えた）
   //   xx は腕と袖を足した分（24 面）を、草摺の上下の蓋（胴と脚に隠れる。10 面）と頭の段（12 面）で返す（重さは前と同じ）
@@ -283,6 +324,7 @@ function soldierGeoX(armor, xx = false) {
   // 頭は日に焼けたくすんだ肌（明るい橙の玉に見えないよう）。笠は頂のある円錐で裏も閉じる（平たい円盤に見えないよう）
   const head = new THREE.SphereGeometry(0.105, xx ? 4 : 6, xx ? 2 : 4); head.scale(0.95, 1.12, 1); head.translate(0, 1.72, 0.01); armyPart(P, head, 0x6e5440, 0);
   const kasa = new THREE.ConeGeometry(0.31, 0.17, xx ? 6 : 8, 1, false); kasa.translate(0, 1.84, 0); armyPart(P, kasa, 0x2c261e, 1);
+  }
   const hachi = new THREE.SphereGeometry(0.15, xx ? 4 : 5, xx ? 1 : 2, 0, Math.PI * 2, 0, Math.PI / 2); hachi.translate(0, 1.73, 0); armyPart(P, hachi, 0x1c1a18, 2);
   armyPart(P, cyl(0.012, 0.012, 1.4, 3, 0, 1.95, -0.17), 0x2f2419, 10);
   armyPart(P, cyl(0.016, 0.02, 4.3, 3, 0.3, 2.1, 0.14), 0x3b2a1a, 3);

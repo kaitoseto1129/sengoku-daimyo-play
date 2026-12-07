@@ -1161,7 +1161,7 @@ function emuraDuel(st) {
     // 12/05 12時：act bot 三戦とも「簡単すぎる・もっと強い奴と斬り合いたい」。組の打ち込み 0.05 のままだと侍大将の槍も足軽より軽い→侍大将一人だけ三倍（＝0.15・門の守兵の 0.12 ほど）
     if (h && !h._emuraDmg && h.dmg) { h._emuraDmg = true; h.dmg *= 3; h.duelBlockP = 0.5; }   // 13時半：一騎打ちの受けを 0.3→0.5（数合を交わす。命・刻限は同じ）   // 12:45 命の一・八倍は act bot 六戦で本人の討ち 4/6（刻切れで生き残る）に下がり外した
     if (!h || !h.alive || h.gone || el >= (st.max || 75)) return done;   // 上限（75秒）の後は今まで通り
-    if (!h._k708Doom || h._k708Doom.until < rt.army.time) h._k708Doom = { by: null, until: rt.army.time + 80 };   // 背を向けない（討つ当たりは本物のまま）
+    if (!h._k708Doom || h._k708Doom.until < rt.army.time) h._emuraStand = h._k708Doom = { by: null, until: rt.army.time + 80 };   // 背を向けない（討つ当たりは本物のまま）
     C.goal = { x: h.pos.x, z: h.pos.z };
     // 12/05 13時 クラウド一宮：侍大将は武将の印（isOfficer）で、組の足軽が残る間は寄っても一騎打ちにならず、ただの乱戦の一突きで済んでいた（「簡単すぎる」）。
     //   本人が九m 内・同じ高さ・塀を挟まない時は、その場で名乗り合いの一騎打ちにする（共通の army_duel：受け・鍔迫り合い・隙。足軽は退いて輪になる）
@@ -1179,6 +1179,14 @@ function emuraDuel(st) {
       if (dl > 0.05) { const s = Math.min(dl, 1.6 * dt) / dl; h.pos.x += dx * s; h.pos.z += dz * s; }
     }
     return false;
+  };
+  const end0 = st.end;
+  st.end = function (rt, C, m, ctx) {
+    const h = C._emura || heroOf(C);
+    // 退く刻を過ぎても背を向けない印が残ると、次の段で退路を無視して追い続ける。
+    if (h && h._k708Doom === h._emuraStand) h._k708Doom = null;
+    if (h) h._emuraStand = null;
+    end0.call(this, rt, C, m, ctx);
   };
   return st;
 }

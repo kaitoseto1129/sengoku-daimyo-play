@@ -34,6 +34,8 @@ let HOLD_INPUT = null;
 import { tegaraKill } from './merit.js';
 import { namedKill } from './victory_flow.js';
 import { stageNow } from './stages.js';
+import { k780Tick } from './k780_guard.js';
+import { nagareTick } from './sen_nagare.js';   // 12/07 K793 戦の流れ帳の史実の出来事を段に合わせて（?nagare1207=0 で前）
 import { showVictory, DUTY } from './victory_card.js';
 // 締めの場面の長さ（秒）。本人は動ける
 const NOOP = function () {};
@@ -3047,6 +3049,7 @@ export class Battle {
       if (this._holdTry > 0.25) hold = false;   // 11/8 kaito：始まって1秒以内に動かせる（止めは動こうとして0.25秒で解く）
     } else this._holdTry = 0;
     if (this.player.u.alive) this.player.update(dt, hold ? (HOLD_INPUT || (HOLD_INPUT = botInput())) : input, controlDt);
+    k780Tick(this, dt, hold);   // K780：本人が何もしないまま段が進んだら、進めず負けで締める（k780_guard.js）
     this.army.playerRunning = this.player.running && Math.hypot(this.player.u.vel.x, this.player.u.vel.z) > 3;
     // 後に回したヒントを、手ほどきが済んでから一つずつ
     // 古くなったヒント（60秒より前の事）は捨てる
@@ -3073,6 +3076,7 @@ export class Battle {
     this.goalsDoneTick(dt);
     this.dangerTick(dt);
     if (!this.over && !this.pacingExpired) runScriptOrders(this, this.def.update, dt);
+    try { nagareTick(this, dt); } catch (e) { /* 流れの出来事が起こせなくても戦は進む */ }
     gateAutoTick(this, dt);   // K747：自分の側の城の門の前で「門を開ける／閉める」
     // 11/27 cloud-21（司令塔・徳川編の章の通しで負ける戦が回ごとに入れ替わり、ほぼ全部が通しの身分の本人の倒れ）：敵は弱めず AW9 も緩めず、
     //   通しの身分（侍大将以上・練習でない）の時だけ、深手で囲まれたら近くの味方の組が本人の脇へ寄る（guard_refill.js の sideGuard）。戦の紙が自分で呼ぶ戦とは重ねない
