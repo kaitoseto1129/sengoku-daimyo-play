@@ -402,12 +402,13 @@ export const MORE = {
   // 第二次上田（1600/9）：退く徳川勢を、真田は神川の岸まで追い、虚空蔵山の方の伏兵が本陣の横を突いた
   // 11/28 07:55 UTC クラウド 上田の持ち主（K582 一戦4〜7分）：K674 の続きの三段が一段60〜77秒で act bot 658秒・二段が刻限の失→木津・樫井と同じく一段18秒まで
   // 11/29 10:05 UTC クラウド 上田の持ち主（K582 戦略家 bot --mobile 461秒「林の伏兵」十一人が刻切れの後に百歩先へ歩いて退く下知のまま町屋の東 (86,-64) で一点に重なった）：信貴山と同じく、刻切れの残りの組は崩れて逃げる（timeoutFlee）
-  k05_ueda: { faction: 'toyotomi', flag: 'sanada1600', limit: 18, timeoutWin: true, timeoutFlee: true, look: (list) => list.map((q) => ({ ...q, o: { flag: 'sanada1600', mon: 'sanada', armor: 0x221e1b, ...(q.o || {}) } })), rows: [
+  // 岸の追手が遠くへ出た時も、本人が迎え撃って持ち場へ戻る時間を残す。
+  k05_ueda: { faction: 'toyotomi', flag: 'sanada1600', limit: 45, timeoutWin: true, timeoutFlee: true, look: (list) => list.map((q) => ({ ...q, o: { flag: 'sanada1600', mon: 'sanada', armor: 0x221e1b, ...(q.o || {}) } })), rows: [
     { rest: [['大久保忠隣', '真田の追手が神川の岸まで来る。兵をまとめて受けよ']] },
     { fight: { title: '神川の岸の追手', sub: '信繁の手が退く者を追う', obj: '神川の岸まで追って来た真田の手を払え',
       say: [['真田の侍', '退く者の背を討て。六文銭の旗を見せよ！']],
-      foes: [{ name: '信繁の追手', list: [S(2), A(10)] }],
-      later: [{ t: 8, say: ['徳川の足軽', '町屋の陰からも来るぞ！'], foes: [{ name: '町屋の伏兵', list: [S(2), A(8), G(2)], dir: 0.8 }] }] } },
+      foes: [{ name: '信繁の追手', list: [S(2), A(10)], hunt: true }],
+      later: [{ t: 8, say: ['徳川の足軽', '町屋の陰からも来るぞ！'], foes: [{ name: '町屋の伏兵', list: [S(2), A(8), G(2)], dir: 0.8, hunt: true }] }] } },
     { rest: [['榊原康政', '北の林に旗が動いた。虚空蔵山の伏兵じゃ']] },
     { fight: { title: '北の林の伏兵', sub: '虚空蔵山の方から本陣の横を突く', obj: '本陣の横を突く真田の伏兵を防げ',
       say: [['真田の侍', '今じゃ。徳川の横腹を突け！']],

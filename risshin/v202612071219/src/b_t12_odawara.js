@@ -913,7 +913,7 @@ function requiredStep(step) {
   if (step.kind === 'rest') return step;
   const tick = step.tick;
   // 共通の四分・七分の打ち切りでも、未達の目標を済ませない。
-  return { ...step, idleAdvance: false, noHardCap: true, max: Infinity, limit: Infinity,
+  return { ...step, idleAdvance: false, noHardCap: true, limit: Infinity,
     tick(rt, C, m, ctx, el, dt) {
       const done = tick(rt, C, m, ctx, el, dt);
       // 独自の道順は各地点への到着を段自身が確かめる。共通の到着印も立て、
@@ -974,7 +974,8 @@ function requiredStep(step) {
         // 11/19 cloud-21：持ちこたえの刻を刻限（105秒）まで求めると、木戸の前に居た時だけ数えるので段が87〜155秒に延びた（act bot 討ち取り5〜7の回）。三番手が出た後、木戸の前で三十秒持ちこたえれば退かせる（六十秒では残兵が曲輪の内に掛かり四十五秒何も起きない間が残った）
         const repulsed = C.later?.length === 0 && C.repulseHold >= Math.min(step.max, 30);
         // 木戸の前で三十秒守った実績を、共通の本人確認にも渡す。
-        if (repulsed || (step.key === 'ishigaki' && done && C.guardHold >= 20)) C.nearT = Math.max(C.nearT || 0, el * 0.5);
+        if (step.key === 'kuzure' && near && rt.player.u.alive) C.bankHold = (C.bankHold || 0) + dt;
+        if (repulsed || (step.key === 'ishigaki' && done && C.guardHold >= 20) || (step.key === 'kuzure' && done && C.bankHold >= 20)) C.nearT = Math.max(C.nearT || 0, el * 0.5);
         if (repulsed && !done && !C.repulseOrdered) {
           C.repulseOrdered = true;
           rt.say('井伊直政', '北条勢が退くぞ。追うな、山王川の岸へ戻れ！', 3.6);

@@ -1446,7 +1446,7 @@ const k08_osaka_kizu = {
       //   奥の新手は、本人の命が半分を切っている間は控える（竹束の陰で縛って戻れば出る。③に入って百五十秒たてば待たない）
       const okuWait = rt.player.u.alive && rt.player.u.hp < rt.player.u.maxHp * 0.5 && rt.t - F.tS < 150;
       // 門口で守兵と戦い続けて内へ進めない時も、奥の手が迎え撃つ。参加せず待つだけでは出ない。
-      const gateFight = elapsed > 130 && P.z < GATE.z + 12 && Math.abs(P.x) < WALL_X && left <= F.gN * 0.6;
+      const gateFight = elapsed > 130 && P.z < GATE.z + 12 && Math.abs(P.x) < WALL_X && (left <= F.gN * 0.6 || elapsed > 180);
       if (!F.okuOn && !okuWait && (left <= F.gN * 0.5 || (F.insideJoined && insideFort(P) && rt.t - F.insideEntryAt > 20) || gateFight || (elapsed > 150 && F.insideJoined))) {
         F.okuOn = true;
         for (const u of F.oku.units) u.noTarget = false;
@@ -1476,7 +1476,9 @@ const k08_osaka_kizu = {
       // 守兵が隅に残って数が減らない時も、本人が砦内を長く押さえれば守兵は北へ退く。
       // 門外で待つだけでは進まず、奥の手の出撃も待つ。
       F.insideLongHeld = F.insideJoined && insideFort(P) && elapsed > 180 ? (F.insideLongHeld || 0) + dt : 0;
-      if (F.okuOn && (((F.insideJoined || gateJoined) && left <= F.gN * 0.2) || (elapsed > 100 && F.insideHeld > 8) || (elapsed > 130 && F.gateHeld > 8) || F.insideLongHeld > 8)) this.stage4(rt);
+      // 門口で長く押し合う時も、奥の手を迎えて門を守り続ければ残兵は退く。
+      F.gateLongHeld = elapsed > 180 && P.z < GATE.z + 12 && P.z > GATE.z - 6 && Math.abs(P.x) < WALL_X ? (F.gateLongHeld || 0) + dt : 0;
+      if (F.okuOn && (((F.insideJoined || gateJoined) && left <= F.gN * 0.2) || (elapsed > 100 && F.insideHeld > 8) || (elapsed > 130 && F.gateHeld > 8) || F.insideLongHeld > 8 || F.gateLongHeld > 8)) this.stage4(rt);
     } else if (F.step === 4) {
       engun.update(rt);
       // 11/18 20:10 クラウド持ち主（act bot 282秒の倒れ：本人が大手門の外の竹束へ下がって傷を縛る間に、北の口の全延の組の侍が六十歩追って来て背から斬った）：

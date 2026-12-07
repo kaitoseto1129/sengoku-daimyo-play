@@ -82,6 +82,41 @@ export const d11_shitaragahara = Object.assign(D, {
   goalSignOff: () => false,
   goalSignTarget: (rt) => d11_shitaragahara.pin(rt),
   missionSignTarget: (rt) => d11_shitaragahara.pin(rt),
+  // K743 12/07 クラウド（長「撃たれる様になった後も act bot で任務を達成できる様に」）：bot は元の織田の本人の頭（playbot の shitaraBrain＝柵の内の持ち場を守る）で動き、
+  //   柵の外の武田の本人は一度も突かず柵の前に立ち尽くして撃ち倒されていた（?k743=0 でも 299秒で鉄砲に倒れ・討ち取り0）。武田の本人の遊び方：
+  //   任務の印へ寄り、柵の手前で届く織田・徳川の兵を突く（柵越しは追わない）。届く敵のいない間は柵の東三十二m（竹束の列の後ろ）で待つ。手負い（命六割）は柵の東七十m へ走って退き、八割五分まで戻してから戻る。
+  //   鉄砲の狙いの横跳び（cover）は playbot がこの前後に掛ける。敵の強さ・数・弾は変えない（bot の動きだけ）
+  //   深手で退く間は、共通の退き（survive：一番近い味方＝柵の前の寄せ手へ寄る）を使わず、東の列へ走る（柵の前へ戻されて撃ち倒されていた）
+  botEvacuating: (b) => !!b.flags._botHurt,
+  // K743 12/07：退き口の殿を果たした勝ち（dWin）の後に、K780 の逆寄せ（取って返す新手）を掛けない。この戦は負け戦を生き延びるのが勝ちで、
+  //   逆寄せは本物の兵の上限（250）が埋まって六人ほどしか立たず、近くの味方が先に討つため本人の討ち取りが付かず、波が進まないまま十八分の打ち切りで負けになっていた
+  //   （殿を生き延びた act bot が 1340秒・任務失敗）。鳥取（b_tottori.js）と同じ止め。?k780jikan=0 は今まで通り効く
+  k780NoEndWave: (rt) => !!rt.flags.dWon,
+  botBrain(b, inp, { goTo, patientStrike, canStrike }) {
+    const p = b.player, u = p?.u, F = b.flags, A = b.army;
+    if (!u?.alive) return false;
+    const pin = this.pin(b);
+    F._botHurt = u.hp < u.maxHp * 0.6 || (!!F._botHurt && u.hp < u.maxHp * 0.85);
+    if (F._botHurt) {
+      inp.leftPressed = false;
+      goTo(p, inp, Math.max(u.pos.x + 10, FX + 70), pin?.z ?? u.pos.z, 3);
+      inp.runHeld = true;
+      return true;
+    }
+    const reach = p.weapon === 'sword' ? 1.9 : 2.8;
+    const e = A.nearestEnemy(u, F.dWon ? 30 : 14, (o) => !o.fleeing && !o.noTarget && !o.isStruct && Math.abs(o.pos.y - u.pos.y) < 3 && canStrike(p, o) &&
+      !A.wallBetween(u.pos, -1, o.pos, p.weapon === 'spear' && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < reach));
+    if (e) {
+      const d = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
+      p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
+      if (d > reach) goTo(p, inp, e.pos.x, e.pos.z, reach * 0.9); else patientStrike(p, inp, e, d);
+      inp.runHeld = false;
+      return true;
+    }
+    // 届く敵のいない間は、柵の鉄砲の真ん前（三十m 内）に立ち止まらず、竹束の列の後ろ（柵の東三十二m）で待つ
+    if (pin) goTo(p, inp, Math.max(pin.x, FX + 32), pin.z, 4);
+    return true;
+  },
 
   stageOf(rt) {
     const F = rt.flags, N = F.nf;
@@ -131,7 +166,9 @@ export const d11_shitaragahara = Object.assign(D, {
     army.spawn = function (g, list, ...r) { if (g?.isPlayerSquad && Array.isArray(list)) list = list.map((e) => ({ ...e, o: { ...(e.o || {}), armor: AKA.armor, lace: AKA.lace, flag: AKA.flag } })); return sp0.call(this, g, list, ...r); };
     // 元の終わり（nfEnd）は rt.finish を呼ぶ。その前に本人の勝ちを決める（後だと「主の任務を果たせなかった」になった）
     const fin0 = rt.finish;
-    rt.finish = (info = {}, ...r) => { if (info.scriptedEnd && !rt.flags.dWon && rt.player?.u?.alive) this.dWin(rt); return fin0.call(rt, info, ...r); };
+    // K743 12/07：K780（k780_jikan.js）が勝ちの締めを止めて逆寄せを始めた間（勝ちの印を外して待つ）に、殿の六秒後の締め・元の終わり（nfEnd）が来ると、
+    //   印の無いまま締まって『主の任務を果たせなかった』になっていた（殿を生き延びた act bot が二回とも任務失敗）。逆寄せの間の締めは K780 に任せる（討たれた時は通す）
+    rt.finish = (info = {}, ...r) => { const J = rt._k780j; if (rt.flags.dWon && !info.down && J && !J.done && (J.wave || J.gap != null)) return; if (info.scriptedEnd && !rt.flags.dWon && rt.player?.u?.alive) this.dWin(rt); return fin0.call(rt, info, ...r); };
     rt.cleanupTasks?.add(() => { rt.finish = fin0; army.spawn = sp0; rt.obj = obj0; rt.marker = mk0; rt.award = aw0; rt.say = say0; rt.banner = ban0; });
     { const r = base.setup.call(this, rt); if (r && typeof r.next === 'function') yield* r; }   // 元の戦の setup（段に分けた function*）を丸ごと
     if (!SH.flip) console.warn('d11：側の入れ替えが効いていない');

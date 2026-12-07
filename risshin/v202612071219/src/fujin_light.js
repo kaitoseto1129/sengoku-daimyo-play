@@ -50,6 +50,9 @@ export function fujinLightTick(rt) {
       S.m.set(k, L || null);
     }
     if (L && L.visible === false) L.visible = true;
+    // 12/07 kaito「近づいたら消えた。一番やっちゃいけない」：本物の上限で行がまだ立たない間は、輪（60m）で隠さずに描き続ける（立てば下で隠す＝入れ替わる）
+    const U = L && L.army && L.army.U;
+    if (U && U.uFakeNear && me) { const v = Math.hypot(r.x - me.x, r.z - me.z) < NEAR + 15 ? 8 : NEAR; if (U.uFakeNear.value !== v) U.uFakeNear.value = v; }
   }
   // 本物で立った行・取っておきから外れた行の軽い描きは隠す
   for (const [k, L] of S.m) if (L && !want.has(k) && L.visible !== false) L.visible = false;

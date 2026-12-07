@@ -1705,7 +1705,7 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         }
         return !!(o.stop && C.engaged && el >= (o.minT || 0) && o.stop(rt, C, el));
       },
-      end(rt, C) { rt.unmark('dp'); rt.unzone('dp'); rt.objDone('dp'); if (o.onEnd) o.onEnd(rt, C); },
+      end(rt, C) { rt.unmark('dp'); rt.unzone('dp'); if (C.timeout) rt.objFail('dp'); else rt.objDone('dp'); if (o.onEnd) o.onEnd(rt, C); },
     };
   },
 

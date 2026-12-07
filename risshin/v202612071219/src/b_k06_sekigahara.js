@@ -225,6 +225,29 @@ const nOf = (...gs) => gs.reduce((n, g) => n + (alive(g) ? g.count : 0), 0);
 const nAt = (at, ...gs) => gs.reduce((n, g) => n + (alive(g) ? g.units.filter((u) => u.alive && !u.gone && !u.fleeing && Math.hypot(u.pos.x - at.x, u.pos.z - at.z) < 70).length : 0), 0);
 // 本物の兵は同時に REAL_CAP まで。新手を出す前に、逃げた隊・遠い隊から遠くの姿へ戻す（近づけばまた本物）
 const REAL_CAP = +(/[?&]k06cap=(\d+)/.exec(globalThis.location?.search || '') || [])[1] || (PC_WIDE ? 500 : 250);   // ?k06cap=350 で試す   // 12/06 kaito「いいよ」（パソコンだけ本物の上限を500へ。近づいた備を本物で埋める）
+// 12/07 kaito「右と左の敵が自分の中央に集まってくる。ちょっと遠くで味方と敵が戦ってる、があるはず」：
+//   本人から 75m より遠くに持ち場のある隊は、持ち場から 35m より先へ追わない（台本の隊・自分の組は除く）。
+//   左右の翼・奥の備は、その場で相手と斬り合う。真ん中へ寄らないので本物の兵が本人のまわりに溜まらない。?k06leash=0 で前
+const NOLEASH = /[?&]k06leash=0\b/.test(globalThis.location?.search || '');
+function leashFar(rt, dt) {
+  const F = rt.flags, P = rt.player?.u?.pos;
+  if (!P || (F._lsT = (F._lsT || 0) - dt) > 0) return;
+  F._lsT = 1;
+  if (!F._lsS || rt.t > F._lsSt) {
+    const S = new Set(), add = (v) => { if (v && typeof v === 'object' && Array.isArray(v.units) && 'order' in v) S.add(v); };
+    for (const v of Object.values(F)) { if (Array.isArray(v)) { if (v.length < 60) v.forEach(add); } else add(v); if (v && Array.isArray(v.groups)) v.groups.forEach(add); }
+    F._lsS = S; F._lsSt = rt.t + 5;
+  }
+  for (const g of rt.army.groups) {
+    if (!g || g.routed || g.isPlayerSquad || g.team === undefined || F._lsS.has(g) || g._fjMoving || g.order === 'path' || g.order === 'flee') continue;
+    const c = g.center?.(); if (!c) continue;
+    const h = g._home || (g._home = g.anchor ? { x: g.anchor.x, z: g.anchor.z } : g._fjR && Number.isFinite(g._fjR.x) ? { x: g._fjR.x, z: g._fjR.z } : { x: c.x, z: c.z });
+    if (Math.hypot(h.x - P.x, h.z - P.z) < 75) continue;
+    if (g.seekRange > 30) g.seekRange = 30;
+    if (g.aggro > 18) g.aggro = 18;
+    if (Math.hypot(c.x - h.x, c.z - h.z) > 35 && g.order !== 'hold') { g.order = 'hold'; g.anchor = { x: h.x, z: h.z }; g.dest = null; g.onArrive = null; g.stay = true; }
+  }
+}
 const realCount = (rt) => rt.army.units.reduce((n, u) => n + (u.alive && !u.gone && u.type !== 'porter' ? 1 : 0), 0);
 //   逃げて遠ざかった名の無い兵は、先に戦場の外へ出た事にする（崩れた隊が枠をふさがない）
 const room = (rt, n) => {
@@ -555,7 +578,7 @@ const k06_sekigahara = {
   // 11/21 クラウド k06 持ち主（K492 kaito「見渡すと敵が少なく見える」）：描かずの数え（_k06_k492.mjs）で、石田の後備え二つ（表の『石田 後備え』）が
   //   ③〜⑥で起こされて宇喜多の前の大軍の斬り合いに混ざり討ち尽くされ、⑩笹尾山の柵の段（1200秒近く）に敵の生きた数が 22〜60・⑪は 3〜40 だった。
   //   史実で石田の陣は最後まで崩れない。⑩までは笹尾山の麓の持ち場で待たせ（起こさない・付き従わせない）、⑩で柵の口の前へ打って出る（stage10）
-  fujinWakeHold: (rt, g) => { const F = rt.flags; if (g && g._fujinRow === '石田 後備え' && (F.step ?? 0) < 10) return true; if ((F.step ?? 0) >= 3 && rt.t - (F.s3t ?? 0) >= 5) return false; F._fwT0 = rt.t; return true; },
+  fujinWakeHold: (rt, g) => { const F = rt.flags; if (g && g._fujinRow === '石田 後備え' && (F.step ?? 0) < 10) return true; if (!NOLEASH && g && g._fjR && rt.player?.u && Math.hypot(g._fjR.x - rt.player.u.pos.x, g._fjR.z - rt.player.u.pos.z) > 75) return true; if ((F.step ?? 0) >= 3 && rt.t - (F.s3t ?? 0) >= 5) return false; F._fwT0 = rt.t; return true; },
   fujinFollowHold: (rt, g) => { const F = rt.flags; if (g && g._fujinRow === '石田 後備え' && (F.step ?? 0) < 10) return true; return !((F.step ?? 0) >= 3 && rt.t - (F.s3t ?? 0) >= 5); },
   prelude: false,      // 霧の中の会話が開戦の溜め。共通の溜め（十五秒）を重ねると、三十秒近く立ち尽くす（newbie60）
   introText: () => '慶長五年九月十五日の朝。霧の関ヶ原で、東西およそ十五万が向き合う。井伊直政の手に付き、天下分け目の口火を切る。',
@@ -579,6 +602,7 @@ const k06_sekigahara = {
     // 移籍後の人数に損耗率を掛けると、寝返るたび総数が増えてしまう。
     return { a: 75000 + turned - Math.round(75000 * k * 0.12) - (F.ak || 0) * 30, a0: 75000, b: Math.max(0, 82000 - Math.round(63000 * k) - turned - (F.ek || 0) * 30), b0: 82000 };
   },
+  // 12/07 kaito「左右から真ん中へ集まる」：起こした布陣の行は、持ち場が本人から 75m より遠ければ前へ出さず、その場で構えて近くの相手と戦う（fujin_place.js）
   wakeSwap: true, wakeRoom: REAL_CAP, realCap: REAL_CAP, wakeAllyMax: 90,
   humQ: { max: 52 },   // 12/07 kaito「ウェブでもちょっと重い」：骨の入った人は 52 人まで（70→52。近い者から）   // 12/06 kaito「近づいたら本物になる」：遠い備は描いた兵、60m に入れば本物へ替える（battle_army_kit.js）
   world: {
@@ -1620,6 +1644,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
 
   update(rt, dt) {
     const F = rt.flags;
+    if (!NOLEASH) leashFar(rt, dt);   // 12/07 kaito「左右の敵味方が真ん中へ集まって全部が戦い、重くなる」：遠い隊はその場で戦う
     if (F._noro) noroTickK(rt, dt);   // 12/06 狼煙の柱を昇らせる（kakoi の囲みは関ヶ原に無いので煙だけ動く）
     // 11/27 cloud-10（act bot 二本とも⑩ 石田の陣で足軽の一太刀二十六を続けて受け、囲まれて千三十秒余りで倒れた）：⑩⑪は本人が深手で囲まれたら近い味方の組を横へ寄せる（共通 sideGuard・敵は弱めない）
     if (F.step >= 1) sideGuard(rt, { nearR: 4.5 });   // ④⑤（宇喜多の二番手）でも同じ形で倒れた（270・345秒）ので全段で
@@ -2480,7 +2505,8 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       // 一度受け合った後、押し合いの列が広がっても、本陣前で島津と対峙している時間は数える。
       // 残兵を退けた後も同じ持ち場で数え、隊の中心や四十歩の境界で時計を止めない。
       // 一度島津を迎え撃った後は、本陣前を守っている間も数える。残兵が味方を追って遠ざかっても、持ち場での守りが止まらない。
-      const holdingFront = F.shiEngaged && (near(P, HOLD5, 40) || engagedP && near(P, HOLD5, 90));
+      // 印が案内する本陣六十歩内の敵を迎えに出た時も、同じ持ち場での守りとして数える。
+      const holdingFront = F.shiEngaged && near(P, HOLD5, 80);
       // 本陣の前に着く前に兵に揉まれて止まったら、少しずつ前へ押し出す（足止めで退き口が来ないまま終わらない）
       if (!F.shiAt && alive(F.shima) && (F.shiChkT = (F.shiChkT || 0) - dt) <= 0) {
         F.shiChkT = 5;

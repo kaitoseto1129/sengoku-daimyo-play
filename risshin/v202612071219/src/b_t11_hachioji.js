@@ -1992,7 +1992,7 @@ t11_hachioji.goalSignTarget = (rt) => {
   }
   // 曲輪の名を付けた印は曲輪に固定する。敵の組の中心は斬り合いで動くため使わない。
   // 付け入り・坂の途中の行き先と、中山本人を追う段だけは段が更新する場所を使う。
-  const moving = D && (D.i === IX.sally || D.i === IX.sakamichi || D.i === IX.naka || (C.entryGoal && !C.entered));
+  const moving = D && (D.i === IX.sally || D.i === IX.sakamichi || D.i === IX.naka || D.i === IX.rakujo || (C.entryGoal && !C.entered));
   const g = C && (moving ? C.goal || C.at : C.at || C.goal);
   if (!g || !Number.isFinite(g.x)) return null;
   GOAL_T.x = g.x; GOAL_T.z = g.z;

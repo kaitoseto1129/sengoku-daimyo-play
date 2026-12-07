@@ -258,13 +258,13 @@ function tourMove(o) {
   s.idleAdvance = false;
   s.limit = Infinity;
   s.noHardCap = true;
-  // 11/19 cloud-08（司令塔「迷いの7分越えを縮めよ」・中学生 bot：「鉄砲衆の横に並べ」が 40→233秒）：
-  //   三十秒で着かなければ鉄砲頭が一度呼び、六十秒たてば日が暮れて夜討ちが始まる（字の案内は足さない）
+  // 迷っても持ち場へ向かう時間を残し、着いた瞬間の判定を刻限より先に行う。
   const tick = s.tick;
   s.tick = (rt, C, m, ctx, el, dt) => {
     if (el > 30 && !C.called && !C.arr) { C.called = true; rt.say('鉄砲頭', 'こっちじゃ！　早う並べ！', 3); }
-    if (el > 60) { C.timeout = true; return true; }   // 着けなければ刻限で失敗とし、見回りの未達のまま止めない
-    return tick(rt, C, m, ctx, el, dt);
+    if (tick(rt, C, m, ctx, el, dt)) return true;
+    if (el > 180) { C.timeout = true; return true; }
+    return false;
   };
   return s;
 }
@@ -1604,6 +1604,8 @@ function slopeCalm(rt, F, C) {
   for (const g of rt.army.groups) {
     if (g.team !== 1 || g.routed || !g.count || C.groups.includes(g) || g === F.tada) continue;
     if (!on && !held.has(g)) continue;   // 塀の内では、坂で抑えた組（付いて来た組）だけを見る
+    const c = g.center();
+    if (!held.has(g) && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) > 18) continue;
     if (!held.has(g)) {
       held.set(g, { aggro: g.aggro, seek: g.seekRange });
       g.aggro = Math.min(g.aggro ?? 6, 6); g.seekRange = Math.min(g.seekRange ?? 6, 6);
@@ -1615,7 +1617,6 @@ function slopeCalm(rt, F, C) {
     //   半秒ごとに「かかれ」へ戻し、ここは _fjMoving を見て飛ばしていた。抑えた組は付き添いを止め（def の fujinFollowHold）、歩きの途中でも退かせる
     // 12/05 19:45 クラウド t08（探り _t08_calmprobe：退かせた組の兵が一m 内の本人を的に持ち直し、坂で貼り付いたままだった）：退く十二秒の間は毎回的を外す
     if ((g._t08BackT || 0) > rt.t) { for (const u of g.units) if (u.alive && u.target === P && !u.swing) { u.target = null; u.aiT = Math.max(u.aiT || 0, 0.5); } continue; }
-    const c = g.center();
     if (Math.hypot(c.x - P.pos.x, c.z - P.pos.z) > 18) continue;
     g._fjMoving = false; g._k466A = false; g.keepMoveOrder = false;
     g._t08BackT = rt.t + 12;

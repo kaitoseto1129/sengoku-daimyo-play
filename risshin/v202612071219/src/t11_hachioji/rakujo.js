@@ -43,6 +43,17 @@ export function step(H) {
       // 戻らせないが、離れた場所で待つだけでは落城にしない。
       if (Math.hypot(P.x - H.LAST.x, P.z - H.LAST.z) < 40) C.near = true;
       const late = C.near && el >= 55;
+      // 奥に着いた後は、生き残った城兵を指す。中央だけを指し続けると、
+      // 柵際へ離れた城兵を見つけられず、半数を崩す条件で止まり得る。
+      C.goal = H.LAST;
+      if (C.near && C.quiet == null && left > C.last.units.length * 0.5) {
+        let best = Infinity;
+        for (const u of C.last.units) {
+          if (!u.alive || u.gone || u.dying || u.fleeing || u.evacuatedWound || u.woundOut || u.rearWound || u.downed || u.noTarget) continue;
+          const d = (u.pos.x - P.x) ** 2 + (u.pos.z - P.z) ** 2;
+          if (d < best) { best = d; C.goal = u.pos; }
+        }
+      }
       // 奥へ寄せたのに城兵が味方や柵の向こうに留まれば、半数を崩せず終幕が止まる。
       // 長引いた時は城兵を本人へ向ける。深手で退いた時は追わせない。
       const player = rt.player.u;

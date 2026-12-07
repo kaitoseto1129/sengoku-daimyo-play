@@ -1374,10 +1374,10 @@ export const t05_ichinomiya = {
     yield;   // K626：重い段をさらに割る（描く支度はここで一コマ返す）
     F.step = 0; F.ek = 0; F.ak = 0; F.ending = false;
     // 11/18 クラウド act bot：十分の戦の終わり（530〜620秒）に、十一〜二十歩先の弓と鉄砲に十ずつ削られ続けて三回中二回倒れた。弾と矢は playerTaken を通らないので、十歩より遠い物だけ六割に（根来寺・千石堀と同じ。近い弾と刃はそのまま）
-    { const Pl = rt.player, td = Pl.takeDamage; Pl.takeDamage = function (a, s) { const m = this.u.hitKind === 'gun' || this.u.hitKind === 'arrow'; const far = s?.pos && Math.hypot(s.pos.x - this.u.pos.x, s.pos.z - this.u.pos.z) > 10; const d = td.call(this, a, s); if (!(d > 0) || !s || s.isStruct || !m || !far) return d; return d * 0.6; }; }
+    { const Pl = rt.player, td = Pl.takeDamage; Pl.takeDamage = function (a, s) { const m = this.u.hitKind === 'gun' || this.u.hitKind === 'arrow'; const far = s?.pos && Math.hypot(s.pos.x - this.u.pos.x, s.pos.z - this.u.pos.z) > 10; return td.call(this, s && !s.isStruct && m && far ? a * 0.6 : a, s); }; }
     // 11/28 09:30 UTC クラウド 一宮の持ち主（K582）：act bot 3本中1本、続きの段「渡しの番」で小倉丸の塀の外 (-8,89) に二十秒立ち、塀の内の足軽の槍に背から突かれ続けて倒れた（554秒）。
     //   槍の突きは塀を越えて届くが、本人の側からは塀越しの敵は斬れない（遊ぶ人も同じ）。続きの段の間だけ、塀越しの刃は浅く（四割）し、どこから来たかを覚えて bot を塀から離す（敵の数・段は同じ）
-    { const Pl = rt.player, td2 = Pl.takeDamage; Pl.takeDamage = function (a, s) { const d = td2.call(this, a, s); const F2 = rt.flags; if (!(d > 0) || !s?.pos || s.isStruct || !(F2.step >= 8) || this.u.hitKind === 'gun' || this.u.hitKind === 'arrow') return d; if (!rt.army?.wallBetween?.(s.pos, s.team, this.u.pos)) { F2._meleeT = rt.t; F2._meleeFrom = s; return d; } F2._wallHitT = rt.t; F2._wallHitFrom = { x: s.pos.x, z: s.pos.z }; return d * 0.4; }; }
+    { const Pl = rt.player, td2 = Pl.takeDamage; Pl.takeDamage = function (a, s) { const F2 = rt.flags; const melee = s?.pos && !s.isStruct && F2.step >= 8 && this.u.hitKind !== 'gun' && this.u.hitKind !== 'arrow'; const wall = melee && rt.army?.wallBetween?.(s.pos, s.team, this.u.pos); const d = td2.call(this, wall ? a * 0.4 : a, s); if (d > 0 && melee) { if (wall) { F2._wallHitT = rt.t; F2._wallHitFrom = { x: s.pos.x, z: s.pos.z }; } else { F2._meleeT = rt.t; F2._meleeFrom = s; } } return d; }; }
     // 印は一つだけ（kaito AS・AT・AV15）：行き先は頭上の金の▼（#goal-sign）に任せ、白い旗のピンは描かない。この戦の間だけ効く
     if (typeof document !== 'undefined' && !document.getElementById('t05-one-mark')) {
       const st = document.createElement('style'); st.id = 't05-one-mark';

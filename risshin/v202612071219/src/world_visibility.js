@@ -10,7 +10,158 @@ function hideEmpty(m) {
   else if (m.userData.cullHid) { m.visible = true; m.userData.cullHid = false; }
 }
 
+// K809c②（12/07 クラウド）：viewCull で見える株だけ前へ詰めた木の葉・置き物の束（InstancedMesh）のうち、材質が同じで形だけ違う物
+//   （木の替えごとの遠い葉の板・岩や低木の替え）を、一つの束にまとめて一回で描く。形は替えごとに並べた一つの形にし、株ごとに
+//   「どの替えか」の印を持たせ、ほかの替えの頂点は画面の外へ畳む（描く三角・色・置き場・揺れは元の束と同じ）。元の束は層 0 にして
+//   描かないだけ（詰め直し・数・色・影の焼き・当たりは元のまま。毎コマ元の束の数と版を見て写す）。材質は元の材質を継いだ写し
+//   （Object.create・値と絵は元のまま共有）に印の行だけ足す。?k809c2=0 で前の通り
+const K809C2 = !(typeof location !== 'undefined' && /[?&]k809c2=0/.test(location.search));
+const VC_F = new WeakMap();   // viewCull が包む前の onBeforeRender
+const NOOP_OBR = THREE.Object3D.prototype.onBeforeRender;
+const K809C_MAT = new WeakMap();
+const K809C_MAXV = 1300, K809C_MEMV = 700;   // 一つの束の頂点の上限・まとめる形一つの上限（ほかの替えの頂点を回す無駄を小さく）
+function k809cSide(f) {
+  if (f === NOOP_OBR) return 'n';
+  if (typeof f !== 'function') return null;
+  const s = f.toString(), m = s.length < 80 && /^\(\)\s*=>\s*\{\s*TREE_SIDE\.value\s*=\s*(-?\d+);?\s*\}$/.exec(s);
+  return m ? m[1] : null;
+}
+function k809cMat(base) {
+  let d = K809C_MAT.get(base);
+  if (d) return d;
+  d = Object.create(base);
+  d._listeners = undefined;
+  d.onBeforeCompile = function (sh, r) {
+    base.onBeforeCompile.call(this, sh, r);
+    const vs = 'attribute float aK809Var;\nattribute float iK809Var;\n' + sh.vertexShader, at = vs.lastIndexOf('}');
+    sh.vertexShader = vs.slice(0, at) + '\n  if (abs(aK809Var - iK809Var) > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n' + vs.slice(at);
+  };
+  d.customProgramCacheKey = function () { return base.customProgramCacheKey.call(base) + '|k809c'; };
+  K809C_MAT.set(base, d);
+  return d;
+}
+function k809cAttrSig(g) {
+  return Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return k + ':' + a.itemSize + ':' + (a.normalized ? 1 : 0) + ':' + (a.isInterleavedBufferAttribute ? 'I' : a.array.constructor.name); }).join(',') + (g.index ? '+i' : '');
+}
+
 export class WorldVisibility {
+
+  // K809c②：束ねられる元の束を材質ごとに組へ分け、まとめた束を作る（viewCull の数が変わった時だけ作り直す）
+  k809cBuild() {
+    const scene = this.scene, groups = new Map(), seen = new Set();
+    for (const C of this.cullList) for (const o of C.orig) for (const m of [o.m, o.m.userData.farFoliage]) {
+      if (!m || seen.has(m)) continue;
+      seen.add(m);
+      const g = m.geometry, mat = m.material;
+      if (!m.isInstancedMesh || m.castShadow || m.parent !== scene || !mat || Array.isArray(mat) || m.layers.mask === 0 || m.matrixAutoUpdate) continue;
+      if (!g || g.morphAttributes.position || g.groups.length > 1 || g.attributes.uv1 || g.drawRange.start !== 0 || g.drawRange.count !== Infinity) continue;
+      if (Object.values(g.attributes).some((a) => a.isInstancedBufferAttribute || a.isInterleavedBufferAttribute)) continue;
+      const nv = g.attributes.position?.count || 0;
+      if (!nv || nv > K809C_MEMV) continue;
+      const inner = VC_F.has(m) ? VC_F.get(m) : m.onBeforeRender, side = k809cSide(inner);
+      if (side === null || (side === 'n' && mat.userData?.treeFade)) continue;
+      m.updateMatrixWorld(true);
+      const key = mat.uuid + '|' + side + '|' + k809cAttrSig(g) + '|' + (m.instanceColor ? 1 : 0) + '|' + m.layers.mask + '|' + m.renderOrder + '|' + (m.receiveShadow ? 1 : 0) + '|' + m.matrixWorld.elements.map((v) => v.toFixed(4)).join(',');
+      let G = groups.get(key);
+      if (!G) groups.set(key, G = { mat, inner, list: [] });
+      G.list.push(m);
+    }
+    const out = [];
+    for (const G of groups.values()) {
+      // 頂点の少ない形から積み、上限を越えたら別の束へ
+      G.list.sort((a, b) => a.geometry.attributes.position.count - b.geometry.attributes.position.count);
+      let cur = [], v = 0;
+      const flush = () => { if (cur.length >= 2) out.push(this.k809cMake(G, cur)); cur = []; v = 0; };
+      for (const m of G.list) { const nv = m.geometry.attributes.position.count; if (v + nv > K809C_MAXV) flush(); cur.push(m); v += nv; }
+      flush();
+    }
+    return out;
+  }
+
+  k809cMake(G, list) {
+    const names = Object.keys(list[0].geometry.attributes), indexed = !!list[0].geometry.index;
+    let nv = 0, ni = 0, cap = 0;
+    for (const m of list) { const g = m.geometry; nv += g.attributes.position.count; ni += indexed ? g.index.count : 0; cap += m.instanceMatrix.count; }
+    const geo = new THREE.BufferGeometry();
+    for (const k of names) {
+      const a0 = list[0].geometry.attributes[k], arr = new a0.array.constructor(nv * a0.itemSize);
+      let at = 0;
+      for (const m of list) { const a = m.geometry.attributes[k]; arr.set(a.array.subarray(0, a.count * a.itemSize), at); at += a.count * a.itemSize; }
+      geo.setAttribute(k, new THREE.BufferAttribute(arr, a0.itemSize, a0.normalized));
+    }
+    const varV = new Float32Array(nv);
+    let off = 0, io = 0;
+    const idx = indexed ? new (nv > 65535 ? Uint32Array : Uint16Array)(ni) : null;
+    list.forEach((m, j) => {
+      const g = m.geometry, c = g.attributes.position.count;
+      varV.fill(j, off, off + c);
+      if (idx) { const s = g.index.array; for (let q = 0; q < g.index.count; q++) idx[io++] = s[q] + off; }
+      off += c;
+    });
+    geo.setAttribute('aK809Var', new THREE.BufferAttribute(varV, 1));
+    if (idx) geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const iv = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('iK809Var', iv);
+    geo.computeBoundingSphere();
+    const m0 = list[0], mesh = new THREE.InstancedMesh(geo, k809cMat(G.mat), cap);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (m0.instanceColor) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = m0.receiveShadow;
+    mesh.matrixAutoUpdate = false; mesh.matrix.copy(m0.matrixWorld); mesh.matrixWorld.copy(m0.matrixWorld);
+    mesh.layers.mask = m0.layers.mask; mesh.renderOrder = m0.renderOrder; mesh.name = 'k809c';
+    mesh.userData.noFreeze = true; mesh.userData.noMerge = true; mesh.userData.k809c = true;
+    if (G.inner !== NOOP_OBR) mesh.onBeforeRender = G.inner;
+    this.scene.add(mesh);
+    const mem = list.map((m) => { const s = { m, mask: m.layers.mask, mat: m.material, geo: m.geometry, obr: m.onBeforeRender, ic: m.instanceColor, cnt: -1, mv: -1, cv: -1 }; m.layers.mask = 0; return s; });
+    return { mesh, mem, iv };
+  }
+
+  k809cDissolve(B) {
+    for (const s of B.mem) if (s.m.layers.mask === 0) s.m.layers.mask = s.mask;
+    if (B.mesh.parent) B.mesh.parent.remove(B.mesh);
+    B.mesh.geometry.dispose();
+    B.dead = true;
+  }
+
+  // 毎コマ（詰め直しの後）：元の束の数・行列と色の版が変わった束だけ写し直す。形・材質・層が替わった組は元の描き方へ戻す
+  k809cSync() {
+    if (!K809C2 || !this.cullList || (typeof window !== 'undefined' && window.__apx?.k809c2off)) {
+      if (this.k809c) { for (const B of this.k809c.list) if (!B.dead) this.k809cDissolve(B); this.k809c = null; }
+      return;
+    }
+    if (!this.k809c || this.k809c.n !== this.cullList.length) {
+      const re = (this.k809c?.re || 0) + 1;
+      if (this.k809c) for (const B of this.k809c.list) if (!B.dead) this.k809cDissolve(B);
+      // 作り直しが続く時（元の束が替わり続ける戦）は三十回で止め、元の描き方のまま
+      this.k809c = { n: this.cullList.length, re, list: re > 30 ? [] : this.k809cBuild() };
+      if (typeof window !== 'undefined') window.__k809c = { re, groups: this.k809c.list.length, members: this.k809c.list.reduce((a, B) => a + B.mem.length, 0) };
+    }
+    for (const B of this.k809c.list) {
+      if (B.dead) continue;
+      let dirty = false, bad = false;
+      for (const s of B.mem) {
+        const m = s.m;
+        if (m.material !== s.mat || m.geometry !== s.geo || m.parent !== this.scene || m.castShadow || m.layers.mask !== 0 || m.onBeforeRender !== s.obr || !!m.instanceColor !== !!s.ic) { bad = true; break; }
+        const cnt = m.visible ? m.count : 0, mv = m.instanceMatrix.version, cv = m.instanceColor ? m.instanceColor.version : -1;
+        if (cnt !== s.cnt || mv !== s.mv || cv !== s.cv || m.instanceColor !== s.ic) { dirty = true; s.cnt = cnt; s.mv = mv; s.cv = cv; s.ic = m.instanceColor; }
+      }
+      if (bad) { this.k809cDissolve(B); this.k809c.n = -1; continue; }   // 次のコマに組み直す
+      if (!dirty) continue;
+      const mesh = B.mesh, M = mesh.instanceMatrix.array, Cc = mesh.instanceColor?.array, V = B.iv.array;
+      let n = 0;
+      B.mem.forEach((s, j) => {
+        const src = s.m.instanceMatrix.array, col = s.m.instanceColor?.array;
+        for (let i = 0; i < s.cnt; i++, n++) {
+          for (let k = 0; k < 16; k++) M[n * 16 + k] = src[i * 16 + k];
+          if (Cc && col) { Cc[n * 3] = col[i * 3]; Cc[n * 3 + 1] = col[i * 3 + 1]; Cc[n * 3 + 2] = col[i * 3 + 2]; }
+          V[n] = j;
+        }
+      });
+      mesh.count = n; mesh.visible = n > 0;
+      mesh.instanceMatrix.needsUpdate = true; B.iv.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
 
   // 遠い軽い兵の塊（いちばん近い端が 38m より先。人の背丈が画面の一割に満たない）は角の少ない形で描く。並び・色・動きの入れ物（兵ごとの属性）は同じ物を使い回し、形だけ替える
   //   mid：中ほどの形を持つか（持たなければ 50m までは元の形）。xg：とても遠い形（無ければ兵の形。馬は馬の軽い形を渡す）
@@ -172,6 +323,7 @@ export class WorldVisibility {
       }
       m.frustumCulled = false;
       const f = m.onBeforeRender, beforeShadow = m.onBeforeShadow, afterShadow = m.onAfterShadow;
+      VC_F.set(m, f);
       // 設営中に用意した影の行列も、保存と復帰を対にして重ねる。影が終わるたび元の数へ戻す。
       m.onBeforeShadow = function (r, sc, cam, shadowCam, geo, mat, group) {
         beforeShadow.call(this, r, sc, cam, shadowCam, geo, mat, group);
@@ -338,5 +490,6 @@ export class WorldVisibility {
       }
       if (!fresh) break;
     }
+    this.k809cSync();
   }
 }

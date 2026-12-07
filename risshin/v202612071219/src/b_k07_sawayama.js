@@ -1260,7 +1260,7 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
         }
         // 道中で時間がかかった後も、実際に曲輪へ入り十五秒戦えば参加を認める。
         // 共通判定の「段の半分以上」が道中の待ち時間で膨らみ、制圧後も段が閉じないのを防ぐ。
-        if (atYard && (C.k07FightTime || 0) >= 15) C.nearT = Math.max(C.nearT || 0, el * 0.5 + dt);
+        if ((C.k07FightTime || 0) >= 15) C.nearT = Math.max(C.nearT || 0, el * 0.5 + dt);
         let cleared = tick(rt2, C, m, ctx, el, dt);
         // 共通の呼び戻しは遠い残兵を攻めへ戻す。制圧後の退却は、
         // 主人公の戻りや田中勢の到着を待つ間も取り消さない。

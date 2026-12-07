@@ -742,6 +742,7 @@ export class Battle {
     this.index = index;
     // 戦の年（具足の時代分け。named_kacchu.js の家康の前立）
     //   豊臣・徳川編の戦は年が数（1590 など）か def.year にある（人物の札の身分もこの年で書く。battle_welcome.js）
+    globalThis.__battleTitle = [BATTLES[index]?.name || '', BATTLES[index]?.year || ''];   // 布陣図の左上の札（12/07）
     globalThis.__battleYear = +(/（(\d{4})）/.exec(BATTLES[index]?.year || '')?.[1] || 0) || +(String(def.year || BATTLES[index]?.year || '').match(/\d{4}/)?.[0] || 0) || undefined;
     // 戦の定義の def.bushou（武将の名簿の名）を、名のある武将（def.famous）へ一度だけ足す（bushou_roster.js）
     this.def = withBushou(def);

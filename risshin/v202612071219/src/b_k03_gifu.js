@@ -1740,7 +1740,9 @@ const k03_gifu = {
     const route = gifuWay(b.army, u, t);
     const q = B.w || (B.w = { x: 0, z: 0 });
     q.x = route.x; q.z = route.z;
-    let stopRadius = 2;
+    // 砦の柵際の退避点は一歩半先、本丸の迂回点は六十センチ以内で次へ切り替わる。
+    // 二歩手前で止めると、迂回点に着く前に足を止めて同じ案内を繰り返す。
+    let stopRadius = route === u._k03Baba || route === u._k03HonGate ? 0.5 : 2;
     // 上台所の内からは奥の口（-26, -1.5）の真ん中を通す（口の北の石垣に突っかかって十分止まった。11/9 bot）
     if (F.step === 5 && u.pos.x > -40 && u.pos.x < -26.5 && Math.abs(u.pos.z) < 8 && Math.abs(u.pos.z + 1.5) > 1) {
       // 口の北（z>0.5）の x -31 より東は南へ出られない当たりがある（11/9 描かずの確かめ）。一度西へ下がってから口の筋へ

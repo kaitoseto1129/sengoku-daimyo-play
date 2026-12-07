@@ -1508,7 +1508,9 @@ html:root body #hud#hud#hud.shigino-goals #h-prog#h-prog.goal-mode .pg-goals h3 
     //   はじめは「豊臣が列を越えたら負け」にしたが、描かずの確かめ（_k10_breachprobe.mjs）で本人が何もしなくても水原・安田の手が来援を崩し、越える者0で起きなかった。
     if ((F.step === 4 || F.step === 5 && !F.riverAid) && rt.t >= (F.brT || 0)) {
       F.brT = rt.t + 1;
-      if (P.pos.x > MIZU.x + 40) {
+      // 持ち場の後ろへ入り込んだ敵と戦っている間は、退いたとは数えない。
+      const defending = rt.army.groups.some((g) => g.team === 1 && g.units && g.units.some((u) => fighting(u) && dist(u.pos, P.pos) < 12));
+      if (P.pos.x > MIZU.x + 40 && !defending) {
         F.brS = (F.brS || 0) + 1;
         if (F.brS === 8) rt.say('須田長義', 'どこへ行く！　上杉は戦の最中に退かぬ。持ち場へ戻れ！', 3.4);
         if (F.brS >= 25) { this.lose(rt, '持ち場を捨てた', '先手の持ち場を捨てて退き、上杉の名を汚した'); return; }

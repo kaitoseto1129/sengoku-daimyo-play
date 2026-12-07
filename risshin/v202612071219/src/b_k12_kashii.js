@@ -35,7 +35,6 @@ import { makeTownWay } from './inabayama_town_way.js';
 import { revealName } from './battle_intel.js';
 import * as jin12 from './k12/jindate.js';
 import { k281Tick, k281Stat } from './k281_count.js';
-import { keepReserve } from './k281_reserve.js';
 import { DEPTH12 } from './k12/depth.js';   // 陣立ての表（army_depth.js）   // 陣立ての厚み（浅野の本隊・治房の遅れた後続）・家臣の守り・騎馬（11/8）
 import { isEn, addEn, tr } from './i18n.js';
 import { realCapOf, MEM_BUDGET } from './device_tier.js';
@@ -304,8 +303,8 @@ const k12_kashii = {
   //   ③の本人の討ち取り0・0（塙・淡輪は味方が討った）。③は本人が塙・淡輪を四人討つまで（遅くとも八十秒）共通の新手を放たない・前を埋めない
   // 11/19 07:55 クラウド（act bot・位置の記録 pos2）：④の始めに村の辻 (13,−49) で共通の新手が本人の二十五歩内に三十八人放たれ、
   //   本人は④の九十秒を避け続けて討ち取り0・岡部の隊は味方が十六人討った。④は岡部の隊が横を突く筋書きの段なので、岡部が退くまで共通の新手を放たない・前を埋めない
-  frontFillWhen: (r) => { const q = k12_kashii.missionPin(r), u = r.player?.u; return r.flags.step !== 2 && !s3Quiet(r) && !(r.flags.step === 4 && !r.flags.okaBack) && !(r.flags.step === 5 && !r.flags.hanaDown) && (!q || !u || dist(u.pos, q) < 60); },
-  reserveRelease: (r) => { const q = k12_kashii.missionPin(r), u = r.player?.u; return r.flags.step !== 2 && !s3Quiet(r) && !(r.flags.step === 4 && !r.flags.okaBack) && !(r.flags.step === 5 && !r.flags.hanaDown) && (!q || !u || dist(u.pos, q) < 60); },
+  frontFillWhen: (r) => { const q = k12_kashii.missionPin(r), u = r.player?.u; return r.flags.step > 2 && !s3Quiet(r) && !(r.flags.step === 4 && !r.flags.okaBack) && !(r.flags.step === 5 && !r.flags.hanaDown) && (!q || !u || dist(u.pos, q) < 60); },
+  reserveRelease: (r) => { const q = k12_kashii.missionPin(r), u = r.player?.u; return r.flags.step > 2 && !s3Quiet(r) && !(r.flags.step === 4 && !r.flags.okaBack) && !(r.flags.step === 5 && !r.flags.hanaDown) && (!q || !u || dist(u.pos, q) < 60); },
   // 11/18 16:05 クラウド（act bot・位置の記録 1553）：③で共通の新手が六十〜九十人生きていて、本人は辻へ行けず村の北東 (25,−85) で囲まれ避け続け、③の討ち取り0。
   //   ③は塙・淡輪の隊（筋書きの隊）と斬り合う段。共通の新手は二十四組→八組まで（樫井の豊臣方は先手の数千。見える兵は筋書きの隊が主）
   reserveLimit: 8,
@@ -1226,14 +1225,8 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
   update(rt, dt) {
     const F = rt.flags;
     k281Tick(rt, dt, F.step || 0);
-    // K281：段1・段5（本人の30〜60m の敵が10〜20）に、本人の30〜60m へ塙の後詰（二十・遠くから歩いて出てくる本物の組）を置き続ける（段の長さは変えない・上限の内）
-    keepReserve(rt, dt, '_k281R', (at, face) => {
-      let live = rt.army.pendingSpawn || 0; for (const u of rt.army.units) if (u.alive && !u.isStruct && !u.gone) live++;   // 11/29 K564：組み立て待ちも数える（57秒に 237→255）
-      if (live + 22 > realCapOf(rt.def) + 10) return null;   // 11/22 K564 記憶の少ない携帯は予算（205）で量る
-      const g = this.foe(rt, '塙の後詰', at, [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 18 }, { type: 'gun', n: 2 }], { rout: 999 });
-      Object.assign(g, { order: 'hold', aggro: 10, seekRange: 14, facing: face, fixed: false });
-      return g;
-    }, () => F.step === 1 && !F.ending);   // 段5は上限すれすれで立たず、段5が166秒に延びた回があったので段1だけ
+    // ①は目標の塙・岡部の先手で戦う。別の後詰を本人の周りに補い続けると、
+    // 討っても目標が進まず囲まれるため、既存の布陣と先手だけで受ける。
     try { jin12.tick(rt, dt); } catch (e) { if (!rt.flags._jinErr) { rt.flags._jinErr = 1; console.warn("樫井の陣立て", e); } }
     // 11/22 クラウド 樫井の持ち主（K564）：?mem=4 の描かずの数えで 60秒 252・120秒 279・160秒 271・180秒 260（予算205）。
     //   三秒ごとに、カメラの後ろか百m 外の持ち場の組（上田・知近・本陣・後備え）の名の無い徒の兵を遠い組から外す。記憶の多い端末とパソコンは今まで通り

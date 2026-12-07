@@ -67,6 +67,22 @@ export function introLayout(rt, opt = {}) {
       blobs.push({ side, x: sx / k, z: sz / k, n: Sd.alive });
     }
   }
+  // 12/07 kaito（長谷堂・三増峠・十河で布陣図に敵が一つも無かった）：段ごとに敵が出る戦は、開戦の前に敵がまだいない。
+  //   段の敵の出所（foes・waves・later の from）を駒にして置く。名は出さない（どの隊も同じ重さ）
+  if (!blobs.some((b) => b.side === 1) && Array.isArray(rt.def.lightSteps)) {
+    const cnt = (L) => (Array.isArray(L) ? L : []).reduce((a, o) => a + (+o?.n || 1), 0);
+    const add = (f) => {
+      const p = f && (f.from || f.at); if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return;
+      const n = Math.max(6, cnt(typeof f.list === 'function' ? (() => { try { return f.list(); } catch (e) { return []; } })() : f.list));
+      const m = blobs.find((o) => o.lt && Math.hypot(o.x - p.x, o.z - p.z) < 28);   // 近い出所は一つの駒に（敵の駒が味方より何倍も多く見えないように）
+      if (m) { const t = m.n + n; m.x = (m.x * m.n + p.x * n) / t; m.z = (m.z * m.n + p.z * n) / t; m.n = t; } else blobs.push({ side: 1, x: p.x, z: p.z, n, lt: true });
+      for (let i = 0; i < Math.min(40, n); i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 6; push(1, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); }
+    };
+    for (const st of rt.def.lightSteps) {
+      for (const f of Array.isArray(st.foes) ? st.foes : []) add(f);
+      for (const w of [...(st.waves || []), ...(st.later || [])]) for (const f of Array.isArray(w.foes) ? w.foes : []) add(f);
+    }
+  }
   // 隊の駒（布陣図の駒の形。kaito 十三2）：塊ごとに一つ。向きは近い相手の塊へ
   const units = [];
   for (const b of blobs) {
@@ -137,6 +153,21 @@ export function introLayout(rt, opt = {}) {
       const k = Math.min(120, Math.round(n / 3)), rr = 4 + Math.sqrt(n) * 0.9;
       for (let i = 0; i < k; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()) * rr; push(side, f.x + Math.cos(a) * r, f.z + Math.sin(a) * r * 0.6); }
       if (f.name) names.push({ side, name: f.name, x: f.x, z: f.z, fj: true });
+    }
+    // 12/07 kaito「俺が渡したやつ（三方ヶ原・姉川の図）に似せて」：布陣の表の戦にも、両軍の大きな塊から相手へ太い矢印を一つずつ
+    const cl = [];
+    for (const f of FJ) {
+      const side = ally(f.team) ? 0 : 1, n = Math.max(30, (f.men || 1000) / 40);
+      const m = cl.find((c) => c.side === side && Math.hypot(c.x - f.x, c.z - f.z) < 45);
+      if (m) { const t = m.n + n; m.x = (m.x * m.n + f.x * n) / t; m.z = (m.z * m.n + f.z * n) / t; m.n = t; } else cl.push({ side, x: f.x, z: f.z, n });
+    }
+    for (const side of [0, 1]) {
+      const c = cl.filter((o) => o.side === side).sort((a, b) => b.n - a.n)[0]; if (!c) continue;
+      let best = null, bd = Infinity;
+      for (const f of cl) if (f.side !== side) { const d = Math.hypot(f.x - c.x, f.z - c.z); if (d < bd) { bd = d; best = f; } }
+      if (!best || bd < 12) continue;
+      const dx = (best.x - c.x) / bd, dz = (best.z - c.z) / bd;
+      arrows.push({ side, x: c.x + dx * bd * 0.18, z: c.z + dz * bd * 0.18, dx, dz, len: Math.max(10, bd * 0.42), w: 1.2 });
     }
   }
   // 11/19 kaito「本能寺みたけどまだ入ってない」：布陣の表（fujin_layout.js の FUJIN）で戦場に立てた備も、布陣図に名の無い駒と点で出す（戦場の兵の厚みと図を合わせる）
@@ -337,8 +368,10 @@ export function introMap(rt, camera, done) {
   const topPos = new THREE.Vector3(L.me.x - cfx * 4, W.heightAt(L.me.x, L.me.z) + 95, L.me.z - cfz * 4);
   const topRot = new THREE.Quaternion();
   { const m = new THREE.Matrix4().lookAt(topPos, new THREE.Vector3(L.me.x, W.heightAt(L.me.x, L.me.z), L.me.z), new THREE.Vector3(cfx, 0, cfz)); topRot.setFromRotationMatrix(m); }
-  const { COL, DOT } = sideColors(rt);
-  const PAPER = true;   // 12/07 kaito：紙の布陣図（点の雲を出さず、駒と名だけ）
+  const { COL: COL0, DOT } = sideColors(rt);
+  const PAPER = true;
+  // 12/07 kaito の手本（三方ヶ原・姉川の図）：駒は濃い赤と青。色を助ける設定の時は今の色のまま
+  const COL = S.colorAssist ? COL0 : COL0.map((c) => c === '#3c62c0' ? '#1d44c8' : c === '#cf4a30' ? '#d3262b' : c);   // 12/07 kaito：紙の布陣図（点の雲を出さず、駒と名だけ）
 
   const cv = document.createElement('canvas');
   cv.setAttribute('aria-hidden', 'true');
@@ -388,7 +421,7 @@ export function introMap(rt, camera, done) {
     // 11/20 K389：駒のまわりに家の色の兵の塊（人数に合わせた点の群れ）。始めの図が空っぽに見えないように（字は足さない）
     const perN = L.force && L.units.length ? (L.force[0] + L.force[1]) / L.units.length / 40 : 0;
     if (!PAPER) drawCrowd(bg, L.units, toS, COL, Math.max(7, Math.min(13, 2.6 * sc)), Math.min(400, perN));
-    drawKoma(bg, L.units, toS, COL, PAPER ? Math.max(6, Math.min(9, 2 * sc)) : Math.max(7, Math.min(13, 2.6 * sc)));
+    drawKoma(bg, L.units, toS, COL, PAPER ? Math.max(8, Math.min(12, 2.6 * sc)) : Math.max(7, Math.min(13, 2.6 * sc)));
     bakePlaces(bg, rt, toS, [toS(L.me.x, L.me.z, [0, 0]), ...(L.pin ? [toS(L.pin.x, L.pin.z, [0, 0])] : [])], PAPER);   // 地名は駒の上に・自分の印と旗は避ける（K583）
   }
   frame();
@@ -403,12 +436,21 @@ export function introMap(rt, camera, done) {
     const head = Math.min(len * 0.45, w * 2.2);
     g.beginPath(); g.moveTo(0, -w * 0.32); g.lineTo(len - head, -w * 0.5); g.lineTo(len - head, -w); g.lineTo(len, 0);
     g.lineTo(len - head, w); g.lineTo(len - head, w * 0.5); g.lineTo(0, w * 0.32); g.closePath();
-    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = 'rgba(8,8,10,.85)'; g.stroke();
+    g.lineJoin = 'round'; g.lineWidth = PAPER ? 1.6 : 3; g.strokeStyle = PAPER ? 'rgba(255,253,244,.95)' : 'rgba(8,8,10,.85)'; g.stroke();
     g.fillStyle = COL[a.side]; g.fill();
     g.restore();
   }
-  function label(text, x, y, color, size) {
+  function label(text, x, y, color, size, side) {
     text = tr(text);
+    // 紙の図は手本のとおり白い札に家の色の縁（字は墨）
+    if (PAPER && side !== undefined) {
+      g.font = `700 ${size}px ${MINCHO}`; g.textAlign = 'center'; g.textBaseline = 'bottom';
+      const w = g.measureText(text).width, ph = size * 0.32, h = size * 1.22;
+      g.fillStyle = 'rgba(255,253,244,.96)'; g.fillRect(x - w / 2 - ph, y - h, w + ph * 2, h + size * 0.08);
+      g.lineWidth = Math.max(1, size * 0.1); g.strokeStyle = COL[side]; g.strokeRect(x - w / 2 - ph, y - h, w + ph * 2, h + size * 0.08);
+      g.fillStyle = '#1c1813'; g.fillText(text, x, y - size * 0.04);
+      return;
+    }
     g.font = `600 ${size}px ${MINCHO}`; g.textAlign = 'center'; g.textBaseline = 'bottom';
     g.lineWidth = PAPER ? 3.5 : 4; g.strokeStyle = PAPER ? 'rgba(248,243,230,.95)' : 'rgba(8,8,10,.9)'; g.strokeText(text, x, y);
     g.fillStyle = PAPER && color === '#f1e9d6' ? '#1c1813' : color; g.fillText(text, x, y);
@@ -444,6 +486,25 @@ export function introMap(rt, camera, done) {
     if (fjMap) {
       put.push([px, py - 2 / z, 18 / z, 20 / z]); if (rt.def.introYou) put.push([px - 26 / z, py - 3 / z, 42 / z, 18 / z]);
     }
+    // 両軍の名（手本の「武田軍」「浅井軍」）：各側の駒の真ん中から、相手と反対の側へ少し下げて大きく
+    if (PAPER && rt.def.sides) {
+      // 真ん中は中央値（南宮山のような離れた隊に引かれない）
+      const cen = [0, 1].map((sd) => { const us = L.units.filter((u) => u.side === sd), md = (a) => a.sort((p, r) => p - r)[a.length >> 1] || 0; return us.length ? [md(us.map((u) => u.x)), md(us.map((u) => u.z)), 1] : [0, 0, 0]; });
+      const myTeam = rt.player?.u?.team ?? 0;
+      for (const side of [0, 1]) {
+        const c = cen[side], o = cen[1 - side]; if (!c[2]) continue;
+        const t = side === 0 ? myTeam : (myTeam === 0 ? 1 : 0), S2 = t === 0 ? rt.def.sides.a : rt.def.sides.b, nm = S2 && S2.name;
+        if (!nm || /^(味方|敵)/.test(nm)) continue;
+        toS(c[0] / c[2], c[1] / c[2], q);
+        if (o[2]) { toS(o[0] / o[2], o[1] / o[2], q2); const d = Math.hypot(q[0] - q2[0], q[1] - q2[1]) || 1; q[0] += (q[0] - q2[0]) / d * 40 / z; q[1] += (q[1] - q2[1]) / d * 40 / z; }
+        const fs = 19 / z, w = nm.length * fs * 1.05 + 10 / z, h = fs * 1.3;
+        let x = Math.max(w / 2 + 6, Math.min(Wd - w / 2 - 6, q[0])), y = Math.max(64 + h, Math.min(Ht - 6, q[1] + h / 2));
+        const hitA = (yy) => put.some((r) => Math.abs(r[0] - x) < (r[2] + w) / 2 && Math.abs(r[1] - (yy - h / 2)) < (r[3] + h) / 2);
+        for (let k = 0; k < 6 && hitA(y); k++) y += (side ? -h : h);
+        if (hitA(y)) continue;
+        put.push([x, y - h / 2, w, h]); label(nm, x, y, '#f1e9d6', fs, side);
+      }
+    }
     for (const n of L.names) {
       toS(n.x, n.z, q); if (!n.fj && Math.hypot(q[0] - px, q[1] - py) < 26 / z) continue;
       const fs = 15 / z, w = isEn() ? tr(n.name).length * fs * 0.6 : n.name.length * fs * 1.05, h = fs * 1.25, hit = (y) => put.some((r) => Math.abs(r[0] - q[0]) < (r[2] + w) / 2 && Math.abs(r[1] - (y - h / 2)) < ((r[3] || h) + h) / 2);
@@ -466,12 +527,12 @@ export function introMap(rt, camera, done) {
           else { g.lineWidth = 3 / z; g.strokeStyle = 'rgba(20,18,15,0.85)'; g.stroke();
           g.lineWidth = 1.2 / z; g.strokeStyle = '#f1e9d6'; g.stroke(); }
         }
-        put.push([at[0], at[1] - h / 2, w, h]); label(n.name, at[0], at[1], '#f1e9d6', fs);
+        put.push([at[0], at[1] - h / 2, w + 8, h + 3]); label(n.name, at[0], at[1], '#f1e9d6', fs, n.side);
         continue;
       }
       for (let tries = 0; tries < 8 && hit(y); tries++) y -= h;
       if (hit(y) || (z < 1.2 && y < 66)) continue;
-      put.push([q[0], y - h / 2, w, h]); label(n.name, q[0], y, '#f1e9d6', fs);
+      put.push([q[0], y - h / 2, w + 8, h + 3]); label(n.name, q[0], y, '#f1e9d6', fs, n.side);
     }
     // 自分（白い矢じり）と行き先のピン
     g.globalAlpha = 1;
@@ -485,6 +546,17 @@ export function introMap(rt, camera, done) {
     }
     // 両軍の人数（上の真ん中。味方は四角・敵は三角を添える）
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = fade;
+    // 左上の札：戦の名と年（手本の「1572年（元亀3）12月22日」の札）
+    if (PAPER && !isEn() && globalThis.__battleTitle && globalThis.__battleTitle[0] && Wd >= 700) {
+      const [nm, yr] = globalThis.__battleTitle, y1 = String(yr || '').replace(/\s+/g, '');
+      g.font = `700 17px ${MINCHO}`; const w1 = g.measureText(nm).width; g.font = `500 13px ${MINCHO}`; const w2 = y1 ? g.measureText(y1).width : 0;
+      const bw = Math.max(w1, w2) + 22, bh = y1 ? 48 : 30;
+      if (bw < Wd / 2 - 160) {
+        g.fillStyle = 'rgba(255,253,244,.96)'; g.fillRect(12, 12, bw, bh); g.lineWidth = 1.5; g.strokeStyle = '#2a241b'; g.strokeRect(12, 12, bw, bh);
+        g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#1c1813';
+        g.font = `700 17px ${MINCHO}`; g.fillText(nm, 23, 34); if (y1) { g.font = `500 13px ${MINCHO}`; g.fillText(y1, 23, 52); }
+      }
+    }
     if (L.force) {
       const y = 40, text = [fmt(L.force[0]), fmt(L.force[1])];
       g.font = `700 18px ${MINCHO}`;
@@ -546,6 +618,6 @@ export function introMap(rt, camera, done) {
     draw(t, k);
   }
   update(0);
-  window.__introMapShown = { arrows: L.arrows.length, dots: [L.dots[0].length / 2, L.dots[1].length / 2], names: L.names.length, pin: !!L.pin };
+  window.__introMapShown = { arrows: L.arrows.length, dots: [L.dots[0].length / 2, L.dots[1].length / 2], units: [L.units.filter((u) => !u.side).length, L.units.filter((u) => u.side).length], names: L.names.length, pin: !!L.pin };
   return { update, jump, dispose };
 }

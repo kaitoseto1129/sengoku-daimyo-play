@@ -1555,7 +1555,7 @@ const t10_oshi = {
       // 十八歩の境で斬り合いが続くと、退却の六十秒がたまらず同じ段に留まり続けた。
       const defending = near(P.pos, RAIDAT, 18) || near(P.pos, RAIDAT, 30) &&
         F.raids.some((g) => fighting(g) && g.units.some((u) => u.alive && !u.gone && !u.fleeing &&
-          near(u.pos, RAIDAT, 18) && near(u.pos, P.pos, 6)));
+          near(u.pos, P.pos, 8)));
       if (P.alive && defending) F.raidDefense = (F.raidDefense || 0) + scanDt;
       // 区の足軽は浅瀬の口から離れて追わない（前は夜討ちの残り一人を城の口まで追い、次の夜討ちとそこで斬り合って、主人公の前に敵が来なかった）
       // 11/18 18:30 UTC 持ち主（描かずの通し 190〜245秒：夜討ちが口の十三〜十七歩先の土手で本人と斬り合う間、区の足軽が持ち場で黙って立った＝aggro 7 の外）：

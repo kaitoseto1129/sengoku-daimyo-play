@@ -1010,7 +1010,7 @@ ${P} .pg-goals :is(h3 b, li em) { display:none !important; }`;
     if (!w || w.done) return;
     // 新しい下知が行軍に優先する。古い到着待ちで戦場へ引き返させない。
     if (!g || g.routed || g.order !== 'path') { w.done = true; return; }
-    if (t - w.t0 < 45) return;
+    if (g.path && (g.pathIdx || 0) < g.path.length && t - w.t0 < 45) return;
     // 寄せ手も打って出る手も、道を進み切るまで行軍を続ける。時間だけで坂の途中に止めない。
     // 道筋の配列は終点に着いても残る。通過済みなら、後列の到着待ちだけで戦いを止め続けない。
     if (g && !g.routed && g.order === 'path' && g.path && (g.pathIdx || 0) < g.path.length) {
@@ -1028,6 +1028,10 @@ ${P} .pg-goals :is(h3 b, li em) { display:none !important; }`;
       // 道に沿う後列には通過済みの折れも必要。先頭の進みだけを戻し、道を切り詰めない。
       w.route = (g.roadColumn ? g.path : g.path.slice(i)).map(([x, z]) => ({ x, z })); w.i = g.roadColumn ? i : 0;
       g.colW = 1;
+      // 古い個人の行き先が残ると、列を組み直しても門口の同じ場所へ押し合い続ける。
+      for (const u of g.units) if (u.alive && !u.isPlayer && !u.fleeing && !u.woundOut && !u.atk && !u.swing) {
+        u.moveTo = null; u._farWant = null; u.aiT = 0;
+      }
       this.walk(g, w, t);
       return;
     }
