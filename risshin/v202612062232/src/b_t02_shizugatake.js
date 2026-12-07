@@ -579,6 +579,15 @@ const t02_shizugatake = {
   hideMissionDots: true, hideGuideSteps: true,
   // 行き先は黄色の印一つだけ（ついていく相手の青い印は出さない・kaito AL）。敵は頭上の▼
   noLeaderFollow: true, nearbyAllySignLimit: 0,
+  // 12/07 クラウドか K781：左右・奥の備（sayu_army.js）を布陣図（docs/fujin/t02_shizugatake.md）どおりに。
+  //   斬り合ったのは大岩山を襲った佐久間・拝郷と賤ヶ岳の坂の柴田勝政 × 中川・高山・桑山・丹羽・七本槍の小姓衆・戻った羽柴の先手。
+  //   前田父子・金森・不破は戦わずに退き、勝家の本陣・徳山・原は内中尾山を動かず、秀長は田上山・木村と木下は堂木山と神明山を守っただけ＝二線に立たせる。
+  //   段の前（東の物見の二段）は、まだ佐久間が動く前なので翼を立てない
+  sayu: {
+    on: (rt) => (rt.flags.phase || 0) >= 1,
+    first: /佐久間|拝郷|柴田勝政|中川|高山右近|桑山|丹羽|加藤清正|福島|脇坂|平野|片桐|糟屋|小姓|羽柴の先手/,
+    still: (name) => /前田|金森|不破|徳山|原長頼|柴田勝家|勝家の旗本|羽柴秀長|木村|木下|堀秀政|物見|手負い|荷駄/.test(name),
+  },
   foeMarks: true,
   enemyTriangleSigns: true,
   foeMarkRange: 70,

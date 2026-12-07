@@ -1637,7 +1637,8 @@ ${P} .pg-goals :is(h3 b, li em) { display:none !important; }`;
       }
       // 自分が門を抜ければすぐ二の丸へ。閉まった門を時間だけで通過扱いにしない。
       const entered = F.allies.some((g) => { const c = this.centerOf(g); return c && Math.hypot(c.x - INNER.x, c.z - INNER.z) < 12; });
-      const passable = st && (!st.alive || st.opened);
+      // 門の部品が無い場合も、存在しない扉を通過の妨げにしない。
+      const passable = !st || !st.alive || st.opened;
       if (passable && (Math.hypot(p.x - INNER.x, p.z - INNER.z) < 10 || Math.hypot(p.x - INSIDE.x, p.z - INSIDE.z) < 4 || (rt.t - F.stageT > 60 && entered) ||
           (rt.t - F.stageT > 90 && Math.hypot(p.x - GATE.x, p.z - GATE.z) < 45))) this.go(rt, 4);   // 門の近くで詰まった時は進めるが、麓にいるだけで曲輪の戦いを始めない
     } else if (F.stage === 4) {

@@ -1538,10 +1538,11 @@ const t10_oshi = {
       }
       // 道の点で整列待ちが続いても、経路の下知を保って次の点へ進む。
       // move に替えると到着の六割待ちが残り、さらに道に沿う持ち場も失われる。
+      // 道の点の六歩内まで来て整列待ちが続いた隊も、同じ土手の次の点へ進める。
       for (const g of F.raids) if (g.order === 'path' && fighting(g)) {
         if (g._pathIdx !== g.pathIdx) { g._pathIdx = g.pathIdx; g._pathT = rt.t; }
         const at = g.path[g.pathIdx];
-        if (rt.t - g._pathT > 25 && (!at || Math.hypot(g.anchor.x - at[0], g.anchor.z - at[1]) < 1.5)) {
+        if (rt.t - g._pathT > 25 && (!at || Math.hypot(g.anchor.x - at[0], g.anchor.z - at[1]) < 6)) {
           g._pathT = rt.t;
           if (at) g.pathIdx++;
           else if (g.onArrive) { const arrive = g.onArrive; g.onArrive = null; arrive(g); }

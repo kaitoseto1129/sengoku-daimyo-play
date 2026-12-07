@@ -19,6 +19,8 @@ import { VIEW } from './viewport.js';   // 11/17 K365：innerWidth を毎コマ�
 import { afterSetup } from './setup_steps.js';
 import { FLAT } from './flat_rule.js';
 
+// 12/06 kaito「兵数変わってない、くそ」：plan.budgetK（携帯の記憶が少ない時は半分）・menKMax・sonaeMax で、ひしめく大合戦の備を厚く描く
+const bk = (plan) => (plan.budgetK || 1) * (MEM_TIGHT ? 0.5 : 1);
 const BUDGET = MEM_TIGHT ? Math.round(900 * memBudgetScale()) : 1600;   // 一つの戦の軽い兵の数
 const BIG_FLAGS = MEM_TIGHT ? 10 : 18;   // 大旗（幟）の数
 let dustMat = null;
@@ -37,14 +39,14 @@ function dustMaterial() {
 export function depthSetup(rt, plan) {
   const W = rt.world;
   const V = { plan, A: makeDepthArmy({ ...plan.A, team: plan.A.team ?? 0 }), B: plan.B ? makeDepthArmy({ ...plan.B, team: plan.B.team ?? 1 }) : null,
-    vis: new Map(), flags: [], honjin: [], couriers: [], dust: [], names: [], t: 0, left: BUDGET, bigLeft: plan.bigFlags ?? BIG_FLAGS };   // plan.bigFlags：大名の陣が多い戦（真田丸の包囲 27備）は全ての陣に幟を
+    vis: new Map(), flags: [], honjin: [], couriers: [], dust: [], names: [], t: 0, left: BUDGET * bk(plan), bigLeft: plan.bigFlags ?? BIG_FLAGS };   // plan.bigFlags：大名の陣が多い戦（真田丸の包囲 27備）は全ての陣に幟を
   const lf = W.lastFocus; W.lastFocus = rt.def.spawn ? { x: rt.def.spawn.x, z: rt.def.spawn.z } : lf;
   // plan.byMen：布陣図どおりの兵数の比で軽い兵を配る（kaito 11/9「布陣図通りの兵数」docs/fujin_all_1109.md）。
   //   両軍の描く備の名目の兵数を足し、予算に収まる一人あたりの数で割る。三万の本陣と二千の備が 15:1 に見える。書かない戦は今のまま。
   if (plan.byMen) {
     let tot = 0;
     for (const D of [V.A, V.B]) if (D) for (const s of D.sonae) if (s.o.show !== false && (!s.o.bind || tailOn(V, s))) tot += Math.max(0, s.men) * (s.o.bind ? TAIL_SHARE : 1);
-    V.menK = tot > 0 ? Math.min(1 / 25, BUDGET * 0.92 / tot) : 0;   // 上限 二十五人に一人（11/10 クラウド厚み係：四十人に一人では予算の三割しか使わない戦が多かった）
+    V.menK = tot > 0 ? Math.min(V.plan.menKMax || 1 / 25, BUDGET * bk(V.plan) * 0.92 / tot) : 0;   // 上限 二十五人に一人（11/10 クラウド厚み係：四十人に一人では予算の三割しか使わない戦が多かった）
   }
   try {
     for (const D of [V.A, V.B]) if (D) buildSide(rt, V, D);
@@ -111,10 +113,10 @@ function buildSide(rt, V, D) {
   for (const s of order) {
     if (s.o.show === false) continue;
     if (s.o.bind) { if (tailOn(V, s)) buildTail(rt, V, D, s); continue; }
-    const want = V.menK ? Math.max(12, Math.min(480, Math.round(s.men * V.menK))) : Math.min(160, s.show.mid + s.show.far >> (s.layer === 'konida' ? 2 : 0));
+    const want = V.menK ? Math.max(12, Math.min(V.plan.sonaeMax || 480, Math.round(s.men * V.menK))) : Math.min(160, s.show.mid + s.show.far >> (s.layer === 'konida' ? 2 : 0));
     const n = Math.min(want, V.left);
     const kind = s.layer === 'honjin' ? 'honjin' : s.layer === 'hatamoto' || s.roles.騎馬 > s.men * 0.3 ? 'cavalry' : 'mixed';
-    const wide = V.menK ? Math.max(10, Math.min(110, Math.sqrt(n) * 3.4)) : Math.max(10, Math.min(46, Math.sqrt(s.men) * 1.4 * 4 / D.mpu + 8)), deep = Math.max(6, wide * 0.35);
+    const wide = V.menK ? Math.max(10, Math.min(V.plan.sonaeMax ? 160 : 110, Math.sqrt(n) * (V.plan.sonaeMax ? 2.4 : 3.4))) : Math.max(10, Math.min(46, Math.sqrt(s.men) * 1.4 * 4 / D.mpu + 8)), deep = Math.max(6, wide * 0.35);
     let g = null;
     const wet = W.waterDepthAt?.(s.x, s.z) > 0.25;   // 川・池に備を立てない（考えだけ持つ）
     if (n >= 12 && !wet) {
@@ -122,8 +124,8 @@ function buildSide(rt, V, D) {
       g = W.addDistantArmy({ x: s.x, z: s.z, w: wide, d: deep, count: n, facing: D.facing, armor: s.armor ?? P.armor, flag: s.flag || P.flag, team: D.team,
         kind, seed: 7100 + D.team * 97 + s.i * 7, host: false, farFill: true, flagRate: P.flagRate ?? 0.18,
         // 12/06 K781（関ヶ原の大谷・小西・宇喜多の二の備…）：表の sayuFar の戦は noFake でも軽い備を描く。本人の 80m の内は描かない（K781 の左右の翼と同じく霧の手前で見える。近い備の前の列は本物＝depth_real.js）。?k781jin=0 で前
-        ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar } : {}) });
-      if (g?.army) g.army.noWake = true;
+        ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar, ...(V.plan.wake ? { fakeStag: 4 } : {}) } : {}) });
+      if (g?.army) { g.army.noWake = !V.plan.wake; if (V.plan.wake) g.army.wakeOn = true; }   // 12/06 plan.wake：近づいた備は本物の兵へ替わる
       if (g && s.state === ST.AWAY) g.visible = false;
     }
     let flag = null;
@@ -202,16 +204,18 @@ const TAIL_SHARE = 0.7;   // 名目の兵のうち、後ろの列に回す割合
 const tailOn = (V, s) => s.o.tail ?? !!V.plan.bindTail;
 function buildTail(rt, V, D, s) {
   const W = rt.world;
-  const want = V.menK ? Math.max(12, Math.min(420, Math.round(s.men * TAIL_SHARE * V.menK))) : Math.min(120, s.show.mid + s.show.far >> 1);
+  const want = V.menK ? Math.max(12, Math.min(V.plan.sonaeMax || 420, Math.round(s.men * TAIL_SHARE * V.menK))) : Math.min(120, s.show.mid + s.show.far >> 1);
   const n = Math.min(want, V.left);
   if (n < 12) return;
   V.left -= n;
   const wide = Math.max(10, Math.min(90, Math.sqrt(n) * 3.2)), deep = Math.max(6, wide * 0.35);
   const lim = (W.def?.moveLim || 176) - wide * 0.18 - 6, cl = (v) => Math.max(-lim, Math.min(lim, v));   // 11/18：作る所も端の内へ（一宮城の旗本の列が z -190 に出来た）
   const g = W.addDistantArmy({ x: cl(s.x), z: cl(s.z), w: wide, d: deep, count: n, facing: D.facing, armor: s.armor ?? D.P.armor, flag: s.flag || D.P.flag, team: D.team,
-    kind: 'mixed', seed: 7300 + D.team * 97 + s.i * 7, host: false, farFill: true, flagRate: D.P.flagRate ?? 0.18 });
+    kind: 'mixed', seed: 7300 + D.team * 97 + s.i * 7, host: false, farFill: true, flagRate: D.P.flagRate ?? 0.18,
+    // 12/06：noFake の戦（関ヶ原）は sayu で無いと空の入れ物になり、本物の隊の後ろの厚い層が一人も出なかった
+    ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar, ...(V.plan.wake ? { fakeStag: 4 } : {}) } : {}) });
   if (!g) return;
-  if (g.army) g.army.noWake = true;
+  if (g.army) { g.army.noWake = !V.plan.wake; if (V.plan.wake) g.army.wakeOn = true; }
   g.visible = false;
   V.tails ||= [];
   V.tails.push({ s, g, face: D.facing, back: 10 + deep * 0.5 + (s.o.tailBack || 0), wide, lx: null, lz: null });

@@ -685,6 +685,15 @@ function fushinRoad(H, back = false) {
         askThen(rt, q.x, q.z, '浜の道の先へ進む', () => { if (C.i <= 2) { C.i = 2; mark(rt, C); } warpToNow(rt, q.x, q.z, Math.atan2(nx.x - q.x, nx.z - q.z)); });
       }
       if (roadRaid(rt, C, road, mark, back)) return false;
+      // 道の最後の印は本人の到着が必要。障害物に掛かった時は、
+      // 任務を自動で済ませず、本人が選んで今の道しるべへ移れるようにする。
+      if (C.roadStuckI !== C.i || !C.roadStuckP || Math.hypot(p.x - C.roadStuckP.x, p.z - C.roadStuckP.z) > 4) {
+        C.roadStuckI = C.i; C.roadStuckP = { x: p.x, z: p.z }; C.roadStuckT = el;
+      } else if (C.i === road.length - 1 && !C.roadStuckAsked && el - C.roadStuckT > 25 && Math.hypot(p.x - C.at.x, p.z - C.at.z) > 14) {
+        C.roadStuckAsked = true;
+        const q = C.at, next = road[Math.min(C.i + 1, road.length - 1)];
+        askThen(rt, q.x, q.z, `${label(C.i)}へ移る`, () => warpToNow(rt, q.x, q.z, Math.atan2(next.x - p.x, next.z - p.z)));
+      }
       // 11/19 cloud-21：act bot 3回中1回、帰り道の普請場の東 (-47,80) で千秒止まり1500秒の時切れ（描かずの通しでは歩ける所・塀とも塞がりなし）。
       //   一つの印で四十五秒進めなければ、次の印へ送る（道しるべを先へ出し、本人に別の向きから回らせる）
       if (C.iAt !== C.i) { C.iAt = C.i; C.iT = rt.t; }

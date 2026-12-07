@@ -905,7 +905,9 @@ function sallyStep() {
       const entered = p.x > yard[0][0] && p.x < yard[1][0] && p.z > yard[0][1] && p.z < yard[2][1];
       // 味方だけで城兵を減らしても、離れた本人の「曳橋で迎え撃つ」は済ませない。
       // 先に橋を渡って門へ押し込んだ時も、橋の袂へ引き返させない。
-      if (Math.hypot(p.x - BRIDGE_S.x, p.z - BRIDGE_S.z) < 14 || entered) C.bridgeEntered = true;
+      const bridgeDist = Math.hypot(p.x - BRIDGE_S.x, p.z - BRIDGE_S.z);
+      // 前の移動段は袂の三十四m内でも終わる。そこで敵を迎え撃ち続けた時も、次の段で永遠に待たせない。
+      if (bridgeDist < 14 || entered || (el >= 65 && bridgeDist < 34 && live(g) <= F.sallyN * 0.5)) C.bridgeEntered = true;
       // 11/18 クラウド持ち主：act bot「印『曳橋』に着いても6秒何も起きない」（城兵が石段を下り切る前）。袂に着いた時に石段の上から鬨と声を掛ける
       if (C.bridgeEntered && !C.bridgeSaid && (entered || Math.hypot(p.x - BRIDGE_S.x, p.z - BRIDGE_S.z) < 9)) { // 印に着いてから（14m では着く前に言い切って6秒空く）
         C.bridgeSaid = true;

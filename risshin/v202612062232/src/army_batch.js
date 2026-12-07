@@ -448,6 +448,12 @@ export class ArmyBatch {
       for (let parent = source; visible && parent; parent = parent.parent) visible = parent.visible;
       if (!visible) continue;
       // 画面外の元の束も描画層から外す。飛ばすだけだと元の束が描かれてしまう。
+      // 12/06 kaito「近づいたら消えたら許さない」：近い兵の写し（world_lod.js lodSplit）は兵を入れ替えても囲みの球が最初の空の時のまま残り、
+      //   画面の内にいても外と判じて隠していた（関ヶ原の山の備へ近づくと幟だけ残って兵が消えた）。兵の並びが変わったら囲みを測り直す
+      if (source.frustumCulled && source.isInstancedMesh && (source.userData.bsVer !== source.instanceMatrix.version || source.userData.bsN !== source.count)) {
+        source.userData.bsVer = source.instanceMatrix.version; source.userData.bsN = source.count;
+        if (source.count) source.computeBoundingSphere();
+      }
       if (source.frustumCulled && !this.frustum.intersectsObject(source)) {
         source.userData.armyBatchMask = source.layers.mask;
         source.layers.mask = 0; this.hidden.push(source);

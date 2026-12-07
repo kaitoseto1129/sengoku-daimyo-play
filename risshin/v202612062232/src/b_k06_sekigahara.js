@@ -577,6 +577,7 @@ const k06_sekigahara = {
     // 移籍後の人数に損耗率を掛けると、寝返るたび総数が増えてしまう。
     return { a: 75000 + turned - Math.round(75000 * k * 0.12) - (F.ak || 0) * 30, a0: 75000, b: Math.max(0, 82000 - Math.round(63000 * k) - turned - (F.ek || 0) * 30), b0: 82000 };
   },
+  wakeSwap: true, wakeRoom: 420,   // 12/06 kaito「近づいたら本物になる」：遠い備は描いた兵、60m に入れば本物へ替える（battle_army_kit.js）
   world: {
     chargeDust: true,   // 11/21 K467 k365-cloud-33：寄せる大勢の後ろに泥しぶきの霞（ぬかるみ・world_haze chargeCloud）
     autumn: true,   // 11/19 史実照らし（docs/reki_sky_1119.md）：旧暦九月＝太陽暦十月。枯れ色の草と色づく木
