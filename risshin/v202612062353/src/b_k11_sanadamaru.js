@@ -2459,6 +2459,8 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
           rt.objProgress('dp', '真田丸の柵前へ進め');   // 11/21 クラウド k365-cloud-10（K472）：着けば段が進む。「確かめよ」は何も起きないので行き先だけ
           // 味方が全滅した時も、柵前の混雑で印の十歩内に入れないことがある。
           // 長く探した後は、柵前の二十二歩内から状況を確かめられる。
+          // 誰も残らず柵前にも着けない時は、整理を果たしたことにせず次の攻めへ移る。
+          if (el > 120) { C.timeout = true; rt.say('山崎長徳', '前の組が見えぬ！　残った者で備え直せ！', 3); return true; }
           return Math.hypot(p.x - C.at.x, p.z - C.at.z) < (el > 45 ? 22 : 10);
         }
         // 全滅・敗走した組は整理の対象に残さず、今の達成条件と同じ残り数を示す。
@@ -2467,7 +2469,7 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         // 整理を終えた後の空待ちは置かず、最後の攻めの支度へ進む。
         return remaining === 0;
       },
-      end(rt) { k11_sanadamaru.showNobu(rt); rt.unmark('dp'); rt.objDone('dp'); },
+      end(rt, C) { k11_sanadamaru.showNobu(rt); rt.unmark('dp'); if (C.timeout) rt.objFail('dp'); else rt.objDone('dp'); },
     };
   },
 

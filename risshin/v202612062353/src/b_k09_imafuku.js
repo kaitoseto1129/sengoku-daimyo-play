@@ -157,8 +157,7 @@ function requiredStage(s) {
     // 木戸の外・西の柵の向こう・倒れている間は守備に数えない。
     // K358（11/17 iMac n-look-face）：西口のすぐ外の堤（西口から十二歩まで）で木村の反撃を受け止めている間も守備に数える。
     //   砦の内だけを数えると、西口の外で斬り合い続けた act bot が③で七百秒止まり、刻限で任務失敗した（③は打ち切りの無い段）
-    const holding = s.kind === 'hold' && fighting && (inKeep(player.pos.x, player.pos.z) || Math.abs(player.pos.z) <= WADE && player.pos.x >= KEEP.x - 12 && player.pos.x < FORT.x - 14) &&
-      Math.hypot(player.pos.x - C.at.x, player.pos.z - C.at.z) < C.botRadius;
+    const holding = s.kind === 'hold' && fighting && (inKeep(player.pos.x, player.pos.z) || Math.abs(player.pos.z) <= WADE && player.pos.x >= KEEP.x - 12 && player.pos.x < FORT.x - 14);
     if (s.kind === 'hold' && !holding) C.inT = inT;
     // 共通の残り秒は経過時間だけで減る。持ち場を離れて戻った時も、実際に守る必要がある時間を示す。
     if (s.kind === 'hold') {

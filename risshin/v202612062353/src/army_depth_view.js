@@ -36,8 +36,18 @@ function dustMaterial() {
 }
 
 // 戦の setup の後に呼ぶ。plan = { A: 表, B: 表, honjinView: { A: true, B: false } }。返す V を rt.flags.depth に置く。
+// 12/07 K798（kaito「関ヶ原は軍勢がひしめき合う大合戦。もちろん関ヶ原だけじゃなく」）：関ヶ原の K795「遠い備は描いた兵、60m に入れば本物へ」を
+//   陣立て表のある戦すべての既定に。表に wake を書かない戦は wake:true・sayuFar 6（関ヶ原の今の値。足もと 6m の外は描いたまま、
+//   本物の枠〔def.wakeRoom〕が空いていれば 60m で本物へ替わる。枠が埋まっていても描いた兵は消えない＝K799「近づいたら消えたら許さない」）。
+//   籠城の戦（def.noWake）と表で wake:false と書いた戦は前のまま。本物の上限は def.wakeRoom（既定 250）。?k798=0 で前
+const K798 = () => !/[?&]k798=0\b/.test(globalThis.location?.search || '');
+function wakePlan(rt, plan) {
+  if (!plan || plan.wake !== undefined || rt.def?.noWake || !K798()) return plan;
+  return { ...plan, wake: true, sayuFar: plan.sayuFar === undefined || plan.sayuFar === true ? 6 : plan.sayuFar };
+}
 export function depthSetup(rt, plan) {
   const W = rt.world;
+  plan = wakePlan(rt, plan);
   const V = { plan, A: makeDepthArmy({ ...plan.A, team: plan.A.team ?? 0 }), B: plan.B ? makeDepthArmy({ ...plan.B, team: plan.B.team ?? 1 }) : null,
     vis: new Map(), flags: [], honjin: [], couriers: [], dust: [], names: [], t: 0, left: BUDGET * bk(plan), bigLeft: plan.bigFlags ?? BIG_FLAGS };   // plan.bigFlags：大名の陣が多い戦（真田丸の包囲 27備）は全ての陣に幟を
   const lf = W.lastFocus; W.lastFocus = rt.def.spawn ? { x: rt.def.spawn.x, z: rt.def.spawn.z } : lf;
@@ -156,7 +166,9 @@ function buildSide(rt, V, D) {
         rt.scene.add(e); extra.push(e);
       }
       // 陣幕（11/15 クラウドわ K286）：幟の列を囲む幕を一枚の形にまとめて張る（真上から陣所に見える）。兵ではない・当たりは幕の辺に細く・本人だけ（12/05 K168）
-      if (flag.visible && V.plan.campMaku !== false) campMakuQuads(W, V, s.x, s.z, D.facing, s.flag || P.flag || 'tokugawa', V.plan.campFlags);
+      // 12/06 kaito「陣の後ろにいた これっておかしいよね」：幕は備の真ん中に張っていたので、兵が幕の後ろに立って見えた。wakeSwap の戦（関ヶ原）は幕を兵の後ろへ下げる
+      const mb = rt.def.wakeSwap && g ? deep + 10 : 0;
+      if (flag.visible && V.plan.campMaku !== false) campMakuQuads(W, V, s.x - Math.sin(D.facing) * mb, s.z - Math.cos(D.facing) * mb, D.facing, s.flag || P.flag || 'tokugawa', V.plan.campFlags);
     }
     V.vis.set(s, { g, flag, extra, wide, last: '', lx: s.x, lz: s.z, dust: null });
     // 11/18 クラウド 真田丸の持ち主（renraku 1950）：城の内の陣（o.noName）は名を出さない。目の届く先の名は奥行きを見ずに手前へ寄せて描くので、丸の塀の上に浮いて丸の内に居るように見えた

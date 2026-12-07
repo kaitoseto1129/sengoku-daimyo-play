@@ -14,6 +14,9 @@ import { drawGroundAt } from './render_camera.js';
 import { sakamogi, takataba, nobori, jinmaku, bobosaku, tawara, makeKitBatch, finalizeKitBatch } from './props.js';
 
 const CELL = 6, RADIUS = 42, MOVE = 5;
+// 12/07 K781（関ヶ原 k06 の左の写真「地面から浮いた黒い細い横棒と黒い塊」）：正体は身の回りの合戦の跡の倒れた槍（4.9m）と、その下の 0.4m 幅の黒い接地の影、落ちた陣笠の影。
+// 槍は地に着いていた（光線で地形と 0.1m 内）が、真っ黒な一本の線と幅広の黒い帯が地平の高さに一直線に見えた。柄を泥に汚れた色にし、少し泥に沈め、影の帯を柄の幅に細め、影を薄く・黒い布を泥色へ。?k1207bou=0 で前。
+const BOU_OLD = /[?&]k1207bou=0\b/.test(globalThis.location?.search || '');
 const CAP = { mud: 140, rut: 48, pool: 70, spear: 44, arrow: 90, kasa: 14, flag: 10, grass: 320, branch: 10, blot: 80 };
 
 // 場所から決まる 0〜1 の数
@@ -154,7 +157,7 @@ function shapes() {
   // 倒れた長柄の槍：三間ほどの柄と穂。地面に寝かせる（+x が穂先）
   const shaft = new THREE.CylinderGeometry(0.022, 0.026, 4.6, 5, 1, true); shaft.rotateZ(Math.PI / 2); shaft.translate(0, 0.03, 0);
   const tip = new THREE.ConeGeometry(0.022, 0.3, 4); tip.scale(1, 1, 0.45); tip.rotateZ(-Math.PI / 2); tip.translate(2.45, 0.03, 0);   // 11/8 critic60 関ヶ原（八1「白い四角い紙の刃」）：穂は細く平たく、くすんだ鉄の色
-  const spear = mergeGeometries([paint(shaft, 0x3a2c1e), paint(tip, 0x4a4c4a)]);
+  const spear = mergeGeometries([paint(shaft, BOU_OLD ? 0x3a2c1e : 0x6a5a44), paint(tip, BOU_OLD ? 0x4a4c4a : 0x5e5c56)]);
   // 地に刺さった矢：細い篦と白い矢羽根（斜めに刺さる）
   const arrows = [];
   for (let k = 0; k < 3; k++) {
@@ -350,7 +353,7 @@ function materials() {
     mud: decal(T.mud),
     rut: decal(T.rut),
     pool: decal(T.pool, { roughness: 0.72, metalness: 0, envMapIntensity: 0.12, opacity: 0.5, emissiveIntensity: 0.04 }),   // 11/8 critic60 関ヶ原（八1「白い縁取りの紙」）：空の照りを弱める
-    blot: new THREE.MeshBasicMaterial({ map: T.blot, color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+    blot: new THREE.MeshBasicMaterial({ map: T.blot, color: 0x000000, transparent: true, opacity: BOU_OLD ? 0.42 : 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
     solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }),
     grass, grassBlade, sway,
     puff: new THREE.PointsMaterial({ map: T.puff, size: 7, sizeAttenuation: true, transparent: true, depthWrite: false, opacity: 0.12, color: 0xb8a68a }),
@@ -538,8 +541,8 @@ export function timeslipField(rt) {
       const db = steepCell ? 0 : (ts.debris ?? 1) * (0.25 + fight * 1.6);
       if (r(17) < 0.1 * db) {
         const sx = (i + r(18)) * CELL, sz = (j + r(19)) * CELL, rot = r(20) * 6.28;
-        const m = lay(sx, sz, rot, 1, 1, 1, -0.012, 2.45, 0.3);
-        if (!ts.laySpear || ts.laySpear(W, sx, sz, rot, m)) { put(P.spear, m); blot(sx, sz, rot, 5.2, 0.4, 2.45, 0.3); }
+        const m = lay(sx, sz, rot, 1, 1, 1, BOU_OLD ? -0.012 : -0.026, 2.45, 0.3);
+        if (!ts.laySpear || ts.laySpear(W, sx, sz, rot, m)) { put(P.spear, m); blot(sx, sz, rot, BOU_OLD ? 5.2 : 4.8, BOU_OLD ? 0.4 : 0.14, 2.45, 0.3); }
       }
       if (r(21) < 0.2 * db * (ts.arrows ?? 1)) { const ax = (i + r(22)) * CELL, az = (j + r(23)) * CELL; put(P.arrow, lay(ax, az, r(24) * 6.28, 1, 1, 1, -0.05)); }
       // 笠を落とさない戦では、飾りの笠も地面へ戻さない（杭瀬川の首に見える物）。

@@ -1697,4 +1697,16 @@ export default k10_shigino;
 import { moreSteps, MORE } from './tokugawa_more.js';
 // 本戦が長引いても、続きの目標を戦の経過時間だけで飛ばさない。
 // 各段の刻限と敵を押し返す条件はそのまま使う。
+const shiginoUpdate = k10_shigino.update;
+k10_shigino.update = function (rt, dt) {
+  const C = rt.flags.k652m === 'on' && rt.flags.dp?.cur;
+  const P = rt.player?.u;
+  // 堤の新手を追って持ち場から離れても、その隊と交戦している時間は持ち場の務めに数える。
+  if (C?.s?.kind === 'fight' && C.at && P?.alive && !P.gone &&
+      Math.hypot(P.pos.x - C.at.x, P.pos.z - C.at.z) >= 44 &&
+      C.groups?.some((g) => !g.routed && g.units.some((u) => fighting(u) && dist(u.pos, P.pos) < 12))) {
+    C.nearT = (C.nearT || 0) + dt;
+  }
+  return shiginoUpdate.call(this, rt, dt);
+};
 moreSteps(k10_shigino, MORE.k10_shigino);

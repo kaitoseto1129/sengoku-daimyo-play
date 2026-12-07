@@ -18,6 +18,7 @@ const FR = new THREE.Frustum(), M4 = new THREE.Matrix4(), V3 = new THREE.Vector3
 const OFF = typeof location !== 'undefined' && /[?&]k749off\b/.test(location.search);
 const ANON = (u) => !u.name && !u.isPlayer && !u.isSub && !u.invuln && !u.mounted && !u.stdHeld && !u.isStandard && !u.keepReal && !u.banner
   && u.type !== 'busho' && u.type !== 'cavalry' && u.type !== 'porter' && !(u.officerGuard && u.officerGuard.alive);
+const LOOSE = (u) => !u.name && !u.isPlayer && !u.isSub && !u.invuln && !u.isStandard && !u.stdHeld && !u.isStruct && u.type !== 'busho' && u.type !== 'porter';
 const lookOf = (u) => { const L = u.look || {}, o = {}; if (L.flag != null) o.flag = L.flag; if (L.armor != null) o.armor = L.armor; if (L.mon != null && L.mon !== 'none') o.mon = L.mon; return o; };
 
 function center(g) {
@@ -49,6 +50,7 @@ export function realFocus(rt, o = {}) {
   for (const g of groups) {
     const B = g._rfBank; if (!B || !B.n) continue;
     const c = center(g); if (!c) { g._rfBank = null; continue; }
+    if (g._wkSlept && far(c, 75)) continue;   // 12/06 sleepFarFor で眠らせた組は、本人が近づくまで起こさない（動く組でも）
     const moving = g.order === 'move' || g.order === 'attack' || g.order === 'path' || g.order === 'retreat' || (o.wakeIf && o.wakeIf(rt, g));
     if (!moving && far(c, wakeR)) continue;
     g._rfAwake = rt.t + (o.awake ?? 20);   // 起こした組は二十秒は眠らせない（カメラを振るたびに出し入れしない）
@@ -58,7 +60,7 @@ export function realFocus(rt, o = {}) {
     const list = [];
     for (const [k, v] of B.m) { if (free <= 0) break; const n = Math.min(v.n, free); list.push({ type: v.type, n, o: { ...v.o } }); v.n -= n; B.n -= n; free -= n; real += n; S.woke += n; if (!v.n) B.m.delete(k); }
     if (list.length) A.queueSpawn(g, list);
-    if (!B.n) g._rfBank = null;
+    if (!B.n) { g._rfBank = null; g._wkSlept = false; }
   }
   // ① 眠らせる
   for (const g of groups) {
@@ -104,4 +106,42 @@ export function realFocus(rt, o = {}) {
     A.queueSpawn(g, [{ type: base.type === 'gun' || base.type === 'bow' ? base.type : 'ashigaru', n, o: lookOf(base) }]);
     room -= n; S.filled += n;
   }
+}
+
+// 12/06 kaito「近くは必ず生きていないと」：近づいた備を本物へ替える枠（battle_army_kit.js wake）が足りない時、
+//   本人とカメラから farR より遠く・画面の外・斬り合っていない組の名の無い兵を眠らせて n 人まで空ける（組は消えない。数は組の覚えに残り、本人が近づけば realFocus が起こす）
+export function sleepFarFor(rt, n, farR = 90) {
+  if (OFF || n <= 0 || !rt.army || !rt.player?.u) return 0;
+  const A = rt.army, me = rt.player.u, P = me.pos, cam = rt.camera?.position, C = rt.camera;
+  let seen = () => false;
+  if (C && C.projectionMatrix) { C.updateMatrixWorld?.(); FR.setFromProjectionMatrix(M4.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse)); seen = (c) => { V3.set(c.x, rt.world?.heightAt ? rt.world.heightAt(c.x, c.z) + 1.5 : 1.5, c.z); return FR.containsPoint(V3) && Math.hypot(c.x - P.x, c.z - P.z) < 140; }; }   // 140m より先は霞と描いた兵の中（眠らせても見た目は変わらない）
+  const cand = [];
+  for (const g of A.groups) {
+    // kaito 12/06「眠らせればいいじゃん 全部こっちが優先だよ。あとで起こせばいい」：台本の眠らせない印（_noShed・_rfNoSleep・行軍の列）も眠らせる。本人が 75m に来れば起こす
+    if (!g.units || g.isPlayerSquad || g.isTomo || g.routed) continue;
+    // 12/06 kaito「敵本陣近くで味方がスポーンしてる」：動いている組を眠らせると、残した数人が歩き続け、起こした時に行き先（敵の陣の近く）で一度に湧いた。持ち場で待つ組だけ眠らせる
+    if (g.order === 'move' || g.order === 'attack' || g.order === 'path' || g.order === 'retreat' || g.order === 'follow') continue;
+    const c = center(g); if (!c || c.n <= 3) continue;
+    const d = Math.hypot(c.x - P.x, c.z - P.z);
+    if (d < farR || (cam && Math.hypot(c.x - cam.x, c.z - cam.z) < farR) || seen(c) || (busy(g) && d < 140)) continue;   // 140m より先の斬り合いも眠らせる（勝ち負けは台本の数えが決める戦だけ＝wakeSwap）
+    cand.push({ g, d });
+  }
+  cand.sort((a, b) => b.d - a.d);   // 遠い組から
+  let freed = 0;
+  for (const { g } of cand) {
+    if (freed >= n) break;
+    const us = g.units.filter((u) => u.alive && !u.gone);
+    let left = us.length;
+    const B = g._rfBank || (g._rfBank = { n: 0, m: new Map() });
+    for (const u of us.slice().reverse()) {
+      if (left <= 3 || freed >= n) break;
+      if (!LOOSE(u)) continue;   // 名の無い兵なら、騎馬・供・台本の印の付いた兵も眠らせる（kaito「全部こっちが優先」）
+      const lo = lookOf(u), key = u.type + '|' + JSON.stringify(lo);
+      const e = B.m.get(key) || { type: u.type, n: 0, o: lo }; e.n++; B.m.set(key, e);
+      try { A.despawn(u); B.n++; left--; freed++; } catch (e2) { e.n--; }
+    }
+    if (B.n) g._wkSlept = true; else g._rfBank = null;
+  }
+  (rt.flags._sfDbg ||= { calls: 0, freed: 0 }); rt.flags._sfDbg.calls++; rt.flags._sfDbg.freed += freed; rt.flags._sfDbg.cand = cand.length; rt.flags._sfDbg.groups = A.groups.length;
+  return freed;
 }

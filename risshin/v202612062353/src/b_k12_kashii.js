@@ -1905,7 +1905,8 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
     // 畷の先で先手を迎え撃った場合も、実際に槍を当てた参戦を数える。
     if (F.step === 1 && (v.group === F.hana1 || v.group === F.oka1) && dist(P.pos, YASU) < 60) { F.vanguardJoined = true; F.s1Hits = (F.s1Hits || 0) + 1; }
     if (F.step === 3 && (v.group === F.hana || v.group === F.awa) && dist(P.pos, VILLAGE) < 20) F.villageJoined = true;
-    if (F.step === 4 && v.group === F.oka && dist(P.pos, v.pos) < 6 && dist(v.pos, EAST) < 70) F.eastJoined = true;
+    if (F.step === 4 && dist(P.pos, v.pos) < 6 &&
+        (v.group === F.oka && dist(v.pos, EAST) < 70 || dist(P.pos, EAST) < 20)) F.eastJoined = true;
   },
 
   onKill(rt, v, k) {
@@ -1931,6 +1932,14 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
   botBrain(b, inp, { goTo, patientStrike, canStrike }) {
     const p = b.player, u = p.u, F = b.flags;
     if (F.holdPlayer || !F.step || F.ending) return;
+    // ④では北の口の残兵に囲まれると、東の口へ向かわず斬り続けることがある。
+    // 東の口から離れている間は行き先へ進み、岡部の隊を迎えてから戦う。
+    if (F.step === 4 && !F.okaBack && dist(u.pos, EAST) > 35) {
+      if (p.lock) inp.e.add('KeyQ');
+      inp.guardHold = false;
+      goTo(p, inp, EAST.x, EAST.z, 8);
+      return;
+    }
     // 団右衛門の討死後は淡輪の斬り込みを迎える。村の味方が散った時も、
     // ピンが消えた後の南の備えへ戻って接触待ちを終わらせられなくしない。
     if (F.hanaDown && F.awaU?.alive && F.awaContactT == null && (F.awaU.noTarget || F._awaDoomS === 60)) {

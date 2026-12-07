@@ -3408,6 +3408,12 @@ const kanegasaki = {
   },
   // 列や建物の当たりを残し、組の脇の空いた所から始める。
   spawn: { x: LINES[0].x - 11, z: LINES[0].z + 8, heading: Math.PI },
+  // 12/07 クラウドろ K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、追撃の主力の朝倉景健を先に。
+  //   総大将の義景は後方で追ってこない（docs/fujin/kanegasaki.md）ので斬り合わせず二線に立つだけ
+  sayu: {
+    first: /景健/,
+    still: (name) => /義景/.test(name),
+  },
   // 身の回りの当時の場（timeslip_field.js）。元亀元年四月二十八日は今の六月はじめ。
   // 若葉の草、湿った川岸の土。退く兵が捨てた槍・笠・旗と、追う朝倉の矢。殿の備の後ろに木下の幟、道脇に捨てた兵糧の俵。
   timeslip: {

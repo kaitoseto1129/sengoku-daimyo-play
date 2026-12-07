@@ -3658,7 +3658,12 @@ html:root body:has(#intro:not([hidden]) > .card) #hud#hud#hud.iwamura-army #army
         F.joinGroups.push(F.footAid);
         rt.say('組頭', '本陣から後詰が来る！　麓で待て！', 2.6);
       }
-      if (available === 0 && recovering === 0 && !(F.footAid && !gone(F.footAid))) {
+      // 兵の上限で後詰を出せない瞬間に、追撃中の味方全滅を即座に確定しない。
+      // 少し待つ間も上の後詰の支度を続け、味方が戻れば数え直す。
+      const noAllies = available === 0 && recovering === 0 && !(F.footAid && !gone(F.footAid));
+      if (!noAllies) F.iwNoAlliesAt = null;
+      else if (F.iwNoAlliesAt == null) F.iwNoAlliesAt = rt.t;
+      if (noAllies && rt.t - F.iwNoAlliesAt >= 15) {
         this.lose(rt, '麓を守る味方が残っていない。追い討ちを止め、陣へ退け');
         return;
       }

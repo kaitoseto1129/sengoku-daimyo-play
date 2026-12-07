@@ -72,7 +72,7 @@ export function nagareTick(rt, dt) {
   if (!list) return;
   const F = rt.flags;
   let S = F._nagare;
-  if (!S) S = F._nagare = { st: -1, at: 0, done: new Set(), cols: [], log: [] };
+  if (!S) { S = F._nagare = { st: -1, at: 0, done: new Set(), cols: [], log: [] }; rt._nagareLog = S.log; }
   if (S.cols.length) smokeTick(S, dt);
   if (rt.over || F.ending || F.beforeWar || !rt.player?.u?.alive) return;
   if ((rt.t || 0) < 6) return;

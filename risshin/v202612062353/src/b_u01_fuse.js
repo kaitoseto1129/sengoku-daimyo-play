@@ -33,6 +33,12 @@ export const u01_fuse = lightBattle({
   restHp: 0.8,   // K652②：途中の立て直しで命を八割まで戻す（長くなった戦の後半で、信長で出陣の一回目が倒れた）
   stepLimit: 160,   // K652②：一つの段は百六十秒で次へ（light_battle.js）
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
+  // 12/07 クラウドぬ：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、布施で先に当たる村上義清の手と武田の先手・脇の槍を先に。
+  //   長尾景虎の旗本は動かず二線に立つだけ（?k781sayu=0 で前）
+  sayu: {
+    first: /村上義清|武田の先手|武田の脇の槍/,
+    still: (name) => /長尾景虎の旗本/.test(name),
+  },
   world: {
     seed: 1553, time: 'day', autumn: false, fogFar: 460,
     river: RIVER, riverW: 14, riverDepth: 0.6,

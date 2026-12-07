@@ -33,6 +33,11 @@ export const u02_saigawa = lightBattle({
   restHp: 0.8,   // K652②：途中の立て直しで命を八割まで戻す（長くなった戦の後半で、信長で出陣の一回目が倒れた）
   stepLimit: 120,   // K652②：一つの段は百六十秒で次へ（light_battle.js）
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
+  // 12/07 クラウドる：K781 左右の翼（sayu_army.js）は、犀川で先に小競り合う武田の先手・栗田永寿（旭山城）・馬場・飯富を先に。長尾景虎の旗本は川を挟んでにらむだけで二線に立つ（?k781sayu=0 で前）
+  sayu: {
+    first: /武田の先手|武田の物見|栗田永寿|旭山|馬場信春|飯富虎昌|柿崎景家/,
+    still: (name) => /長尾景虎の旗本|武田晴信|大塚/.test(name),
+  },
   world: {
     seed: 1555, time: 'day', fogFar: 460,
     river: RIVER, riverW: 18, riverDepth: 0.7,

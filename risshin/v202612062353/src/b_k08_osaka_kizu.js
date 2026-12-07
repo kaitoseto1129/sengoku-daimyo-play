@@ -1421,7 +1421,8 @@ const k08_osaka_kizu = {
       // 11/22 15:05 クラウド 木津川口（徳川編）の持ち主（act bot --mobile mem=3 の一本が 112秒に倒れた：五人全てが本人へ向け直され、
       //   足軽25・侍24・足軽20 と続けて受け 73→30→0）：向け直すのは本人に近い三人まで（一人に三人まで・kaito 10/24）。命四割を切ったら二人まで。
       //   残りは向け直さず、門の前の味方と斬り結ぶ（数・強さは同じ）
-      if (alive(F.sallyG)) { const PU = rt.player.u; if (PU?.alive) for (const u of F.sallyG.units.filter((v) => fightable(v) && !v.fleeing).sort((a, b) => Math.hypot(a.pos.x - P.x, a.pos.z - P.z) - Math.hypot(b.pos.x - P.x, b.pos.z - P.z)).slice(0, PU.hp < PU.maxHp * 0.4 ? 2 : 3)) {
+      // 向け直しは半秒ごとで足りる。毎コマの配列作成と並べ替えを避ける。
+      if (alive(F.sallyG) && (F.sallyAimT = (F.sallyAimT || 0) - dt) <= 0) { F.sallyAimT = 0.5; const PU = rt.player.u; if (PU?.alive) for (const u of F.sallyG.units.filter((v) => fightable(v) && !v.fleeing).sort((a, b) => Math.hypot(a.pos.x - P.x, a.pos.z - P.z) - Math.hypot(b.pos.x - P.x, b.pos.z - P.z)).slice(0, PU.hp < PU.maxHp * 0.4 ? 2 : 3)) {
         if (u.target === PU) continue;
         if (Math.hypot(u.pos.x - P.x, u.pos.z - P.z) > 6 || !u.target?.alive) { u.target = PU; u.moveTo = { x: P.x, z: P.z }; u.aiT = 0.8; }
       } }

@@ -509,7 +509,7 @@ function checkedStep(step) {
           Math.hypot(u.pos.x - C.at.x, u.pos.z - C.at.z) < 32) friends++;
       }
       // 生存していても列が遠いままなら、八秒ごとに持ち場へ寄せ直す。
-      if (near && friends < 3 && rt.t >= (C.rallyAt || 0)) {
+      if (near && friends < 3 && !C.metAttack && rt.t >= (C.rallyAt || 0)) {
         C.rallyAt = rt.t + 8;
         const rally = relief ? ctx.friends?.(rt) || [] : line;
         for (const g of rally) {
@@ -606,9 +606,12 @@ function checkedStep(step) {
         }
       }
       // 移動中の寄せが味方と出会っても、隊の中心が目的地に着くまで攻撃に移れないことがある。
-      for (const g of C.groups) if (g.order === 'move' && g.onArrive && g.units.some((u) =>
-        u.alive && rt.army.nearestEnemy(u, 9, (v) => v.alive && !v.fleeing && !v.woundOut))) {
-        const arrive = g.onArrive; g.onArrive = null; arrive(g);
+      if (rt.t >= (C.holdContactAt || 0)) {
+        C.holdContactAt = rt.t + 0.25;
+        for (const g of C.groups) if (g.order === 'move' && g.onArrive && g.units.some((u) =>
+          u.alive && rt.army.nearestEnemy(u, 9, (v) => v.alive && !v.fleeing && !v.woundOut))) {
+          const arrive = g.onArrive; g.onArrive = null; arrive(g);
+        }
       }
       if (!C.lineReady && !C.metAttack) return false;
       C.holdElapsed = (C.holdElapsed || 0) + dt;
@@ -643,9 +646,12 @@ function checkedStep(step) {
         }
       }
     }
-    if (!holdTime) for (const g of C.groups) if (g.order === 'move' && g.onArrive && g.units.some((u) =>
-      u.alive && rt.army.nearestEnemy(u, 9, (v) => v.alive && !v.fleeing && !v.woundOut))) {
-      const arrive = g.onArrive; g.onArrive = null; arrive(g);
+    if (!holdTime && rt.t >= (C.fightContactAt || 0)) {
+      C.fightContactAt = rt.t + 0.25;
+      for (const g of C.groups) if (g.order === 'move' && g.onArrive && g.units.some((u) =>
+        u.alive && rt.army.nearestEnemy(u, 9, (v) => v.alive && !v.fleeing && !v.woundOut))) {
+        const arrive = g.onArrive; g.onArrive = null; arrive(g);
+      }
     }
     // 共通の激突は残り三人で敗走を許すが、兼相が逃げると討死待ちの段が終わらない。
     // 討つべき将が生きている組は、最後の一人まで持ち場で戦う。

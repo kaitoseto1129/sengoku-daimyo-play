@@ -540,9 +540,10 @@ export const MORE = {
   //   木津川口・樫井と同じく刻限を32→20秒・堤の残り28→18秒、後の寄せ15・20秒→9・10秒（timeoutWin で残りは退いて済み・一戦10任務は残す。数・強さは同じ）
   // 12/05 21:10 UTC クラウド八尾の持ち主（act --mobile 描かずの足跡 _k14_s4trace.mjs：木村の討死 308秒の後の続きの五段が 316→440秒＝一つ二十秒前後・全体が七分を越える）：
   //   一戦10任務は残し、刻限を20→16秒・堤の残り18→14秒、後の寄せ9・10秒→7・8秒（timeoutWin で残りは退いて済み。数・強さは同じ）
-  k14_yao_wakae: { faction: 'toyotomi', flag: 'toyotomi', dmg: 0.14, limit: 16, restDur: 3, noRefill: true, timeoutWin: true, queue: true, followPlayer: true, rows: [
+  // 持ち場で十五秒以上戦う判定に、追い払うための余裕を設ける。
+  k14_yao_wakae: { faction: 'toyotomi', flag: 'toyotomi', dmg: 0.14, limit: 35, restDur: 3, noRefill: true, timeoutWin: true, queue: true, followPlayer: true, rows: [
     { rest: [['井伊直孝', '首を取らせまいと、木村の家来がまだ堤に残っておる']] },
-    { fight: { limit: 14, title: '若江の堤の残り', sub: '主の首を守る木村の家来', obj: '堤に残った木村の家来を追い払え',
+    { fight: { limit: 35, title: '若江の堤の残り', sub: '主の首を守る木村の家来', obj: '堤に残った木村の家来を追い払え',
       say: [['木村の侍', '長門守様の首、渡しはせぬ！']],
       foes: [{ name: '木村の家来', list: [S(2), A(9)], hunt: true }],
       later: [{ t: 7, say: ['井伊の足軽', '深田の向こうからも来るぞ！'], foes: [{ name: '深田の槍組', list: [S(2), A(9)], dir: 0.7, hunt: true }] }] } },
