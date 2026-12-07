@@ -333,6 +333,22 @@ const k14_yao_wakae = {
   // 行き先のピン：段ごとに一つ。場所の名と距離だけを添える。
   missionPin(rt) {
     const F = rt.flags;
+    // 終わりの新手も、討たれた木村ではなく戦える兵へ案内する。
+    const wave = rt._k780j?.wave;
+    if (wave) {
+      const pos = shMe(rt).pos;
+      let target = null, nearest = Infinity;
+      for (const u of wave.g.units) {
+        if (!standing(u) || u.fleeing || u.gone) continue;
+        const d = (u.pos.x - pos.x) ** 2 + (u.pos.z - pos.z) ** 2;
+        if (d < nearest) { nearest = d; target = u; }
+      }
+      if (!target) return null;
+      PIN.x = target.pos.x; PIN.z = target.pos.z; PIN.r = 8;
+      PIN.label = PIN.destinationName = '敵の新手';
+      PIN.destinationDistance = Math.ceil(dist(pos, PIN));
+      return PIN;
+    }
     if (F.ending) return null;
     // 続きの段では、討たれた木村ではなく今の敵の持ち場を指す。
     if (F.k652m === 'on') {
@@ -1345,7 +1361,7 @@ const k14_yao_wakae = {
     const at = k14_yao_wakae.missionPin(b) || WAKAE;
     // 八尾の先手を斬り続けても、横の備と伏せ槍の目標は進まない。
     // 印と同じ隊を優先し、横の備を六割退けた後は伏せ槍へ切り替える。
-    const goal = F.step === 1 && yaoLeft(F.stepG) === 0 ? F.fuseG : F.stepG;
+    const goal = b._k780j?.wave?.g || (F.step === 1 && yaoLeft(F.stepG) === 0 ? F.fuseG : F.stepG);
     let e = F.step === 4 && F.kimuraU && ok(F.kimuraU) && dist(F.kimuraU.pos, u.pos) < 14 ? F.kimuraU
       : (!goal?.ambush && b.army.nearestEnemy(u, 9, (o) => o.group === goal && ok(o) && dist(o.pos, at) <= 30)) || b.army.nearestEnemy(u, 9, ok);
     if (e && !ok(e)) e = null;

@@ -60,7 +60,8 @@ function refill(rt) {
   const able = rt.squad.filter((u) => u.alive && !u.downed && !u.fleeing && !u.woundOut && !u.evacuatedWound).length;
   let real = 0; for (const u of rt.army.units) if (u.alive && !u.isStruct) real++;
   // 倒れた組の者も戦場に残るため、十秒ごとの呼び直しで上限を超えて増やさない。
-  const n = Math.min(Math.max(0, want - able), Math.max(0, 250 - real));
+  // 三度の寄せは控えが置けない時にも各六人出るため、その分の枠を残す。
+  const n = Math.min(Math.max(0, want - able), Math.max(0, 232 - real));
   if (want > 0 && n > 0) {
     const p = rt.player.u.pos, a = rt.player.yaw || 0;
     try { rt.makeSquad({ x: p.x - Math.sin(a) * 5, z: p.z - Math.cos(a) * 5 }, a, [{ kind: 'spear', n }]); } catch (e) { /* 呼べなければ今の組のまま */ }

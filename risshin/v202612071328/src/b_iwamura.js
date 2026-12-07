@@ -3516,22 +3516,25 @@ html:root body:has(#intro:not([hidden]) > .card) #hud#hud#hud.iwamura-army #army
       const p = rt.player.u.pos;
       // 道標は次の折れを指す。味方の先頭と隊の要が着けば後列待ちを解く。
       while (F.chaseI < F.chasePath.length - 1 &&
-          Math.hypot(p.x - F.chasePath[F.chaseI][0], p.z - F.chasePath[F.chaseI][1]) < 3) F.chaseI++;
+          Math.hypot(p.x - F.chasePath[F.chaseI][0], p.z - F.chasePath[F.chaseI][1]) < 3 &&
+          Math.abs(p.y - rt.world.heightAt(...F.chasePath[F.chaseI])) < 3) F.chaseI++;
       // 戦いで折れを通り過ぎても、通過した道標へ引き返させない。
       // 九十九折りの別の段が近くても、先の折れを飛ばして切岸へ向かわせない。
       for (let i = Math.max(1, F.chaseI); i < Math.min(F.chasePath.length, F.chaseI + 2); i++) {
         const a = F.chasePath[i - 1], b = F.chasePath[i];
         const dx = b[0] - a[0], dz = b[1] - a[1];
         const t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-        if (Math.hypot(p.x - a[0] - dx * t, p.z - a[1] - dz * t) < 6)
+        if (Math.hypot(p.x - a[0] - dx * t, p.z - a[1] - dz * t) < 6 &&
+            Math.abs(p.y - rt.world.heightAt(a[0] + dx * t, a[1] + dz * t)) < 3)
           F.chaseI = Math.max(F.chaseI, Math.min(F.chasePath.length - 1, i + (Math.hypot(p.x - b[0], p.z - b[1]) < 3 ? 1 : 0)));
       }
       // 12/05 クラウド岩村の持ち主：act bot 携帯 0735-2 で、本人が柵の口の道標 (0,−3) を踏まずに一つ目の折れ (17,−35) まで先に下り、
       //   上の二段の窓（今の道標の次の一筋だけ）に入らず、道標が柵の口へ戻ったまま九百秒止まって時切れ。折れの点そのものの五m 内に立てば、
       //   そこまで来たと数える（点は九十九折りの段ごとに二十八m 離れ、別の段の取り違えは無い）
       for (let j = F.chaseI + 1; j < F.chasePath.length; j++)
-        if (Math.hypot(p.x - F.chasePath[j][0], p.z - F.chasePath[j][1]) < 5) F.chaseI = Math.min(F.chasePath.length - 1, j + 1);
-      if (Math.hypot(p.x - FOOT.x, p.z - FOOT.z) < 8) F.chaseI = F.chasePath.length - 1;
+        if (Math.hypot(p.x - F.chasePath[j][0], p.z - F.chasePath[j][1]) < 5 &&
+            Math.abs(p.y - rt.world.heightAt(...F.chasePath[j])) < 3) F.chaseI = Math.min(F.chasePath.length - 1, j + 1);
+      if (atFoot(F, p)) F.chaseI = F.chasePath.length - 1;
       F.chaseGuide.x = F.chasePath[F.chaseI][0]; F.chaseGuide.z = F.chasePath[F.chaseI][1];
       // 初めの追撃でも道を外れたら、まず近い道へ戻す。崖越しに折れを目指させない。
       // 一度着いた後は、麓へ戻る道順も同じ入れ物で示す。
@@ -3632,7 +3635,8 @@ html:root body:has(#intro:not([hidden]) > .card) #hud#hud#hud.iwamura-army #army
         //   傷の浅い逃げた者は十五秒ごとに旗の下へ戻る（update の戻し）ので、戻る見込みとして数える。
         if (u.alive && !u.gone && !u.isPlayer && u.fleeing && !u.woundOut && !u.rearWound && !u.dropped &&
             u.wpnKind !== 'none' && u.hp >= u.maxHp * 0.35) { recovering++; continue; }
-        if (u.alive && !u.gone && !u.isPlayer && !u.noTarget && !u.fleeing && !u.woundOut && !u.rearWound) {
+        if (u.alive && !u.gone && !u.isPlayer && !u.noTarget && !u.fleeing && !u.woundOut && !u.rearWound &&
+            !u.dropped && u.wpnKind !== 'none') {
           // 倒れた兵は起きる余地がある。後送された兵の到着は待たない。
           if (u.downed) { recovering++; continue; }
           available++;

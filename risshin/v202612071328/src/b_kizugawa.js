@@ -1532,7 +1532,7 @@ function seaShift(rt, a, px, pz, head) {
     if (Math.abs(b.x) > edge) b.x = Math.sign(b.x) * edge;
     if (Math.abs(b.z) > edge) b.z = Math.sign(b.z) * edge;
     b.m.position.x = b.x; b.m.position.z = b.z; b.m.rotation.y += a;
-    if (b.homeX !== undefined) { const q = { x: b.homeX, z: b.homeZ }; mv(q); b.homeX = q.x; b.homeZ = q.z; if (b.t) mv(b.t); }
+    if (b.homeX !== undefined) { const x = b.homeX, z = b.homeZ; b.homeX = x * ca + z * sa + tx; b.homeZ = -x * sa + z * ca + tz; if (b.t) mv(b.t); }
     if (b.alive && !b.landed && F.escorts?.includes(b) === false) stopShipOverlap(rt, b);
   }
   const P = _seaProxy;

@@ -654,6 +654,14 @@ function checkedStep(step) {
         const arrive = g.onArrive; g.onArrive = null; arrive(g);
       }
     }
+    // 討つべき将が先に敗走すると、生存判定だけが残って段が終わらない。
+    // 退いた隊をその場で立て直し、本人や味方が戦える状態へ戻す。
+    if (!holdTime) for (const g of C.groups) if ((g.routed || g.order === 'flee' || g.order === 'retreat') &&
+      g.units.some((u) => u.alive && !u.gone && lead(rt, u))) {
+      g.routed = false; g.order = 'attack'; g.noRout = true; g.morale = 60;
+      g.focus = null; g.onArrive = null; g.dest = null; g.anchor = { x: C.at.x, z: C.at.z };
+      for (const u of g.units) if (u.alive && !u.gone) { u.fleeing = false; u.routIn = undefined; u.target = null; u.aiT = 0; }
+    }
     // 共通の激突は残り三人で敗走を許すが、兼相が逃げると討死待ちの段が終わらない。
     // 討つべき将が生きている組は、最後の一人まで持ち場で戦う。
     for (const g of C.groups) if (!g.routed && g.order !== 'retreat' && g.order !== 'flee' && g.units.some((u) => u.alive &&

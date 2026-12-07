@@ -2419,6 +2419,9 @@ const saika = {
   goalSignAction(rt) { return this.missionHeading(rt); },  // 頭上の札も今の目標と同じ場所と行い（「印へ進め」にしない。AR1）
   noFrontFill: true,   // 作り物の乱戦を足さない（AR7）
   noHatamotoMass: true,   // 将の後ろの軽い作りの備を置かない（AF）
+  // 誓紙を受け取った後は停戦。締めの途中で共通の逆寄せを始めると、
+  // 和議の段が再び動き、終わりの札を何度も先送りしてしまう。
+  k780NoEndWave: (rt, info) => !!rt.flags.ending && !!rt.flags.bankCeasefire && !!info?.scriptedEnd,
   bannerAllowed: (rt) => rt.over || !!rt.flags.ending,
   // 11/4 jin（AR1・AW3）：場所と行いで言う。「ここ」「この敵」「印」の字は使わない
   // 11/6 fixc1753（三1・九1・十1）：右上の一行は段ごとに固め、途中で言い替えない。「待て」「印」は使わず、場所と行いだけ。

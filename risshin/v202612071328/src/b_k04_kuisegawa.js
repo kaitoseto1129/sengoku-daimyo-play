@@ -1113,7 +1113,8 @@ const k04_kuisegawa = {
       // 小競り合いの長さと、本人が槍を入れる条件は残す。
       // 印の到着範囲とそろえる。手前で声を使い切り、印では無反応にしない。
       // 囮の備が先に崩れた時は、印と同じ刈田を到着地点にする。
-      if (!F.baitArrived && dist(B.bait && !B.bait.routedL ? lightPos(B.bait) : BAIT, P.pos) < 6) {
+      if (!F.baitArrived && (dist(B.bait && !B.bait.routedL ? lightPos(B.bait) : BAIT, P.pos) < 6 ||
+          F.gamo?.units.some((u) => u.alive && !u.gone && dist(u.pos, P.pos) < 6))) {
         F.baitArrived = true;
         F.follow = F.follow.filter(([g]) => g !== F.gamo);
         F.gamo.order = 'attack'; F.gamo.dest = null; F.gamo.seekRange = 20;
@@ -1135,8 +1136,9 @@ const k04_kuisegawa = {
     } else if (F.step === 2) {
       // 11/27 クラウド k365-cloud-09（K582 の関所・act bot 9本に4本：②で本人が駆けて先手を置き去りにし、川へ退く島左近の兵十五人の只中 (55,15) へ一人で入り、四秒で囲まれて倒れた）：
       //   敵は弱めず、②の間は手勢と中村の先手を本人の前の左右（川へ向かう向きの四歩先・左右五歩）へ駆けさせ、退く兵には味方と並んで当たる
-      if ((F._k04SideT = (F._k04SideT || 0) - dt) <= 0 && P.alive) {
-        F._k04SideT = 1;
+      // この判定は四分の一秒ごとに呼ばれるため、コマの dt を引くと更新が大幅に遅れる。
+      if (rt.t >= (F._k04SideT || 0) && P.alive) {
+        F._k04SideT = rt.t + 1;
         const dx = RING.x - P.pos.x, dz = RING.z - P.pos.z, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
         [F.mine, F.kazu].forEach((g, k) => {
           if (!g || !g.count || g.routed) return;

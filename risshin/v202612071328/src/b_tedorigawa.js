@@ -4839,6 +4839,13 @@ function tedoHold(o) {
       C.southArrival = el;
       s.max = Math.max(s.max, el + o.dur * 0.5);
     }
+    // 退き道の旗にも、遅れて到着した本人が守る時間を残す。
+    // 到着前に刻限が尽きた場合は従来どおり失敗し、延長は一度だけ。
+    if (s.tedoRetreatPost && C.retreatArrival == null &&
+        Math.hypot(rt.player.u.pos.x - C.at.x, rt.player.u.pos.z - C.at.z) < C.postRadius) {
+      C.retreatArrival = el;
+      s.max = Math.max(s.max, el + o.dur * 0.5);
+    }
     if (el > s.max) {
       // 南岸で追手を止め続けたのに、川で詰まった遅れの数人だけで負けにしない（bot 10/26）。残りは岸の味方が引き上げる。
       // 南岸へ遅れて着いた時も、八秒だけで防戦を終えず、持ち場を守る時間は保つ。
@@ -5202,6 +5209,7 @@ function tedoRetreatPost() {
       { t: 82, say: ['足軽', '東の土手からも槍じゃ！'], foes: () => [{ name: '東の土手を越える上杉勢', from: { x: 14, z: 34 }, list: [uS(1), uA(10)], mass: 220 }] },
       { t: 90, say: ['組頭', 'これが上杉の殿じゃ！　退けば御幸塚へ下がれる！'], foes: () => [{ name: '追いすがる上杉の殿', from: { x: 2, z: 34 }, list: [uS(2), uA(14)], mass: 220 }] },
     ], reward: '退き道で追手を止め、御幸塚へ下がった' });
+  s.tedoRetreatPost = true;
   // 11/28 05:45 UTC クラウド 手取川の持ち主（act bot 0532：519秒に旗へ着いて六秒なにも起きない＝最初の波の台詞が鬨・下知の間で待たされた）：
   //   本人が旗に着いた時にまだ最初の波が出ていなければ、その場で出し、組頭の一声で北を向かせる（一度だけ）。
   const tick = s.tick;

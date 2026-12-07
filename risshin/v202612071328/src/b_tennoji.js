@@ -5360,7 +5360,10 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
         const sallyLong = g.kidoNear && F.kidoCutT != null &&
           (F.kidoHelp && rt.t - F.kidoCutT > (chiefHolds ? 80 : 60) ||
            sallyNearPlayer && rt.t - F.kidoCutT > 120);
-        if (F.kidoCut && !g.kidoRetreat && (live <= (g.kidoNear ? 2 : Math.ceil(g.units.length / 2)) && !chiefHolds || chaseLong || sallyLong)) {
+        // 本人が殿と戦った後も、城戸口の遠い守りが残ると、到着と退却が互いを待ち続ける。
+        // 交戦から二分後は守りに退却を命じるが、本人の城戸口への到着は引き続き必要。
+        const guardLong = !g.kidoNear && F.kidoHelp && F.kidoCutT != null && rt.t - F.kidoCutT > 120;
+        if (F.kidoCut && !g.kidoRetreat && (live <= (g.kidoNear ? 2 : Math.ceil(g.units.length / 2)) && !chiefHolds || chaseLong || sallyLong || guardLong)) {
           if (g.kidoNear && !F.kidoSally2 && rt.t - F.kidoCutT < 35) { F.kidoSally2 = true; kidoSally(rt, 45, '城戸口から新手の殿'); rt.say('織田信長', '新手が来るぞ！　押し返せ！', 3); }
           g.kidoRetreat = true; g.noRout = false;
           // 迎撃の考えと交戦相手を外し、木戸へ退く下知を途中で攻めに戻さない。

@@ -1376,6 +1376,14 @@ function woundSoften(rt, F, dt) {
   F._wsOn = low;
   for (const g of rt.army.groups) {
     if (g.team !== 1 || g._k02pScale != null) continue;
+    // 後詰などの鉄砲も、深手の時は北岸の鉄砲と同じ一発の上限にする。
+    // 北岸の三組は northGunSoft が管理し、それぞれの元の上限は回復時に戻す。
+    if (g !== F.northGun && g !== F.northRear && g !== F.northGuard) {
+      if (low) {
+        if (!g._wsGunSet) { g._wsGunSet = true; g._wsGunPrev = g.gunCapPlayer; }
+        g.gunCapPlayer = Math.min(P.hp < P.maxHp * 0.4 ? 0.25 : 0.5, g._wsGunPrev ?? 1);
+      } else if (g._wsGunSet) { g.gunCapPlayer = g._wsGunPrev; g._wsGunPrev = undefined; g._wsGunSet = false; }
+    }
     if (low && g !== F._hunter) {
       if (!g._wsSet) { g._wsSet = true; g._wsPrev = g.dmgMultPlayer; }
       // 11/22 クラウド（持ち主 k02・K582）：act bot 229秒で倒れた＝命33から百々綱家の旗本の侍の一太刀20（三割の刃）を十秒に五つ受けた。
