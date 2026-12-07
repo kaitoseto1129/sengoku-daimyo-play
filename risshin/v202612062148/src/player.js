@@ -39,6 +39,7 @@ import { PlayerCamera } from './player_camera.js';
 import { dressLook, wornHorseKind } from './cosmetics.js';
 import { missionTarget } from './mission_pin_target.js';
 import { bladeBloodTick, spearBloodTick } from './blade_blood.js';
+const K203_LEAD = typeof location !== 'undefined' && /[?&]k203lead\b/.test(location.search);   // K780：手を離した本人の自動の歩み（K203）は ?k203lead の時だけ
 const AAA55 = typeof location === 'undefined' || !/[?&]aaa55=0/.test(location.search);   // motion_aaa 55 本人の足音を歩みの拍子に合わせる（下の足音）。?aaa55=0 で前
 const SPEAR_SWING = { kthrust: 'thrust', nagi: 'sweep', kara: 'slam', kesa: 'sweep', gyaku: 'sweep' };   // K320
 // 刃の軌跡（Player.trailTick）の材質と使い回しのベクトル
@@ -1334,7 +1335,8 @@ export class Player {
     //   何か押せばすぐ自分の足に戻る。近くに敵がいる時・梯子・櫓の上・手当て・馬上・def.noAutoLead の戦は歩かせない
     this.idleIn = mlen > 0 || input.left || input.right || input.leftPressed || input.guardHeld ? 0 : (this.idleIn || 0) + dt;
     // 始まりは十秒で組と歩き出す（K204・K151「始まりで10秒動かない／20秒でバグと思われ離脱」11/14）
-    if (mlen === 0 && this.idleIn > (rt.t < 45 ? 10 : 30) && !treating && !u.climb && !u._towerTop && !this.mounted && !rt.def.noAutoLead && !rt.over && !rt.choice) {   // K361 12/05：櫓の上では組と歩き出さない（登り終えて手を止めると櫓から歩き落ちた）
+    // K780（kaito 12/06「ミッション何もしなくても進んでしまう」）：手を離した本人を行き先へ歩かせるのはやめた。段は本人の足で進む（?k203lead で前の通り）
+    if (K203_LEAD && mlen === 0 && this.idleIn > (rt.t < 45 ? 10 : 30) && !treating && !u.climb && !u._towerTop && !this.mounted && !rt.def.noAutoLead && !rt.over && !rt.choice) {   // K361 12/05：櫓の上では組と歩き出さない（登り終えて手を止めると櫓から歩き落ちた）
       const G = rt.missionGuide;
       // 戦ごとの行き先（印の無い段でも本人が居ないと済まない所。長島の拠点 11/14）→ 案内の印 → 金のピン（missionPin だけで行き先を出す戦。関ヶ原 11/14）
       let LT = rt.def.autoLeadTarget?.(rt);

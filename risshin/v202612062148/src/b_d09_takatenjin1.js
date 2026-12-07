@@ -26,6 +26,12 @@ export const d09_takatenjin1 = withCastle(lightBattle({
   date: '天正二年（1574）六月　遠江国 高天神城',
   intro: '信玄公も落とせなかった高天神城。勝頼様の二万が囲んで一月。井楼を組み、曲輪を一つずつ奪い、徳川の後詰が来る前に落とす。',
   history: '天正二年（1574）、武田勝頼は二万余で遠江の高天神城を囲んだ。父の信玄も落とせなかった堅い山城である。武田は井楼を組んで曲輪を一つずつ奪い、家康の後詰は間に合わなかった。城将の小笠原信興は六月十七日に城を明け渡し、勝頼は名を上げた。',
+  // 12/07 クラウドる：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、城を囲んで攻めた山県・馬場・内藤・真田を先に。
+  //   穴山・武田信豊・小山田は後ろの二線に立つだけ（布陣図 fujin_sat_takeda.py d09。?k781sayu=0 で前）
+  sayu: {
+    first: /山県|馬場|内藤|真田/,
+    still: (name) => /穴山|信豊|小山田/.test(name),
+  },
   sides: { a: { name: '武田勝頼の寄せ手', mon: 'takeda', faction: 'takeda' }, b: { name: '小笠原信興の城兵', mon: 'tokugawa', faction: 'tokugawa' } },
   force: { a: 20000, b: 1000 },
   allyLook: TAKEDA, foeLook: TOKU,

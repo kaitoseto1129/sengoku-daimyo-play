@@ -734,7 +734,7 @@ export class PlayerView {
       if (SPLINE1206 && this.mounted && u.wpn?.visible && !u.swing && (u.wpnKind || u.lookWeapon) === 'spear' && (this.poleSplitsScreen(u.wpn, cam) || this.poleFromBottom(u.wpn, cam))) { u.wpn.visible = false; hid.push(u.wpn); }
       // 馬上：鞍に座った腿の筒（袴・佩楯の部品）は目の真下 0.5m に来て、見下ろすと中の空いた青い板が浮いて見える。一人称では描かない（見本の体の腿がそのまま見える）
       // 12/06 kaito「変なの見える」：馬上の一人称で、手綱を持つ左の腕（袖・籠手）が画面の左下を大きな灰色の塊で塞いだ。馬上は左の腕を描かない（?spline1206=0 で前）
-      if (SPLINE1206 && this.mounted) for (const k of ['foreN', 'upperN', 'sleeveN', 'sodeN']) { const o = h.parts[k]; if (o && o.visible) { o.visible = false; hid.push(o); } }
+      //   12/06 kaito「その左手消さないで」：手綱を握る左の腕と手は描く（上の一行は取りやめ）
       if (this.mounted) for (const k of ['thighP', 'thighN']) { const o = h.parts[k]; if (o && o.visible) { o.visible = false; hid.push(o); } }
       // 前腕の籠手の筒：込めの最中など、手が目の前（0.45m 以内）へ来て肘より近い時は、筒を手首の側からのぞくことになり、
       //   口の空いた黒い塊が手にくっついて見える（馬上の一人称の込め直し）。その時だけ描かない
