@@ -78,7 +78,7 @@ function wake(rt) {
   if (P) { ARMY_REAL_P.value.set(P.pos.x, P.pos.z); ARMY_REAL_R.value = LIGHT_HIDE_R; }
   // 11/5 BQ（九の5）：近づくと軽い兵が本物に替わる仕組みは全戦でやめる。軽い兵は 150m の外だけに描き（world.js FAKE_NEAR）、
   //   近づいても替えない。消した分を本物の兵で補わない（重さを増やさない）。戦う兵は戦の台本の隊だけ
-  if (!WAKE_SWAP) return;
+  if (!WAKE_SWAP && !(rt.def && rt.def.wakeSwap)) return;   // 12/06 kaito「近づいたら本物になる」：def.wakeSwap の戦だけ替える
   // 籠城の戦（def.noWake）では替えない：塀の内から見える寄せ手の大軍が、次々に本物の兵になって塀へ来ないように
   //   ただし本物の隊の後ろの控え（av_host.js の wakeAlways）は、近づけば本物に替える（11/3 AV4「近づくと消える」をやめる）
   const only = !!(rt.def && rt.def.noWake);
@@ -172,7 +172,7 @@ function wake(rt) {
     if (n >= 1) {
       // 本陣の大将：床几の者を大将にする（一度だけ）
       if (A.lord && !W.lord) { const q = A.mesh.take(who.pos.x, who.pos.z, 1, 1e9, (k) => k === 6); if (q.length) { q[0].lord = true; pts.push(q[0]); W.lord = true; } }
-      pts.push(...A.mesh.take(who.pos.x, who.pos.z, n - pts.length, A.people ? 90 : WAKE_R, null, (x, z) => Math.abs(x) <= (rt.def.moveLim || 176) - 4 && Math.abs(z) <= (rt.def.moveLim || 176) - 4));
+      pts.push(...A.mesh.take(who.pos.x, who.pos.z, n - pts.length, A.people ? 90 : WAKE_R, null, (x, z) => Math.abs(x) <= (rt.def.moveLim || rt.world?.def?.moveLim || 176) - 4 && Math.abs(z) <= (rt.def.moveLim || rt.world?.def?.moveLim || 176) - 4));
     } else if (!A.people) {
       // 枠が尽きた：内に軽い兵が残っていれば、見せない輪を広げる（近くで軽い兵が動いて見えないように）
       if (!A.mesh.left || A.mesh.left(who.pos.x, who.pos.z, WAKE_R) > 0) { A.starvedAt = rt.world.time || 0; }
@@ -260,7 +260,7 @@ function recycle(rt, n, P, farOnly = false) {
 function recycleSource(rt, g, u) {
   if (u.wkFrom) return true;
   if ((g.recyclePools || 0) < 4) {
-    const lim = (rt.def.moveLim || 176) - 1;
+    const lim = (rt.def.moveLim || rt.world?.def?.moveLim || 176) - 1;
     const units = g.units.filter((o) => Math.abs(o.pos.x) < lim && Math.abs(o.pos.z) < lim && o.alive && !o.gone && !o.wkFrom && !o.wkClash && !o.name && !o.invuln && !o.isPlayer && !o.isSub);
     if (!units.length || !units.includes(u)) return false;
     g.recyclePools = (g.recyclePools || 0) + 1;

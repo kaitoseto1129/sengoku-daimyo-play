@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { stageNow } from './stages.js';
 import { NAGARE_ODA } from './sen_nagare_oda.js';
 import { MEM_TIGHT, reduceMotion } from './settings.js';
+import { nagareStepTick } from './nagare.js';   // 豊臣編・徳川編（nagare_data.js・cpStep の段）
 
 export const NAGARE1207 = typeof location === 'undefined' || !/[?&]nagare1207=0(&|$)/.test(location.search);
 const TABLE = { ...NAGARE_ODA };
@@ -66,6 +67,7 @@ function smokeTick(S, dt) {
 
 export function nagareTick(rt, dt) {
   if (!NAGARE1207 || !rt || rt.def?.town || rt.def?.dojo ) return;
+  try { nagareStepTick(rt, dt); } catch (e) { /* 豊臣・徳川の出来事が起こせなくても戦は進む */ }
   const list = TABLE[rt.def?.key];
   if (!list) return;
   const F = rt.flags;

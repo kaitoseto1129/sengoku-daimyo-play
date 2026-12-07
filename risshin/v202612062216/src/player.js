@@ -36,7 +36,7 @@ import { PlayerMelee } from './player_melee.js';
 import { PlayerCommand } from './player_command.js';
 import { PlayerView } from './player_view.js';
 import { PlayerCamera } from './player_camera.js';
-import { dressLook, wornHorseKind } from './cosmetics.js';
+import { dressLook, wornHorseKind, worn } from './cosmetics.js';
 import { missionTarget } from './mission_pin_target.js';
 import { bladeBloodTick, spearBloodTick } from './blade_blood.js';
 const K203_LEAD = typeof location !== 'undefined' && /[?&]k203lead\b/.test(location.search);   // K780：手を離した本人の自動の歩み（K203）は ?k203lead の時だけ
@@ -685,7 +685,7 @@ function shopWear(G, L) {
 //   （陣笠・御貸具足の桶側胴・籠手。足軽の群れと同じ loanSimple の作り）。戦の中の本人は K155 の通り 9月の甲冑のまま
 export function playerLook(G, stepOverride, opt) {
   const { g } = gearStep(G, stepOverride);
-  const lowRank = !!(opt && opt.rankDress) && g <= 1;
+  const lowRank = !!(opt && opt.rankDress) && g <= 1 && !worn('crest') && !worn('armor');   // 12/06 kaito「これどうにかして」：前立て・具足の品を着けた時は陣笠の体に箱の兜が乗って崩れた。戦の中と同じ甲冑で見せる
   const R = GEAR[g];
   const bl = BODY_LOOK[ITEMS[G.equip.body].look];
   const wItem = ITEMS[G.equip.weapon];

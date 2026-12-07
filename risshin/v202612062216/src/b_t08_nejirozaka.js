@@ -1075,7 +1075,11 @@ html:root body #hud.nejiro-goals:has(#center-call .cc) #goal-sign .gs-tag { opac
 
   win(rt) {
     const F = rt.flags;
-    if (F.ending || !(F.k652m === 'done' || this.goals5().every((g) => g.check(rt)))) return;   // K674：続きの段の後は段の数がずれるので、続きが済んだら勝ち
+    if (F.ending) return;
+    if (!(F.k652m === 'done' || this.goals5().every((g) => g.check(rt)))) {
+      this.lose(rt, '砦を守る務めを果たせなかった');
+      return;
+    }
     F.ending = true;
     F.dawn = true;
     rt.setPhase('end');

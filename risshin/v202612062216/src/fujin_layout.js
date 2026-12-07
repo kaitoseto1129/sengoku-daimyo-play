@@ -1799,6 +1799,13 @@ FUJIN.d07_mikatagahara = { ...FUJIN.mikatagahara, pcCap: 220, lordAlt: 'd07_mika
 //   武田の後備え（side 1）が徳川の将（入れ替えで team 1）の横＝鶴翼の前へ、徳川の後備え（side 0）が武田の本陣の奥（z −160〜−270）へ付き、
 //   信玄の旗本の脇に徳川の塊が湧いて武田の本陣・後備えと向き合って止まっていた（act bot の『敵を前に20秒動かない』・後備え 6 二）。
 //   入れ替えると徳川の塊が鶴翼の前で立って携帯の本物が 75〜135秒 250〜258 に増えたので、徳川の塊は携帯で一塊 5 人まで（tN）
+// 12/07 クラウドわ（K781・K794「布陣は本物の隊で見せる」）：武田編の d10 長篠城・d11 設楽原・d14 高遠は元の戦の setup を丸ごと呼び側を入れ替える（sideFlip）のに、
+//   この表は def.key で引くので元の戦の本物の備（設楽原なら柵の内の織田・徳川の後備え二十二備）が一つも立たず、柵の内も奥も空だった。行の side を入れ替えて同じ備を立てる
+//   （戦の上限 realCap は元の戦の物を写していて、表の分 fujinRealN が始めから足してある）。noAttach の側も入れ替える
+const flipT = (T) => ({ ...T, noAttach: T.noAttach && T.noAttach.map((s) => 1 - s), rows: T.rows.map((r) => ({ ...r, side: 1 - (r.side || 0) })) });
+FUJIN.d11_shitaragahara = flipT(FUJIN.shitaragahara);
+FUJIN.d10_nagashinojo = flipT(FUJIN.nagashinojo);
+FUJIN.d14_takato = flipT(FUJIN.takato);
 FUJIN.e10_domyoji = FUJIN.k13_domyoji;   // K661 伊達編 道明寺（b_e10_domyoji.js）：伊達は徳川方＝徳川編と同じ側。表の備も同じ所・同じ数（side はそのまま）
 FUJIN.i10_okehazama = { ...FUJIN.okehazama, rows: FUJIN.okehazama.rows.map((r) => ({ ...r, side: 1 - (r.side || 0) })) };   // K661 今川編 桶狭間（b_i10_okehazama.js が元の戦を丸ごと呼び側を入れ替える：行の side は team。織田の塊は 1・今川の塊は 0）
 FUJIN.c15_yao = { ...FUJIN.k14_yao_wakae, rows: FUJIN.k14_yao_wakae.rows.map((r) => ({ ...r, side: 1 - (r.side || 0) })) };   // K661：長宗我部編 八尾（b_c15_yao.js が k14 の setup を丸ごと呼び側を入れ替える）＝備は同じ・側だけ入れ替え

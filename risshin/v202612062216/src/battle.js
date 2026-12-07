@@ -168,6 +168,7 @@ import { orphanFlagTick } from './orphan_flags.js';
 import { fieldMapRelease } from './field_map.js';
 import { marchSpawn, marchOpen, marchAuto } from './march_open.js';   // K474 進軍から始める
 import { chokuCut } from './choku.js';   // K598 直属兵
+import { nagareHousesTick } from './nagare_houses.js';   // K793 戦の流れ帳の出来事（織田・豊臣・徳川のほかの編・もしも編。?nagare1207=0 で前）
 import { gateAutoTick } from './gate_auto.js';   // K747 自分の側の城の門の開け閉め（全部の城の戦）
 import { battleEvent, battleEventsStart, battleEventsTick, EVENT_FLAG_FALL, EVENT_COMMANDER_KILLED, EVENT_VOLLEY, EVENT_UNIT_BREAK, EVENT_GATE_BREAK, EVENT_MESSENGER } from './battle_events.js';
 const sharedAssets = assetOwner();
@@ -3076,6 +3077,7 @@ export class Battle {
     this.goalsDoneTick(dt);
     this.dangerTick(dt);
     if (!this.over && !this.pacingExpired) runScriptOrders(this, this.def.update, dt);
+    if (!this.pacingExpired) nagareHousesTick(this, dt, BATTLES[this.index]?.id);   // K793：流れ帳の台詞・遠くの音・狼煙（表の無い戦は何もしない）
     try { nagareTick(this, dt); } catch (e) { /* 流れの出来事が起こせなくても戦は進む */ }
     gateAutoTick(this, dt);   // K747：自分の側の城の門の前で「門を開ける／閉める」
     // 11/27 cloud-21（司令塔・徳川編の章の通しで負ける戦が回ごとに入れ替わり、ほぼ全部が通しの身分の本人の倒れ）：敵は弱めず AW9 も緩めず、

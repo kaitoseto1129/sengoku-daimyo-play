@@ -458,6 +458,7 @@ function mamiyaForces(rt) {
 
 // 12/05 09:30 UTC 持ち主 クラウド kaito2（act bot 描かず 666秒 honmaru ★★「印『松田の殿』に着いても六秒なにも起きない」）：
 //   殿の印は組の真ん中を指していたが、殿が討たれ・退いて散ると真ん中は誰もいない地面になる。本人に一番近い、退いていない殿の兵を指す
+const HON_FOOTING = [[0, 3], [3, 0], [-3, 0], [0, -3], [3, 3], [-3, 3], [3, -3], [-3, -3]];
 function rearPoint(rt) {
   const F = rt.flags, p = rt.player.u.pos;
   let best = null, bd = 1e9;
@@ -1207,7 +1208,20 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
       { structs: F.honWall, inside: { x: H.x, z: H.z } },
     ], { heads: false, near: 65, close: 18, base: 0.8, peak: 4, arrows: 0.45, hurt: 0.2, rain: 0.3, volley: 4 });
     // 11/16 クラウドさ：印が旗本の真ん中（本丸の土橋の前・z -60〜-70）を指し、奥へ戻った康長（16,-95）に本人が四百秒届かなかった（act 1009秒）。印は康長その人に付ける
-    { const hu = F.honU, hc = centerOf(F.hon); rt.marker('hon', () => (hu && cnt(hu) && !hu.gone ? { x: hu.pos.x, z: hu.pos.z } : slain(hu) ? { x: 24, z: -88 } : hc()), '松田康長', { red: true, group: F.hon }); }
+    { const hu = F.honU, hc = centerOf(F.hon); rt.marker('hon', () => {
+      if (!hu || !cnt(hu) || hu.gone) return slain(hu) ? { x: 24, z: -88 } : hc();
+      const p = hu.pos;
+      if (rt.world.walkable?.(p.x, p.z) !== false) return { x: p.x, z: p.z };
+      // 城将が切岸の縁に押された時は、近くの歩ける足場を指す。
+      const me = rt.player.u.pos; let best = null, bd = Infinity;
+      for (const [dx, dz] of HON_FOOTING) {
+        const x = p.x + dx, z = p.z + dz;
+        if (rt.world.walkable(x, z) === false || rt.army.wallBetween(me, -1, { x, z })) continue;
+        const d = Math.hypot(x - me.x, z - me.z);
+        if (d < bd) { bd = d; best = { x, z }; }
+      }
+      return best || { x: 24, z: -84 };
+    }, '松田康長', { red: true, group: F.hon }); }
     // 予約した下知を、倒れた城将や再開後の別の本丸へ持ち越さない。
     const hon = F.hon, honU = F.honU, honT = F.stepT;
     rt.after(3, () => {

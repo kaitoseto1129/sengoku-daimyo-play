@@ -137,7 +137,7 @@ function paint(rt, big) {
   for (const A of W.armies || []) {
     if (A.people || A.avHost || A.followFn || A.rout || !A.mesh) continue;
     // 大軍の戦は、本物に替わる軽い大軍でも本物の兵の付いていない物は隠す（広い野の遠くの山に並ぶ絵。11/3 AV4）
-    const canWake = !big && !def.noWake && !A.noWake;
+    const canWake = (!big || A.wakeOn) && !def.noWake && !A.noWake;
     if (canWake) { if (A._avHid) { A._avHid = false; A.mesh.visible = true; } continue; }
     if (!A._avHid && !A.mesh.visible) continue;   // 戦の台本が隠している物はそのまま
     const cx = A.mesh.position.x + (A.cx || 0) + (A.off?.x || 0), cz = A.mesh.position.z + (A.cz || 0) + (A.off?.z || 0);
