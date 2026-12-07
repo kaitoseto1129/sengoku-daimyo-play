@@ -32,6 +32,7 @@ import { frontlineMelee } from './frontline_density.js';
 import { hontouTaken } from './hontou_balance.js';
 import { playerMeleeSlot, playerHitLimit } from './player_pressure.js';
 import { k708Gate, k708Note, k708Doomed, realHit } from './k708_real_death.js';
+import { k786Kill } from './gore_k786.js';
 const K782_PULL = typeof location === 'undefined' || !/[?&]k782=0(&|$)/.test(location.search);   // K782：?k782=0 で抜く音を止める
 const DULL_BLADE = new WeakMap();   // 地に落ちた刀の曇らせた材質（元の材質ごとに一つ）
 
@@ -1147,6 +1148,7 @@ export const ArmyCombat = {
     this.dead.push(t);
     t.killedAt = this.time;
     this.corpseAt(t, 1);
+    k786Kill(this, t, src);   // K786（kaito 12/06）：まれな首・腕・脚の欠損（gore_k786.js・?k786=0 で前）
     this.trimCorpses();
     // 討った者は一呼吸（0.5〜1 秒）止まって息をつく
     if (src && !src.isPlayer && src.alive && src.pos) src.pauseT = this.time + 0.5 + Math.random() * 0.5;

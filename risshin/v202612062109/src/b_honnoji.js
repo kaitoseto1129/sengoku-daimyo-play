@@ -4746,6 +4746,13 @@ const honnoji = {
   jinkei: [HONNO_ATTACK, HONNO_DEFEND],
   // 共通の「味方の小勢・敵の小勢」は足さない（kaito AQ・AT：見せかけの軍勢を出さない）。本能寺の織田方は信長の供百人ほどだけで、寺の中から味方が湧かない。
   frontlineDensity: false,
+  // K781（kaito 12/06「見渡すと左右にあまりいない・局地だけの再現は良くない」・12/07 クラウドわ）：左右の翼と奥は布陣の表の明智の五手（秀満・利三・光忠・藤田伝五・溝尾・安田）。
+  //   光秀の本隊は四条の南に控えて寄せていない（二線・奥に立つだけ）。織田方は町屋から駆け付けた馬廻（湯浅甚介・小倉松寿ら）の小勢だけ（me＝一割強・味方の二線は無し）
+  sayu: {
+    first: /明智秀満|斎藤利三|明智光忠|藤田|溝尾|安田作兵衛|森蘭丸|湯浅|馬廻/,
+    still: (name) => /明智光秀|本隊|織田信長|織田信忠|村井|二条/.test(name),
+    me: 0.12,
+  },
   uchisute: true, // 護衛と退却を優先し、首袋の案内を出さない。
   noticeOnce: true, // 同じ台詞と知らせは、この戦で一度だけ。
   immediatePhaseTasks: true, // 門を閉める下知と、門を守る下知を混ぜない。
@@ -7087,9 +7094,8 @@ html body #hud[data-honnoji]:has(#goal-sign:not([hidden])) #mission-goal:not(.fi
     const go = () => {
       if (F.step !== 7 || F.ending || rt.over || !rt.player.u.alive || F.shishaGo) return;
       F.shishaGo = true;
-      // 12/05 持ち主 クラウド（act bot 0719：知らせを渡した後の続きの四段の間、百秒余り「町の使者の家へ行き、知らせを渡せ」が済まないまま残り、
-      //   渡したのにまだ行けと言われる）：渡した所で主の任務の行を済にする（勝ちの決めは前のまま win の守りの照らしで）
-      rt.objDone('main');
+      // 知らせを託した後は、結末まで同じ行に進み具合を出す。守りの未達があれば win で失敗にする。
+      rt.objProgress('main', '知らせを託した。使者を見送れ');
       honnoSay(rt, '使者', '承知した。備中高松の羽柴筑前守様の陣へ走る！', 3.5);
       const g = F.shisha;
       if (g && !gone(g)) { g.order = 'path'; g.path = [[KYO_ST, SHISHA.z], [KYO_ST, -172], [0, -174]]; g.pathIdx = 0; g.speed = 5.5; g.run = true;
@@ -7124,7 +7130,7 @@ html body #hud[data-honnoji]:has(#goal-sign:not([hidden])) #mission-goal:not(.fi
     // 11/17 kaito（K352）「使者の家に知らせたのに段が終わらない」：会話の終わりの合図が来ないと止めたまま進まなかった。三十秒（実の時間）で止めを解いて進める
     //   11/21 クラウド11（織田編の章の通し・携帯 描かず）：三十秒で進めても会話の札（使者「……その血、本能寺の方か」）が閉じず、勝ちの結果・後日譚・
     //   『織田家編 これまでの道』・題の画面の上に被さり続けた。進める時は札も閉じる（閉じると会話の終わりの合図で go が呼ばれる。go は二度目を受けない）
-    setTimeout(() => { if (F.step === 7 && !F.shishaGo && !F.ending && !rt.over) { if (G && G.battle === rt) G.paused = was; if (talk.end) talk.end(); go(); } }, 30000);
+    setTimeout(() => { if (F.step === 7 && !F.shishaGo && !F.ending && !rt.over) { if (G && G.battle === rt) G.paused = was; try { talk.end?.(); } finally { go(); } } }, 30000);
   },
 
   win(rt) {

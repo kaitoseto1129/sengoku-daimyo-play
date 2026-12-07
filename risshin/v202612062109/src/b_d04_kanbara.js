@@ -54,6 +54,12 @@ export const d04_kanbara = withCastle(lightBattle({
   allyLook: TAKEDA, foeLook: HOJO,
   friendsSend: 2,   // 段の始めに攻めに出す味方の組は本人に近い二組（全部出すと本人より先に討ち切る・一組では章の通しで本人が囲まれて倒れた回があった 11/21）
   minutes: 10,
+  // 12/07 クラウドろ：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、城の下で北条を誘い出した勝頼・信豊の先手と山県、城を守った氏信・長順・清水の手を先に。
+  //   馬場・内藤・小山田の後ろの手は二線に（布陣図 fujin_sat_takeda.py d04。?k781sayu=0 で前）
+  sayu: {
+    first: /勝頼|信豊|山県|氏信|長順|清水/,
+    still: (name) => /馬場|内藤|小山田/.test(name),
+  },
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI },
   world: {
     seed: 1569, time: 'day', winter: true, fogFar: 420,

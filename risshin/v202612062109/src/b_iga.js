@@ -4794,11 +4794,13 @@ function igaHold(o) {
       }
       const p = rt.player.u.pos;
       const d = Math.hypot(p.x - C.at.x, p.z - C.at.z);
-      let friend = 0, enemy = 0;
+      let friend = 0, enemy = 0, otherFriend = 0;
       const aus = rt.army.units;
       for (let ui = 0; ui < aus.length; ui++) { const u = aus[ui];
         // 起き上がれる転倒は全滅扱いにせず、今この瞬間の守備人数からだけ外す。
         if (!igaReady(u) || u.downed || u.isStruct || u.group?.civ || u.group?.ambush) continue;
+        if (u.team === 0 && u !== rt.player.u &&
+            (rt.flags.oda.includes(u.group) || u.group === rt.flags.igun || u.group === rt.flags.nightWatch)) otherFriend++;
         if (Math.hypot(u.pos.x - C.at.x, u.pos.z - C.at.z) > o.r ||
             Math.abs(u.pos.y - postY) > 3) continue;
         if (u.team === 0) friend++; else enemy++;
@@ -4809,7 +4811,16 @@ function igaHold(o) {
       //   寄せる伊賀衆と斬り合い、守った時間が数えられず四十秒の段が七十秒に延びた＝七分超えの一つ）：陣の口の前（持ち場の広さ＋二十m 内）で
       //   八m 内の敵と組み合っている間も、持ち場を守った時間に数える（陣の内の味方の数の決まりはそのまま）。
       const fightNear = sameLevel && d > o.r && d <= o.r + 20 && !!rt.army.nearestEnemy?.(rt.player.u, 8);
-      const holding = sameLevel && (d <= o.r || fightNear) && friend >= 2 && friend >= enemy && !igaNeedsTreatment(rt);
+      // 味方が全員倒れた場合だけ、一人で持ち場を守れる。生きた味方がいる間は従来どおり二人以上。
+      const holding = sameLevel && (d <= o.r || fightNear) && (friend >= 2 || !otherFriend && friend >= 1) && friend >= enemy && !igaNeedsTreatment(rt);
+      // 敵が退いた後、味方が持ち場の外に残ると守備時間が増えない。生き残りを歩いて呼び戻す。
+      if (sameLevel && d <= o.r && friend < 2 && otherFriend && enemy === 0 && el >= (C.regatherAt || 20)) {
+        C.regatherAt = el + 20;
+        const F = rt.flags;
+        for (let i = 0; i < F.oda.length; i++) igaGather(rt, F.oda[i], { x: C.at.x + (i - 1) * 6, z: C.at.z + 5 });
+        igaGather(rt, F.igun, { x: C.at.x + 12, z: C.at.z - 4 });
+        if (F.nightWatch) igaGather(rt, F.nightWatch, { x: C.at.x, z: C.at.z + 2 });
+      }
       if (holding) C.inT += dt;
       // 11/18 19:45 UTC 伊賀の持ち主（act bot 1936 の136秒：印「陣の口」に着いて六秒なにも起きない＝四度目）：寄せは段の始めに一斉に出るが、
       //   林から陣口まで五十m ほど歩く間、次の台詞は九秒・十七秒まで来なかった。本人が持ち場に居て二十m 内に敵が居なければ、次の台詞を四秒半の内へ早める。

@@ -1343,7 +1343,8 @@ const tanoFighter = (u) => !!u && u.alive && !u.gone && !u.dying &&
 function tanoNearestFoe(rt) {
   const F = rt.flags, C = F.dp?.cur, p = rt.player.u.pos;
   if (F.ending || rt.over || !C || C.s.kind === 'move') return null;
-  if (rt.t < C.foeAt && (!C.foe || !C.foe.group?.routed && tanoFighter(C.foe))) return C.foe;
+  if (rt.t < C.foeAt && (!C.foe || !C.foe.group?.routed && tanoFighter(C.foe) &&
+      (C.s.phase !== 'tano' || p.x < 100 || C.foe.pos.x > p.x - 30))) return C.foe;
   C.foeAt = rt.t + .25;
   // 11/29 01:45 UTC クラウド 田野の持ち主（K582・act bot 0132 の412〜422秒「行けず：土屋の兵（歩けない地面）」）：屋敷の縁・塀の際など
   //   歩けない地面に立つ守兵を的にすると、ピンも本人も寄れない。歩ける所に立つ者を先に選び、居ない時だけ今まで通り一番近い者（高遠の guardPinAt と同じ）。
@@ -2330,8 +2331,9 @@ const tano = {
       botBackAllowed: (b, x, z) => (inYard(x, z) || distToPolyline(x, z, ROAD) <= 6) &&
         b.world.slopeTan(x, z) <= 0.7 && b.world.walkable(x, z, b.world.heightAt(x, z)),
       // 次の持ち場の近くを通るだけでは追い始めない。本人への打ち込みには応じる。
-      // 最後は勝利判定・敵の印と同じく、前の持ち場から残った守兵も対象にする。
-      botFoeAllowed: (u) => (F.dp.cur.s.phase === 'tano' ? F.defenders : F.dp.cur.groups).includes(u.group) ||
+      // 屋敷では勝利判定と同じく、遠く後ろに残った守兵を追い戻らない。
+      botFoeAllowed: (u) => (F.dp.cur.s.phase === 'tano' ? F.defenders : F.dp.cur.groups).includes(u.group) &&
+        (F.dp.cur.s.phase !== 'tano' || rt.player.u.pos.x < 100 || u.pos.x > rt.player.u.pos.x - 30) ||
         Math.hypot(u.pos.x - rt.player.u.pos.x, u.pos.z - rt.player.u.pos.z) < 4.4 &&
         (u.atk?.target === rt.player.u || u.swing && !u.swing.done && u.swing.target === rt.player.u ||
           u.charging && u.target === rt.player.u),

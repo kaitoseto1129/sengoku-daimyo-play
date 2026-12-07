@@ -3662,12 +3662,13 @@ const arioka = {
         //   番兵が崩れてから本人が木戸の二十m より外に九十秒続けていれば、木戸の四十五m 内で入った事にする（次の段の▼が土橋から通りへ導く）
         // 11/28 20:35 クラウド有岡の持ち主（K582・act bot 2014 の75〜1032秒：番兵を討ち尽くした回（gone(F.g1)＝崩れの印 g1Broke が立たない）、本人が (-409,-85) の当たりで
         //   木戸の二十二m 外に止まり、九十秒の決まりが効かず退き太鼓まで②が進まなかった）：番兵が尽きた時も崩れた時と同じに数える
-        || (F.g1Broke || gone(F.g1)) && F.gateFarT != null && rt.t - F.gateFarT >= 90 && Math.hypot(p.x - GATE.x, p.z - GATE.z) <= 45
+        || (F.g1Broke || gone(F.g1)) && F.gateNearT != null && rt.t - F.gateNearT >= 90 && Math.hypot(p.x - GATE.x, p.z - GATE.z) <= 45
         //   木戸の二十m の輪の際を行き来して九十秒の数えが続かない時も、段2が八分を越えたら四十五m 内で入った事にする
         || rt.t - F.stepT > 480 && Math.hypot(p.x - GATE.x, p.z - GATE.z) <= 45;
       const gateD = Math.hypot(p.x - GATE.x, p.z - GATE.z);
       F.gateEntered = entered;
-      if (gateD <= 20 || !(F.g1Broke || gone(F.g1))) F.gateFarT = null; else F.gateFarT ??= rt.t;
+      // 二十m の境を往復しても待ち時間を消さない。木戸から離れた時は数え直す。
+      if (gateD > 45 || !(F.g1Broke || gone(F.g1))) F.gateNearT = null; else F.gateNearT ??= rt.t;
       // 木戸を組と押さえた後、奥の射手一人を追うためだけに攻めを止めない。
       // 柵越しの兵は数えず、本人が木戸の内で十二秒、二倍の兵力を保つ必要がある。
       if (guide) {

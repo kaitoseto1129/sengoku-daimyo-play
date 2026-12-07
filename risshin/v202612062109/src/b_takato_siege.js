@@ -2816,6 +2816,9 @@ const takato_siege = {
         // 11/19 持ち主（act bot 位置の記録：160秒に打って出た組が尽きて門が閉じ、本人は斬り合い1.5秒・討ち取り3のまま、
         //   ②が百八十秒の待ちまで八十秒止まった（門前 (79,0) で塀ごしの城兵を前に立つだけ））：打って出た組が尽きた時、本人が一度でも斬り合っていれば受けた事にする
         if (!receivedSally(F) && ((F.sallyContact || 0) > 0 || (rt.stats?.kills || 0) > 0)) F.sallyContact = 4;
+        // 退く組が尽きた後は帰城処理が走らないため、大手の門を開けて付け入れる。
+        if (receivedSally(F)) for (const q of F.sallyGates)
+          if (q.gate !== F.gates.gateNi && !q.gate.breached && !q.gate.opened) q.gate._openNow(false);
         // まだ受けていない時は印を残す。印を消すと門前で待っても停滞を数えられず、②から進めない。
         if (receivedSally(F)) rt.unmark('sally');
       }
@@ -2990,6 +2993,8 @@ const takato_siege = {
         // 門前で城兵に刃が届かない場合も、出撃後に十分待てば帰城させる。
         if (rt.t - F._sallyAwayT > 210 && F.sallyBegun) {
           F.sallyContact = 4;
+          // 出撃中のままでは帰城の条件が立たず、門前で止まり続ける。
+          if (F.sallyOut) { F.sallyOut = false; F.sallyUntil = rt.t; }
           rt.say('森長可', sallySpent ? '打って出た城兵は崩れたぞ。大手門から三の丸へ続け！' : '打って出た城兵は門の内へ退いたぞ。大手門から三の丸へ続け！', 4);
         }
       }

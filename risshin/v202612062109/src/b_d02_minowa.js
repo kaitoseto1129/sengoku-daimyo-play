@@ -32,6 +32,12 @@ export const d02_minowa = withCastle(lightBattle({
   foeDmg: 0.45, restHp: 0.7,   // 12/04 kaito2 毎時（K582・1.11）：足軽側が大手・二の丸の大きな組に囲まれ倒れ続けた（419〜728秒）。i13 曳馬と同じ直し（敵の傷 0.6→0.45・立て直しで七割へ）
   friendsSend: 2,   // 11/21 cloud-10：一組だと act bot で七百秒を越えた（討ち取りは十四〜十五）ので二組に。段の始めに攻めに出す味方の組は本人に近い組だけ（全部出すと本人より先に討ち切る）
   minutes: 10,
+  // 12/07 クラウドち：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、若田原から大手へ押した勝頼（初陣）・馬場・内藤・山県の手を先に。
+  //   真田幸隆の搦手の隊・甘利・浅利・小幡は城の裏へ回る別の手なので二線に（布陣図 fujin_sat_takeda.py d02。?k781sayu=0 で前）
+  sayu: {
+    first: /勝頼|馬場|内藤|山県|藤井|青柳/,
+    still: (name) => /真田|甘利|浅利|小幡|搦手/.test(name),
+  },
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI },
   world: {
     seed: 1566, time: 'day', autumn: true, fogFar: 420,

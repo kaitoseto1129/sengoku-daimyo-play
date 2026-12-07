@@ -3306,7 +3306,8 @@ const tottori = {
       }
       // 11/28 クラウド 鳥取の持ち主：坂の折れで本人が十九mより寄れず（切岸と供の列に挟まる）、使いが八百秒待ち続けて時切れ（act bot 携帯 1145）
       //   → 十六mで歩き出す。三秒待てば二十二m以内で再開し、二十四mを超えるまで止めない。境目で歩みと待ちを繰り返さない。
-      else if (!F.envArrived && F.envWaiting && (d < 16 || d <= 22 && rt.t - (F.envWaitT ?? rt.t) >= 3)) { F.envWaiting = false; F.env.speed = ENV_SPEED; }
+      // 切岸で二十二〜二十四mまでしか近づけない時も、本人が供の近くにいれば待ち続けない。
+      else if (!F.envArrived && F.envWaiting && (d < 16 || d <= 24 && rt.t - (F.envWaitT ?? rt.t) >= 3)) { F.envWaiting = false; F.env.speed = ENV_SPEED; }
       if (F.envRing) {
         F.envRing.visible = !F.envArrived && F.envWaiting;
         if (F.envRing.visible) rt.drapeRing(F.envRing, c.x, c.z);

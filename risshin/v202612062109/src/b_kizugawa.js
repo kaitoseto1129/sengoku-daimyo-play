@@ -6215,9 +6215,10 @@ html body #hud.kizugawa-deck .bl #h-hp.hp:is(.blood-loss,.deep) em {
       let fighting = false;
       for (const e of deckFoes(rt)) if (deckEnemy(e) && Math.hypot(e.pos.x - rt.player.u.pos.x, e.pos.z - rt.player.u.pos.z) < 3) { fighting = true; break; }
       if (fighting) F.fireFight = (F.fireFight || 0) + dt;
-      // 11/6 fixc0504（kaito 十一1・十二3）：三つ目も必ず七十秒で水夫が消す。火で負けにしない（act が乗り口で戦う間に 184 秒で負けた）
-      const crewAt = [35, 55, 70][F.crewDoused || 0];   // 三つ目も七十秒で水夫が消す。甲板で戦い続けた者を火で負けにしない（bot 10/26）
-      if (F.doused < 3 && crewAt !== undefined && F.fireDanger >= crewAt) {
+      // 最後の火は、本人の消火か甲板での迎撃を確かめてから水夫が消す。
+      const crewAt = [35, 55, 70][F.crewDoused || 0];
+      const fireHelp = F.doused < 2 || (F.playerDoused || 0) > 0 || (F.pk || 0) > F.firePk0 || (F.fireFight || 0) >= 10;
+      if (F.doused < 3 && fireHelp && crewAt !== undefined && F.fireDanger >= crewAt) {
         const k = F.fl.findIndex((f) => f && !f.doused);
         F.crewDoused = (F.crewDoused || 0) + 1;
         if (k >= 0) {

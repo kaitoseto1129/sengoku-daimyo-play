@@ -108,6 +108,12 @@ export const d03_mimasetoge = lightBattle({
   sides: { a: { name: '武田信玄の軍', mon: 'takeda', faction: 'takeda' }, b: { name: '北条氏照・氏邦の軍', mon: 'hojo', faction: 'hojo' } },
   force: { a: 20000, b: 20000 },
   allyLook: TAKEDA, foeLook: HOJO,
+  // 12/07 クラウドり：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、峠で斬り合った馬場・勝頼・真田昌輝と、志田峠から回った山県・原昌胤、迎え撃つ氏邦・綱成の手を先に。
+  //   小荷駄の守り（内藤・小幡）と、間に合わなかった北条氏政の本隊は二線に立つだけ（布陣図 fujin_sat_takeda.py d03。?k781sayu=0 で前）
+  sayu: {
+    first: /馬場|勝頼|真田|山県|原昌胤|氏邦|綱成|原胤栄/,
+    still: (name) => /内藤|小幡|氏政|小荷駄/.test(name),
+  },
   friendsSend: 2,   // 段の始めに攻めに出す味方の組は本人に近い二組（全部出すと本人より先に討ち切る・一組では章の通しで本人が囲まれて倒れた回があった 11/21）
   minutes: 10,
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI },

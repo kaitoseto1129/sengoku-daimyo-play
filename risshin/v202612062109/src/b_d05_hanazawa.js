@@ -29,6 +29,12 @@ export const d05_hanazawa = withCastle(lightBattle({
   sides: { a: { name: '武田信玄の軍', mon: 'takeda', faction: 'takeda' }, b: { name: '小原鎮実の城兵', mon: 'imagawa', faction: 'imagawa' } },
   force: { a: 12000, b: 1000 },
   allyLook: TAKEDA, foeLook: IMAGAWA,
+  // 12/07 クラウドは：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、七曲りの坂で苦戦した勝頼・山県・馬場の手を先に。
+  //   穴山・内藤・小山田は麓を囲む備で二線に立つだけ（布陣図 fujin_sat_takeda.py d05。?k781sayu=0 で前）
+  sayu: {
+    first: /勝頼|山県|馬場/,
+    still: (name) => /穴山|内藤|小山田/.test(name),
+  },
   friendsSend: 2,   // K652②（11/25）：段が六つになり、一組だと本人が水の手と虎口で囲まれて倒れた（act bot 二回）。近い二組を出す
   //   // 段の始めに攻めに出す味方の組は本人に近い一組だけ（全部出すと本人より先に討ち切る）
   minutes: 10,

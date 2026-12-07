@@ -228,7 +228,8 @@ const lin = (hex) => new THREE.Color(hex);
 const MATS = new Map();
 // K739 陣羽織の裾の揺れ（全部の武将で一つの時計。揺れの位相は立つ場所で変える）
 const K705_SWAY = { uJt: { value: 0 }, uJy: { value: new THREE.Vector2(0, 0) } };
-const K739B = typeof location === 'undefined' || !/[?&]k739b=0/.test(location.search);
+// 12/06 kaito「茶色になってるのは陣羽織」：裾の骨と重み（k739_suso）を入れると、馬上の武将の陣羽織の裾が何十mも伸びて茶色の板が画面を横切った。直るまで切る（?k739b=1 で入れる）
+const K739B = typeof location !== 'undefined' && /[?&]k739b=1/.test(location.search);
 // K739 裾の骨（Blender で腰の子に足した四本・前・後・左・右）。骨は場面の木に入れず、骨の絵を求める直前（Skeleton.update）に
 //   腰の今の行列 × 揺れの回しで行列を置く（一コマ遅れない）。揺れ：歩み・馬の走りの向きと逆へ裾がなびき、前後左右へ少し開き、風でゆっくり揺れる
 const SUSO = ['Suso_F', 'Suso_B', 'Suso_L', 'Suso_R'], SUSO_SG = [[1, 0], [-1, 0], [0, 1], [0, -1]];

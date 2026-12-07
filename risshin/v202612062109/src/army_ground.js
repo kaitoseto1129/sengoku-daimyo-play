@@ -8,6 +8,7 @@ import { muddyFlag, lodSwap, lodSwapLazy } from './units_flags.js';
 import { groundAt } from './floors.js';
 import { dropLazyGeo } from './units_model.js';
 import { shedModel } from './unit_shed.js';
+import { k786Tick } from './gore_k786.js';
 
 // 落下時だけ使う作業場所。形ごとの外周を共有し、頂点全部で地面を調べない。
 export const REAP = { n: 0 };   // 確かめ用：army.units から外した消えた兵の数
@@ -716,6 +717,7 @@ export const ArmyGround = {
     // 上限超過と霧の外の片付けも一コマ一人。片付けは fallenKit を呼ぶので、形づくりと同じ枠を使う。
     this._groundView = cam || focus || this.playerUnit?.pos;
     this.sinkCorpses(dt);
+    k786Tick(this, dt);   // K786：切れた部位の落ち・片付け
     this.reapGone(dt);
     const retired = this.trimCorpses();
     const deadCount = this.dead.length;
