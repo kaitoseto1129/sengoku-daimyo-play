@@ -61,6 +61,12 @@ const d07_mikatagahara = Object.assign(D, {
   force: (rt) => ({ a: Math.max(0, 27000 - (rt.flags.ak || 0) * 30), a0: 27000, b: Math.max(0, 11000 - (rt.flags.ek || 0) * 25), b0: 11000 }),
   sides: { a: { name: '武田方', mon: 'takeda', faction: 'takeda' }, b: { name: '徳川・織田方', mon: 'tokugawa', faction: 'tokugawa' } },
   taisho: { a: null, b: { name: '徳川家康', def: true } },
+  // 12/07 クラウドり K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）の武田は、鶴翼へ寄せた小山田・山県・内藤・小幡・馬場・勝頼を先に。
+  //   穴山・武田信豊は後備で斬り合わなかった家なので二線に立つだけ（布陣図 fujin_sat_takeda.py d07・本編 b_mikatagahara.js と同じ。?k781sayu=0 で前）
+  sayu: {
+    first: /小山田|山県|内藤|小幡|馬場|勝頼/,
+    still: (name) => /穴山|信豊/.test(name),
+  },
   survives: [...(base.survives || []), '徳川家康'],
   introText: '武田の魚鱗が三方ヶ原の坂を下る。先手の槍で徳川の鶴翼に懸かり、浜松へ逃げる家康を追え。',
   introLords: ['武田信玄', '徳川家康'],

@@ -1568,6 +1568,8 @@ const t04_negoro = {
         // depthBot は段の ctx の botSteer を毎コマ呼ぶ（扉が破れた後は何もしない）
         if (ctx) ctx.botSteer = (b, inp) => {
           const pu = b.player && b.player.u; if (!pu || !rt.flags.gate || !rt.flags.gate.alive) return;
+          // 丸太が使えず本人が扉を打つ時は、門前から追い返さない。
+          if (C.lastPush) { C.steerBack = 0; return; }
           const l = toL(pu.pos.x, pu.pos.z);
           if ((l.z > -7 && Math.abs(l.x) > 5) || l.z > -4) { C.steerTo = P(Math.sign(l.x || 1) * 2, -12); C.steerBack = 10; }
           if (!(C.steerBack > 0)) return;
@@ -1694,6 +1696,7 @@ const t04_negoro = {
           const helping = mm.visible && Math.hypot(mm.position.x - pu.pos.x, mm.position.z - pu.pos.z) < 5;
           // 三組とも担げなくなっても、本人が門前で打ち続ける別の手段を残す。
           const lastPush = C.reram >= 3 && (!mm.visible || F.ram.stopped || F.ramG.routed || carriers < 2 || ramStuck);
+          C.lastPush = lastPush;
           const hittingGate = pu.atk?.target === s && !pu.atk.ranged && !pu.atk.bow || pu.swing?.target === s && !pu.swing.ranged;
           const atGate = fighting(pu) && !rt.retryOpen && Math.hypot(s.seg[0] / 2 + s.seg[2] / 2 - pu.pos.x, s.seg[1] / 2 + s.seg[3] / 2 - pu.pos.z) < (lastPush ? 5 : 8);
           if (atGate && (helping || lastPush && hittingGate)) {

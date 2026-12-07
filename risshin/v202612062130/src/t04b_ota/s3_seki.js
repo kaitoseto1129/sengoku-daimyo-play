@@ -74,13 +74,13 @@ export default {
       if (!F.boatsWithdrawn) for (const g of F.boats) {
         if (broken(g, 0.35)) continue;
         // 狙いの味方が退く・姿を消す・狙えなくなった後も、古い狙いで小舟が止まらないようにする。
-        if (g.focus && (!g.focus.alive || g.focus.gone || g.focus.fleeing || g.focus.noTarget)) {
+        const c = g.center?.(); if (!c) continue;
+        if (g.focus && (!g.focus.alive || g.focus.gone || g.focus.fleeing || g.focus.noTarget || Math.hypot(g.focus.pos.x - c.x, g.focus.pos.z - c.z) > 45)) {
           g.focus = null; move(g, P.weir, true); g._otSk = null;
         }
         if (g.focus) continue;
         // 12/05 21:10 UTC クラウド 紀州の持ち主（歴史好き bot --mobile 215秒 ★★「まわり35mの21人のうち16人が止まったまま」＝小舟の衆9人が
         //   堰へ歩く途中（move）で五秒余り動かずに止まった）：堰に着く前でも、六秒ほど一m も進まなければ同じく近くの味方へ打ちかかる
-        const c = g.center?.(); if (!c) continue;
         const sk = g._otSk; if (!sk || Math.hypot(c.x - sk.x, c.z - sk.z) > 1) g._otSk = { x: c.x, z: c.z, t: rt.t };
         const stuck = g.order === 'move' && rt.t - g._otSk.t > 6;
         if (!stuck && Math.hypot(c.x - P.weir.x, c.z - P.weir.z) > 10) continue;

@@ -39,9 +39,21 @@ export const d08_noda = withCastle(lightBattle({
   date: '元亀四年（1573）正月　冬・晴れ　三河国 野田',
   intro: '三方ヶ原で徳川家康を破った武田信玄は、三河の野田城を囲んだ。城は小さいが堅い。甲斐の金掘り衆が城の水の手を掘り断ちにかかる。',
   history: '元亀四年（1573）正月、武田信玄は菅沼定盈の守る三河の野田城を囲んだ。城は小さいが堅く、信玄は甲斐の金掘り衆に城の井戸の水脈を断たせた。水の手を失った城は二月に開いたが、この陣中で信玄の病は重くなり、武田勢は兵を退いた。信玄は四月、甲斐へ帰る途中で没した。',
+  // 12/07 クラウドろ：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、囲みの前に立つ山県の手を先に。
+  //   信玄の旗本・馬場・内藤・高坂は後ろの二線に立つだけ（布陣図 fujin_sat_takeda.py d08。?k781sayu=0 で前）
+  sayu: {
+    first: /山県|勝頼/,
+    still: (name) => /信玄|馬場|内藤|高坂|小山田/.test(name),
+  },
   sides: { a: { name: '武田信玄の軍', mon: 'takeda', faction: 'takeda' }, b: { name: '野田城の城兵（菅沼定盈）', mon: 'tokugawa', faction: 'tokugawa' } },
   force: { a: 15000, b: 500 },
   allyLook: TAKEDA, foeLook: NODA,
+  // 12/07 クラウドぬ：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、城を囲んで攻める山県・馬場・内藤・勝頼の手を先に。
+  //   信玄の本陣は動かず二線に立つだけ（布陣図 fujin_sat_takeda.py d08。?k781sayu=0 で前）
+  sayu: {
+    first: /山県|馬場|内藤|勝頼/,
+    still: (name) => /信玄/.test(name),
+  },
   minutes: 10,
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: {

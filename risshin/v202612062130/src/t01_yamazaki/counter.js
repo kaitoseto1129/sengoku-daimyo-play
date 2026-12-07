@@ -132,7 +132,9 @@ export function tick(rt, dt, ctx) {
   }
   // 11/19 K358 iMac n-k15：本人が南岸の持ち場の外で戦い続けて段4が179秒止まった（act bot）。二陣が出て二分たてば旗本の先手は退く
   const late4 = F.cnt2 && el > 120 && F.cntHoldT >= 30;
-  if (late4 || holding && F.fieldAt === F.stage && F.cnt2 && ((F.cntHoldT > HOLD_SEC) || (el > 60 && ctx.aliveN(F.cntGs) <= F.cntN * 0.3))) {
+  // 本人が持ち場に加わり二陣まで退けたら、残兵を追って離れていても空の岸へ戻さない。
+  const cleared4 = F.fieldJoined && F.cnt2 && el > 60 && ctx.aliveN(F.cntGs) === 0;
+  if (late4 || cleared4 || holding && F.fieldAt === F.stage && F.cnt2 && ((F.cntHoldT > HOLD_SEC) || (el > 60 && ctx.aliveN(F.cntGs) <= F.cntN * 0.3))) {
     for (const g of F.cntGs) ctx.rout(g);
     rt.say('堀秀政', '旗本の先手が退いたぞ！　中は持った。押し返せ！', 3.2);
     ctx.next();
