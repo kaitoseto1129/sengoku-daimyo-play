@@ -715,9 +715,7 @@ export class PlayerView {
     // 残す球の中心は手首から指の方へ 8cm 寄せ、半径 10cm で手と手甲だけ残す（K098 11/14：手首を中心にすると前腕の籠手の筒の口まで残り、一人称で手が黒い筒の塊に見えた）
     if (hb && hb.RightHand && hb.LeftHand) {
       const fing = (hand, fore, out) => { hand.getWorldPosition(out); if (!fore) return out; fore.getWorldPosition(_fpS); _fpS.subVectors(out, _fpS); const l = _fpS.length(); return l > 1e-4 ? out.addScaledVector(_fpS, 0.08 / l) : out; };
-      // 12/06 kaito「変なの見える」：馬上は手綱を持つ左の腕（胴丸の腕と籠手）が画面の左下を灰色の塊で塞いだ。馬上は目から 0.8m を切り、残すのは右の手だけ
-      if (SPLINE1206 && this.mounted) { fing(hb.LeftHand, hb.LeftForeArm, _fpH1); _fpH1.set(0, -1e4, 0); setFpCut(cam.position, 0.8, fing(hb.RightHand, hb.RightForeArm, _fpH0), _fpH1); }
-      else setFpCut(cam.position, 0.36, fing(hb.RightHand, hb.RightForeArm, _fpH0), fing(hb.LeftHand, hb.LeftForeArm, _fpH1));
+      setFpCut(cam.position, 0.36, fing(hb.RightHand, hb.RightForeArm, _fpH0), fing(hb.LeftHand, hb.LeftForeArm, _fpH1));
     }
     else setFpCut(cam.position, 0.36);
     setFpArm(true);
@@ -736,7 +734,7 @@ export class PlayerView {
       if (SPLINE1206 && this.mounted && u.wpn?.visible && !u.swing && (u.wpnKind || u.lookWeapon) === 'spear' && (this.poleSplitsScreen(u.wpn, cam) || this.poleFromBottom(u.wpn, cam))) { u.wpn.visible = false; hid.push(u.wpn); }
       // 馬上：鞍に座った腿の筒（袴・佩楯の部品）は目の真下 0.5m に来て、見下ろすと中の空いた青い板が浮いて見える。一人称では描かない（見本の体の腿がそのまま見える）
       // 12/06 kaito「変なの見える」：馬上の一人称で、手綱を持つ左の腕（袖・籠手）が画面の左下を大きな灰色の塊で塞いだ。馬上は左の腕を描かない（?spline1206=0 で前）
-      if (SPLINE1206 && this.mounted) for (const k of ['foreN', 'upperN', 'sleeveN', 'sodeN']) { const o = h.parts[k]; if (o && o.visible) { o.visible = false; hid.push(o); } }
+      //   12/06 kaito「その左手消さないで」：手綱を握る左の腕と手は描く（上の一行は取りやめ）
       if (this.mounted) for (const k of ['thighP', 'thighN']) { const o = h.parts[k]; if (o && o.visible) { o.visible = false; hid.push(o); } }
       // 前腕の籠手の筒：込めの最中など、手が目の前（0.45m 以内）へ来て肘より近い時は、筒を手首の側からのぞくことになり、
       //   口の空いた黒い塊が手にくっついて見える（馬上の一人称の込め直し）。その時だけ描かない

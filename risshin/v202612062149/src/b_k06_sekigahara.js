@@ -2670,6 +2670,26 @@ setStages('k06_sekigahara', G.map((t, k) => (k ? [t, k + 1] : [t])));
 // K651（kaito 11/25「立場を入れ替えるだけでできる戦は全部の家でそうする」）：関ヶ原の戦場を建てる所だけを出す。
 //   島津家編 s08（退き口）・長宗我部家編 c10 は sekiField(rt) 一つを呼び、遊ぶ側・備・行き先・勝ち負けだけ入れ替える（docs/k651_howto.md）。
 //   中身は徳川編の setup から切り出した見た目だけの行（本陣の幕・陣・笹尾山の柵・各家の幟）。徳川編の setup の順は変えない（同じ所で呼ぶ）
+// 12/06 kaito（関ヶ原の布陣図の写真）「これも布陣通りに」：開戦前の布陣図に、陣立て表（k06/depth_plan.js）の名のある備と、表に入らない島津・小早川・麓の四家・大谷の本陣を
+//   全部、戦場の持ち場の所へ名と駒で置く（?skfj1206=0 で前の、立った隊だけの図）
+if (typeof location === 'undefined' || !/[?&]skfj1206=0(&|$)/.test(location.search)) k06_sekigahara.introFujin = (rt) => {
+  const FB = { ii: START, fuku: FUKU, kato: KATO_P, todo: TODO_P, kanamori: { x: -236, z: -26 }, honda: HONDA, akashi: UKITA_F, konishi: KONISHI, hira: HIRA, ukita_h: UKITA_H, mitsu: SASAO };
+  const at = (s) => {
+    if (s.at) return s.at;
+    try { const g = s.bind?.(rt); const us = g?.units?.filter((u) => u.alive) || []; if (us.length) { let x = 0, z = 0; for (const u of us) { x += u.pos.x; z += u.pos.z; } return { x: x / us.length, z: z / us.length }; } } catch (e) { /* 表の置き場へ */ }
+    return FB[s.id] || null;
+  };
+  const out = [], seen = new Set();
+  for (const [side, team] of [['A', 0], ['B', 1]]) for (const s of DEPTH[side].sonae) {
+    const q = at(s); if (!q) continue;
+    const name = s.taisho && !seen.has(s.taisho) ? s.taisho : undefined; if (name) seen.add(name);
+    out.push({ team, name, x: q.x, z: q.z, men: s.men });
+  }
+  out.push({ team: 1, name: '大谷吉継', x: OTANI.x, z: OTANI.z, men: 600 }, { team: 1, name: '島津義弘', x: SHIMAZU.x, z: SHIMAZU.z, men: 1500 },
+    { team: 1, name: '小早川秀秋', x: MATSUO.x, z: MATSUO.z, men: 15000 }, { team: 1, name: '脇坂・朽木・小川・赤座', x: WAKI_P.x, z: WAKI_P.z, men: 4200 });
+  if (!seen.has('徳川家康')) out.push({ team: 0, name: '徳川家康', x: IEYASU0.x, z: IEYASU0.z, men: 30000 });
+  return out;
+};
 export const SEKI_FIELD = {
   // 各家の本陣の幕（家康の桃配山・三成の笹尾山・秀家の南天満山・吉継の藤川台）。返すのは床几の前
   *camps(rt) {

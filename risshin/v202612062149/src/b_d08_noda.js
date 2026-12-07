@@ -42,6 +42,12 @@ export const d08_noda = withCastle(lightBattle({
   sides: { a: { name: '武田信玄の軍', mon: 'takeda', faction: 'takeda' }, b: { name: '野田城の城兵（菅沼定盈）', mon: 'tokugawa', faction: 'tokugawa' } },
   force: { a: 15000, b: 500 },
   allyLook: TAKEDA, foeLook: NODA,
+  // 12/07 クラウドぬ：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、城を囲んで攻める山県・馬場・内藤・勝頼の手を先に。
+  //   信玄の本陣は動かず二線に立つだけ（布陣図 fujin_sat_takeda.py d08。?k781sayu=0 で前）
+  sayu: {
+    first: /山県|馬場|内藤|勝頼/,
+    still: (name) => /信玄/.test(name),
+  },
   minutes: 10,
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: {

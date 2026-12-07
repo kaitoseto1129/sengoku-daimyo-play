@@ -124,6 +124,8 @@ export function depthTick(rt, dt) {
   // 持ち場を守る下知での待機は、戦の側が指定した時だけ放置から外す。
   if (Math.hypot(pp.x - ip.x, pp.z - ip.z) > 6 || D.ctx.idleWait?.(rt, C)) { ip.x = pp.x; ip.z = pp.z; ip.t = rt.t; }
   const idle = rt.t - ip.t;
+  // K780：本人が段の場（at の四十四m 内）に居た秒
+  if (C.at && Math.hypot(pp.x - C.at.x, pp.z - C.at.z) < 44) C.nearT = (C.nearT || 0) + dt;
   if (!fin && s.idleAdvance !== false && idle >= 20 && !C.nudged) {
     C.nudged = true;
     const go = C.goal || C.at;
@@ -136,7 +138,8 @@ export function depthTick(rt, dt) {
   //   退かされ、一度も斬り合わずに帰った（関ヶ原 段A の三度目の押し返し 22人：190秒に出て200秒の上限で退いた）。上限は、行軍中の寄せが
   //   着いて二十五秒斬り合うまで待つ（行軍は出てから六十秒まで・止まって四十五秒の先送りも同じ）
   const k712Grace = (C.groups || []).some((g) => g && g.count >= 4 && !g.routed && (g._k712Walk && (rt.t || 0) - (g._k712At ?? -1e9) < 60 || (g._k712BackAt != null && (rt.t || 0) - g._k712BackAt < 25)));
-  if (!fin && s.idleAdvance !== false && idle >= 45 && el > 60 && rt.t >= (rt.missionDangerUntil || 0) && !k712Grace) { C.timeout = true; fin = true; }
+  // K780（kaito 12/06「ミッション何もしなくても進んでしまう…よくない」）：止まって四十五秒で次の段へ移す AY5 の先送りはやめた（?k780off で前の通り）
+  if (K780_OFF && !fin && s.idleAdvance !== false && idle >= 45 && el > 60 && rt.t >= (rt.missionDangerUntil || 0) && !k712Grace) { C.timeout = true; fin = true; }
   // 保険：どの段も、長引けば時間切れで次の段へ（斬り合いの段は AB の新手が尽きるまで待つので、七分まで延ばす）
   //   limit：戦の側が段の長さの上限を決めた時はそれを使う（関ヶ原は段が五つ重なり、七分ずつ延びると15分を超えた。11/8）
   if (!fin && el > (s.limit ?? (s.kind === 'fight' || s.kind === 'hold' ? Math.max(s.max, AB_LIMIT) : s.max)) && rt.canFailMission() && !k712Grace) { C.timeout = true; fin = true; }
@@ -150,10 +153,41 @@ export function depthTick(rt, dt) {
   //   s.noHardCap で戦の側が外せる
   //   本人がその段で戦っていない（canFailMission が偽）時は四分で進める。戦っている時は七分まで待つ
   if (!fin && !s.noHardCap && el > (rt.canFailMission() ? AB_LIMIT : 240)) { C.timeout = true; fin = true; }
+  // K780：段は本人がその任務をした時だけ進む（敵を討った・場所に着いた・持ち場で守った）。本人が何もしないまま
+  //   味方の働きや刻で段が済みそうな時は進めず待ち、時の打ち切りが来たら次の段へ移さず負けにする
+  if (fin && !K780_OFF && !depthDid(rt, C, s)) {
+    if (!C.timeout) fin = false;
+    else { depthLose(rt, C); return; }
+  }
   if (fin) {
     if (s.end) s.end(rt, C, D.mem, D.ctx);
     nextStep(rt);
   }
+}
+
+// K780：本人がこの段でした事。段の型ごとに「した」の物差しを一つにする（全戦で同じ）
+//   fight＝この段で本人が二人以上討った か 段の場（四十四m 内）に段の半分より長く居た（寄せが届かず斬り合えなかった時も、場を保った）／ hold＝持ち場（r＋30m）に守る刻の四割五分より長く居た か 二人以上討った
+//   move＝行き先に着いた ／ rest・pick・戦ごとの段＝刻で進む（任務でない立て直し・選び）
+const K780_OFF = typeof location !== 'undefined' && /[?&]k780off\b/.test(location.search);
+export function depthDid(rt, C, s) {
+  if (!rt.player?.u) return true;
+  const mine = (rt.stats?.kills || 0) - (C.k0 || 0);
+  if (s.kind === 'fight') return mine >= AB_MINE || (C.nearT || 0) >= Math.max(15, (rt.t - C.t0) * 0.5);
+  if (s.kind === 'hold') return (C.inT || 0) >= (s.max - 35) * 0.45 || mine >= AB_MINE || (C.arrivedHold || 0) >= 20;
+  if (s.kind === 'move') return !!C.arr;
+  return true;
+}
+// K780：時の打ち切りで本人が任務をしていなければ、段を進めず戦を負けで締める（味方の本隊が崩れて退く）
+function depthLose(rt, C) {
+  if (rt.over || rt.flags.ending || rt.tracker?.main === true) return;
+  const D = rt.flags.dp;
+  D.on = false; D.cur = null; rt.unmark('dp'); rt.unzone('dp');
+  rt.objFail('dp');
+  const text = '持ち場の務めを果たせず、味方の備が崩れた' + (/[?&]k780dbg\b/.test(typeof location !== 'undefined' ? location.search : '') ? `｜段${D.i} ${C.s?.kind} ${Math.round(rt.t - C.t0)}秒 討${(rt.stats?.kills || 0) - (C.k0 || 0)} 場${Math.round(C.nearT || 0)} 守${Math.round(C.inT || 0)} max${C.s?.max} limit${C.s?.limit}` : '');
+  rt.flags.k780Lost = { t: Math.round(rt.t), step: D.i, kind: C.s?.kind };
+  rt.banner(text, '');
+  rt.tracker.main = false;
+  rt.finish({ failureReason: text, timeUp: true, scriptedEnd: true }, 4);
 }
 
 // ---------------- 敵と味方を出す ----------------
