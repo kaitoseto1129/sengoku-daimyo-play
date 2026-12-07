@@ -566,6 +566,15 @@ const t01_yamazaki = {
   noLeaderFollow: true,
   noHatamotoMass: true,       // 将の後ろの軽い作りの備も置かない（近づける所に見せかけの兵を置かない。AA・AF）       // 印は行き先の一つだけ（青い『ついていく相手』の印を出さない。AL・AV15）          // 作り物の乱戦を足さない（AA・AR7）
   frontlineDensity: false,    // 小勢を足さない（本物の兵の枠を段の備に残す）
+  // K781（kaito 12/06「見渡すと左右にあまりいない・局地だけの再現は良くない」・12/07 クラウドか）：左右の翼は布陣図 docs/fujin/t01_yamazaki.md の
+  //   円明寺川を挟んで斬り合った家＝羽柴は中川・高山・池田・加藤・堀・秀長・黒田（天王山）、明智は斎藤利三・伊勢貞興・松田・並河・津田。
+  //   秀吉の旗本・丹羽・信孝・中村・堀尾の後詰と、光秀の御坊塚の旗本・溝尾・勝竜寺の留守はこの夕は寄せていない（二線・奥に立つだけ）。
+  //   前は中国大返しの道行き（段の前）から南の野に斬り合いが立ち、翼に「毛利の使い」「羽柴の本陣」が出ていた→本戦（段1）から
+  sayu: {
+    on: (rt) => rt.flags.stage >= 1,
+    first: /中川|高山右近|池田恒興|池田元助|加藤光泰|堀秀政|羽柴秀長|黒田|斎藤利三|伊勢|松田政近|並河|津田信春/,
+    still: (name) => /羽柴秀吉|羽柴の本陣|羽柴の陣|丹羽|信孝|中村|堀尾|毛利|伝令|安国寺|宮部|明智光秀|明智の旗本|溝尾|勝竜寺|荷駄|大返し|姫路/.test(name),
+  },
   alwaysMelee: false,
   foeMarks: true,
   // 討てない光秀と旗本も敵の所属印は出す。共通処理は noTarget の兵の▼を既定で省く。
@@ -1317,8 +1326,8 @@ const t01_yamazaki = {
       // 11/19 K358 iMac n-k15（長：段1は大返しの場 K364 で数えない・段2〜7を7分前後に）：段2 85→65・保険120→95、段3 45/75→35/60、段5 65/100/120→50/80/95、段6 80/100→60/75、段4 counter.js 85→65、段7 pursuit.js 45→30・150→110
       // 持ち場で十分に戦った後、散った残兵を追って離れても空の陣へ戻らせない。
       const frontScattered = F.fieldTime >= 30 && rt.t - F.st0 > 120 && n <= frontN * 0.3;
-      // 持ち場で戦い、先手が全員退いた後は、空の陣に戻るか刻限を待つ必要はない。
-      const frontCleared = F.fieldTime >= 30 && n === 0;
+      // 持ち場に加わって先手が全員退いた後は、空の陣に戻るか刻限を待つ必要はない。
+      const frontCleared = F.fieldJoined && n === 0;
       // 十分に持ち場を支えた後、敵を追って離れた場合も、長い押し合いの後に先手を退かせる。
       const frontHeld = F.frontHoldT >= 65 && rt.t - F.st0 > 150;
       if (frontCleared || (rt.t - F.st0 > 65 &&
@@ -1576,8 +1585,21 @@ t01_yamazaki.stackMove = true;   // 11/29 05:10 UTC クラウド 山崎の持ち
 // K690：大返しの間は右下に「大返しを飛ばす」（押せば山崎の手前へ）
 t01_yamazaki.canSkip = (rt) => (Ogaeshi.canSkip(rt) ? '大返しを飛ばす' : '');
 t01_yamazaki.skip = (rt) => { if (Ogaeshi.canSkip(rt)) Ogaeshi.skipToYamazaki(rt, t01_yamazaki.ctx(rt)); };
+// 12/06 kaito「山崎だけどどこが布陣図通りなの？」：開戦前の布陣図に、布陣の表（docs/fujin/t01_yamazaki.md）の隊を全部、戦場の持ち場の所へ名と駒で置く。
+//   持ち場は戦の中で各隊を立てる所（anchor）。人数は表の数（?yzfj1206=0 で前の、立った隊だけの図）
+const YZ_AT = { 高山右近: { x: -42, z: 18 }, 中川清秀: { x: -74, z: 20 }, 池田恒興: { x: 66, z: 30 }, 羽柴秀長: { x: -104, z: 26 }, 黒田官兵衛: { x: -118, z: 44 },
+  堀秀政: { x: 10, z: 70 }, 加藤光泰: { x: 78, z: 36 }, 丹羽長秀: { x: 30, z: 132 }, 織田信孝: { x: 8, z: 138 }, 中村一氏: { x: -58, z: 64 }, 羽柴秀吉: { ...HIDE },
+  斎藤利三: { ...SAITO }, 伊勢貞興: { x: -62, z: -38 }, 松田政近: { x: -84, z: -46 }, 津田信春: { x: 74, z: -56 }, 阿閉貞征: { ...ATSUJI }, 溝尾茂朝: { x: 0, z: -146 },
+  御牧兼顕: { ...ISE }, 勝竜寺城の留守: { ...SHORYUJI }, 明智光秀: { ...HONJIN_A } };
+if (typeof location === 'undefined' || !/[?&]yzfj1206=0(&|$)/.test(location.search)) t01_yamazaki.introFujin = () => {
+  const T = FUJIN_TABLE.t01_yamazaki, out = [];
+  if (!T) return out;
+  T.sides.forEach((sd, i) => { for (const r of sd.rows) { const nm = String(r.taisho || '').split(/[・（]/)[0].trim(), p = YZ_AT[nm]; if (p) out.push({ team: i === 0 ? 0 : 1, name: nm, x: p.x, z: p.z, men: r.n || 1000 }); } });
+  return out;
+};
 export { t01_yamazaki };
 
 import { toyotomiMore } from './toyotomi_more.js';
 import { sideGuard } from './guard_refill.js';   // 11/27：深手で囲まれたら近い味方の組が横を守る
+import { FUJIN_TABLE } from './fujin_table.js';
 toyotomiMore(t01_yamazaki, 't01_yamazaki');   // K674：勝った後の続きの段（一戦10任務）

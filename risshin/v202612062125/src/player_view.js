@@ -731,8 +731,10 @@ export class PlayerView {
         for (const o of this._mane) if (o.visible) { o.visible = false; hid.push(o); }
       }
       // 12/06 kaito「変な感じ」：馬上の一人称で、立てて持つ自分の槍の柄が画面の真ん中を上から下まで割った。振っていない間だけ描かない
-      if (SPLINE1206 && this.mounted && u.wpn?.visible && !u.swing && (u.wpnKind || u.lookWeapon) === 'spear' && this.poleSplitsScreen(u.wpn, cam)) { u.wpn.visible = false; hid.push(u.wpn); }
+      if (SPLINE1206 && this.mounted && u.wpn?.visible && !u.swing && (u.wpnKind || u.lookWeapon) === 'spear' && (this.poleSplitsScreen(u.wpn, cam) || this.poleFromBottom(u.wpn, cam))) { u.wpn.visible = false; hid.push(u.wpn); }
       // 馬上：鞍に座った腿の筒（袴・佩楯の部品）は目の真下 0.5m に来て、見下ろすと中の空いた青い板が浮いて見える。一人称では描かない（見本の体の腿がそのまま見える）
+      // 12/06 kaito「変なの見える」：馬上の一人称で、手綱を持つ左の腕（袖・籠手）が画面の左下を大きな灰色の塊で塞いだ。馬上は左の腕を描かない（?spline1206=0 で前）
+      //   12/06 kaito「その左手消さないで」：手綱を握る左の腕と手は描く（上の一行は取りやめ）
       if (this.mounted) for (const k of ['thighP', 'thighN']) { const o = h.parts[k]; if (o && o.visible) { o.visible = false; hid.push(o); } }
       // 前腕の籠手の筒：込めの最中など、手が目の前（0.45m 以内）へ来て肘より近い時は、筒を手首の側からのぞくことになり、
       //   口の空いた黒い塊が手にくっついて見える（馬上の一人称の込め直し）。その時だけ描かない
@@ -1033,6 +1035,8 @@ export class PlayerView {
       if (o.look?.standard && (near || this.flagObstructs(o.standardFlag, cam, flagRadius))) this.fadeNearFlag(o.wpn);
       // 12/06 kaito「線が見える」：駆ける時に前へ倒した味方の槍（army_anim.js YARI1206）は、馬上の目の高さを横切り、
       //   すぐ脇では地を覆う黒い楔、少し先では画面を横に割る線に写った。倒した柄がカメラの四m 内か、画面の横六割を超えて横切る時は描く間避ける（?spline1206=0 で前）
+      // 12/06 山崎（kaito「変なの見えてる」）：倒していない騎馬の長柄・突きの柄でも、すぐ脇（1.5m 内）を通ると茶色の大きな板に写った。近い柄は誰のでも避ける
+      if (SPLINE1206 && o !== this.u && o.wpn?.visible && (o.wpnKind || o.lookWeapon) === 'spear' && o.pos.distanceToSquared(cam.position) < 100 && _spearBox.setFromObject(o.wpn).distanceToPoint(cam.position) < 1.5) this.hideNearFlag(o.wpn);
       if (SPLINE1206 && o !== this.u && o.team === this.u.team && o._tiltW > 0.15 && o.wpn?.visible && o.pos.distanceToSquared(cam.position) < 400) {
         _spearBox.setFromObject(o.wpn);
         if (_spearBox.distanceToPoint(cam.position) < 4 || this.poleCrossesScreen(o.wpn, cam)) this.hideNearFlag(o.wpn);
@@ -1127,6 +1131,27 @@ export class PlayerView {
   }
 
   // 竿が画面の真ん中を上下に割るか（形の外箱を画面へ写して測る。子の形も合わせる）。
+  // 画面の下の端から真ん中の三割五分の内を上へ伸びる柄か（馬上の一人称で立てて持つ自分の槍。12/06 kaito「変なの見える」）
+  poleFromBottom(part, cam) {
+    if (!part?.visible) return false;
+    part.updateWorldMatrix(true, true);
+    const pt = this.flagCoverPoint || (this.flagCoverPoint = new THREE.Vector3());
+    let left = 9, right = -9, top = -9, bottom = 9, any = false;
+    part.traverse(m => {
+      if (!m.geometry || m.isInstancedMesh || !m.visible) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      const b = m.geometry.boundingBox;
+      if (!b || b.isEmpty()) return;
+      for (let i = 0; i < 8; i++) {
+        pt.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(m.matrixWorld).project(cam);
+        if (pt.z < -1 || pt.z > 1) continue;
+        any = true;
+        left = Math.min(left, pt.x); right = Math.max(right, pt.x); bottom = Math.min(bottom, pt.y); top = Math.max(top, pt.y);
+      }
+    });
+    if (!any) return false;
+    return bottom < -0.8 && top > -0.25 && Math.max(Math.abs(left), Math.abs(right)) < 0.7 && Math.abs((left + right) / 2) < 0.35;
+  }
   // 横に画面の六割を超えて割る、平たい（縦が二割五分より細い）柄か（12/06）
   poleCrossesScreen(part, cam) {
     if (!part?.visible) return false;

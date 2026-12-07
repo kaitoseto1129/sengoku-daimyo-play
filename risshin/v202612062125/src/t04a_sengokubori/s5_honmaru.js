@@ -66,6 +66,19 @@ export default {
       move(F.honSally, { x: p.x, z: p.z }, true); F.honSally.onArrive = (q) => { q.onArrive = null; q.order = 'attack'; };
       rt.say('組頭', '本丸から打って出て来た！　討って、その足で本丸へ入れ！', 3.5);
     }
+    // 打って出た組も門や堀で足を止めたら、その場から敵を探す。
+    if ((F.honSallyCheck = (F.honSallyCheck || 0) - dt) <= 0) {
+      F.honSallyCheck = 5;
+      const g = F.honSally;
+      if (g && g.order === 'move' && g.count > 0) {
+        const c = g.center();
+        if (c) {
+          const w = g._honSallyAt;
+          g._honSallyAt = { x: c.x, z: c.z, n: w && Math.hypot(w.x - c.x, w.z - c.z) < 1 ? w.n + 1 : 0 };
+          if (g._honSallyAt.n >= 2) { g.onArrive = null; g.order = 'attack'; g.dest = null; g.seekRange = Math.max(g.seekRange || 0, 40); g._honSallyAt = null; }
+        }
+      }
+    }
     // 11/18 09:10 クラウド 紀州の持ち主：act bot「簡単すぎる・もっと強い奴と斬り合いたい」（侍から受けた傷0・名のある将0）。
     //   大谷左大仁と本丸の侍は、本人が本丸に入り二十五歩内に居る間、本人へ打ちかかる（足軽は味方と斬り合う）。命が半分を切ったら放す
     if (!F.blown && (F._duelT = (F._duelT || 0) - dt) <= 0) {

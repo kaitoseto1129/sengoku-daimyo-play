@@ -149,6 +149,12 @@ export const d06_futamata = withCastle(lightBattle({
   sides: { a: { name: '武田勝頼の手', mon: 'takeda', faction: 'takeda' }, b: { name: '中根正照の城兵', mon: 'tokugawa', faction: 'tokugawa' } },
   force: { a: 15000, b: 1200 },
   allyLook: TAKEDA, foeLook: TOKU,
+  // 12/07 クラウドへ：K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、城攻めの先に立つ勝頼・信豊・山県の手を先に。
+  //   穴山・馬場・内藤・小山田は川と崖の備で二線に立つだけ（布陣図 fujin_sat_takeda.py d06。?k781sayu=0 で前）
+  sayu: {
+    first: /勝頼|信豊|山県/,
+    still: (name) => /穴山|馬場|内藤|小山田/.test(name),
+  },
   friendsSend: 2,   // 段の始めに攻めに出す味方の組は本人に近い二組（全部出すと本人より先に討ち切る・一組では章の通しで本人が囲まれて倒れた回があった 11/21）
   minutes: 10,
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI },

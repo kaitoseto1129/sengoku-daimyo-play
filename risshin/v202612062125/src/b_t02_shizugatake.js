@@ -1936,6 +1936,9 @@ const t02_shizugatake = {
         // 12/05 15:20 クラウド 賤ヶ岳の持ち主（act bot --mobile 1503：247秒 段6 で合流済のまま本陣の十三歩に着いて六秒なにも起きない＝新手の声の後 二十二秒待つ）：
         //   新手の声（2.4秒）と盛政の名乗り（6秒）の後、十四秒で中川の「退け」へ（戦の長さも縮む）
         if (F.sakuIn && F.hqJoined != null && rt.t - F.hqJoined > 8 && rt.t - F.sakuIn > 14) this.fall(rt);
+        // 本陣の手前で足止めされたままでも、佐久間の突入後は中川の退却命令が届く。
+        // 遠くにいるだけでは進めず、大岩山の近くで戦う時間を残す。
+        else if (F.sakuIn && F.hqJoined == null && st > 110 && near(OI, OI.r + 40)) this.fall(rt);
         return;
       // 退く：指定した南の坂へ下がってから陥落を見届ける。北の敵陣へ出ても達成にしない。
       case 2:

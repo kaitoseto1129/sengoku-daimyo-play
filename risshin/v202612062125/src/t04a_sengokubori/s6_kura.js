@@ -55,7 +55,7 @@ export default {
         if (u._kiT == null || Math.hypot(u.pos.x - u._kiX, u.pos.z - u._kiZ) > 0.8) { u._kiX = u.pos.x; u._kiZ = u.pos.z; u._kiT = t; continue; }
         if (t - u._kiT < 6) continue;
         u._kiT = t;
-        const e = rt.army.nearestEnemy(u, 30, (o) => !o.fleeing && !o.noTarget && !o.isStruct);
+        const e = rt.army.nearestEnemy(u, 30, (o) => !o.fleeing && !o.noTarget && !o.isStruct && !rt.army.wallBetween(u.pos, u.team, o.pos));
         if (e) { u.target = e; u.moveTo = null; u.aiT = 2; }
       }
     }

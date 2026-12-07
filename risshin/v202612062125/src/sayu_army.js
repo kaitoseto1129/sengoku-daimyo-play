@@ -15,9 +15,13 @@ import { buildRows } from './wide_field.js';
 import { FUJIN_TABLE } from './fujin_table.js';
 import { farFireDots } from './props.js';
 import { seenClear } from './front_fill.js';
+const FIRE1206 = typeof location === 'undefined' || !/[?&]fire1206=0(&|$)/.test(location.search);
 
 const OFF = () => /[?&]k781sayu=0\b/.test(globalThis.location?.search || '');
 const MAX_SETS = 5;
+// 戦ごとの口 def.sayu.me（12/07 クラウドわ K781 本能寺）：翼の本人の側の人数の割合（0〜1）。本能寺の織田方は信長の供百人ほど（kaito AQ・AT）で、
+//   明智一万三千と同じ数の織田の備を翼に出さない。0.5 より小さい時は味方の二線も立てない。無い戦は前のまま（1）
+const ME_K = (rt) => (rt.def.sayu?.me ?? 1);
 const FOG_K = 0.5;   // 霧の掛かり方を半分に（長 12/06「霧で灰色の薄い帯」。50m の塊の漆黒と旗の色が読める。army_batch.js の表）
 const FAKE_N = 35;   // 作り物を描かない輪（K285・AP9：本人とカメラの 35m の内には描かない。全戦の 60m だと携帯の霧 77m の内に一人も出ない）
 const ANG = [50, 60, 42, 70, 80, 35, 95, 110];   // 左右の翼の向き（前から何度）。真横に置くと前線の列を端から見て一塊の点になる（長 12/06「ぱらぱら」）ので、斜め前を先に。列の幅が見る向きに広がる
@@ -148,7 +152,7 @@ function buildSet(rt, me, S) {
       // 備＝数百人の塊が横に長く組み合う（携帯 片側 150・幅 64m。遠い列は world_army の束で粗く描く）
       const C = /[?&]k781nocl=1\b/.test(globalThis.location?.search || '') ? { x, z, mesh: { visible: true, children: [], traverse() {} }, stat: () => null, go() {} } : W.addClash({ x, z, facing: f, w: W_CLASH, bw: 6, gap0: 14, closeSpeed: 1.2, seed: seed0 + (sd > 0 ? 5 : 0),
         noWake: true, noRout: true, killRate: 0, maxDrift: 6, nearHide: 35, sayu: true, fakeNear: FAKE_N, fakeStag: 6, fogK: FOG_K,
-        A: { flag: a.flag, count: N_CLASH, flagRate: 1 },
+        A: { flag: a.flag, count: Math.max(12, Math.round(N_CLASH * ME_K(rt))), flagRate: 1 },
         B: { flag: b.flag, count: N_CLASH, flagRate: 1 } });
       C._sayu = true; C._side = k;
       C.go?.();
@@ -163,6 +167,7 @@ function buildSet(rt, me, S) {
       }
       // 二線：両軍の翼の後ろに一備ずつ（味方は翼の手前・敵は翼の奥。同じ霧の手前の帯で、本人の周りに 20° ずらす）
       for (const [team, s2] of [[meT, 1], [foeT, -1]]) {
+        if (team === meT && ME_K(rt) < 0.5) continue;   // 味方が小勢の戦（本能寺）は味方の二線を立てない
         const b2 = at(a0 + (s2 > 0 ? 1 : -1) * (a0 >= 0 ? 0.35 : -0.35), dd);
         const bx = b2.x, bz = b2.z;
         if (!land(rt, bx, bz) || covered(W, bx, bz, C)) continue;
@@ -188,7 +193,8 @@ function buildSet(rt, me, S) {
     break;
   }
   // 夜と暗い夕暮れだけ（昼の空の下に橙の点を浮かせない）。灯る時は一つの束で一回だけ描く
-  const dark = (W.nightAmount?.() || 0) > 0.3 || (W.duskAmount?.() || 0) > 0.5;
+  // 12/06 kaito「オレンジが出てる」（山崎の雨の夕方）：夕暮れの灰色の空にも大きな橙の玉が浮いた。夜だけにする（?fire1206=0 で前）
+  const dark = FIRE1206 ? (W.nightAmount?.() || 0) > 0.5 : (W.nightAmount?.() || 0) > 0.3 || (W.duskAmount?.() || 0) > 0.5;
   if (dark && set.fire.length && rt.scene) { try { set.fireMesh = farFireDots(set.fire); rt.scene.add(set.fireMesh); } catch (e) { set.fireMesh = null; } }
   set.x = P.x; set.z = P.z;
   S.sets.push(set);
@@ -207,6 +213,8 @@ export function sayuTick(rt) {
   const d = rt.def, me = rt.player?.u;
   if (!d || !me || !rt.world?.addClash || d.town || d.dojo || d.duel || d.mapCastle || d.flatOnlineOk || d.noSayu || rt.world.def?.flatOnlineOk) return;
   if (OFF()) return;
+  // 戦ごとの口 def.sayu.on(rt)（12/07 クラウドか K781 山崎）：翼を立て始める時（山崎は中国大返しの道行き＝段の前に斬り合いを立てない）。無い戦は前のまま
+  if (d.sayu?.on && !d.sayu.on(rt)) return;
   const S = rt._sayu || (rt._sayu = { t: 2.5, sets: [] });
   if ((rt.t || 0) < S.t) return;
   S.t = (rt.t || 0) + 3;
