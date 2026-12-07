@@ -1098,6 +1098,7 @@ async function playOne(game, i, G, aud, o = {}) {
       // 一時停止の札も一度測る
       if (aud && !paused1 && t > 30) { paused1 = true; game.noLock = true; press('Escape'); await wait(400); aud.scanDom(`${name}・一時停止`); await aud.tryButtons(document.getElementById('pause'), `${name}・一時停止`); press('Escape'); await wait(200); game.paused = false; document.getElementById('pause').hidden = true; }
       t += dt;
+      if (b._k780j && !b._k780j.done && (b._k780j.wave || b._k780j.gap != null)) rep.decisionTime = null;   // K780 遊び時間：終の逆寄せの間は決着でない（k780_jikan.js）
       if (rep.decisionTime == null && (b.over || b.ended || b.flags.ending || !b.player.u.alive)) rep.decisionTime = Math.round(b.t);
       // 任務が長く変わらない場面（待たされている所）
       const key = b.objectives.map((o) => o.text + o.state).join('|');
@@ -2950,6 +2951,7 @@ async function playPersona(game, spec, aud, c) {
       prof.eye += performance.now() - t4;
       stepMs += performance.now() - ts;
       t += dt;
+      if (b._k780j && !b._k780j.done && (b._k780j.wave || b._k780j.gap != null)) rep.decisionTime = null;   // K780 遊び時間：終の逆寄せの間は決着でない（k780_jikan.js）
       if (rep.decisionTime == null && (b.over || b.ended || b.flags.ending || !b.player.u.alive)) rep.decisionTime = Math.round(b.t);
       // 負けの札（やり直すか、結果へ進むか）は、初めの戦では選ぶまで残る。読んだら結果へ進む。
       if (b.retryOpen) {
@@ -3045,7 +3047,7 @@ async function playPersona(game, spec, aud, c) {
   if (per.key === 'sen' && !b.squad.length && !c.sqSeen && spec.kind !== 'dojo') c.add(`sen-nosquad:${spec.id}`, 'この戦では号令できる組が無い（指揮する所が無い）', name, 1, { cat: '使いづらい' });
   c.sqSeen = false;
   if (per.key === 'sek') {
-    if (rep.time > 420) c.add(`sek-long:${spec.id}`, '一つの戦が長い（7分を超えた）', `${name}：${Math.round(rep.time / 60)}分${rep.timeout ? '（10分で切り上げた）' : ''}`, rep.timeout ? 2 : 1, { cat: '使いづらい', fix: '途中で区切れる所（段の切れ目）に「ここまで」を置く' });
+    if (rep.time > 1320) c.add(`sek-long:${spec.id}`, '一つの戦が長い（22分を超えた）', `${name}：${Math.round(rep.time / 60)}分${rep.timeout ? '（10分で切り上げた）' : ''}`, rep.timeout ? 2 : 1, { cat: '使いづらい', fix: '途中で区切れる所（段の切れ目）に「ここまで」を置く' });
     if (c.firstFoe && c.firstFoe > 120) c.add(`sek-slowstart:${spec.id}`, '敵に会うまでが長い', `${Math.round(c.firstFoe)}秒歩いてやっと敵`, 1, { cat: '使いづらい' });
     c.firstFoe = 0;
   }
