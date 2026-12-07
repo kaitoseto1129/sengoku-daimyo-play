@@ -1128,6 +1128,7 @@ async function playOne(game, i, G, aud, o = {}) {
   rep.squad = b.squad.length ? `${b.squad.filter((s) => s.alive).length}/${b.squad.length}` : '—';
   rep.down = !!(b.result && b.result.down);
   rep.hurt = Object.entries(hurt).sort((a, c) => c[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}`).join('・');
+  if (b._k780j?.log?.length) rep.hurt += `｜逆寄せ ${b._k780j.log.join(' ')}`;   // K780 遊び時間：終の逆寄せの記録
   rep.lines = b.tracker.lines().map((l) => `${l.label} ${l.pts > 0 ? '+' : ''}${l.pts}`).join('、');
   // 戦のあとの画面（昇進・評価、地図の城攻めなら地図の結果の札）も測る
   await wait(3500);
@@ -2718,7 +2719,7 @@ async function playPersona(game, spec, aud, c) {
   if (!b || b === previousBattle || !document.getElementById('loading').hidden) { rep.errors.push('新しい戦の読み込みが終わらなかった' + (game.lastError ? '（' + String(game.lastError).split('\n').slice(0, 2).join(' ').slice(0, 200) + '）' : '')); return rep; }
   // 11/21 クラウド（杭瀬川の持ち主・K582 の関所）：K481 で戦の片付け（dispose）が持ち物を外すようになり、負けの札→結果へ進んで戦が片付くと
   //   b.tracker が null で bot が落ちた（記録が「0秒・任務失敗」と「途中で打ち切り」の二行に割れた）。片付けの始めに終わりの記録に要る物を写し、輪の後で戻す
-  const keepEnd = {}; b.cleanupTasks?.add(() => { for (const k of ['tracker', 'result', 'objectives', 'stats', 'army', 'player', '_trace']) keepEnd[k] = b[k]; });
+  const keepEnd = {}; b.cleanupTasks?.add(() => { for (const k of ['tracker', 'result', 'objectives', 'stats', 'army', 'player', '_trace', '_k780j']) keepEnd[k] = b[k]; });
   await wait(300);
   // 見渡し中は本番の入力が消される。飛ばす釦を押し、見渡しを閉じてから戦を進める。
   if (game.deployment) {
@@ -2878,7 +2879,7 @@ async function playPersona(game, spec, aud, c) {
   const tLoop = performance.now();
   let lastYield = tLoop;
   // 11/21 クラウド 木津川口（K582 の関所）：勝ちの写真を待つ間に戦が片付く（dispose が中身を null にする）と、下の記録で b.tracker が無く落ち、勝った戦が「0秒・任務失敗」になっていた。中身の参照を先に取り、片付いた後は戻して読む
-  const keepB = { tracker: b.tracker, squad: b.squad, stats: b.stats, flags: b.flags, def: b.def, player: b.player, _trace: b._trace, result: b.result };
+  const keepB = { tracker: b.tracker, squad: b.squad, stats: b.stats, flags: b.flags, def: b.def, player: b.player, _trace: b._trace, result: b.result, _k780j: b._k780j || (b._k780j = { peak: 0, fac: {}, keys: new Set(), key: null, scan: 0 }) };   // K780：逆寄せの記録を戦の片付けの後も読む（k780_jikan.js の st と同じ形）
   try {
     while (game.battle === b && !b.ended && t < cap && performance.now() < BUDGET_END.t) {
       // 早送り中に題の札が開いても、本番と同じく出陣してから操作する。
@@ -3019,6 +3020,7 @@ async function playPersona(game, spec, aud, c) {
   if (b.stats?.parries) rep.hurt += `${rep.hurt ? '・' : ''}受け流し ${b.stats.parries}回`;
   if (rep.down && hitLog.length) rep.hurt += `｜段 ${b.phase || '―'}・最後の傷 ${hitLog.join(' ')}｜誰 ${Object.entries(hurtBy).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, v]) => n + Math.round(v)).join(' ')}｜跡 ${(b._trace || []).join(' ')}`;
   else if (!rep.main) rep.hurt += `｜段 ${b.phase || '―'}｜訳 ${b.result?.failureReason || b.result?.outcomeReason || '―'}${b.flags?.kgFailWhy ? `（段 ${b.flags.kgFailWhy}）` : ''}｜跡 ${(b._trace || []).join(' ')}`;   // 倒れずに任務を落とした時も、最後の四十秒の居場所を残す
+  if (b._k780j?.log?.length) rep.hurt += `｜逆寄せ ${b._k780j.log.join(' ')}`;   // K780 遊び時間：終の逆寄せの波の記録（k780_jikan.js）
   rep.lines = b.tracker.lines().map((l) => `${l.label} ${l.pts > 0 ? '+' : ''}${l.pts}`).join('、');
   rep.attacks = rep.attacks || 0;
   rep.cmds = c.cmdN || 0; c.cmdN = 0;
