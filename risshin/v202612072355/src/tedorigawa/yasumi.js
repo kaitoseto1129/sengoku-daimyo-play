@@ -84,14 +84,16 @@ export function tedoMemCap(rt, dt, capIn) {
   for (const g of rt.army.groups) {
     //   11/22 クラウド 手取川の持ち主：南岸の奥（百六十m）を行く滝川の旗本（道を歩く組・十五人）が切られず 30秒 242 に残った。
     //   道を歩く組も、誰もが本人とカメラから百二十m 外で、四十五m 内に相手がいない時は同じく六人まで残して外す
-    const walk = g.order === 'path' && !g.retreatOnly && !(rt.army.foeNear && rt.army.foeNear(g, 45));
+    const walk = g.order === 'path' && !g.retreatOnly;
     //   11/30 クラウドわ（K659 織田編）：陣幕の奥（三百m）へ退く上杉謙信の旗本（move・十五人）が切られず山 271 に残った。
     //   move の組も、誰もが本人とカメラから二百m 外で、四十五m 内に相手がいない時は同じく外す
-    const mv = g.order === 'move' && !g.retreatOnly && g.units && g.units.every((u) => !u.alive || u.gone || farR(u.pos, 200)) && !(rt.army.foeNear && rt.army.foeNear(g, 45));
+    const mv = g.order === 'move' && !g.retreatOnly && g.units && g.units.every((u) => !u.alive || u.gone || farR(u.pos, 200));
     if (g.isPlayerSquad || g.routed || !(g.order === 'hold' || g.order === 'yari' || walk || mv) || !g.units) continue;
     const us = g.units.filter((u) => u.alive && !u.gone);
     const lo = us.every((u) => farR(u.pos, 300)) ? 4 : 6;
     if (us.length <= lo || us.some((u) => u.atk || u.fleeing || u.isPlayer || (u.target && u.target.alive && Math.hypot(u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z) < 30) || !farR(u.pos, walk ? 120 : 100))) continue;
+    // 遠くて間引ける候補だけ、重い敵の近さの走査を行う。
+    if ((walk || mv) && rt.army.foeNear && rt.army.foeNear(g, 45)) continue;
     const c = g.center ? g.center() : us[0].pos;
     gs.push({ us, lo, d: Math.hypot(c.x - me.x, c.z - me.z) });
   }

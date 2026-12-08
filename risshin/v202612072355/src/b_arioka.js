@@ -3453,6 +3453,10 @@ const arioka = {
             // 壁越しの本人へ直進すると、二人が町屋の壁に詰まって迎えられない。
             // 通りで待ち、本人が壁のない側へ来たら再び歩み寄る。
             if (b.army.wallBetween(u.pos, -1, g.units[0].pos)) { g.order = 'hold'; continue; }
+            // 先に迎えの距離へ入った人は待つ。二人を動かし続けると、
+            // 互い違いに距離の外へ出て、対面の判定が揃わない。
+            if (Math.hypot(u.pos.x - g.units[0].pos.x, u.pos.z - g.units[0].pos.z) < 3
+              && Math.abs(u.pos.y - g.units[0].pos.y) <= 3) { g.order = 'hold'; continue; }
             const dx = u.pos.x - kanbe.pos.x, dd = Math.hypot(dx, u.pos.z - kanbe.pos.z) || 1, ex = dx / dd, ez = (u.pos.z - kanbe.pos.z) / dd;
             g.dest = { x: u.pos.x - ex * 2.2 - ez * dz, z: u.pos.z - ez * 2.2 + ex * dz }; g.order = 'move';
           }

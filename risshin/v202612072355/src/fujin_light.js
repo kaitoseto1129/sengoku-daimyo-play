@@ -12,7 +12,8 @@ import { isTouch } from './touch.js';
 import { fujinFor, K794, rowKey } from './fujin_place.js';
 
 const BUDGET = isTouch ? 600 : 2400;
-const NEAR = 60;   // 軽い描きを描かない輪（本人とカメラから）
+const NEAR = 60;
+const THIN = typeof location !== 'undefined' && /[?&]k823thin=0\b/.test(location.search) ? 0 : 20;   // これより少ない本物の行は軽い描きを残す   // 軽い描きを描かない輪（本人とカメラから）
 
 export function fujinLightTick(rt) {
   if (!K794) return;
@@ -23,7 +24,10 @@ export function fujinLightTick(rt) {
   S.t = (rt.t || 0) + 1;
   // 本物で立っている行（崩れず兵の残る組）
   const up = new Set();
-  for (const g of F._fj) if (g && g._fjR && !g.routed && (g.units || []).some((u) => u.alive && !u.gone)) up.add(rowKey(g._fjR));
+  // 12/07 kaito「近づいたら消える・旗しか見えない・もう2度としないで」：本物の上限で小さく立った行（生きた兵が THIN 人に満たない）は、
+  //   軽い描きを隠さずに本物の後ろへ残す（本人の 40m の内は輪で描かない）。?k823thin=0 で前
+  const thin = new Map();
+  for (const g of F._fj) if (g && g._fjR && !g.routed) { let n = 0; for (const u of g.units || []) if (u.alive && !u.gone) n++; if (n > 0) { const k = rowKey(g._fjR); up.add(k); if (THIN && n < THIN) thin.set(k, g); } }
   const wait = [...(F._fjPend || []), ...(F._fjNext || [])];
   const want = new Set();
   const me = rt.player?.u?.pos;
@@ -64,5 +68,15 @@ export function fujinLightTick(rt) {
     if (U && U.uFakeNear && me) { const v = nearK.has(k) || (L._fjAt && Math.hypot(L._fjAt.x - me.x, L._fjAt.z - me.z) < NEAR + 15) ? 40 : NEAR; if (U.uFakeNear.value !== v) U.uFakeNear.value = v; }
   }
   // 本物で立った行・取っておきから外れた行の軽い描きは隠す
-  for (const [k, L] of S.m) if (L && !want.has(k) && L.visible !== false) L.visible = false;
+  for (const [k, L] of S.m) {
+    if (!L) continue;
+    const g = thin.get(k);
+    if (g && !want.has(k)) {
+      if (L.visible === false) L.visible = true;
+      const c = g.center?.(); if (c && L._fjAt && L.moveTo && Math.hypot(L._fjAt.x - c.x, L._fjAt.z - c.z) > 12) { try { L.moveTo(c.x, c.z, 1.5); L._fjAt = { x: c.x, z: c.z }; } catch (e) { /* 動かせなければそのまま */ } }
+      const U = L.army && L.army.U; if (U && U.uFakeNear && U.uFakeNear.value !== 40) U.uFakeNear.value = 40;
+      continue;
+    }
+    if (!want.has(k) && L.visible !== false) L.visible = false;
+  }
 }

@@ -2334,6 +2334,13 @@ const iga = {
   introPeopleFolded: true,
   introText: '着陣の夜、伊賀衆の夜討ちから麓の陣を守る。夜が明けたら南の土橋へ攻め上る。',
   introSides: { a: '織田勢　一万二千', b: '伊賀衆　三千五百' },
+  // 終幕の逆寄せ中は戦闘の段に戻す。終わりの段のままでは遊び手が戦いを終えたと判断して動けない。
+  k780WavePlace: (rt, p) => {
+    rt.setPhase('inside');
+    const a = Math.hypot(p.x - SHU.x, p.z - SHU.z) > Math.hypot(p.x - KITA.x, p.z - KITA.z) ? SHU : KITA;
+    return { x: a.x, z: a.z };
+  },
+  k780Resume: (rt) => { rt.setPhase('end'); return false; },
   // 夜討ちを終えて山を往復する段は、戦全体の八分で途切れさせない。
   // 移動は実際の前進で猶予を更新する。立ち止まりと各段の上限は残す。
   pacingWait: (rt) => {

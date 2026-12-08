@@ -54,6 +54,7 @@ export const _fpS = new THREE.Vector3();
 export function collectMeleeDust(o, p) {
   if (o.alive && !o.isStruct && (o.atk || o.swing || o.stagger > 0)) p.dustBusy.push(o);
 }
+const K823HIDE = typeof location !== 'undefined' && /[?&]k823hide=1\b/.test(location.search);
 export function hideCameraEnemy(o, p) {
   const cp = p.nearAllyCam.position, D = p.rt.def;
   if (o === p.u || !o.mesh || o.isStruct || !o.mesh.visible || o.team === p.u.team) return;
@@ -979,9 +980,12 @@ export class Player {
         blocksGoal = t > 0 && t < (this.nearAllyGoal ? .98 : .85) && (dx - gx * t) ** 2 + (dz - gz * t) ** 2 < goalWidth * goalWidth &&
           Math.max(gy, headY) > o.pos.y + .3 && Math.min(gy, headY) < o.pos.y + (o.mounted ? RIDE.y : 0) + 2.5;
       }
+      // 12/07 kaito「近づいたら消える・もう2度としないで」（関ヶ原の本陣で家康・井伊が消えた）：武将は行き先を塞いでも隠さない。
+      //   ほかの味方も丸ごと隠さず、透かすだけにする。?k823hide=1 で前
+      if (blocksGoal && !K823HIDE && (o.type === 'busho' || o.general || o.commander || o.named || o.isGeneral)) blocksGoal = false;
       if (blocksGoal) {
         // 全身を避ける戦では、行き先を塞ぐ味方にも半透明の残像を作らない。
-        if (this.rt.def.nearAllyWholeOcclusion !== false) {
+        if (K823HIDE ? this.rt.def.nearAllyWholeOcclusion !== false : this.rt.def.nearAllyWholeOcclusion === true) {
           this.hideNearFlag(o.mesh); this.hideNearFlag(o.human?.root); this.hideNearFlag(o.wpn);
           // 11/8 critic60 手取川 十5：騎手だけを避けて馬を残すと、乗り手のいない馬が陣に突っ立って見えた。馬上の者は馬ごと避ける
           if (o.mounted || this.rt.def.missionStyle === 'lesson' || this.rt.def.missionStyle === 'raid' || this.rt.def.missionStyle === 'ford') this.hideNearFlag(o.horse);

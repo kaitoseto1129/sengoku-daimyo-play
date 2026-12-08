@@ -375,7 +375,8 @@ const k14_yao_wakae = {
       return PIN;
     }
     // 横の備が持ち場から離れて長引いた時も、伏せ槍の堤へ案内する。
-    const fuseReady = F.step === 1 && F.fuseG?.ambush && F.stepNear && F.yaoNearAt != null && rt.t - F.yaoNearAt > 5;
+    const fuseReady = F.step === 1 && F.stepNear && F.yaoNearAt != null && rt.t - F.yaoNearAt > 5 &&
+      (F.fuseG?.ambush || (live(F.fuseG) && yaoLeft(F.fuseG) > 0));
     const g = F.step === 1 && (fuseReady || aliveN(F.stepG) <= Math.floor(F.stepG.units.length * KEEP)) && (F.fuseG?.ambush || live(F.fuseG)) ? F.fuseG : F.stepG;
     const at = g === F.fuseG ? FUSE : STEP_AT[F.step];
     let p = at;

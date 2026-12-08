@@ -5539,6 +5539,24 @@ html.touch.tc-low body #hud.shigisan-work #prompt.work-action button[data-work] 
       shu.need = ready > 0 && F.shuAloneT < 20 ? 2 : 1;
       F.SZ.tick(dt);
       const s = F.SZ.byId;
+      // 南口でも、遠くの守兵が柵や切岸で立ち往生すると制圧が終わらない。
+      // 本人が持ち場に着いた後、近づけず傷も受けない無名の守兵だけを退かせる。
+      if (F.step === 4 && honmaruAtPost(rt) && rt.t >= (F.shuStallCheckAt || 0)) {
+        F.shuStallCheckAt = rt.t + 1;
+        const p = player.pos;
+        for (const u of rt.army.units) {
+          if (u.team === player.team || !siegeFighter(u) || u.name || u.perch || !shu.test(u.pos.x, u.pos.z) ||
+              Math.hypot(u.pos.x - p.x, u.pos.z - p.z) <= 8) {
+            u._sgShuStall = null; continue;
+          }
+          const dist = Math.hypot(u.pos.x - p.x, u.pos.z - p.z), prev = u._sgShuStall;
+          if (!prev || dist < prev.dist - 3 || u.hp < prev.hp) u._sgShuStall = { dist, hp: u.hp, t: rt.t };
+          else if (rt.t - prev.t >= 30) {
+            u.fleeing = true; u.target = null; u.atk = null; u.aiT = 0;
+            u.moraleFleeDir = { x: 0, z: -1 }; u._sgShuStall = null;
+          }
+        }
+      }
       // 口から届かない残兵が動かず、下の曲輪の確保だけを止め続けないようにする。
       // 本人が口に着いた後も戦える近くの敵は残し、離れた場所か壁の向こうで止まった兵だけ退く。
       if (F.step === 3.5 && !F.lowerTaken && rt.t >= (F.lowerStallCheckAt || 0)) {

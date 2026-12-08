@@ -756,7 +756,7 @@ export class PlayerView {
       const hs = h.bones && h.bones.Head && h.bones.Head._sock;
       if (hs && hs.visible) { hs.visible = false; hid.push(hs); }
       // 馬上：自分の馬のたてがみは目の真ん前（数 cm）に来て画面を塞ぐ。一人称では描かない
-      if (this.mounted && u.mesh) {
+      if (this.mounted && u.mesh && !/[?&]mane1207=1\b/.test(globalThis.location?.search || '')) {
         if (this._maneOf !== u.mesh || this._maneH !== this.horse) { this._maneOf = u.mesh; this._maneH = this.horse; this._mane = []; u.mesh.traverse((o) => { if (o.isMesh && /^horse_hair/.test(o.name)) this._mane.push(o); }); }
         for (const o of this._mane) if (o.visible) { o.visible = false; hid.push(o); }
       }

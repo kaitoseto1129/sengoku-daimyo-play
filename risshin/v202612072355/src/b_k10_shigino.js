@@ -1700,7 +1700,7 @@ export default k10_shigino;
 // K652②（11/25 Sanae）：勝った後の史実の続きの段。tokugawa_more.js
 import { moreSteps, MORE } from './tokugawa_more.js';
 // 本戦が長引いても、続きの目標を戦の経過時間だけで飛ばさない。
-// 遠くから寄せる敵に向かう時間も取れるよう、続きの戦いの刻限を延ばす。
+// 続きの各段は定められた刻限で締め、残った敵は城へ退く。
 const shiginoUpdate = k10_shigino.update;
 k10_shigino.update = function (rt, dt) {
   const C = rt.flags.k652m === 'on' && rt.flags.dp?.cur;
@@ -1713,4 +1713,4 @@ k10_shigino.update = function (rt, dt) {
   }
   return shiginoUpdate.call(this, rt, dt);
 };
-moreSteps(k10_shigino, { ...MORE.k10_shigino, limit: 120 });
+moreSteps(k10_shigino, MORE.k10_shigino);

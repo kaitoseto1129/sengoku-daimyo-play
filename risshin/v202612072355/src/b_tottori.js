@@ -1989,6 +1989,7 @@ const tottori = {
   noFrontFill: true,   // 作り物の乱戦を足さない（AR7）
   noHatamotoMass: true,   // 将の後ろの軽い作りの備を置かない（見える兵は全部本物。AF）
   stageGoalsOnly: true,   // 目標は三段（舟を焼く・柵の口・使いを木戸へ）だけ。「敵を何人討つ」で埋めない（AW3）
+  ownEnding: true,   // 開城と助命はこの戦の終幕で描く。共通の落城進行を重ねない。
   // 開城後は戦闘を止める。終幕に逆寄せを重ねると、使いの場面のまま敵を待ち続ける。
   k780NoEndWave: (rt, info) => !!rt.flags.ending && !!info?.scriptedEnd,
   // 頭上の▼の札も、今の目標と同じ場所と行い（「印へ進め」では何の印か分からない。AR1）
@@ -2958,6 +2959,10 @@ const tottori = {
     if (F.k652m !== 'done' && (!F.defended || !F.envArrived || rt.distTo(F.env.units[0].pos) > 14 || Math.hypot(rt.player.u.pos.x - GATE.x, rt.player.u.pos.z - GATE.z - 6) > 12)) return;
     F.ending = true;
     F.ttEndDeadline = rt.t + 45;
+    // 終幕中に戦の更新が止まっても、余韻の後に結果へ進める。
+    rt.after(45, () => {
+      if (!rt.over && F.ending && !rt._k780j?.wave && rt._k780j?.gap == null) rt.finish({ scriptedEnd: true }, 0.5);
+    }, true);
     rt.setPhase('end');
     rt.unmark('env'); rt.unzone('gate'); rt.unzone('env-wait');
     rt.objDone('main');

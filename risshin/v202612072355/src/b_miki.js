@@ -3589,7 +3589,11 @@ const miki = {
     }
     // 決着の理由を、結果待ちの被弾で上書きしない。手傷は戻さない。
     rt.player.u.invuln = true;
-    if (won) rt.after(5, () => rt.finish({ scriptedEnd: true }, 6));
+    if (won) rt.after(5, () => {
+      rt.finish({ scriptedEnd: true }, 6);
+      // 決着前に新手が返した時は、終幕のまま兵の更新を止めない。
+      if (!rt.over && rt._k780j && !rt._k780j.done && (rt._k780j.wave || rt._k780j.gap != null)) rt.setPhase('kiga');
+    });
     else rt.finish({ scriptedEnd: true, failureReason: reason }, 8);
   },
   // 持ち場で本人が先手を崩すと、そばの味方が踏みとどまる。各山場で一度だけ。
@@ -4469,6 +4473,8 @@ miki.botDuel = (b) => {
 };
 miki.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
   const p = b.player, u = p.u, F = b.flags;
+  // 余韻後の新手は、古い持ち場ではなく目の前の敵へ向かう。
+  if (b._k780j && !b._k780j.done && (b._k780j.wave || b._k780j.gap != null)) return false;
   inp.quickCmd = null; inp.k.delete('KeyW'); inp.k.delete('KeyE');
   inp.k.delete('KeyS'); inp.k.delete('KeyA'); inp.k.delete('KeyD'); inp.axis = null;
   inp.leftPressed = false; inp.chargeHold = false; inp.guardHold = false; inp.runHeld = false;

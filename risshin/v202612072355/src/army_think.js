@@ -57,7 +57,10 @@ function doomStandThink(army, u) {
   u.aiT = Math.min(u.aiT ?? 0.3, 0.3);
   return true;
 }
-const MELEE_TEMPO = 0.75;   // K500：打ち合いの間の倍率（1 が 11/20 までの速さ）
+const MELEE_TEMPO = 0.75;
+// 12/07 kaito K829「一人殺すのに0.3秒・1秒に5人倒せるくらいに」：兵どうし（本人が絡まない）の打ち合いの間を詰める。死んだ分の重さが空き、次の兵を立てられる。?k829=0 で前
+const K829 = typeof location === 'undefined' || !/[?&]k829=0\b/.test(location.search);
+const NPC_TEMPO = K829 ? 0.35 : 1;   // K500：打ち合いの間の倍率（1 が 11/20 までの速さ）
 
 // 11/18 K365：本人の足跡（1.5m ごと・八十まで・輪は切り詰める）。組が柵・門・切岸で詰まった時に、本人の通った道をたどらせる
 // 後送の兵が五秒ごとに行き先へ一m 寄れているかを見る。寄れていなければ true
@@ -2045,7 +2048,7 @@ export const ArmyThink = {
         }
       } else if (a.t <= 0) {
         u.atk = null;
-        u.cd = u.cdBase * (0.85 + Math.random() * 0.45) * this.tierCd(u) * (g.morale < 40 ? 1.35 : 1) * (1 + 0.35 * (u.fat || 0)) * (1 + 0.3 * wound789(u)) * (a.target?.isPlayer ? 0.5 : 1);   // 疲れた者は手が遅い。本人を相手にする者は間を詰めて続けて打つ（K360⑦）。12/04 youken C2（kaito「敵が自分をあまり攻撃してこない。攻撃の間を短く」）：0.75→0.5
+        u.cd = u.cdBase * (0.85 + Math.random() * 0.45) * this.tierCd(u) * (g.morale < 40 ? 1.35 : 1) * (1 + 0.35 * (u.fat || 0)) * (1 + 0.3 * wound789(u)) * (a.target?.isPlayer ? 0.5 : 1) * (a.target && !a.target.isPlayer ? NPC_TEMPO : 1);   // 疲れた者は手が遅い。本人を相手にする者は間を詰めて続けて打つ（K360⑦）。12/04 youken C2（kaito「敵が自分をあまり攻撃してこない。攻撃の間を短く」）：0.75→0.5
         this.startSwing(u, a.kind || 'thrust', a.target);
         if (u.swing) { u.swing.heavy = !!a.heavy; u.swing.fast = !!a.fast; }
         if (a.fast && u.swing) u.swing.dur *= 0.7;
