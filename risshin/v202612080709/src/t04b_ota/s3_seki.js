@@ -1,0 +1,140 @@
+// 太田城 ③ 6〜9分「水を入れる」：堤が繋がり、出水の堰を開く。紀の川の水が回り、城の周りが水に沈んでいく。
+// 日が暮れ、雑賀衆が小舟で水の上から堰を壊しに来る。堰を守る。
+import { P, SAIKA, setMound, konishiFleet } from './scene.js';
+import { troops, reports, move, broken, near, living } from '../toyo15/kit.js';
+import { sfx } from '../audio.js';
+import chikutei from './s2_chikutei.js';
+
+// 12/08 クラウド（K823）：15分に満たない分の刻限の延ばし（?ota4=0 で前）
+const OTA4_OFF = typeof location !== 'undefined' && /[?&]ota4=0\b/.test(location.search || '');
+export default {
+  goal: '出水の堰を開き、小舟の雑賀衆から守れ',   // 11/18 クラウド：長い文が 874×402 の右上で三行目に切れ「堰を…」になった
+  pin: { ...P.weir, label: '出水の堰' },
+  enter(rt, F) {
+    // 再開で築堤の三波まで作り直されても、堰へ追い掛け続けさせない。
+    chikutei.leave(rt, F);
+    // 堰の開放と出撃の予約は一組で作り直す。保存された時刻だけ戻ると、小舟が来ずに終われなくなる。
+    F.boats = []; F.weirRun = { opened: null }; F.weirLift = 0; F.weirGuard = 0; F.boatsWithdrawn = false;
+    F.dug = 1;
+    setMound(F, 1);
+    move(F.friends, { x: P.weir.x - 6, z: P.weir.z - 6 }, true);
+    rt.say('羽柴秀長', '堤は繋がった。堰へ行け。水を入れる', 3.5);
+  },
+  tick(rt, dt, t) {
+    const F = rt.flags, W = rt.world, run = F.weirRun;
+    // 12/05 08:25 UTC クラウド 紀州の持ち主：中学生 bot（--mobile・POSLOG）で段3 の始め 164〜217秒、本人が堤 (-16,-44) に立ち、
+    //   ①②で逃げた様子見の衆・鉄砲衆の一人ずつが二十五歩内で逃げ切れずに残り、堰へ向かわず五十秒（「30秒 印も敵も無い」）。
+    //   前の段の衆で、逃げか退きのまま六秒ほとんど動かない者は外す（逃げた者を消すだけ・数と強さは同じ）
+    if ((F._s3StrayT = (F._s3StrayT || 0) - dt) <= 0) {
+      F._s3StrayT = 3;
+      for (const g of [F.scout, ...(F.waves || [])]) if (g) for (const u of g.units || []) {
+        if (!u.alive || u.gone || !(u.fleeing || g.order === 'retreat')) { u._s3At = null; continue; }
+        const w = u._s3At; u._s3At = { x: u.pos.x, z: u.pos.z, n: w && Math.hypot(w.x - u.pos.x, w.z - u.pos.z) < 1.5 ? w.n + 1 : 0 };
+        if (u._s3At.n >= 2) { try { rt.army.despawn(u); } catch (e) { /* そのまま */ } }
+      }
+    }
+    if (run.opened === null && near(rt, P.weir, 9)) {
+      run.opened = t; F.waterTo = 0.25; F.weirLift = 0;
+      F.weirSolid.yBot = W.heightAt(P.weir.x, P.weir.z) + 3;
+      sfx('wood', 0.8);
+      rt.say('人夫頭', '堰板を上げるぞ！　水が回る！', 3);
+      if (W.setTime) { W.dayClock = null; W.setTime('dusk'); if (W.fade) W.fade.dur = 40; }
+      reports(rt, [
+        [20, '使番', '城の周りの田が水に沈んでいきます！'],
+        // 11/28 21:10 クラウド 紀州：関所の bot が堰に着いてから小舟が来るまで二十秒立ち尽くした（259秒・段3）。一つ目の小舟を二十五秒→八秒に早める
+        [8, '足軽', '水の上に小舟じゃ！　雑賀の衆が堰を壊しに来る！', () => {
+          if (F.step !== 3 || F.weirRun !== run || F.boatsWithdrawn) return;
+          // 再開時は戦える隊だけを使う。前の回に崩れた隊を選ぶと、小舟が来ない。
+          const g = rt.army.groups.find((g) => g.team === 1 && g.name === '小舟で寄せる雑賀衆' && !g.routed && g.order !== 'retreat' && !broken(g, 0.35)) || troops(rt, false, '小舟で寄せる雑賀衆', { x: -30, z: -26 }, [{ type: 'ashigaru', n: 9 }, { type: 'gun', n: 2 }], SAIKA, { free: true, aggro: 18 });
+          g._otSk = null; move(g, P.weir, true); F.boats.push(g);
+        }],
+        // 11/19 k365-cloud-41：史実で小西行長が安宅船を水の上へ入れ、城へ大筒を撃ち込んだ（紀州攻めの水攻め）
+        [42, '足軽', '小西様の大船が水の上へ出た！　城の屋根へ大筒を撃ち込んでおる', () => { sfx('far', 0.7); konishiFleet(rt); }],
+        [58, '使番', '城の中の井戸に水があふれ、雑賀の衆が騒いでおります'],
+        // 12/05 クラウド 紀州：段3 を早く締めるので、段4 に入ってから聞こえないよう 85→34 秒へ
+        [34, '人夫頭', '水はまだ上がる！　堰を閉じさせるな！'],
+        [65, null, null, () => boat2(rt, F, run)],
+      ]);
+    }
+    if (run.opened !== null && F.weirLift < 2.4) { F.weirLift = Math.min(2.4, F.weirLift + dt * 0.8); F.weir.position.y = W.heightAt(P.weir.x, P.weir.z) + 0.75 + F.weirLift; }
+    if (run.opened !== null && near(rt, P.weir, 26)) F.weirGuard += dt;
+    // 11/18 17:25 クラウド 紀州の持ち主：act bot「③④で本人の討ち取り0」（6回に3回）。堰の護衛が小舟の衆を先に討ち、本人の斬り合いが無かった。
+    //   ④と同じく、小舟の雑賀の侍は本人が二十五歩内に居る間は本人へ打ちかかる（足軽は堰と護衛へ）。命が半分を切ったか退きに入ったら放す
+    if ((F._duelT3 = (F._duelT3 || 0) - dt) <= 0 && F.boats.length) {
+      F._duelT3 = 0.5;
+      const me = rt.player.u, on = me.alive && me.hp >= me.maxHp * 0.5 && !F.boatsWithdrawn, p = me.pos;
+      // 11/18 21:20：本人へ打ちかかる者は四人まで（囲まれ過ぎると突けずに下がるだけになる。④と同じ）
+      let onMe = 0; for (const u of rt.army.units) if (u.alive && u.team === 1 && u.target === me) onMe++;
+      for (const g of F.boats) for (const u of g.units || []) {
+        if (!u.alive || u.fleeing || u.woundOut || u.type !== 'samurai') continue;
+        if (on && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 25) { if (u.target !== me && onMe < 4) { u.target = me; u.atk = null; u.aiT = Math.min(u.aiT || 0, 0.3); onMe++; } }
+        else if (u.target === me && !on) { u.target = null; u.aiT = 0; }
+      }
+      // 12/05 18:10 UTC クラウド 紀州の持ち主（歴史好き bot --mobile 195秒 ★★「まわり35mの25人のうち16人が止まったまま」＝小舟で寄せる雑賀衆 9人が
+      //   堰に着いた後、探りの十六歩の内に誰もいないので堰の前で立ち尽くした）：堰に着いて誰とも斬り合っていない舟の衆は、
+      //   四十五歩内の一番近い味方（本人が四十歩内なら本人）へ打ちかかる（数・強さは同じ）
+      if (!F.boatsWithdrawn) for (const g of F.boats) {
+        if (broken(g, 0.35)) continue;
+        // 狙いの味方が退く・姿を消す・狙えなくなった後も、古い狙いで小舟が止まらないようにする。
+        const c = g.center?.(); if (!c) continue;
+        if (g.focus && (!g.focus.alive || g.focus.gone || g.focus.fleeing || g.focus.noTarget || Math.hypot(g.focus.pos.x - c.x, g.focus.pos.z - c.z) > 45)) {
+          g.focus = null; move(g, P.weir, true); g._otSk = null;
+        }
+        if (g.focus) continue;
+        // 12/05 21:10 UTC クラウド 紀州の持ち主（歴史好き bot --mobile 215秒 ★★「まわり35mの21人のうち16人が止まったまま」＝小舟の衆9人が
+        //   堰へ歩く途中（move）で五秒余り動かずに止まった）：堰に着く前でも、六秒ほど一m も進まなければ同じく近くの味方へ打ちかかる
+        const sk = g._otSk; if (!sk || Math.hypot(c.x - sk.x, c.z - sk.z) > 1) g._otSk = { x: c.x, z: c.z, t: rt.t };
+        // 近くを通る時に攻撃の下知へ変わった組も、狙いが無ければ同じように救う。
+        const stuck = (g.order === 'move' || g.order === 'attack') && rt.t - g._otSk.t > 6;
+        if (!stuck && Math.hypot(c.x - P.weir.x, c.z - P.weir.z) > 10) continue;
+        // 退いた者や狙えなくなった者を追っている兵は、交戦中に数えない。
+        let fighting = false;
+        for (const u of g.units || []) {
+          const target = u.target;
+          if (!u.alive || !target) continue;
+          if (!target.alive || target.gone || target.fleeing || target.noTarget || target.civ) { u.target = null; u.atk = null; u.aiT = 0; }
+          // 遠くの味方を狙ったまま障害物に詰まった兵は、交戦中とは見なさない。
+          else if (!target.isStruct && Math.hypot(target.pos.x - u.pos.x, target.pos.z - u.pos.z) < 12) fighting = true;
+        }
+        if (fighting) continue;
+        let f = me.alive && Math.hypot(p.x - c.x, p.z - c.z) < 40 ? me : null, bd = 45;
+        if (!f) for (const u of rt.army.units) {
+          if (!u.alive || u.gone || u.team !== 0 || u.fleeing || u.isStruct || u.civ || u.noTarget) continue;
+          const d = Math.hypot(u.pos.x - c.x, u.pos.z - c.z); if (d < bd) { bd = d; f = u; }
+        }
+        if (f) { g.focus = f; g.order = 'attack'; g.dest = null; }
+      }
+    }
+    // 持ち場を離れていても打ち出しは刻限で退く。戻って守れば次へ進める。
+    if (run.opened !== null && !run.boat2 && t - run.opened > 30 && F.boats.length === 1 && broken(F.boats[0], 0.35)) boat2(rt, F, run);
+    if (run.opened !== null && t - run.opened > (OTA4_OFF ? 135 : 175)) withdraw(F);
+    // 12/05 17:35 UTC クラウド 紀州の持ち主（せっかち bot --mobile 240秒 ★★「66秒、任務札が変わらず敵もいない」＝段3 の七十余秒、右上の一行が一度も変わらなかった）：
+    //   千石堀の竹束と同じく、右上の一行に堰までの道のり・小舟の衆の残り・水の満ちるまでを出す（10m・一人・十秒ごとに変わる）
+    if (rt.objProgress) {
+      const me = rt.player.u.pos, left = F.boats.reduce((n, g) => n + (g.order === 'retreat' || broken(g, 0.35) ? 0 : living(g)), 0);
+      const cleared = F.boatsWithdrawn || (F.boats.length >= 2 && F.boats.every((g) => broken(g, 0.35)));
+      rt.objProgress('main', run.opened === null ? `堰まで あと${Math.max(0, Math.round(Math.hypot(me.x - P.weir.x, me.z - P.weir.z) / 10) * 10)}m`
+        : left ? `小舟の雑賀衆 あと${left}人` : `水が満ちるまで あと${Math.max(0, Math.ceil(((cleared ? (OTA4_OFF ? 60 : 100) : (OTA4_OFF ? 135 : 175)) - (t - run.opened)) / 10) * 10)}秒`);
+    }
+    return run.opened !== null && F.weirGuard >= 12 && t - run.opened > (OTA4_OFF ? 60 : 100) && ((F.boats.length >= 2 && F.boats.every((g) => broken(g, 0.35))) || t - run.opened > (OTA4_OFF ? 135 : 175));
+  },
+  leave(rt, F) { withdraw(F); },
+  foes: (rt) => rt.flags.boats,
+  max: Infinity, // 開く前の待ち時間で、小舟の迎撃を飛ばさない。
+};
+
+// 二の舟（松明の衆）。12/05 05:05 UTC クラウド 紀州の持ち主：中学生 bot（--mobile）で一の舟を討ち切った 228秒から二の舟の 260秒まで、
+//   堰の前で敵も印も無く三十秒余り立った（「迷い」81秒の一つ）。一の舟が崩れたら刻限を待たずに二の舟を出す（数・強さは同じ）
+function boat2(rt, F, run) {
+  if (F.step !== 3 || F.weirRun !== run || F.boatsWithdrawn || run.boat2) return;
+  run.boat2 = true;
+  rt.say('足軽', 'また小舟が来る！　松明を持っておるぞ！', 4);
+  const g = rt.army.groups.find((g) => g.team === 1 && g.name === '松明を持つ雑賀衆' && !g.routed && g.order !== 'retreat' && !broken(g, 0.35)) || troops(rt, false, '松明を持つ雑賀衆', { x: -40, z: -14 }, [{ type: 'ashigaru', n: 8 }, { type: 'samurai', n: 2 }], SAIKA, { free: true, aggro: 18 });
+  g._otSk = null; move(g, P.weir, true); F.boats.push(g);
+}
+
+function withdraw(F) {
+  if (F.boatsWithdrawn) return;
+  F.boatsWithdrawn = true;
+  for (const g of F.boats || []) { g.noRout = false; g.morale = 0; g.focus = null; for (const u of g.units || []) { u.target = null; u.atk = null; } move(g, { x: P.gate.x, z: P.gate.z - 8 }); g.order = 'retreat'; }
+}
