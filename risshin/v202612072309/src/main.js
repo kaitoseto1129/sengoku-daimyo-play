@@ -1615,7 +1615,9 @@ let sizeDirty = false;   // キャンバスの大きさを変えて、まだ描�
 function resize() {
   const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
   // 大きな Android 画面でも仕上げを含め同じ画素数に収める。
-  const ratio = battleDrawRatio(w, h, MEM_TIGHT, heatLevel) * (MEM_TIGHT ? 1 : pcqRatio() * pcHiRes(w, h));   // K314 パソコンの自動の段
+  // 12/07 追加最適化3 対策2：戦の始めに端末が少し熱い（iOS の熱の申告 1 以上）なら、その戦は一段軽い倍率で描き始める（戦の最中には変えない）。?earlyheat=0 で前のまま
+  const warmAtStart = !/[?&]earlyheat=0/.test(location.search) && (window.__iosPowerState?.thermal ?? 0) >= 1 ? 1 : 0;
+  const ratio = battleDrawRatio(w, h, MEM_TIGHT, Math.max(heatLevel, warmAtStart)) * (MEM_TIGHT ? 1 : pcqRatio() * pcHiRes(w, h));   // K314 パソコンの自動の段
   renderer.getSize(_drawSize);
   // 倍率だけの変更も一度で済ませる。setPixelRatio の中でも setSize が呼ばれるため、
   // 両方呼ぶと同じコマでキャンバスと仕上げの寸法更新が重複していた。
@@ -1956,7 +1958,7 @@ window.__iosPower = (o) => {
   const t = Number.isInteger(o?.thermal) && o.thermal >= 0 && o.thermal <= 3 ? o.thermal : null;
   const low = !!o?.lowPower;
   window.__iosPowerState = { thermal: t, lowPower: low };   // 自動計測より先に届いた実機の熱も引き継ぐ
-  if (t !== null) { iosThermal = t; if (t === 0) heatWatch.reset(); }
+  if (t !== null) { if ((t >= 1) !== (iosThermal >= 1) && !game.battle) setTimeout(applyRenderSettings, 0); iosThermal = t; if (t === 0) heatWatch.reset(); }   // 対策2：次の戦の始めの倍率へ
   iosHeat = Math.max(iosThermal, low ? 2 : 0);
   // 少し熱い段は裏の仕事だけを減らす。近くの兵・甲冑・描画倍率は保つ。
   heatTarget = Math.max(iosHeat >= 2 ? iosHeat : 0, S.heatFloor || 0);

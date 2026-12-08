@@ -823,6 +823,8 @@ const k11_sanadamaru = {
     still: (name) => /伊達|秀忠|家康/.test(name),
   },
   noWake: true,
+  // 撤収と和議の後に共通の逆寄せを重ねると、停戦後に戦いが再開して結果まで進めなくなる。
+  k780NoEndWave: (rt, info) => !!rt.flags.returned && !!info?.scriptedEnd,
   stageGoalsOnly: true,        // 右上の目標は四つの段だけ（「敵を八人討つ」で埋めない。三1）
   goalsAllRows: true,          // 九1・十1：五つの場所と行いを最初から並べ、済んだ物に印を付ける。
   goalsVisibleRows: 5,

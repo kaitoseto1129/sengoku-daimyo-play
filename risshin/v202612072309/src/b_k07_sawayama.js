@@ -1289,8 +1289,11 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
         if (C.k07Return) C.goal = C.at;
         // 11/19 クラウド29（中学生 bot 777秒：本丸の段で旗本を崩した後、本人が曲輪の外に居て、守りの組が尽きて赤い印も消え『印も無い・敵もいない』まま三十秒迷った）：
         //   曲輪へ戻る間は、曲輪の真ん中にピンを立てる（守りの組が残る間は組の赤い印を上書きしない）
-        if (C.k07Return && !alive2(C.groups) && !C.k07RetMark) { C.k07RetMark = true; rt2.marker('dp', { x: C.at.x, z: C.at.z }, ({ ote: '大手', san: '三の丸', ni3: '二の丸の下の段', ni1: '二の丸の上の段', hon: '本丸' }[yardId] || '曲輪'), { h: 3 }); }
-        else if (!C.k07Return && C.k07RetMark) { C.k07RetMark = false; if (!alive2(C.groups)) rt2.unmark('dp'); }
+        // 共通の段は残り二人以下や全員逃走中の組を印の対象から外す。
+        // 同じ条件で戻り先を示さないと、残兵がいても敵の印も戻り先も消える。
+        const markedFoe = C.groups.some((g) => g && !g.routed && (g._dpFill || (g.count > 2 && g.units.some((u) => u.alive && !u.fleeing))));
+        if (C.k07Return && !markedFoe && !C.k07RetMark) { C.k07RetMark = true; rt2.marker('dp', { x: C.at.x, z: C.at.z }, ({ ote: '大手', san: '三の丸', ni3: '二の丸の下の段', ni1: '二の丸の上の段', hon: '本丸' }[yardId] || '曲輪'), { h: 3 }); }
+        else if (C.k07RetMark && (!C.k07Return || markedFoe)) { C.k07RetMark = false; if (!markedFoe) rt2.unmark('dp'); }
         if (C.k07Return && C.k07SectionReady && yardId !== 'hon') C.k07RetT ??= rt2.t; else if (!retLong) C.k07RetT = null;
         // 曲輪の内か口まで攻め入り守りを崩せば残兵は退く。塀の裏の数人を全滅まで追わせない。
         // 宇多本人の討ち取りと、本丸への田中勢の乱入は従来どおり必要。

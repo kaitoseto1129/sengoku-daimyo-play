@@ -360,6 +360,8 @@ export const MORE = {
   //   続きの段の追手の刃を既定の 0.22 から 0.34 に（陣の前まで追って来た明石・左近の手は伏兵の段と同じ精兵。段の間の息継ぎで命は戻る）
   // 12/05 08:10 UTC 同じ持ち主（act bot --mobile 0807：蒲生備中の殿の段 518〜540秒に殿の鉄砲 27 の三発で倒れ失敗・三本に一本）：0.34→0.30（命100のままには戻らない程度）
   k04_kuisegawa: { faction: 'ukita', flag: 'ukita', noRefill: true, followPlayer: true, dmg: 0.30,
+    // 見えない出所の再探索後も兵の移動範囲に収める。
+    clampFrom: (rt, p) => { const lim = Math.min(rt.def?.moveLim || 176, rt.world?.half || 250) - 16; return { x: Math.max(-lim, Math.min(lim, p.x)), z: Math.max(-lim, Math.min(lim, p.z)) }; },
     // 隊列の幅と退く余地を残し、戦場の端に新手を置かない。
     fromAt: (rt, p, d) => { const q = foeFrom(rt, p, d); return { x: Math.max(-220, Math.min(220, q.x)), z: Math.max(-220, Math.min(220, q.z)) }; }, rows: [
     { rest: [['有馬豊氏', '陣の柵を固めよ。明石の手がまだ追うて来る']] },
@@ -403,7 +405,8 @@ export const MORE = {
   // 11/28 07:55 UTC クラウド 上田の持ち主（K582 一戦4〜7分）：K674 の続きの三段が一段60〜77秒で act bot 658秒・二段が刻限の失→木津・樫井と同じく一段18秒まで
   // 11/29 10:05 UTC クラウド 上田の持ち主（K582 戦略家 bot --mobile 461秒「林の伏兵」十一人が刻切れの後に百歩先へ歩いて退く下知のまま町屋の東 (86,-64) で一点に重なった）：信貴山と同じく、刻切れの残りの組は崩れて逃げる（timeoutFlee）
   // 岸の追手が遠くへ出た時も、本人が迎え撃って持ち場へ戻る時間を残す。
-  k05_ueda: { faction: 'toyotomi', flag: 'sanada1600', limit: 45, timeoutWin: true, timeoutFlee: true, look: (list) => list.map((q) => ({ ...q, o: { flag: 'sanada1600', mon: 'sanada', armor: 0x221e1b, ...(q.o || {}) } })), rows: [
+  // 続きの各段は、その段が始まった時の本人の位置を持ち場にする。前の伏兵を追って離れた後も、最初の岸へ戻らせない。
+  k05_ueda: { faction: 'toyotomi', flag: 'sanada1600', followPlayer: true, limit: 45, timeoutWin: true, timeoutFlee: true, look: (list) => list.map((q) => ({ ...q, o: { flag: 'sanada1600', mon: 'sanada', armor: 0x221e1b, ...(q.o || {}) } })), rows: [
     { rest: [['大久保忠隣', '真田の追手が神川の岸まで来る。兵をまとめて受けよ']] },
     { fight: { title: '神川の岸の追手', sub: '信繁の手が退く者を追う', obj: '神川の岸まで追って来た真田の手を払え',
       say: [['真田の侍', '退く者の背を討て。六文銭の旗を見せよ！']],

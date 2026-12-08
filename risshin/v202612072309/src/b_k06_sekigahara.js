@@ -173,6 +173,31 @@ const G = [
 ];
 const NOUN = ['宇喜多の先手', '井伊の鉄砲衆', '春日神社', '宇喜多の先手', '宇喜多勢', '藤堂・京極の隊', '大谷隊', '大谷隊', '宇喜多・小西の殿', '石田の陣', '島津の隊', '島津の捨て奸'];
 // 目標文から地名を取り出す共通処理では、長い十段の文から名が取れず距離だけになる。
+// 12/07 kaito の十五分の流れ（docs/requirements/関ヶ原_15分設計.md・「俺が送ったやつ」）：十三の任務の順へ組み替えた。
+//   霧の待ち→抜け駆け→最初の射撃→福島の突撃→藤下→天満山の膠着→黒田へ→左近の柵（狙撃）→本陣の前進→寝返り（柵の前から見届ける）→三成の旗本→島津の退き口（直政の被弾）→首実検。
+//   藤堂・京極の救援と大谷の正面戦（前の⑥⑦⑧）・天満山の突破（⑨）・捨て奸の追撃（⑫）は通らない。?k06old=1 で前の十二の段
+const NEW15 = typeof location === 'undefined' || !/[?&]k06old=1(&|$)/.test(location.search);
+const G15 = [
+  '霧の中、井伊の鉄砲衆の脇で待つ',
+  '井伊の赤備えに続き、宇喜多の先手の前へ出る',
+  '井伊の鉄砲衆を守り、最初の射撃を支える',
+  '春日神社の前へ退き、突っ込む福島隊に続く',
+  '藤下で宇喜多の先手を押し崩す',
+  '宇喜多の先手を天満山の麓へ押し返す',
+  '北の岡山の麓へ回り、黒田長政の隊に加わる',
+  '笹尾山の麓の柵で、島左近の隊を退かせる',
+  '家康の本陣が前へ。柵の前で隊列を整える',
+  '松尾山が動いた。柵の前を守り、大谷隊の最期を見届ける',
+  '笹尾山を登り、石田三成の旗本を追い落とす',
+  '陣場野の本陣の前で、島津の退き口を受ける',
+  '床几場の首実検へ進み出る',
+];
+const NOUN15 = ['井伊の鉄砲衆', '宇喜多の先手', '井伊の鉄砲衆', '春日神社', '宇喜多の先手', '宇喜多勢', '黒田長政の隊', '島左近の隊', '家康の本陣', '大谷隊', '石田の陣', '島津の隊', '床几場'];
+// 十五分の流れで済んだと見る印（段の番号は前の作りのまま使う：⑥＝黒田へ・⑩＝柵・⑪＝島津・⑫＝首実検）
+const C15 = [(F) => F.step >= 1, (F) => F.step >= 2, (F) => F.step >= 3, (F) => F.step >= 4, (F) => F.step >= 5, (F) => F.step >= 6, (F) => F.step >= 10,
+  (F) => !!F.sakonShot, (F) => !!F.flipT, (F) => !!F.otaniDown, (F) => !!F.sakonDown, (F) => F.step >= 12, (F) => !!F.won];
+// 前の段の文（G の番号）→十五分の流れの文
+const g15 = (k) => (NEW15 ? G15[[1, 2, 3, 4, 5, 6, 6, 9, 10, 7, 11, 12][k]] : G[k]);
 const PLACE = ['宇喜多先手前', '宇喜多先手前', '春日神社の福島隊後方', '宇喜多先手前', '宇喜多先手前', '藤堂・京極の隊', '藤堂・京極の陣前', '藤堂・京極の陣前', '天満山の麓', '笹尾山の麓の柵', '陣場野の本陣前', '伊勢街道の坂'];
 
 // ---- 兵の装い ----
@@ -212,6 +237,11 @@ const front = (P, at, radius, g0, g1, g2, g3, g4) => {
   return target;
 };
 const front9 = (P, F) => front(P, CENTER9, 50, F.shingari, F.koniR, F.s9rest);
+// 12/07 kaito（PC の web で「重い・宇喜多先手前に誰もいない」）：描いて数えると④の本人の 40m 内に味方 123・敵 23。本多・細川・黒田の布陣の塊（持ち場は百〜二百m 先の桃配山・北の前列）が
+//   起こされて宇喜多の先手の前へ寄り集まっていた（史実でも本多は家康の脇、黒田・細川は笹尾山の前）。福島・井伊・松平・寺沢の手でない味方の塊は、
+//   ⑥（黒田へ回る段）までは持ち場で待たせる（起こさない・付き従わせない）。数と強さは同じ・?k06home=0 で前
+const K06HOME = typeof location === 'undefined' || !/[?&]k06home=0(&|$)/.test(location.search);
+const keepHome = (rt, g) => K06HOME && g && g.team === 0 && g._fjR && (rt.flags.step ?? 0) < 6 && !/福島|井伊|松平|寺沢/.test(g._fjR.name || g.name || '');
 const rout = (g) => {
   if (!g) return;
   g.routed = true; g.order = 'flee'; g.onArrive = null; g.dest = null; g.focus = null;
@@ -225,7 +255,7 @@ const nOf = (...gs) => gs.reduce((n, g) => n + (alive(g) ? g.count : 0), 0);
 // 笹尾山の旗本のうち、山（本陣）から七十歩の内で踏みとどまる兵だけ（遠くへ散った兵を追い回させない・11/8 流しで西の山奥まで追った）
 const nAt = (at, ...gs) => { let n = 0; for (const g of gs) if (alive(g)) for (const u of g.units) { if (!u.alive || u.gone || u.fleeing) continue; const dx = u.pos.x - at.x, dz = u.pos.z - at.z; if (dx * dx + dz * dz < 4900) n++; } return n; };   // 12/07 重さ：配列を作らずに数える
 // 本物の兵は同時に REAL_CAP まで。新手を出す前に、逃げた隊・遠い隊から遠くの姿へ戻す（近づけばまた本物）
-const REAL_CAP = +(/[?&]k06cap=(\d+)/.exec(globalThis.location?.search || '') || [])[1] || (PC_WIDE ? 500 : 250);   // ?k06cap=350 で試す   // 12/06 kaito「いいよ」（パソコンだけ本物の上限を500へ。近づいた備を本物で埋める）
+const REAL_CAP = +(/[?&]k06cap=(\d+)/.exec(globalThis.location?.search || '') || [])[1] || (PC_WIDE ? 400 : 250);   // 12/07 kaito「関ヶ原 web で重かった」：パソコンの上限 500→400（近くの味方の寄り集まりは K06HOME で帰す）   // ?k06cap=350 で試す   // 12/06 kaito「いいよ」（パソコンだけ本物の上限を500へ。近づいた備を本物で埋める）
 // 12/07 kaito「右と左の敵が自分の中央に集まってくる。ちょっと遠くで味方と敵が戦ってる、があるはず」：
 //   本人から 75m より遠くに持ち場のある隊は、持ち場から 35m より先へ追わない（台本の隊・自分の組は除く）。
 //   左右の翼・奥の備は、その場で相手と斬り合う。真ん中へ寄らないので本物の兵が本人のまわりに溜まらない。?k06leash=0 で前
@@ -533,12 +563,17 @@ const k06_sekigahara = {
   pacingWait: (rt) => !!rt.flags.won,
   // 戦の途中の保存（battle_checkpoint.js・kaito 11/8）：段の関数を順に流して段の始まりを作り直す（前の段の声・見出しは出さない）。
   //   ⑤の持久戦も保存する。⑨の前には寝返り（flip）を流しておく
-  resumeSteps: [
+  // 十五分の流れ（NEW15）は ⑥黒田へ→⑩柵→⑪島津→⑫首実検。⑦⑧⑨は通らない
+  resumeSteps: NEW15 ? [
+    [1, function (rt) { this.stage1(rt); }], [2, function (rt) { rt.flags.kaniWait = false; this.stage2(rt); }], [3, function (rt) { this.stage3(rt); }], [4, function (rt) { this.stage4(rt); }],
+    [5, function (rt) { this.stage5(rt); }], [6, function (rt) { this.stage6(rt); }], [10, function (rt) { this.stage10(rt); }],
+    [11, function (rt) { this.sakonFall(rt, true); }], [12, function (rt) { this.stage12(rt, true); }],
+  ] : [
     [1, function (rt) { this.stage1(rt); }], [2, function (rt) { rt.flags.kaniWait = false; this.stage2(rt); }], [3, function (rt) { this.stage3(rt); }], [4, function (rt) { this.stage4(rt); }],
     [5, function (rt) { this.stage5(rt); }], [6, function (rt) { this.stage6(rt); }], [7, function (rt) { this.stage7(rt); }], [8, function (rt) { this.stage8(rt); }],
     [9, function (rt) { this.otaniFall(rt); }], [10, function (rt) { this.westFall(rt, true); }], [11, function (rt) { this.sakonFall(rt, true); }], [12, function (rt) { this.stage12(rt, true); }],
   ],
-  resumeAt: (rt, s) => ({ 2: NUKE, 3: NUKE, 4: BACK, 5: { x: UKITA_F.x + 20, z: UKITA_F.z + 10 }, 6: { x: UKITA_F.x + 20, z: UKITA_F.z + 10 }, 7: { x: TODO_P.x - 10, z: TODO_P.z }, 8: RLINE, 9: { x: HIRA.x + 30, z: HIRA.z - 30 }, 10: { x: SAKON_FRONT.x + 30, z: SAKON_FRONT.z + 20 }, 11: { x: HOLD5.x + 8, z: HOLD5.z + 6 }, 12: { x: SUTE1.x - 8, z: SUTE1.z - 40 } })[s] || null,
+  resumeAt: (rt, s) => ({ 2: NUKE, 3: NUKE, 4: BACK, 5: { x: UKITA_F.x + 20, z: UKITA_F.z + 10 }, 6: { x: UKITA_F.x + 20, z: UKITA_F.z + 10 }, 7: { x: TODO_P.x - 10, z: TODO_P.z }, 8: RLINE, 9: { x: HIRA.x + 30, z: HIRA.z - 30 }, 10: { x: SAKON_FRONT.x + 30, z: SAKON_FRONT.z + 20 }, 11: { x: HOLD5.x + 8, z: HOLD5.z + 6 }, 12: NEW15 ? { x: IEYASU1.x + 14, z: IEYASU1.z - 14 } : { x: SUTE1.x - 8, z: SUTE1.z - 40 } })[s] || null,
   horseHurtMul: 0.4,   // 11/8 critic60（一8）：馬がすぐ死んで④〜⑤を一人で歩いた。馬の傷を軽く
   // 行田市郷土博物館の合戦屏風解説・左隻四扇。ほかの戦の宇喜多旗へは遡らせない。
   flagEra: { ukita: 'sashi:字兒:#243e62:#ece6d6' },
@@ -556,6 +591,7 @@ const k06_sekigahara = {
   goals5(rt) {
     const at = (q) => k06_sekigahara.missionPin(q);
     // 刻限を知らせない任務は、移動や押し合いが長引いても失敗にしない。
+    if (NEW15) return G15.map((text, k) => ({ kind: 'stage', k, text, noun: NOUN15[k], check: (q) => !!q.flags.won || C15[k](q.flags), place: at }));
     return G.map((text, k) => ({ kind: 'stage', k, text, noun: NOUN[k], check: k === 11 ? (q) => !!q.flags.won
       : k === 6 ? (q) => !!q.flags.won || !!q.flags.turned || (q.flags.step || 0) > 8
       : (q) => !!q.flags.won || (q.flags.step || 0) > k + 1, place: at }));
@@ -571,8 +607,8 @@ const k06_sekigahara = {
   //   ③〜⑥で起こされて宇喜多の前の大軍の斬り合いに混ざり討ち尽くされ、⑩笹尾山の柵の段（1200秒近く）に敵の生きた数が 22〜60・⑪は 3〜40 だった。
   //   史実で石田の陣は最後まで崩れない。⑩までは笹尾山の麓の持ち場で待たせ（起こさない・付き従わせない）、⑩で柵の口の前へ打って出る（stage10）
   ownLeash: true,   // K815：共通の遠い隊の留め（fujin_leash.js）は関ヶ原の update が全部の組へ呼ぶ（?k06leash=0 で前）
-  fujinWakeHold: (rt, g) => { const F = rt.flags; if (g && g._fujinRow === '石田 後備え' && (F.step ?? 0) < 10) return true; if (!NOLEASH && g && g._fjR && rt.player?.u && Math.hypot(g._fjR.x - rt.player.u.pos.x, g._fjR.z - rt.player.u.pos.z) > 75) return true; if ((F.step ?? 0) >= 3 && rt.t - (F.s3t ?? 0) >= 5) return false; F._fwT0 = rt.t; return true; },
-  fujinFollowHold: (rt, g) => { const F = rt.flags; if (g && g._fujinRow === '石田 後備え' && (F.step ?? 0) < 10) return true; return !((F.step ?? 0) >= 3 && rt.t - (F.s3t ?? 0) >= 5); },
+  fujinWakeHold: (rt, g) => { const F = rt.flags; if (g && g._fujinRow === '石田 後備え' && (F.step ?? 0) < 10) return true; if (keepHome(rt, g)) return true; if (!NOLEASH && g && g._fjR && rt.player?.u && Math.hypot(g._fjR.x - rt.player.u.pos.x, g._fjR.z - rt.player.u.pos.z) > 75) return true; if ((F.step ?? 0) >= 3 && rt.t - (F.s3t ?? 0) >= 5) return false; F._fwT0 = rt.t; return true; },
+  fujinFollowHold: (rt, g) => { const F = rt.flags; if (g && g._fujinRow === '石田 後備え' && (F.step ?? 0) < 10) return true; if (keepHome(rt, g)) return true; return !((F.step ?? 0) >= 3 && rt.t - (F.s3t ?? 0) >= 5); },
   prelude: false,      // 霧の中の会話が開戦の溜め。共通の溜め（十五秒）を重ねると、三十秒近く立ち尽くす（newbie60）
   introText: () => '慶長五年九月十五日の朝。霧の関ヶ原で、東西およそ十五万が向き合う。井伊直政の手に付き、天下分け目の口火を切る。',
   minutes: 15,
@@ -663,7 +699,7 @@ const k06_sekigahara = {
     // 討てない大将を追わず、今の段で押し合う相手の手前へ案内する（遠い残兵は追わせない）
     let T = s === 1 || s === 2 ? NUKE : s === 3 ? BACK : (s === 4 || s === 5) && near(P, UKITA_F, 50) && F.s9alt && rt.t < F.s9alt.until && F.s9alt.u.alive && !F.s9alt.u.fleeing && near(F.s9alt.u.pos, UKITA_F, 50) ? F.s9alt.u.pos : s === 4 ? (near(P, UKITA_F, 50) ? ((G4) => front(P, UKITA_F, 45, F.akashi, F.akaGun, F.ukita2, G4[G4.length - 1], G4[G4.length - 2]))(F.qs4?.groups || []) : UKITA_F)
       : s === 5 ? (near(P, UKITA_F, 50) && F.s9alt && rt.t < F.s9alt.until && F.s9alt.u.alive && !F.s9alt.u.fleeing && near(F.s9alt.u.pos, UKITA_F, 50) ? F.s9alt.u.pos : near(P, UKITA_F, 50) ? front(P, UKITA_F, 45, F.akashi, F.akaGun, F.ukita2, F.ukita3, F.ukita4) : UKITA_F)
-      : s === 6 ? RLINE
+      : s === 6 ? (NEW15 ? SAKON_FRONT : RLINE)
       // 11/18 16:50 クラウド k06 持ち主：⑦で陣から打って出た平塚・戸田の新手（qs7）を印が数えず、本人は空の陣前に立ったまま討ち取り5（act bot 1621）。新しい二手も印の相手に入れる
       : s === 7 ? (near(P, RLINE, 34) ? ((G7) => front(P, RLINE, 30, F.otani, F.otaW1, F.otaW2, G7[G7.length - 1], G7[G7.length - 2]))(F.qs7?.groups || []) : RLINE)
       // 11/18 16:20 クラウド k06 持ち主：⑧で陣前の三十歩内に大谷方が残らず、印が空の陣前に立ち本人が百九十秒討ち取り0（act bot 1607：675〜820秒 速0）。九十歩まで大谷方を探して押し崩しへ導く
@@ -674,6 +710,8 @@ const k06_sekigahara = {
       // 柵内の鉄砲衆を行き先にすると、柵沿いを追い続けて押し合いの持ち場から外れる。
       // 11/22 05:20 クラウド k06 持ち主（act bot 0443-2：⑩の終わり 180秒、柵の口の印へ二十六m より近づけず）：描かずの足跡で、打って出た石田の新手と斬り結ぶ本人が柵の口から百二十m 東へ押し戻され、
       //   印は遠い柵の口に立ったままだった。柵の口から四十m より離れ、新手が本人の三十m 内にいる間は、一番近い新手へ印を立てる（新手と斬り合う時は押し合いに数える）
+      : s === 10 && NEW15 && F.westDown && !F.sakonDown ? (alive(F.mitsu) ? F.mitsu.center() : SASAO)
+      : s === 12 && NEW15 ? { x: IEYASU1.x + 8, z: IEYASU1.z - 8 }
       : s === 10 ? (!near(P, SAKON_FRONT, 55) || near(P, SAKON_FRONT, 40) ? SAKON_FRONT : ((q10) => q10 === P ? SAKON_FRONT : q10)(front(P, P, 30, ...(F.qs10?.groups || []).slice(-5)))) : s === 12 ? (F.sute2 ? SUTE2 : SUTE1) : s === 11 ? this.shimaPin(rt, P) : HOLD5;
     // 12/05 14:55 クラウド k06 持ち主（act bot 1440 二本とも⑧ 630〜777秒 討ち取り0・描かずの足跡 _k06_e80 900 625：本人は線 (-270,148) に百二十秒立ち、
     //   八十m 内の敵0。⑧の新手は見えない百三十〜百六十m に出て歩くが、七十m 余りで間の味方に削られて逃げ、また遠くに次が出た）
@@ -831,6 +869,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     rt.after(10, () => rt.say(nm(rt), '豊臣の世を見届けた槍、今日は徳川の先で振るいます', 3.5));
     // 12/07 要件定義書 v2 M01（kaito「20秒にしよう」U-03）：霧の中の待ちを 13.5秒→20秒。待ちの終わりに隣の足軽の噂
     rt.after(14.5, () => rt.say('隣の足軽', '先陣は福島殿と決まったそうだ。……寒いな', 3));
+    if (NEW15) rt.obj('main', G15[0], 'main');   // 十五分の流れ M1：霧の持ち場
     rt.after(20, () => this.stage1(rt));
   },
 
@@ -838,7 +877,8 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
   stage1(rt) {
     const F = rt.flags;
     F.step = 1; F.s1t = rt.t;
-    rt.obj('main', G[0], 'main');
+    if (NEW15) rt.objDone('main');
+    rt.obj('main', g15(0), 'main');
     goTo(F.ii, { x: NUKE.x + 6, z: NUKE.z - 8 });
     goTo(F.iiGun, { x: NUKE.x, z: NUKE.z + 2 });
     // 11/18 クラウド kaito2 K365：馬の本人が四十五秒で宇喜多の先手前へ着いても、井伊の手は歩きで遅れ、874×402 の写真で本人の40m 内の味方が12人・前が草原だけだった。
@@ -854,7 +894,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     F.step = 2; F.s2t = rt.t; F.vol = 0;
     rt.objDone('main');
     rt.award((t) => t.side.push('井伊・松平の抜け駆けに加わった'), '抜け駆けに加わった');
-    rt.obj('main', G[1], 'main');
+    rt.obj('main', g15(1), 'main');
     F.iiGun.order = 'attack'; F.iiGun.aggro = 50; F.iiGun.seekRange = 50; F.iiGun.anchor = { ...NUKE };
     rt.say('井伊直政', '鉄砲衆、前へ。宇喜多の先手へ撃ちかけよ！', 3);
     // 鉄砲衆が六度撃ちかける（六秒半おき・約四十秒の撃ち合い）。撃つたびに先手が揺らぎ、宇喜多の鉄砲が撃ち返す
@@ -913,7 +953,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     for (const g of [...(F.raid2 || []), ...(F.fogRaid || []), ...(F.kage || [])]) if (alive(g)) rout(g);
     this.ally10Back(rt);
     rt.objDone('main');
-    rt.obj('main', G[2], 'main');
+    rt.obj('main', g15(2), 'main');
     rt.say('井伊直政', '口火は切った。退け、福島殿に道を空けよ！', 3);
     goTo(F.ii, { x: BACK.x + 4, z: BACK.z - 10 });
     goTo(F.iiGun, { x: BACK.x + 6, z: BACK.z + 4 });
@@ -942,7 +982,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     if (F.step >= 4) return;
     F.step = 4; F.s4t = rt.t; F.joined4 = false; F.fought4 = 0;
     rt.objDone('main');
-    rt.obj('main', G[3], 'main');
+    rt.obj('main', g15(3), 'main');
     room(rt, 18);
     F.ukita2 = foe(rt, '宇喜多の二番手', { x: UKITA_F.x - 8, z: UKITA_F.z + 26 }, [{ type: 'samurai', n: 3 }, { type: 'bow', n: 3 }, { type: 'ashigaru', n: 12 }], UKITA, { formation: 'yari' });
     // 11/29 05:05 クラウド k06 持ち主（act bot 携帯 0439 三本・PC 0448 の四本とも④の百秒で本人の討ち取り0・「斬り合う相手が少なくて退屈」）：
@@ -964,7 +1004,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     if (F.step >= 5) return;
     F.step = 5; F.s5t = rt.t; F.held5 = 0;
     rt.after(2, () => { if (rt.flags.step === 5) sekiCharge(rt); });   // K467：宇喜多の反撃が一度に来る
-    rt.objDone('main'); rt.obj('main', G[4], 'main');
+    rt.objDone('main'); rt.obj('main', g15(4), 'main');
     rt.say('福島正則', '押せ押せ！　宇喜多を天満山へ追い返せ！', 3);
     // 宇喜多の本隊から新手が出て、福島隊を押し返す（明石の先手は崩れない）
     room(rt, 34);
@@ -1027,10 +1067,18 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       goTo(g, { x: UKITA_F.x - 42 - Math.floor(reserveLine / 4) * 14, z: UKITA_F.z - 30 + (reserveLine % 4) * 20 });
       g.aggro = 10; g.seekRange = 14; reserveLine++;
     }
+    if (NEW15) {
+      // 十五分の流れ M7：宇喜多は崩れず膠着。北の岡山の麓で石田を攻めあぐねる黒田の手へ回る（道中は小西と金森の押し合いの脇）。井伊の手も共に北へ
+      rt.after(2, () => rt.say('使番', '黒田・細川の手、笹尾山の麓で石田に押し返されております！　北へ回られよ！', 3.5));
+      rt.after(8, () => rt.say(nm(rt), '宇喜多は崩れぬ……勝っているはずなのに、終わらぬ', 3));
+      rt.obj('main', G15[6], 'main');
+      this.toSasao(rt);
+    } else {
     rt.after(2, () => rt.say('使番', '藤堂・京極の手、大谷勢に押されております！　右へ回られよ！', 3.5));
-    rt.obj('main', G[5], 'main');
+    rt.obj('main', g15(5), 'main');
     goTo(F.ii, { x: TODO_P.x - 16, z: TODO_P.z - 10 });
     goTo(F.iiGun, { x: TODO_P.x - 8, z: TODO_P.z - 18 });
+    }
     // 家康の本陣にも焦り：床几から立つ（中盤）
     if (F.ieyasuU) F.ieyasuU._k06Stand = true;
     rt.after(10, () => rt.say('使番', '殿、床几からお立ちになりました！', 3));
@@ -1041,7 +1089,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     if (F.step >= 7) return;
     F.step = 7; F.s7t = rt.t; F.held7 = 0;
     rt.after(2, () => { if (rt.flags.step === 7) sekiCharge(rt); });   // K467：大谷隊が一度に来る
-    rt.objDone('main'); rt.obj('main', G[6], 'main');
+    rt.objDone('main'); rt.obj('main', g15(6), 'main');
     room(rt, 36);
     // 右翼への前進と寝返り時の反転は台本の下知。共通の帰陣・加勢で元の陣へ戻さない。
     // 12/05 12:55 クラウド k06 持ち主（描かずの足跡 _k06_e80 345 450：⑦の始め 424〜449秒、本人の三十m 内に敵0・八十m 内2〜8＝吉治の隊は平塚の陣（百二十六m 先）に出て
@@ -1136,7 +1184,8 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       F.kobaG = turnover(rt, F.kobaE, '小早川秀秋の兵');
       goAttack(F.kobaG, HIRA);
       rt.objDone('main');
-      rt.obj('main', G[7], 'main');
+      rt.obj('main', g15(7), 'main');
+      if (NEW15) rt.say(nm(rt), '松尾山の旗の海が……大谷の陣へ流れ下りていく', 3);
       rt.banner('小早川勢、寝返り');
       for (const g of [F.akashi, F.konishi, F.otani, F.otaW1, F.hideG]) if (alive(g)) g.morale -= 12;
       for (const g of F.qs7?.groups || []) if (alive(g)) { g.morale = 40; g.noRout = false; }   // 夜50-20：⑦で打って出た平塚・戸田の新手も寝返りで崩れかける
@@ -1149,7 +1198,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
         g.aggro = Math.max(g.aggro || 0, 45); g.seekRange = Math.max(g.seekRange || 0, 60);
         if (g === F.todo || g === F.ii) goAttack(g, { x: HIRA.x + 34, z: HIRA.z - 4 }, 45, 60);
       }
-      rt.marker('foe', () => this.missionPin(rt), '藤堂・京極の陣前', { red: true });
+      if (!NEW15) rt.marker('foe', () => this.missionPin(rt), '藤堂・京極の陣前', { red: true });
     });
     rt.after(32, () => rt.say('大谷吉継', '金吾め、やはり裏切ったか……。備えはしてある。押し返せ！', 4));
     rt.after(44, () => rt.say('使番', '大谷勢、小早川を押し返しております！', 3));
@@ -1187,6 +1236,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       rt.after(6, away);
     }
     if (F.otaniU?.alive && !F.otaniU.gone) { F.otaniU.invuln = false; F.otaniU.hp = 0; rt.army.kill(F.otaniU, null); }
+    if (NEW15) { rt.after(6, () => this.westFall15(rt)); return; }
     this.stage9(rt);
   },
   // ⑨ 西軍中央を突破：宇喜多・小西が左右から押される。宇喜多の殿を押し破る（秀家は討たせず、旗と伝令と敗走で見せる）
@@ -1197,7 +1247,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     for (const g of [...(F.qs7?.groups || []), ...(F.qs8?.groups || [])]) if (alive(g)) rout(g);   // 夜50-20：⑦の新手の残りは大谷隊と崩れる
     rt.objDone('main'); rt.unmark('foe');
     rt.award((t) => t.side.push('小早川の寝返りを見届け、大谷隊を崩した'), '大谷隊を崩した');
-    rt.obj('main', G[8], 'main');
+    rt.obj('main', g15(8), 'main');
     rt.after(4, () => rt.say('使番', '小西勢が危うい！　宇喜多の脇が空きましたぞ！', 3.5));
     room(rt, 40);
     for (const g of [F.akashi, F.akaGun, F.ukita2, F.ukita3, F.ukita4]) rout(g);
@@ -1249,10 +1299,12 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     if (F.step >= 10) return;
     F.step = 10; F.s10t = rt.t; F.fought10 = 0;
     rt.objDone('main'); rt.unmark('foe');
-    rt.award((t) => t.side.push('西軍の中央を押し破った'), '西軍の中央を押し破った');
-    rt.obj('main', G[9], 'main');
+    if (NEW15) rt.award((t) => t.side.push('黒田長政の隊に加わった'), '黒田長政の隊に加わった');
+    else rt.award((t) => t.side.push('西軍の中央を押し破った'), '西軍の中央を押し破った');
+    rt.obj('main', g15(9), 'main');
     room(rt, 34);
-    rt.say('使番', '宇喜多勢、崩れました！　されど笹尾山の石田の陣、まだ一歩も退きませぬ！', 4);
+    if (NEW15) rt.say('黒田長政', '来たか。島左近が柵から打って出るぞ。正面で受けよ、鉄砲は横の丘へ回してある！', 4);
+    else rt.say('使番', '宇喜多勢、崩れました！　されど笹尾山の石田の陣、まだ一歩も退きませぬ！', 4);
     // K492：笹尾山の麓で待たせていた石田の後備え二つが、柵の口の前へ打って出る（⑩の敵を厚く）
     // 11/21 10:05 クラウド k06 持ち主（act bot 0949 の二回：966・981秒に石田の後ろの備の十二人が柵の内 (-353,-159) で一点に重なり止まった）：
     //   柵の後ろから柵の口の外へ真っすぐ向かわせると、口（z -176.5〜-165.5）でない所の柵に当たって詰まる。先に柵の口の内（八歩手前）へ寄せてから外へ打って出させる
@@ -1261,7 +1313,14 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       g.order = 'move'; g.dest = { x: GAP.x - 8, z: GAP.z }; g.arriveRadius = 5;
       g.onArrive = (q) => { if (!alive(q)) return; q.onArrive = null; goAttack(q, { x: GAP.x + 14, z: GAP.z + dz }, 30, 40); };
     };
-    for (const g of F._fj || []) if (g && g._fujinRow === '石田 後備え' && alive(g)) sallyOut(g, (g._fjR?.z ?? -171) > -176 ? 10 : -10);
+    // 12/07 十五分の流れ：寝返りの前に柵へ着くので、石田の後備えが打って出るのは黒田・細川の塊が寄せてから（三十秒後）。北の前列の味方の布陣の塊も柵の東の野へ
+    if (NEW15) {
+      let k = 0;
+      for (const g of rt.army.groups) if (g.team === 0 && g._fjR && !g.routed && /黒田|細川|加藤|田中|筒井|古田|金森|生駒/.test(g._fjR.name || '') && alive(g)) {
+        goAttack(g, { x: SAKON_FRONT.x + 18 + (k % 3) * 12, z: SAKON_FRONT.z - 24 + Math.floor(k / 3) * 16 }, 24, 30); g.guard = true; g.stay = true; g._k06Home = true; k++;
+      }
+    }
+    rt.after(NEW15 ? 30 : 0, () => { if (F.ending) return; for (const g of F._fj || []) if (g && g._fujinRow === '石田 後備え' && alive(g)) sallyOut(g, (g._fjR?.z ?? -171) > -176 ? 10 : -10); });
     //   描かずの数え（_k06_k492j.mjs・⑩へ跳ぶ）で、二つは⑩で一度も立たなかった（携帯は取っておきの列 _fjPend に入ったまま本物の数が埋まり、
     //   PC は始めに本人の 260m の外で表から落ちる）→⑩に入った時、立っていない方を列から抜いて、枠を空けてから石田の旗の本物の備として
     //   柵の後ろ（fujin_layout.js の skW5・skW6 と同じ所）に立て、柵の口へ打って出させる
@@ -1270,7 +1329,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       if ((F._fj || []).some((g) => g && g._fjR?.name === r.name && alive(g))) continue;
       room(rt, TOUCH ? 16 : 30);
       const g = foe(rt, r.name, { x: r.x, z: r.z }, [{ type: 'samurai', n: TOUCH ? 4 : 8 }, { type: 'ashigaru', n: TOUCH ? 12 : 22 }], ISHIDA, { order: 'hold', aggro: 20, seekRange: 24, width: 16, facing: Math.PI / 2 });
-      sallyOut(g, r.z > -176 ? 10 : -10);
+      rt.after(NEW15 ? 30 : 0, () => { if (!F.ending) sallyOut(g, r.z > -176 ? 10 : -10); });
     }
     if (pend.length) F._fjPend = pend.filter((q) => !q || q.row !== '石田 後備え');
     // 左近は柵の口の内で槍を揃え、鉄砲衆は柵の陰から撃つ。左近本人は討たせない（黒田の鉄砲で退く）
@@ -1461,6 +1520,50 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     for (const [g, m] of F.ally10) g.dmgMult = m;
     F.ally10 = null;
   },
+  // 押し合いの半ばで、黒田の鉄砲衆が横の丘から左近を撃つ（史実・菅六之助）。左近は手負いで下がり、隊は崩れかける
+  sakonShoot(rt) {
+    const F = rt.flags;
+    if (F.sakonShot) return;
+    F.sakonShot = rt.t;
+    rt.army.play('volley', { x: SAKON_FRONT.x + 20, z: SAKON_FRONT.z - 6 }, 1.4);
+    rt.say('黒田の鉄砲頭', '左近じゃ！　放てっ！', 2.5);
+    rt.after(3, () => rt.say('島左近', 'ぐっ……まだじゃ。退くな……！', 3));
+    rt.after(7, () => { const g = F.sakonG; if (g?.leader?.alive && !g.leader.gone) rt.army.despawn(g.leader); if (alive(g)) { g.morale = 60; g.noRout = (NEW15 && !F.westDown); } rt.say('石田の兵', '左近さまが撃たれた！', 2.5); });
+    if (!NEW15) return;
+    rt.after(10, () => rt.say(nm(rt), 'あの左近が、名もない鉄砲で……', 3));
+    // 十五分の流れ M9：家康の本陣が桃配山から陣場野へ（金扇の大馬印が動く）。石田は狼煙を上げるが、南宮山も松尾山も動かない
+    rt.after(14, () => {
+      if (F.ending) return;
+      rt.objDone('main'); rt.obj('main', G15[8], 'main');
+      rt.award((t) => t.side.push('島左近の隊を退かせた'), '島左近の隊を退かせた');
+      rt.say('使番', '殿が本陣を陣場野へ進められる！　金扇の大馬印が動きましたぞ！', 3.5);
+      this.advanceHonjin(rt);
+      if (NORO1206 && !F._noro) { F._noro = true; noroSmoke(rt, SASAO.x - 10, SASAO.z - 14); }
+    });
+    rt.after(26, () => { if (!F.ending) rt.say('黒田長政', '南宮山も松尾山も、まだ動かぬ……何かがおかしい', 3.2); });
+    // 十五分の流れ M10：藤堂の陣で鉄砲が鳴る（高虎の空砲・『井伊家慶長記』）→静けさ→松尾山が下る
+    rt.after(40, () => {
+      if (F.ending || F.flipT) return;
+      const tc = alive(F.todo) ? F.todo.center() : TODO_P; rt.army.play('volley', { x: tc.x, z: tc.z }, 1.0);
+      rt.say('使番', '南の藤堂の陣で鉄砲……？　松尾山は、動きませぬ', 3.5);
+      rt.after(10, () => this.flip(rt));
+    });
+  },
+  // 十五分の流れ：大谷が崩れた後、宇喜多・小西も崩れる（柵の前から見届ける）→ M11 三成の旗本へ
+  westFall15(rt) {
+    const F = rt.flags;
+    if (F.westDown) return;
+    for (const g of [F.akashi, F.akaGun, F.ukita2, F.ukita3, F.ukita4, F.konishi, ...(F.qs4?.groups || []), ...(F.qs5?.groups || [])]) if (alive(g)) { g.noRout = false; rout(g); }
+    for (const g of rt.army.groups) if (g.name === '宇喜多の新手') { g.stay = false; rout(g); }
+    rt.award((t) => t.side.push('小早川の寝返りと大谷隊の最期を見届けた'), '大谷隊の最期を見届けた');
+    this.westFall(rt);
+    if (alive(F.sakonG)) F.sakonG.noRout = false;
+    rt.after(10, () => {
+      if (F.ending || F.sakonDown) return;
+      rt.objDone('main'); rt.obj('main', G15[10], 'main');
+      rt.say('黒田長政', '宇喜多も小西も崩れた！　今ぞ、笹尾山へ登れ！', 3.5);
+    });
+  },
   // 左近が黒田の鉄砲に撃たれて退き、柵の口が破れる → 三成が伊吹山へ落ちる → 島津の退き口
   sakonFall(rt, immediate = false) {
     const F = rt.flags;
@@ -1488,7 +1591,16 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     rt.after(2, () => { if (rt.flags.step === 11) sekiCharge(rt); });   // K467：島津の突入が一度に来る
     rt.objDone('main'); rt.unmark('foe');
     rt.award((t) => t.side.push('笹尾山の柵を破り、石田の陣を崩した'), '石田の陣を崩した');
-    rt.obj('main', G[10], 'main');   // 目標はすぐ出す（空く間があると全部済んだ扱いで閉じる）
+    rt.obj('main', g15(10), 'main');   // 目標はすぐ出す（空く間があると全部済んだ扱いで閉じる）
+    // 十五分の流れ M12：追いすがる井伊直政が島津の鉄砲に撃たれて落馬する（史実・直政はこの傷がもとで二年後に没した）
+    if (NEW15) rt.after(55, () => {
+      if (F.ending || F.step !== 11 || F.naomasaHit) return;
+      F.naomasaHit = true;
+      const c = alive(F.ii) ? F.ii.center() : HOLD5; rt.army.play('volley', { x: c.x - 6, z: c.z + 4 }, 1.2);
+      rt.say('使番', '井伊殿が撃たれた！　落馬なされたぞ！', 3);
+      rt.after(3.5, () => rt.say('井伊直政', '構うな……島津を、殿の陣へ入れるな……！', 3.2));
+      rt.after(8, () => rt.say(nm(rt), '朝から共に駆けた殿が……', 2.8));
+    });
     // 途中再開でも本陣は歩いて進める。未着の隊をその場で移さない。
     this.advanceHonjin(rt);
     for (const g of [F.kanamori, F.otani, F.otaniH, F.otaW1, F.otaW2, F.kobaG, F.wakiG, F.akashi, F.akaGun, F.ukita2, F.ukita3, F.ukita4, F.mitsu, F.todo, F.hide, F.hideG, F.konishi, F.shingari, F.koniR, F.fuku, F.sakonG, F.sakonGun, F.kuroG]) KIT.markRecyclable(g);
@@ -1584,7 +1696,8 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     //   主の任務の済みと手柄は締めの直前に（共通の goalsDoneTick が二秒半で勝ちに締め、余韻を切らないように）
     yoin.start(rt, { UKITA_F, SAKON, KONISHI, done: () => {
       rt.objDone('main');
-      rt.award((t) => { t.main = true; t.special = { label: '関ヶ原で寝返りを目の前で見届け、島津の退き口を追い崩した', pts: 60 }; }, '島津の捨て奸を崩した');
+      if (NEW15) rt.award((t) => { t.main = true; t.special = { label: '関ヶ原で寝返りを見届け、島津の退き口を受けきって首実検に立ち会った', pts: 60 }; }, '首実検に立ち会った');
+      else rt.award((t) => { t.main = true; t.special = { label: '関ヶ原で寝返りを目の前で見届け、島津の退き口を追い崩した', pts: 60 }; }, '島津の捨て奸を崩した');
     } });
   },
   // 受け合いの後は伊勢路への退却を優先する（通常の移動は近い敵へ応戦し、鉄砲も撃ち続ける）
@@ -1606,9 +1719,22 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     if (F.step >= 12) return;
     F.step = 12; F.s12t = rt.t; F.fought12 = 0; F.w12 = 1; F.visited12 = false;
     for (const g of F.qs11?.groups || []) if (alive(g)) rout(g);   // ⑪で打って出た島津の先駆けも本隊と共に伊勢路へ
+    if (NEW15) {
+      // 十五分の流れ M13：島津は追わない（史実でも島津は伊勢路へ抜けた）。家康は追撃を止め、床几場で首実検
+      rt.objDone('main'); rt.unmark('foe');
+      rt.award((t) => t.side.push('本陣の前で島津の退き口を受けきった'), '島津の退き口を受けた');
+      rt.obj('main', G15[12], 'main');
+      this.shimaAway(rt);
+      if (alive(F.shima)) for (const u of F.shima.units) u.campProtected = true;
+      for (const g of [F.ii, F.iiGun, F.honda]) if (alive(g)) goTo(g, { x: IEYASU1.x + (g === F.iiGun ? 18 : 12), z: IEYASU1.z - 12 + (g === F.honda ? 10 : 0) });
+      if (immediate) return;
+      rt.say('徳川家康', '追うな。もうよい……。首実検をいたす', 3.5);
+      rt.after(6, () => rt.say(nm(rt), '音が、止んだ', 2.5));
+      return;
+    }
     rt.objDone('main'); rt.unmark('foe');
     rt.award((t) => t.side.push('本陣の前で島津の突入を受け止めた'), '島津の突入を受けた');
-    rt.obj('main', G[11], 'main');
+    rt.obj('main', g15(11), 'main');
     this.shimaAway(rt);
     if (alive(F.shima)) for (const u of F.shima.units) u.campProtected = true;   // 逃げる本隊は討たせない（追うのは捨て奸）
     room(rt, 30);
@@ -1803,7 +1929,25 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
         if (over > 0) over = shedFar(rt, over, null, 30, true);
       }
     }
-    if ((F.step || 0) <= 9) loneGeneralTick(rt, { range: 160, rejoin: 30 });   // 11/21 K468 クラウドせ：旗本が二人以下になった西軍の将を九十m 内の厚い味方の備の中へ移す（島津の段の豊久・長寿院は台本が組から探すので外す）
+    // 12/07 K06HOME：⑥より前、持ち場が本人から六十m より遠い味方の布陣の塊（福島・井伊・松平でない）が本人の五十m 内へ寄って来たら、持ち場へ帰して構えさせる
+    //   （起こされた黒田・藤堂・細川の塊が宇喜多の先手の前へ寄り、本人の 40m 内が味方 190・敵 20 で重かった）
+    if (K06HOME && (F.step ?? 0) < 6 && rt.t >= (F.homeT || 0)) {
+      F.homeT = rt.t + 2;
+      const PP = rt.player.u.pos;
+      // 味方が敵の二倍と三十人を越えて寄っている時だけ帰す（敵の塊を本人一人へ向けない）。帰すのは二秒に一つ
+      let nA = 0, nE = 0; for (const u of rt.army.units) if (u.alive && !u.gone && !u.fleeing && Math.hypot(u.pos.x - PP.x, u.pos.z - PP.z) < 40) { if (u.team === 0) nA++; else nE++; }
+      if (nA > nE * 2 + 30) for (const g of rt.army.groups) {
+        const r = g._fjR;
+        if (g.team !== 0 || !r || g.routed || g._k06Home || /福島|井伊|松平/.test(r.name || '') || !Number.isFinite(r.x) || Math.hypot(r.x - PP.x, r.z - PP.z) < 60) continue;
+        const c = g.center(); if (!c || Math.hypot(c.x - PP.x, c.z - PP.z) > 50) continue;
+        const H = { x: r.x, z: r.z }; g._k06Home = true;
+        g.order = 'move'; g.dest = H; g.focus = null; g.aggro = 6; g.seekRange = 8; g.arriveRadius = 6;
+        for (const u of g.units) { u.target = null; u.aiT = 0; }
+        g.onArrive = (q) => { q.onArrive = null; q.order = 'hold'; q.anchor = H; q.dest = null; q.aggro = 14; q.seekRange = 18; q.stay = true; };
+        break;
+      }
+    }
+    if (NEW15 ? !F.westDown : (F.step || 0) <= 9) loneGeneralTick(rt, { range: 160, rejoin: 30 });   // 11/21 K468 クラウドせ：旗本が二人以下になった西軍の将を九十m 内の厚い味方の備の中へ移す（島津の段の豊久・長寿院は台本が組から探すので外す）
     // 三十分を越えた後の救済でも、大谷・西軍・左近の退きの処理を通す。
     // 島津は本陣への到着と主人公の受け合いが必須なので、時間だけで飛ばさない。
     if (!F.ending && rt.t > 1800 && F.step >= 4 && F.step <= 10 && rt.t - (F['s' + F.step + 't'] ?? rt.t) > 75) {
@@ -2201,8 +2345,11 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       if (rt.t >= S5_MIN_T && (F.held5 >= HOLD5S || rt.t - F.s5t >= 420)) this.stage6(rt);
     } else if (F.step === 6) {
       // 救援の印は固定の陣前へ。大将が離れたり隊が尽きても、散った隊を追い続けさせない。
+      if (NEW15) { if (near(P, SAKON_FRONT, 45) || rt.t - F.s6t >= 300) this.stage10(rt); }
+      else {
       F.near6 = near(P, RLINE, 35) ? (F.near6 || 0) + dt : 0;
       if (near(P, RLINE, 20) || F.near6 >= 12 || rt.t - F.s6t >= 420) this.stage7(rt);
+      }
     }
     // 討てない将や散った隊の中心ではなく、実際の任務の印への到着に応じる。
     // 出入りだけで声を重ねず、持ち場で敵が接近してから槍を合わせる。寝返り後の反転は妨げない。
@@ -2210,7 +2357,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     //   印のそばに敵がいない時は、一番近い戦える組（九十歩内）を本人へ寄せる。⑩は左近の手が柵の口から打って出る（史実でも左近は柵を出て黒田に横撃ちされた）。
     // 11/18 クラウド k06 持ち主：⑨で崩した明石・宇喜多の手の足軽が、⑪の島津の段に「攻め」の下知のまま加藤の手の脇で二十秒止まっていた（act bot 1530秒）。
     //   崩した手は二秒ごとに見て、下知が逃げでなければ崩れ直させる（崩れない印 noRout も外す）
-    if (F.step >= 9 && rt.t >= (F.reRoutT || 0)) {
+    if ((NEW15 ? !!F.westDown : F.step >= 9) && rt.t >= (F.reRoutT || 0)) {
       F.reRoutT = rt.t + 2;
       for (const g of [F.akashi, F.akaGun, F.ukita2, F.ukita3, F.ukita4, ...(F.qs4?.groups || []), ...(F.qs5?.groups || [])]) if (alive(g) && (g.order !== 'flee' || !g.routed)) { g.noRout = false; rout(g); }
     }
@@ -2364,13 +2511,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       if (near(P, SAKON_FRONT, 60) || fighting10) {
         F.fought10 += dt;
         // 押し合いの半ばで、黒田の鉄砲衆が左近を撃つ（史実）。左近は手負いで下がり、隊は崩れかける
-        if (!F.sakonShot && F.fought10 > 55) {
-          F.sakonShot = true;
-          rt.army.play('volley', { x: SAKON_FRONT.x + 20, z: SAKON_FRONT.z - 6 }, 1.4);
-          rt.say('黒田の鉄砲頭', '左近じゃ！　放てっ！', 2.5);
-          rt.after(3, () => rt.say('島左近', 'ぐっ……まだじゃ。退くな……！', 3));
-          rt.after(7, () => { const g = F.sakonG; if (g?.leader?.alive && !g.leader.gone) rt.army.despawn(g.leader); if (alive(g)) { g.morale = 60; g.noRout = false; } rt.say('石田の兵', '左近さまが撃たれた！', 2.5); });
-        }
+        if (!F.sakonShot && F.fought10 > 55) this.sakonShoot(rt);
         // 11/18 夜50-20：描かずの通しで⑩の260秒のうち147秒、本人の二十歩内に敵が一人もいなかった（左近の手は黒田・加藤・小早川に先に削られる。act bot「斬り合う相手が少なくて退屈」）。
         //   史実でも石田の陣は柵の内から何度も打って出た。本人のそばに敵がいない間が十秒続けば、柵の口から石田の新手が本人へ打って出る（三度まで・数えには入れない）
         this.quietSally(rt, dt, 10);
@@ -2392,12 +2533,33 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
             u.target = best; u.aiT = 0;
           }
         }
-        if (F.fought10 >= S10_MIN && left <= Math.round(F.c10N * 0.45) || F.fought10 >= S10_MAX) this.sakonFall(rt);
+        if (!NEW15 && (F.fought10 >= S10_MIN && left <= Math.round(F.c10N * 0.45) || F.fought10 >= S10_MAX)) this.sakonFall(rt);
+      }
+      if (NEW15) {
+        // 押し合いの場に来られないままでも、左近は四分で撃たれる（黒田の鉄砲は本人を待たない）
+        if (!F.sakonShot && rt.t - F.s10t > 240) this.sakonShoot(rt);
+        // 寝返りから百三十秒で大谷が崩れ（四家の離反は七十六秒まで）、六秒後に宇喜多・小西も崩れる
+        if (F.turned && !F.otaniDown && rt.t - F.flipT >= 130) this.otaniFall(rt);
+        // 三成の旗本：山の上の旗本の三十m 内で二十五秒戦うか、崩れから三分で三成は伊吹山へ落ちる
+        if (F.westDown && !F.sakonDown) {
+          const MP = alive(F.mitsu) ? F.mitsu.center() : SASAO;
+          if (near(P, MP, 30)) F.fought11m = (F.fought11m || 0) + dt;
+          if ((F.fought11m || 0) >= 25 && rt.t - F.westDown >= 20 || rt.t - F.westDown >= 180) this.sakonFall(rt);
+        }
       }
       // 11/28 14:00 クラウド k06 持ち主（act bot 携帯 1347-2：⑩が895〜1800秒の九百秒、本人が柵の口から176m 南 (-346,6) で進めず押し合いの時が0のまま）：
       //   ⑩の頭から四百二十秒（S10_MAX の倍弱）過ぎても柵の口の六十m 外にいれば、黒田・加藤・小早川の手が柵を押し破ったとして左近を崩す（三十分の救いを待たない）
       // 輪の内外を行き来すると押し合いが五十五秒に届かないまま、輪の内で救済も止まる。味方の突破は位置に関わらず進める。
-      if (!F.sakonDown && rt.t - (F.s10t ?? rt.t) > 420) this.sakonFall(rt);
+      if (!NEW15 && !F.sakonDown && rt.t - (F.s10t ?? rt.t) > 420) this.sakonFall(rt);
+    } else if (F.step === 12 && NEW15) {
+      if (!F.kubiT && (near(P, IEYASU1, 16) || rt.t - F.s12t >= 150)) {
+        F.kubiT = rt.t;
+        rt.say('徳川家康', '大谷刑部の首は、いずこにある', 3);
+        rt.after(3.5, () => rt.say('藤堂高刑', '……湯浅五助との約束にて、申し上げられませぬ', 3.5));
+        rt.after(8, () => rt.say('徳川家康', 'よき武士の約束じゃ。咎めはせぬ', 3));
+        rt.after(12, () => rt.say('使番', '「勝って兜の緒を締めよ」と、殿の仰せにございます', 3));   // 伝承：使番の台詞だけで使う
+        rt.after(16, () => this.win(rt));
+      }
     } else if (F.step === 12) {
       const g = F.w12 === 2 ? F.sute2 : F.sute1, at = F.w12 === 2 ? SUTE2 : SUTE1, left = nOf(g);
       // 11/18 20:20 クラウド k06 持ち主：退く島津の本隊の足軽二人が、持ち場の百歩後ろ（-184,-47）で二十秒立ち尽くした（act bot 1607秒・号令 retreat）。
@@ -2457,7 +2619,9 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       if (near(P, at, 90)) F.visited12 = true;
       // 坂の近くまで来た後、地形や残兵に阻まれて押し合いを始められない場合も、味方の追撃で殿が退く。
       const stalled12 = (F.fought12 > 10 || F.visited12) && rt.t - F.s12t >= 420;
-      if (cleared12 || stalled12 || (near(P, at, 60) || fighting12) && (F.fought12 >= S12_MIN && left <= Math.round(F.c12N * 0.45) || F.fought12 >= S12_MAX)) {
+      // 本人が坂へ戻れなくても、追撃する味方と島津の殿の戦いは進む。
+      const pursuit12 = rt.t - F.s12t >= 600;
+      if (cleared12 || stalled12 || pursuit12 || (near(P, at, 60) || fighting12) && (F.fought12 >= S12_MIN && left <= Math.round(F.c12N * 0.45) || F.fought12 >= S12_MAX)) {
         if (F.w12 === 1) {
           F.w12 = 2; F.s12t = rt.t; F.fought12 = 0; F.empty12 = 0; F.idle12 = 0; F.visited12 = false;
           rout(F.sute1); room(rt, 24);
@@ -2710,7 +2874,7 @@ KILLS.k06_sekigahara = (rt) => {
   return null;   // 島津の退き口は討つ人数でなく、本陣の前で受けた時間で果たす
 };
 // 戦の進行の札（段）：F.step の 1〜12
-setStages('k06_sekigahara', G.map((t, k) => (k ? [t, k + 1] : [t])));
+setStages('k06_sekigahara', NEW15 ? G15.map((t, k) => (k ? [t, [0, 1, 2, 3, 4, 5, 6, 10, 10, 10, 10, 11, 12][k]] : [t])) : G.map((t, k) => (k ? [t, k + 1] : [t])));
 
 
 // ======================================================================

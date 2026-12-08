@@ -1132,7 +1132,10 @@ const k04_kuisegawa = {
       { const tk = F.baitArrived || F.baitPlayerHit ? 0.35 : 0.03; if (F._gamoTk !== tk) { F._gamoTk = tk; for (const u of F.gamo?.units || []) if (u.type !== 'busho') u.takeNonPlayer = tk; } }
       if (F._gamoN0 == null && F.gamo) F._gamoN0 = F.gamo.count;
       const gamoThin = F.gamo && F._gamoN0 && F.gamo.count <= Math.ceil(F._gamoN0 * 0.3);
-      if (F.baitPlayerHit && el > 65 && (hurt || dist(lightPos(B.bait), P.pos) < 20) || F.baitPlayerHit && el > 100 || F.baitArrived && (el > 160 || gamoThin && el > 45) || (F.baitPlayerHit && gamoThin && el > 20)) this.feign(rt);   // 本人が刈田へ着くか槍を入れてから退く
+      // 先手が囮を全滅させた場合、本人が刈田に着いても残兵を攻撃できない。
+      // 到着と小競り合いを確認してから退かせ、空の田で待ち続けない。
+      const baitGone = F.gamo && !F.gamo.units.some((u) => u.alive && !u.gone && !u.dying);
+      if (F.baitPlayerHit && el > 65 && (hurt || dist(lightPos(B.bait), P.pos) < 20) || F.baitPlayerHit && el > 100 || F.baitArrived && (el > 160 || gamoThin && el > 45 || baitGone && el > 20) || (F.baitPlayerHit && gamoThin && el > 20)) this.feign(rt);
     } else if (F.step === 2) {
       // 11/27 クラウド k365-cloud-09（K582 の関所・act bot 9本に4本：②で本人が駆けて先手を置き去りにし、川へ退く島左近の兵十五人の只中 (55,15) へ一人で入り、四秒で囲まれて倒れた）：
       //   敵は弱めず、②の間は手勢と中村の先手を本人の前の左右（川へ向かう向きの四歩先・左右五歩）へ駆けさせ、退く兵には味方と並んで当たる

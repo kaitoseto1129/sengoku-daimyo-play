@@ -4,6 +4,7 @@ import { fujinRealN } from './fujin_layout.js';
 import { aheadOf, inStage } from './scene_beats.js';
 import { rockShape, groundRocks } from './rock_shape.js';
 import { pressureTick } from './battle_pressure.js';
+import { jikanHold } from './k780_jikan.js';
 import * as THREE from 'three';
 import { bodyGeometry, aimArm } from './units_model.js';
 import { lodSwap } from './units_flags.js';
@@ -2841,6 +2842,9 @@ html:root body:has(#intro:not([hidden]) > .card) #hud#hud#hud.iwamura-army #army
     const F = rt.flags;
     if (F.ending || !rt.player.u.alive || F.step !== 3 || F.joinHold < 3) return;
     if (IW_KAIJO.hold(rt)) return;   // 先に白旗の使者を本陣へ送る（iwamura/kaijo.js）
+    // 逆寄せを終えてから開城の終幕を始める。先に終幕を始めると、逆寄せの間も開城の時計が進む。
+    rt.tracker.main = true;
+    if (jikanHold(rt, { scriptedEnd: true }, IW_KAIJO.LEN)) { F.iwResumeEnd = true; return; }
     F.ending = true;
     rt.setPhase('end');
     rt.unmark('foot'); rt.unzone('foot'); rt.unmark('chaseRoad'); rt.unmark('joinAlly');
@@ -5570,3 +5574,9 @@ import { odaMore2 } from "./oda_more2.js";
 // 11/28 クラウド岩村の持ち主：続きの段（台詞「城は開いた」）が白旗の使者より先に出て、麓の段が三百五十秒続き、任務の札は「登り口を固めよ」のままだった（act bot 824秒）。
 //   使者を本陣へ送り届けた後（降伏を受けた後）に続きの段を出す
 odaMore2(iwamura, 'iwamura', (rt) => { const F = rt.flags; return !(F.ending || !rt.player.u.alive || F.step !== 3 || F.joinHold < 3 || !F.iwKaijo?.ok); });
+iwamura.k780Resume = (rt) => {
+  if (!rt.flags.iwResumeEnd) return false;
+  rt.flags.iwResumeEnd = false;
+  rt.def.win(rt);
+  return true;
+};

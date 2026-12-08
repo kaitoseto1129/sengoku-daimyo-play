@@ -21,6 +21,7 @@
 // ======================================================================
 import { litWood } from './lit_wood.js';
 import { k652Escort } from './k652_escort.js';
+import { jikanHold } from './k780_jikan.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { demSample } from './dem.js';
@@ -1002,6 +1003,9 @@ const k02_kawada = {
   win(rt) {
     const F = rt.flags;
     if (F.ending) return;
+    // 逆寄せを終えるまでは戦闘中の段を保ち、勝利の演出を先に始めない。
+    rt.tracker.main = true;
+    if (jikanHold(rt, { scriptedEnd: true }, 30)) { F.k02AwaitWave = true; return; }
     F.ending = true;
     rt.setPhase('end');
     rt.objDone('main');
@@ -1274,6 +1278,12 @@ k02_kawada.date = (rt) => { const k = rt && rt.world && rt.world.timeKey; return
 // 12/05 20:56 UTC クラウド k02 持ち主（せっかち bot --mobile 398秒「飛ばせない台詞が長く続いた（25秒・段 end）」★★）：勝った後の締めの台詞と三十秒の余韻。
 //   樫井・天王寺と同じく、勝って終わった後は戦後の札へ進める（負けの時は今まで通り）
 const k02WinSkip = (rt) => rt.over && rt.flags.ending && rt.tracker?.main === true && rt.phase === 'end';
+k02_kawada.k780Resume = (rt) => {
+  if (!rt.flags.k02AwaitWave) return false;
+  rt.flags.k02AwaitWave = false;
+  k02_kawada.win(rt);
+  return true;
+};
 k02_kawada.canSkip = (rt) => (k02WinSkip(rt) ? '戦後の札へ進む' : rt.phase === 'brief' && rt.t > 3 && !rt.flags.begun ? '渡河を始める' : '');
 // 渡河だけを始める。台詞まで一斉に早送りすると、知らせが重なって読めなくなる。
 k02_kawada.skip = (rt) => { if (k02WinSkip(rt)) { rt.endT = 0; return; } if (rt.phase === 'brief' && rt.t > 3 && !rt.flags.begun) k02_kawada.begin(rt); };

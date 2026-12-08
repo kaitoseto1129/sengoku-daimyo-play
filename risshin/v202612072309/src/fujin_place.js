@@ -110,12 +110,19 @@ function placeRows(rt, T, rows, list, enemyGroup, allyGroup) {
     // 12/07 K814・K820（高遠 d14：側を入れ替えた写しは立てる近さを元の本人の代わり〔def.lazyFrom〕から測るので、本人が 25m に来ても行が立たず、描きは 40m の輪で隠れ、何も無かった）：
     //   本人の 70m 内に来た行は、lazyFrom に関わらず本人の所から測っても必ず本物で立てる（全戦）。?k814w=0 で前
     const dP = K814W && rt.def.lazyFrom && rt.player?.u ? Math.hypot(r.x - rt.player.u.pos.x, r.z - rt.player.u.pos.z) / (r.reachK || T.reachK || 1) : 1e9;
-    const nearMust = K794 && (dR <= 70 || dP <= 70), lit = lit0 || nearMust;   // 12/07 長：軽い描きの予算の外の行（描きが無い）も、90m 内なら同じく入れ替える（敵味方の行が並んで立つ）
+    // 12/07 kaito「関ヶ原 web で重かった」：70m の輪で必ず本物にすると、関ヶ原の開戦で本物が 520（上限 250）・本人の 40m 内に味方 250 人になり 10fps へ落ちた。
+    //   軽い描きは 40m の内では描かない（fujin_light.js）ので、必ず本物にする輪は描きの見える縁の 50m まで・本物が上限の
+    //   パソコン +120／携帯 +30 を越えたら外す（越えた行は今まで通り待つ。近くに来た描きは 40m で消える）。?nearcap=0 で前（70m・上限なし）
+    const NC = !(typeof location !== 'undefined' && /[?&]nearcap=0/.test(location.search));
+    //   上限を越えている時も 50m 内の行は消さずに本物で立てるが、小さな塊（パソコン 24・携帯 10 人まで）にする（近づいて消える・重いの両方を避ける）
+    const nearR = NC ? 50 : 70, nearOver = NC && (roomFull(), live >= (isTouch ? realCapOf(rt.def) : (T.pcCap ?? realCapOf(rt.def))));
+    const nearMust = K794 && (dR <= nearR || dP <= nearR), lit = lit0 || nearMust;
+    if (nearMust && nearOver) r = { ...r, count: Math.min(r.count || 24, isTouch ? 10 : 24), blockMin: isTouch ? 5 : 8, blockMax: isTouch ? 10 : 12 };   // 12/07 長：軽い描きの予算の外の行（描きが無い）も、90m 内なら同じく入れ替える（敵味方の行が並んで立つ）
     const litDirect = lit;
     // 上限を越えて立てる入れ替えの塊は小さく（パソコン 10〜16 人。軽い描きの塊と同じほど）。越えた分は本人が離れれば releaseFar・freeRoom が片付ける
     if (lit && !isTouch && (roomFull(), live >= (T.pcCap ?? realCapOf(rt.def)) + room)) r = { ...r, blockMin: 10, blockMax: 16, count: Math.min(r.count || 130, 130) };
     // 12/07 長（kaito K801「近くが大事 携帯も」）：携帯の入れ替えの塊は 5〜9 人だと着いた所に数人しか映らない。軽い描きの行は 20〜24 人で立てる（枠は下の眠らせで空ける）
-    if (lit && isTouch) r = { ...r, tN: 20, _chMax: 24, _chScale: Math.max(r._chScale || 0, 0.1) };
+    if (lit && isTouch) r = { ...r, tN: nearMust && nearOver ? 10 : 20, _chMax: nearMust && nearOver ? 12 : 24, _chScale: Math.max(r._chScale || 0, 0.1) };
     // K794：本人の 90m 内に来たまだ立たない行は、上限で立てられなければ、本人から 120m より遠く待つだけの兵（表の備・名の無い兵）を片付けて枠を空け、その場で立てる
     //   （関ヶ原 大谷の翼：上限 250 が他の兵で埋まり、着いても誰もいなかった）。片付けた表の備は取っておきへ戻り、軽い描き（fujin_light.js）が残る。一秒に一度だけ
     if (K794 && dR <= 90 && (rt.flags._fjFreeT ?? -9) <= (rt.t || 0) - 1) {
@@ -559,7 +566,8 @@ function attachRows(rt, T, rows) {
     if (T.noAttach && T.noAttach.includes(r.side)) { out.push(r); continue; }   // 将の名を持つ行は自分が備（天王寺の表）
     let best = null, bd = 1e9;
     for (const u of gens) {
-      if (u.team !== r.side || Math.hypot(u.pos.x - r.x, u.pos.z - r.z) > 160 * (T.reachK || 1)) continue;   // K458：広げた戦は同じ倍率で   // 遠い武将（天王寺の本願寺の侍大将は 1100m 先）には付けない（塊が戦場の外へ飛び、立たずに兵が減った）
+      if (u.team !== r.side || Math.hypot(u.pos.x - r.x, u.pos.z - r.z) > 160 * (T.reachK || 1)) continue;
+      if (T.attachFam && !fam(r, u) && !/[?&]attachfam=0/.test(globalThis.location?.search || '')) continue;   // 12/07 表の attachFam：同じ家（名・旗が合う）の武将にだけ付ける（関ヶ原で本多・黒田・細川の塊が井伊・福島に付いて本人の前へ寄り集まった）   // K458：広げた戦は同じ倍率で   // 遠い武将（天王寺の本願寺の侍大将は 1100m 先）には付けない（塊が戦場の外へ飛び、立たずに兵が減った）
       const d = Math.hypot(u.pos.x - r.x, u.pos.z - r.z) + 70 * ((per.get(u) || { k: 0 }).k) - 90 * fam(r, u);   // 同じ家を先に（名・旗が合えば 90m 近い扱い）
       if (d < bd) { best = u; bd = d; }
     }

@@ -3634,6 +3634,19 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
         dress(gun ? [{ type: 'samurai', n: 1 }, { type: 'gun', n: 4 }, { type: 'ashigaru', n: 2 }] : [{ type: 'samurai', n: 1, o: { hat: 'hachimaki' } }, { type: 'bow', n: 3 }, { type: 'gun', n: 2 }, { type: 'ashigaru', n: 3 }], gun ? SAIKA : IKKO));
       F.siegeW.push(g);
     }
+    // 12/07 kaito（櫓から見て「全然本願寺勢に囲われてない」）：幟の林だけで人がいなかった。砦を一回りする七か所（四方の鉄砲の持ち場 FRONTS と同じ向き・半径六十歩）に
+    //   本物の門徒の組を立て、持ち場で構えて砦へ撃たせる（柵へは寄せない・追わない）。後詰が囲みを破れば崩れる。パソコン 七組×十八人・携帯 七組×七人。?tkakoi=0 で前
+    F.ringX = [];
+    if (!/[?&]tkakoi=0/.test(globalThis.location?.search || '')) {
+      const RC = { x: 0, z: -66 }, nT = TENNO_TOUCH;
+      [[-0.8, 64], [-Math.PI / 2, 60], [-2.25, 62], [Math.PI, 62], [2.25, 62], [Math.PI / 2, 60], [0.8, 64]].forEach(([th, r], i) => {
+        const x = RC.x + Math.sin(th) * r, z = RC.z + Math.cos(th) * r;
+        const g = enemyGroup(rt, { fixed: true, formation: 'line', guard: true, guardLeash: 4, faction: 'honganji', name: '囲みの門徒', anchor: { x, z }, facing: Math.atan2(RC.x - x, RC.z - z), order: 'hold', seekRange: 30, aggro: 8, width: 14, morale: 80, fleeDir: { x: Math.sin(th), z: Math.cos(th) } },
+          dress(nT ? [{ type: 'samurai', n: 1, o: { hat: 'hachimaki' } }, { type: 'gun', n: 3 }, { type: 'ashigaru', n: 3 }] : [{ type: 'samurai', n: 2, o: { hat: 'hachimaki' } }, { type: 'gun', n: 6 }, { type: 'bow', n: 2 }, { type: 'ashigaru', n: 8 }], i % 2 ? SAIKA : IKKO));
+        g.fire = true; g.noFrontline = true;
+        F.ringX.push(g);
+      });
+    }
     F.last = [];
     const mk = (x, z, name, list) => {
       const g = enemyGroup(rt, { fixed: true, formation: 'yari', guard: true, guardLeash: 6, faction: 'honganji', name, anchor: { x, z }, facing: 0, order: 'hold', seekRange: 90, aggro: 10, width: 16, morale: 90, fleeDir: { x: 0, z: -1 }, dmgMult: 1 }, list);
@@ -3699,6 +3712,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     if (F.ending || rt.over || !rt.player.u.alive || F.step >= 3 || F.breakDone) return;
     if (!rt.G.lord && rt.t < (F.holdBreakUntil || 0)) return;   // 籠城の段（tennoji/yabure.js）が済むまで後詰を待つ
     F.breakDone = true; F.breakGroups = [F.ringA, F.gunA, F.ringB, ...F.siegeW];
+    for (const g of F.ringX || []) if (g && !g.routed) { g.fixed = false; g.guard = false; g.order = 'flee'; g.routed = true; g.dest = null; g.focus = null; }   // 12/07 囲みの門徒も後詰に崩れる
     F.step = 1; F.stepT = rt.t; F.secured = 0;
     rt.unmark('reliefWait');
     rt.unmark('hon'); rt.unmark('defend');
@@ -5325,7 +5339,9 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       const allBackLong = allBack && rt.t - F.allBackT > 15;
       // 味方が先に殿を退かせた時も、本人が城戸口の近くへ来れば守りに加われる。
       // 参加の記録を先に求めると、押し合いで印の十二歩内に入れないまま待ち続ける。
-      const atKido = d <= (allBackLong ? 160 : chaseLong ? 120 : rt.t - F.stepT > 300 || rearguardBack ? 48 : 12);
+      // 参加前は chaseLong が立たないため、押し合いで印の十二歩内に入れないと互いを待ち続ける。
+      // 追撃を十分続けた後は、木戸の手前まで自分で来た四十八歩内でも守りに加われる。
+      const atKido = d <= (allBackLong ? 160 : chaseLong ? 120 : rt.t - F.stepT > 240 || rearguardBack ? 48 : 12);
       // 道中を自分で歩いて来た場合にも、城戸口の手前で印を出す。
       if (!F.kidoMarked && d <= 200) {
         F.kidoMarked = true;

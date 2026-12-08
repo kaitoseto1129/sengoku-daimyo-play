@@ -1462,6 +1462,9 @@ const t12_odawara = {
   },
   // 包囲と開城は刻限で失敗する任務ではない。各段の行動を終えるまで待つ。
   pacingWait: () => true,
+  // 城の出現を見届ける間の操作のない時間を、次の戦闘開始時の任務放棄と誤認させない。
+  // 各段は requiredStep で本人の到着・防衛を確認する。
+  k780off: true,
   noFrontFill: true,         // 見える兵は全部本物（奥の軽い乱戦を置かない。11/3 p100）
   kumiLead: false,           // 行き先の印は今の目標の金の▼一つだけ（kaito AV15）
   noGoalCount: true,

@@ -809,6 +809,15 @@ export class PlayerMove {
         const d = Math.hypot(u.pos.x - q.x, u.pos.z - q.z);
         if (d < bd) { bd = d; top = q; }
       }
+      // 12/07 kaito（天王寺の物見櫓「降りられないし」）：櫓の床の奥（梯子の口から三m 超）にいても、同じ床の梯子（十二m 内・高さ三m 内）を降りる口を出す。?ldfar=0 で前
+      if (!top && !/[?&]ldfar=0/.test(globalThis.location?.search || '')) {
+        bd = 12;
+        for (const q of FL.ladders) {
+          if (q.y1 == null || Math.abs(u.pos.y - q.y1) > 3 || !ladderAlive(q) || (q.team != null && q.team !== u.team)) continue;
+          const d = Math.hypot(u.pos.x - q.x, u.pos.z - q.z);
+          if (d < bd) { bd = d; top = q; }
+        }
+      }
     }
     // 12/04 K361⑥：櫓の上にいる印（足もとが地面より1.6m 以上高く、上端が足の高さに近い梯子が四歩内）。窓から撃つ筒先の当たりを外す（army_ranged.js fireGun）
     u._towerTop = !!top || (!this.mounted && u.alive && !u.climb && u.pos.y - groundAt(rt.world, u.pos.x, u.pos.z, -99) > 1.6 && FL.ladders.some((q) => q.y1 != null && Math.abs(u.pos.y - q.y1) < 1.6 && Math.hypot(u.pos.x - q.x, u.pos.z - q.z) < 4));

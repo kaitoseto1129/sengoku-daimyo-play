@@ -1558,10 +1558,11 @@ const k03_gifu = {
         // 位置で選ぶと、隊が道へ出た回に次の門でいつまでも足止めする。
         if (!g._k03TowerRetired) {
           g._k03TowerRetired = true;
-          g.order = 'retreat'; g.stay = false; g.dest = { x: EXIT_E.x, z: EXIT_E.z };
+          g.dest = { x: EXIT_E.x, z: EXIT_E.z };
         }
-        g.fire = false; g.peaceful = true; g.aggro = 0;
-        for (const u of g.units) if (u.alive && !u.gone) { u.noTarget = true; u.target = null; u.atk = null; u.swing = null; u.bind = null; if (dist(u.pos, P.pos) > 30) rt.army.despawn(u); }
+        // 段替えや全軍の下知で持ち場へ戻されても、落ちた砦の守りは再び道を塞がない。
+        g.order = 'retreat'; g.stay = false; g.fire = false; g.peaceful = true; g.aggro = 0;
+        for (const u of g.units) if (u.alive && !u.gone) { u.noTarget = true; u.target = null; u.atk = null; u.swing = null; u.bind = null; u.cover = null; if (dist(u.pos, P.pos) > 30) rt.army.despawn(u); }
       }
     }
     // 11/28 16:05 UTC クラウド岐阜城：act bot（1557）の395秒、崩れた「織田秀信の近習」「百々綱家の逆襲」の、逃げない将（降る秀信・百々）が

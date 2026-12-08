@@ -106,7 +106,7 @@ const K12_END_OLD = typeof location !== 'undefined' && /[?&]k12end=old/.test(loc
 const K12_KAME_OLD = typeof location !== 'undefined' && /[?&]k12kame=old/.test(location.search);
 const K12_UEDA_OLD = typeof location !== 'undefined' && /[?&]k12ueda=old/.test(location.search);
 const OLD_CAM = typeof location !== 'undefined' && /[?&]k12cam=old/.test(location.search);   // 12/05 20時 クラウド：前の家よけ（振り〇・六まで）
-const T1 = 160, T2 = 80, T3 = 120, T4 = 70;   // 11/19 クラウド：act bot で③④が刻限まで続き戦が九分余り。③ 150→120・④ 90→70秒。11/18 16:58 クラウド：② 100→80秒（act bot 3本で②が百二十〜百四十秒・戦が九〜十分）。11/18 クラウド k365-cloud-28：③ 210→150秒（act bot で③が二百秒余り・戦が九分）
+const T1 = 130, T2 = 80, T3 = 120, T4 = 70;   // 11/19 クラウド：act bot で③④が刻限まで続き戦が九分余り。③ 150→120・④ 90→70秒。11/18 16:58 クラウド：② 100→80秒（act bot 3本で②が百二十〜百四十秒・戦が九〜十分）。11/18 クラウド k365-cloud-28：③ 210→150秒（act bot で③が二百秒余り・戦が九分）
 // 目標の字は右上の①〜⑤・段の一覧（STAGES）・負けの札で同じ（十1：言い替えない）。場所は地図で分かる名で
 const STEP_TEXT = ['',
   // 11/18 クラウド（写真）：右上の札で「斬り／込む」と語の途中で折れた。読点で切れる短い句にし、札は読点でだけ折る（keep-all）
@@ -1899,7 +1899,11 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
     const F = rt.flags, P = rt.player.u;
     if (F.ending || rt.over || v.team === P.team || v.noTarget || !combatant(v)) return;
     // 畷の先で先手を迎え撃った場合も、実際に槍を当てた参戦を数える。
-    if (F.step === 1 && (v.group === F.hana1 || v.group === F.oka1) && dist(P.pos, YASU) < 60) { F.vanguardJoined = true; F.s1Hits = (F.s1Hits || 0) + 1; }
+    if (F.step === 1 && dist(P.pos, YASU) < 60) {
+      // 畷に押し寄せた別の先手と戦った場合も、殿への参戦として数える。
+      F.vanguardJoined = true;
+      if (v.group === F.hana1 || v.group === F.oka1) F.s1Hits = (F.s1Hits || 0) + 1;
+    }
     if (F.step === 3 && (v.group === F.hana || v.group === F.awa) && dist(P.pos, VILLAGE) < 60) F.villageJoined = true;
     if (F.step === 4 && dist(P.pos, v.pos) < 6 &&
         (v.group === F.oka && dist(v.pos, EAST) < 70 || dist(P.pos, EAST) < 20)) F.eastJoined = true;

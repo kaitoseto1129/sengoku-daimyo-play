@@ -288,18 +288,16 @@ function requiredStage(s) {
     // 殿が袖の外に残ると、本人との接触を待つ保護と横撃の退却が互いを待ち続ける。
     // 西口を実際に三十秒押さえ、殿の段を百五十秒戦っても残る隊は横撃で退く。
     // 後方待機・柵越し・倒れている時間では進めない。
-    // 11/18 クラウド K358：④で本人が砦の東の本陣の辺りに留まると、殿は退かず刻限まで負けた（act bot 923秒）。四分たてば上杉と佐竹が殿に当たった事にする
-    if (s.kind === 'fight' && rt.flags.step === 4 && el >= 240 && !C.engaged) C.engaged = true;
     if (s.kind === 'fight' && rt.flags.step === 4 && el >= 300) for (const g of C.groups) if (!gone(g) && !g.routed) { g.noRout = false; g.morale = 0; g.routed = true; g.order = 'flee'; }   // 五分たっても残る殿は城へ退く
     if (s.kind === 'fight' && rt.flags.step === 4) {
       const pushing = fighting && Math.abs(player.pos.z) <= WADE &&
         Math.hypot(player.pos.x - C.at.x, player.pos.z - C.at.z) < 14 &&
         !rt.army.wallBetween(player.pos, player.team, C.at, false);
       C.rearPushT = pushing ? (C.rearPushT || 0) + dt : 0;
-      // K358（11/17 iMac n-look-face）：本人が東に残って西の堤へ来ないと、④は打ち切りの無いまま刻限で任務失敗した（act bot：107m 離れて924秒）。
-      //   ④が始まって百五十秒たてば（11/17 戦が十一分台と長かったので二百四十から縮めた）、上杉の横撃で殿が退いた事にして済ませる（声で知らせる）
+      // 上杉の横撃で殿は退くが、本人が後方にいるだけでは交戦を済みにしない。
+      // 退却後も西の堤へ着けば、上の到着判定で任務を果たせる。
       if (el >= 150 && !C.uesugiDone) {
-        C.uesugiDone = true; C.engaged = true;
+        C.uesugiDone = true;
         for (const g of C.groups) if (!gone(g)) { g.noRout = false; g.morale = 0; g.routed = true; g.order = 'flee'; }
         rt.say('水原親憲', '上杉の鉄砲が殿を崩したぞ！　木村・後藤は城へ退く！', 3.6);
       }

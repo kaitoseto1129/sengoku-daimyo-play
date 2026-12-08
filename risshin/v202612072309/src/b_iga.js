@@ -4858,7 +4858,9 @@ function igaHold(o) {
       if (C.outT > 60) { iga.lose(rt, '陣の口を離れ、組を支えられなかった'); return false; }
       // 実際の迎撃と本人の守備を済ませても、林で詰まった後続の到着待ちで止めない。
       // 未到達の組は撃退数へ入れず、来た道へ退く下知を出す。時計だけでは果たさない。
-      if (el > Math.max(deadline, o.dur + 90) && !C.waves.length && C.raidEntered.size > 0 &&
+      // 12/08 K780 係（act bot：陣の口に立ったまま 115→1080秒。林の組が一つも陣へ入らず raidEntered が0のまま、呼び戻しが掛からず十八分で負け。
+      //   ?k780jikan=0・12/07 朝の版でも同じ＝前からの詰まり）：一つも入らない時も、さらに三十秒待てば林の組を引き返させる
+      if (el > Math.max(deadline, o.dur + 90) + (C.raidEntered.size > 0 ? 0 : 30) && !C.waves.length &&
           holding && C.inT >= o.dur * 0.6) {
         let recalled = false;
         for (const g of C.groups) if (!C.raidGone(g) && !C.raidEntered.has(g)) {
