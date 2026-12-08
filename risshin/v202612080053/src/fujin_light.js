@@ -1,0 +1,82 @@
+// ======================================================================
+// K794（kaito 12/06 関ヶ原の遠くの翼に丸「配置したことになってるけど実際の戦に反映されてない・近づいたら消える」）
+//   布陣の表（fujin_layout.js の FUJIN）の行のうち、まだ本物で立っていない行（取っておき _fjPend・次のコマ _fjNext）の場所に、
+//   同じ備の軽い描き（立体の軽い兵・addDistantArmy。霧の手前でも描ける sayu の口）を置く。旗・具足・向き・幅は表の行のまま。
+//   本人が近づいてその行が本物の備で立てば（fujin_place.js placeRows）、その場で軽い描きを隠す＝本物に入れ替わる。
+//   遠く離れて本物が片付けられれば（releaseFar）、また軽い描きを出す。軽い描きは本人とカメラの 60m の内は描かない
+//   （本物は 90m の内で、軽い描きの持ち場そのものに立つ〔携帯は上限を 12 人まで越えてよい・パソコンは上限の 60 人先まで・小さな塊〕ので、近づいて消える間が無い）。作り物の翼（sayu_army.js）とは違い、場所と数は表の本物の行と一つ。
+//   重さ：一秒に一度だけ見る。形は行ごとに一度だけ作り（一秒に三つまで）、隠す・出すは visible だけ。軽い兵の数は携帯 600・ほか 2400 まで（表の行の数で割り、遠い行まで行き渡らせる）。
+//   止める：?k794=0（fujin_place.js の K794）・表の noLight: true
+// ======================================================================
+import { isTouch } from './touch.js';
+import { fujinFor, K794, rowKey } from './fujin_place.js';
+
+const BUDGET = isTouch ? 600 : 2400;
+const NEAR = 60;
+const THIN = typeof location !== 'undefined' && /[?&]k823thin=0\b/.test(location.search) ? 0 : 20;   // これより少ない本物の行は軽い描きを残す   // 軽い描きを描かない輪（本人とカメラから）
+
+export function fujinLightTick(rt) {
+  if (!K794) return;
+  const T = fujinFor(rt); const F = rt.flags;
+  if (!T || T.noLight || rt.def.ownFujin || !F._fj || !rt.world?.addDistantArmy) return;
+  const S = F._fjLight || (F._fjLight = { t: 0, m: new Map(), left: BUDGET });
+  if ((rt.t || 0) < S.t) return;
+  S.t = (rt.t || 0) + 1;
+  // 本物で立っている行（崩れず兵の残る組）
+  const up = new Set();
+  // 12/07 kaito「近づいたら消える・旗しか見えない・もう2度としないで」：本物の上限で小さく立った行（生きた兵が THIN 人に満たない）は、
+  //   軽い描きを隠さずに本物の後ろへ残す（本人の 40m の内は輪で描かない）。?k823thin=0 で前
+  const thin = new Map();
+  for (const g of F._fj) if (g && g._fjR && !g.routed) { let n = 0; for (const u of g.units || []) if (u.alive && !u.gone) n++; if (n > 0) { const k = rowKey(g._fjR); up.add(k); if (THIN && n < THIN) thin.set(k, g); } }
+  const wait = [...(F._fjPend || []), ...(F._fjNext || [])];
+  const want = new Set();
+  const me = rt.player?.u?.pos;
+  // 近い行から作る（作る数の予算が尽きたら遠い行は作らない）
+  if (me && wait.length > 1) wait.sort((p, q) => Math.hypot(p.x - me.x, p.z - me.z) - Math.hypot(q.x - me.x, q.z - me.z));
+  let made = 0;
+  // 12/07 K814（姉川 前波の脇備え 二・三）：同じ行の名札が取っておきに二つ（段の行き先と元の所）あると、遠い方が近い方の輪（8m）を 60m に戻していた。名札ごとに一番近い所で見る
+  const nearK = new Set(); if (me) for (const r of wait) if (Math.hypot(r.x - me.x, r.z - me.z) < NEAR + 15) nearK.add(rowKey(r));
+  //   武将に付けた行・段の行き先の行は、取っておきの間も持ち場が動く。描いた所に残すと、近づいた所に描きも本物も無い（戸次川 家久の旗本・山崎 羽柴の後備え）。
+  //   名札ごとに本人に一番近い持ち場（placeRows が先に立てる所）へ描きを歩かせる（遠い所・画面の外は一息で）
+  const bestR = new Map(); if (me) for (const r of wait) { const k = rowKey(r), q = bestR.get(k); if (!q || Math.hypot(r.x - me.x, r.z - me.z) < Math.hypot(q.x - me.x, q.z - me.z)) bestR.set(k, r); }
+  for (const r of wait) {
+    const k = rowKey(r);
+    if (up.has(k)) continue;
+    want.add(k);
+    let L = S.m.get(k);
+    if (L === undefined) {
+      if (made >= 3 || S.left < 12) continue;
+      if (!S.per) { let N = 0; for (const q of T.rows) N += q.blocks && q.blocks.length ? (isTouch ? Math.min(2, q.blocks.length) : q.blocks.length) : 1; S.per = Math.max(12, Math.min(isTouch ? 24 : 48, Math.floor(BUDGET / Math.max(1, N)))); }
+      const n = Math.max(12, Math.min(S.per, Math.round((r.count || 200) * (isTouch ? 0.06 : 0.12)), S.left));
+      if (rt.world.waterDepthAt?.(r.x, r.z) > 0.25) { S.m.set(k, null); continue; }
+      try {
+        L = rt.world.addDistantArmy({ x: r.x, z: r.z, w: Math.max(10, r.w || 20), d: Math.max(6, r.d || 10), count: n, facing: r.facing || 0,
+          armor: r.armor, flag: r.flag, mon: r.flag, team: r.side, kind: r.cav ? 'cavalry' : 'mixed', seed: 9400 + S.m.size * 13,
+          host: false, farFill: true, near: false, flagRate: 0.25, sayu: true, fakeNear: NEAR, fakeStag: 6 });
+        if (L?.army) L.army.noWake = true;
+        if (L) L._fjAt = { x: r.x, z: r.z };   // K814：描いた所（本物はここに立ててから持ち場へ歩かせる・fujin_place.js）
+        S.left -= n; made++;
+      } catch (e) { L = null; }
+      S.m.set(k, L || null);
+    }
+    if (L && L.visible === false) L.visible = true;
+    { const q = bestR.get(k); if (L && q && L._fjAt && L.moveTo && Math.hypot(L._fjAt.x - q.x, L._fjAt.z - q.z) > 15) {
+      const d = Math.hypot(L._fjAt.x - q.x, L._fjAt.z - q.z), far = !me || Math.hypot(q.x - me.x, q.z - me.z) > 150;
+      try { L.moveTo(q.x, q.z, far ? 0.2 : Math.max(1, d / 3.6)); L._fjAt = { x: q.x, z: q.z }; } catch (e) { /* 動かせなければ描いた所のまま */ } } }
+    // 12/07 kaito「近づいたら消えた。一番やっちゃいけない」：本物の上限で行がまだ立たない間は、輪（60m）で隠さずに描き続ける（立てば下で隠す＝入れ替わる）
+    const U = L && L.army && L.army.U;
+    if (U && U.uFakeNear && me) { const v = nearK.has(k) || (L._fjAt && Math.hypot(L._fjAt.x - me.x, L._fjAt.z - me.z) < NEAR + 15) ? 40 : NEAR; if (U.uFakeNear.value !== v) U.uFakeNear.value = v; }
+  }
+  // 本物で立った行・取っておきから外れた行の軽い描きは隠す
+  for (const [k, L] of S.m) {
+    if (!L) continue;
+    const g = thin.get(k);
+    if (g && !want.has(k)) {
+      if (L.visible === false) L.visible = true;
+      const c = g.center?.(); if (c && L._fjAt && L.moveTo && Math.hypot(L._fjAt.x - c.x, L._fjAt.z - c.z) > 12) { try { L.moveTo(c.x, c.z, 1.5); L._fjAt = { x: c.x, z: c.z }; } catch (e) { /* 動かせなければそのまま */ } }
+      const U = L.army && L.army.U; if (U && U.uFakeNear && U.uFakeNear.value !== 40) U.uFakeNear.value = 40;
+      continue;
+    }
+    if (!want.has(k) && L.visible !== false) L.visible = false;
+  }
+}
