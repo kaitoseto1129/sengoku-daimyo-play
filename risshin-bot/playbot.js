@@ -1474,12 +1474,15 @@ class TouchPad {
       // 範囲の外では、戦場に届いても見回す指として受け取られる。
       const zone = this.moveZone?.getBoundingClientRect();
       if (!zone || zone.width < 1 || zone.height < 1) return false;
+      let firstTop;
       for (let k = 0; k < this.stickSpots.length && !got; k++) {
         const spot = this.stickSpots[k];
         const x = zone.left + zone.width * spot[0], y = zone.top + zone.height * spot[1];
         const top = document.elementFromPoint(x, y);
-        if (top === this.cv) got = { x, y }; else if (k === 0) this.ctx.blocked('親指の棒（歩く）', this.cv, top);
+        if (top === this.cv) got = { x, y }; else if (k === 0) firstTop = top;
       }
+      // 一番目の置き場が塞がれていても、ほかの置き場へ指を置けたなら人は困らない（K830：全戦で出た見かけの「別の物に当たった」）。全部塞がれた時だけ文句にする
+      if (!got && firstTop !== undefined) this.ctx.blocked('親指の棒（歩く）', this.cv, firstTop);
       if (!got) { this.ctx.noStick(); return false; }
       this.move = { id: ++this.id, ox: got.x, oy: got.y, x: got.x, y: got.y };
       this.pe('pointerdown', this.cv, got.x, got.y, this.move.id);

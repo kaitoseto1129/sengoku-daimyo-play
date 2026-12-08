@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<!-- GitHub Pages 版（tools/mkpages.mjs が v202612080709 として写した） -->
+<!-- GitHub Pages 版（tools/mkpages.mjs が v202612080811 として写した） -->
 <title>戦国立身3D　足軽から天下へ、戦国の合戦アクション</title>
 <meta name="description" content="足軽から天下を目指す、戦国の三人称アクション。桶狭間から本能寺まで、織田信長の三十の合戦を、手に汗握る軍勢の中で戦い抜く。スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/">
@@ -69,7 +69,7 @@
 })();
 </script>
 <!-- /Meta Pixel -->
-<link rel="icon" type="image/png" sizes="32x32" href="./v202612080709/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612080709/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612080709/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612080709/assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./v202612080811/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612080811/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612080811/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612080811/assets/icon/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root {
@@ -1816,6 +1816,8 @@ html:root body:has(#pause:not([hidden])) #hud#hud#hud#hud#hud#hud #armybar#armyb
 #hud #intro { box-sizing: border-box; padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px)); }
 #hud #intro > .card { display: flex; flex-direction: column; gap: 8px; width: min(720px, 100%); max-width: 100%; max-height: 100%; padding: 16px 24px; overflow: hidden; overflow-wrap: anywhere; background: rgba(12,10,8,.94); }
 #hud #intro .intro-reading { min-height: 0; overflow-y: auto; pointer-events: auto; touch-action: pan-y; overscroll-behavior: contain; }
+/* K830：下に続きがある時だけ、下端がうっすら暗くなる（目当ての行が折り畳みの下に隠れても気づける・字は足さない） */
+#hud #intro .intro-reading { background: linear-gradient(#0c0a08, #0c0a08) 0 100% / 100% 14px no-repeat local, linear-gradient(rgba(240,200,110,0), rgba(240,200,110,.75)) 0 100% / 100% 14px no-repeat scroll; }
 #hud #intro .card .ttl { letter-spacing: .08em; padding-left: 0; }
 #hud #intro .card .sides { letter-spacing: .08em; line-height: 1.6; }
 @media (max-height: 500px) and (pointer: coarse) {
@@ -1846,7 +1848,7 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 #hud #cheat { box-sizing:border-box; pointer-events:auto; max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
 #hud #cheat-close { position:sticky; top:0; background:var(--sumi-2); }
 </style>
-<link rel="stylesheet" href="./v202612080709/screens.css">
+<link rel="stylesheet" href="./v202612080811/screens.css">
 
 <canvas id="view"></canvas>
 <div id="lens" aria-hidden="true"></div>
@@ -1995,5 +1997,5 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 } }
 </script>
 <script type="module">
-import('./v202612080709/src/main.js').catch((error) => window.__bootFail(error));
+import('./v202612080811/src/main.js').catch((error) => window.__bootFail(error));
 </script>
