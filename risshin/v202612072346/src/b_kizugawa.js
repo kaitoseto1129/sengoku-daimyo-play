@@ -6258,17 +6258,17 @@ html body #hud.kizugawa-deck .bl #h-hp.hp:is(.blood-loss,.deep) em {
       }
       if (holding || fighting) F.boardHeld = Math.min(60, (F.boardHeld || 0) + dt);
       // 指示書の九分以降に大将船へ。守備を果たした後、十分まで迎撃を引き延ばさない。
-      const held = elapsed >= 130 && F.boardHeld >= 60 && !F.roofDanger && !(F.deckLost > 0);
+      const held = elapsed >= 130 && F.boardHeld >= 60 && !F.roofDanger && F.deckLost < 2;
       let contested = false;
       for (const u of deckFoes(rt)) if (deckEnemy(u)) { contested = true; break; }
       // 乗り口を守り続けた後は、離れた残兵や次々寄せる小早が残っていても大将船への下知を出す。
-      const relieved = elapsed >= 210 && F.boardHeld >= 30 && !F.roofDanger && !(F.deckLost > 0);
+      const relieved = elapsed >= 210 && F.boardHeld >= 30 && !F.roofDanger && F.deckLost < 2;
       // 11/28 クラウド 木津川口の持ち主（K652「全部の戦を10分ぐらいに」・K673「16分で長め」）：大将船の段の刻限を九分→六分半（KZ_FLAGSHIP_AT）。
-      if (elapsed >= 105 && rt.t >= KZ_FLAGSHIP_AT && !F.roofDanger && !(F.deckLost > 0) && (held || relieved || F.deckRepelled >= 4 && (F.deckRepelled - F.boardRepelledStart >= 4 || !contested))) {
+      if (elapsed >= 105 && rt.t >= KZ_FLAGSHIP_AT && !F.roofDanger && F.deckLost < 2 && (held || relieved || F.deckRepelled >= 4 && (F.deckRepelled - F.boardRepelledStart >= 4 || !contested))) {
         rt.award((t) => { if (!t.side.includes('甲板へ乗り込む敵を退けた')) t.side.push('甲板へ乗り込む敵を退けた'); }, '甲板の持ち場を守った');
         this.decisive(rt); return;
       }
-      if (elapsed >= 130 && rt.t >= KZ_FLAGSHIP_AT && !F.roofDanger && !(F.deckLost > 0) && (F.pk || 0) >= 1) { this.decisive(rt); return; }   // 屋形を守った後、戦い続けた者も決め手の段へ。
+      if (elapsed >= 130 && rt.t >= KZ_FLAGSHIP_AT && !F.roofDanger && F.deckLost < 2 && (F.pk || 0) >= 1) { this.decisive(rt); return; }   // 屋形を守った後、戦い続けた者も決め手の段へ。
     }
     if (F.step === 4) {
       // 下知どおり大筒で横腹を待った者も、持ち場を守る働きとして援護する。

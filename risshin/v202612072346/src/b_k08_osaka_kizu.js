@@ -126,7 +126,7 @@ const insideTarget = (F, p) => fightingTarget(F.s3, p, null, guardsSouth) || fig
 // 守兵が隅に残る長期戦でも、砦内を守る達成条件と印・自動操作の行き先をそろえる。
 const insideCanHold = (F, t) => F.okuOn && (t - F.tS > 180 || (t - F.tS > 100 && sum(F.s3, guardsInside) <= F.gN * 0.4));
 const shoreTarget = (F, p) => fightingTarget(F.s1, p, null, guardsShore);
-const shoreCanHold = (F) => sum(F.s1, guardsShore) <= F.fN * 0.4;
+const shoreCanHold = (F, t) => sum(F.s1, guardsShore) <= F.fN * 0.4 || (F.shoreJoined && t - F.tS > 240);
 // 別手がまだ南にいる時は南東の角を回り、砦内なら開いた横塀から外へ出る。
 function eastRearPath(p) {
   const path = [[44, -72], [20, -72]];
@@ -766,7 +766,7 @@ const k08_osaka_kizu = {
     F.step = 1; F.tS = rt.t; F.t1 = rt.t;
     rt.setPhase('assault');
     rt.obj('main', '入り江を渡り、岸の鉄砲組を討つ', 'main');
-    rt.marker('k08', () => rt.t - F.tS > 180 && shoreCanHold(F) ? SHORE : shoreTarget(F, rt.player.u.pos)?.pos || SHORE, '岸の鉄砲組', { red: true, group: F.front });
+    rt.marker('k08', () => rt.t - F.tS > 180 && shoreCanHold(F, rt.t) ? SHORE : shoreTarget(F, rt.player.u.pos)?.pos || SHORE, '岸の鉄砲組', { red: true, group: F.front });
     hold(F.saki, SHORE.x - 2, SHORE.z + 4); F.saki.aggro = 22;
     hold(F.east, 48, 40);
     hold(F.ikeda, -28, 30);
@@ -1387,8 +1387,8 @@ const k08_osaka_kizu = {
         rt.say('明石全延', '岸の者を見捨てるな。門から出て撃ちかけよ', 3.2);
         return;
       }
-      // 本人の渡河と門前の新手を待つ。長引いても六割を崩し、岸を八秒保てば残兵は退く。
-      F.shoreHeld = F.shoreJoined && P.z <= SHORE.z + 10 && near(P, SHORE, 18) && shoreCanHold(F) ? (F.shoreHeld || 0) + dt : 0;
+      // 本人の渡河と門前の新手を待つ。長期戦では岸を八秒保てば残兵が退く。
+      F.shoreHeld = F.shoreJoined && P.z <= SHORE.z + 10 && near(P, SHORE, 18) && shoreCanHold(F, rt.t) ? (F.shoreHeld || 0) + dt : 0;
       if (F.shoreJoined && F.w1on && (n <= F.fN * 0.15 || (elapsed > 180 && F.shoreHeld > 8))) this.stage2(rt);
     } else if (F.step === 2) {
       // 別手が砦の背に着くか、四十秒経てば民家に火
@@ -1580,7 +1580,7 @@ k08_osaka_kizu.botBrain = (b, inp, { goTo, patientStrike }) => {
   // 櫓の床の上の撃ち手は地上から突けない。届かない相手の下で足を止めない。
   // 11/18 21:10 クラウド持ち主（act bot POSLOG：③で東の塀の外 (30,-20) に四十秒立ち、塀の外の敵へ寄り続けて討ち取り0）。③は砦の内の敵か四歩内の敵だけへ寄る
   const e = b.army.nearestEnemy(u, 12, (o) => fightable(o) && (F.step !== 1 || F.s1.includes(o.group) && guardsShore(o)) && (F.step !== 3 || insideFort(o.pos) || Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < 4) && !o.group?.routed && !o.isStruct && o.type !== 'dummy' && Math.abs(o.pos.y - u.pos.y) < 3 && !b.army.wallBetween(u.pos, -1, o.pos));
-  if (F.step === 1 && b.t - F.tS > 180 && shoreCanHold(F)) {
+  if (F.step === 1 && b.t - F.tS > 180 && shoreCanHold(F, b.t)) {
     goTo(p, inp, SHORE.x, SHORE.z, 2);
     if (e) {
       p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z);

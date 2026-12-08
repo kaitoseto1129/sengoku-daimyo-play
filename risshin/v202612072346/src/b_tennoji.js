@@ -5339,7 +5339,9 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       const allBackLong = allBack && rt.t - F.allBackT > 15;
       // 味方が先に殿を退かせた時も、本人が城戸口の近くへ来れば守りに加われる。
       // 参加の記録を先に求めると、押し合いで印の十二歩内に入れないまま待ち続ける。
-      const atKido = d <= (allBackLong ? 160 : chaseLong ? 120 : rt.t - F.stepT > 300 || rearguardBack ? 48 : 12);
+      // 参加前は chaseLong が立たないため、押し合いで印の十二歩内に入れないと互いを待ち続ける。
+      // 追撃を十分続けた後は、木戸の手前まで自分で来た四十八歩内でも守りに加われる。
+      const atKido = d <= (allBackLong ? 160 : chaseLong ? 120 : rt.t - F.stepT > 240 || rearguardBack ? 48 : 12);
       // 道中を自分で歩いて来た場合にも、城戸口の手前で印を出す。
       if (!F.kidoMarked && d <= 200) {
         F.kidoMarked = true;

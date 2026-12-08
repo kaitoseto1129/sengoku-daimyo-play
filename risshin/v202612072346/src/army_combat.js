@@ -3,6 +3,7 @@ const hyp = (x, z) => Math.sqrt(x * x + z * z);   // 12/07 重さ：Math.hypot �
 const K789B = typeof location === 'undefined' || !/[?&]k789b=0(&|$)/.test(location.search);   // K789 残り（組討ち・騎射・馬上の引き）。?k789b=0 で前
 import { scriptedShotBlocked } from './projectile_cover.js';
 import { spearReach } from './weapon_reality.js';
+const K829 = typeof location === 'undefined' || !/[?&]k829=0\b/.test(location.search);   // 12/07 kaito：兵どうしの打ち合いを速く（army_think.js と同じ）
 import { officerBroken } from './officer.js';
 import { ASSIST } from './battle_assist.js';
 // Army の手法：当たりと打ち合い（damage・strike・landSwing・kill・手傷・得物を落とす・落馬）
@@ -1573,6 +1574,7 @@ export const ArmyCombat = {
     // 11/17 K359 iMac n-k15：戦が隊の攻めを上げても、本人に当たる時だけ別の倍（g.dmgMultPlayer）を使える（天王寺の毛利・真田は徳川の前を崩す1.4〜1.8倍のまま本人を二太刀で倒した）
     let dmg = u.dmg * (t.isPlayer && g.dmgMultPlayer != null ? g.dmgMultPlayer : (g.dmgMult ?? 1)) * (0.8 + Math.random() * 0.4) * mult;
     if (u.type === 'gun' && !u.sidearm) dmg *= 0.2;  // 鉄砲足軽の白兵は弱い
+    if (K829 && !t.isPlayer && !u.isPlayer && !t.isStruct && !t.invuln) dmg *= 2.2;   // 12/07 kaito K829：兵どうしは一太刀・二太刀で倒れる
     if (!u.fleeing && !u.dropped && !(g._reformT > this.time) && (u.wpnKind || u.lookWeapon) === 'spear' && yariHolds(this, g)) dmg *= 1.35;
     // 槍衾の固さは正面からの一撃だけ（横・後ろからは固くない。11/11 要件 P0-3）
     if (t.group && !t.isStruct && !t.fleeing && !t.dropped && !(t.group._reformT > this.time) && !(t.yariOpenUntil > this.time) && yariHolds(this, t.group)) {

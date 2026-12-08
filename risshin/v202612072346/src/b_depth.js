@@ -173,7 +173,9 @@ export function depthDid(rt, C, s) {
   if (!rt.player?.u) return true;
   const mine = (rt.stats?.kills || 0) - (C.k0 || 0);
   if (s.kind === 'fight') return mine >= AB_MINE || (C.nearT || 0) >= Math.max(15, (rt.t - C.t0) * 0.5);
-  if (s.kind === 'hold') return (C.inT || 0) >= (s.max - 35) * 0.45 || mine >= AB_MINE || (C.arrivedHold || 0) >= 20;
+  // 12/08 K780 係：戦の側が持ち場の段の上限を外した（max＝Infinity・伊賀の陣の口・刀根坂の旗本の返し）時は、(max−35)×0.45 が無限になり
+  //   持ち場で守っても「した」にならず、段が十八分の打ち切りまで止まっていた（act bot：伊賀 115→1080秒・刀根坂 418→860秒）。上限が無い時は守りの長さ（dur）で見る
+  if (s.kind === 'hold') return (C.inT || 0) >= (Number.isFinite(s.max) ? s.max - 35 : (s.dur || 40)) * 0.45 || mine >= AB_MINE || (C.arrivedHold || 0) >= 20;
   if (s.kind === 'move') return !!C.arr;
   return true;
 }

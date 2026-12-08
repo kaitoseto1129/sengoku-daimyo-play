@@ -445,7 +445,9 @@ const keep = (name, at, list, o = {}) => ({ name, from: { x: at.x + (o.dx || 0),
 // 11/27 クラウド21：討死を待つ将。又兵衛は討死の印（matabei）が立った後は待たない。
 //   K708（筋書きの倒しは本物の当たりで）で matabeiDown の倒しが九十秒で切れ、又兵衛が生きたまま頂の段が 275〜340秒止まった（act bot・徳川編の通しで道明寺が千八十秒の時切れ）。
 //   印の後も生きていれば六秒ごとに倒しを頼み直す（伊達の鉄砲の本物の一撃で倒れる）。段は印で締める
-const lead = (rt, u) => u.name === '薄田兼相' || (u.name === '後藤又兵衛' && !rt.flags.matabei);
+// 戦場から既に外れた将は攻撃できないため、生存表示だけで段を止めない。
+// 段の終了時には従来どおり兼相の討死を処理する。
+const lead = (rt, u) => !u.gone && (u.name === '薄田兼相' || (u.name === '後藤又兵衛' && !rt.flags.matabei));
 function matabeiAgain(rt) {
   const F = rt.flags;
   if (!F.matabei || rt.t < (F.mbAgainAt || 0)) return;

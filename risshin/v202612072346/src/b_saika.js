@@ -4821,12 +4821,14 @@ const saika = {
     }
     // 11/6 c0443（二3・十3）：川の中の本人も高岸から狙われる（前は渡っても命が 110 のまま、渡河の怖さが無かった）。
     //   七秒ほどに一度、柵の射手の一人が本人を撃つ。手傷は負うが、命の六割五分より下へは削らない（深手で④の長押しができなくなる）（主人公のせいで無い負けにしない）。
-    if (F.step === 2 && rt.t >= (F.meShotAt || 0)) {   // 撃つのは渡る間だけ（退く間も撃つと、避け足で高岸の裾へ寄り口へ戻れなかった）
-      F.meShotAt = rt.t + 6 + Math.random() * 3;
+    // 12/07 kaito「柵の前にいるのに全然打たれない」K826：渡る間だけでなく、和議の前は柵の前にいる本人を二〜三秒半に一度撃つ（?k826=0 で前）
+    const K826 = !/[?&]k826=0\b/.test(globalThis.location?.search || '');
+    if ((K826 ? F.step >= 1 && F.step < 6 && !F.bankCeasefire : F.step === 2) && rt.t >= (F.meShotAt || 0)) {   // 撃つのは渡る間だけ（退く間も撃つと、避け足で高岸の裾へ寄り口へ戻れなかった）
+      F.meShotAt = rt.t + (K826 ? 2 + Math.random() * 1.5 : 6 + Math.random() * 3);
       const me = rt.player.u;
-      if (me.alive && me.pos.x < -10 && me.pos.x > -36 && Math.abs(me.pos.z) < 26) {
+      if (me.alive && (K826 ? F.gunPosts.some((g) => g.units.some((u) => bankReady(u) && Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) < 70)) : me.pos.x < -10 && me.pos.x > -36 && Math.abs(me.pos.z) < 26)) {
         let shooter = null;
-        for (const g of F.gunPosts) for (let _k20 = 0, _a20 = g.units, u; _k20 < _a20.length && ((u = _a20[_k20]), true); _k20++) if (!shooter && bankReady(u) && u.type === 'gun' && Math.abs(u.pos.z - me.pos.z) < 20) shooter = u;
+        for (const g of F.gunPosts) for (let _k20 = 0, _a20 = g.units, u; _k20 < _a20.length && ((u = _a20[_k20]), true); _k20++) if (!shooter && bankReady(u) && u.type === 'gun' && (K826 ? Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) < 70 && Math.random() < 0.5 : Math.abs(u.pos.z - me.pos.z) < 20)) shooter = u;
         if (shooter) {
           const A = rt.army, fx = Math.sin(shooter.heading), fz = Math.cos(shooter.heading);
           const mx = shooter.pos.x + fx * 1.2, my = shooter.pos.y + 1.45, mz = shooter.pos.z + fz * 1.2;
