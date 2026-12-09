@@ -1,0 +1,161 @@
+// 手取川の重さ（11/18 クラウド tedorigawa-owner・台帳 K365 の重さの表で全戦一番重い：iPhone の真似 中央122.6ms）。
+//   描かずの数えで開幕の四十秒は生きた兵 315〜319 人（上限 250）・一コマの計算 20ms 前後。重いのは兵の数に比例する共通の計算（act・animate）。
+//   共通の idle_park.js は携帯の味方の組だけを休ませる。手取川は北岸の奥（九十〜百五十m）で待つ上杉の後備え・旗本・脇備えと、
+//   南岸で受け取りを待つ滝川の手が、遊ぶ間ずっと持ち場に立つだけ。これを敵味方とも休ませる。携帯（MEM_TIGHT）だけ：携帯は二十八m より先の兵を
+//   遠景の束で描く（army_quality.js の段2）ので、形を外しても同じ姿で見える。パソコンは束にしないので休ませない（消えて見えるため）
+//   （units.js の idleSkip。体の形は場から外し、遠景の束（updateImpostors）が同じ場所に描く）。兵の並び army.units はそのまま（数え・勝ち負けは変わらない）。
+//   休ませる組：本人の組でない・崩れていない・持ち場で待つ（hold・yari）・動いていない・持ち場が本人から六十m より遠い・四十五m 内に相手の兵がいない。
+//   兵：名の無い・馬に乗らない・旗持ちでない・狙いも打ち込みも無い兵だけ。敵が寄る・本人が近づく・組が動けば〇・五秒で起こす。
+//   ?tdpark=0 で切る（前後の比べ用）
+import { MEM_TIGHT } from '../settings.js';
+
+export function tedoIdleFar(rt) {
+  if (!MEM_TIGHT) return;
+  const F = rt.flags;
+  if ((F._tdkT || 0) > rt.t) return;
+  F._tdkT = rt.t + 0.5;
+  if (typeof location !== 'undefined' && /[?&]tdpark=0\b/.test(location.search)) return;
+  const me = rt.player?.u; if (!me || !rt.army) return;
+  const P = me.pos, A = rt.army;
+  const off = rt.over || F.ending || !me.alive;
+  let n = 0;
+  for (const g of A.groups) {
+    if (!g.units || !g.units.length) continue;
+    let idle = !off && !g.isPlayerSquad && !g.routed && (g.order === 'hold' || g.order === 'yari') && !g.marching &&
+      (g.anchorSpeed || 0) < 0.1 && !!g.anchor && Math.hypot(g.anchor.x - P.x, g.anchor.z - P.z) > 60;
+    if (idle && A.foeNear(g, 45)) idle = false;
+    for (const u of g.units) {
+      if (u.idleSkip && !u._tdk) continue;   // 共通の idle_park が休ませた兵はそちらに任せる
+      const on = idle && u.alive && !u.gone && !u.isPlayer && !u.name && u.type !== 'busho' && !u.mounted && !u.stdHeld && !u.isStandard && !u.atk && !(u.target && u.target.alive && Math.hypot(u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z) < 45) &&
+        Math.hypot(u.pos.x - P.x, u.pos.z - P.z) > 55;
+      if (on) n++;
+      if (!!u._tdk === on) continue;
+      u._tdk = on; u.idleSkip = on;
+      if (on && u.mesh?.parent) { u._tdParent = u.mesh.parent; u.mesh.parent.remove(u.mesh); }
+      else if (!on && u.mesh && !u.mesh.parent && u._tdParent) { if (!u.gone) u._tdParent.add(u.mesh); u._tdParent = null; }   // K399：休む間に去った兵（despawn）は場へ戻さない（行列が止まったまま原点で描かれ、山崎で毎コマ千三百回の描きになっていた）
+    }
+  }
+  F.tdParked = n;
+}
+
+// 11/22 クラウド 手取川の持ち主（K564）：記憶4GB 以下の携帯（MEM_BUDGET.real＝205）で本物の兵が予算を越えた（mem=4 の描かずの数えで 30秒 329・150秒 259・300秒 224）。
+//   天王寺砦・天王寺岡山・関ヶ原 k06 と同じ手：三秒ごとに、本人とカメラから百m 外・持ち場で待つ・斬り合っていない組の名の無い徒の兵を、遠い組から外す（一組六人・三百m 外は四人まで残す）。
+//   まだ越える時は百五十m 外へ逃げ去った組の名の無い兵を外す。名のある将・旗持ち・馬・本人の組・前線の兵と斬り合いは減らさない。記憶の多い端末とパソコンは今まで通り
+import { MEM_BUDGET } from '../device_tier.js';
+import { isTouch } from '../touch.js';
+// 11/28 クラウドせ（K659 上杉編 u12）：上杉編は織田の追手の列が味方（本人の側）に回り、記憶の多い携帯（予算なし）で4分に453・山576 人だった。
+//   capIn を渡せば、その数を携帯の上限にする（u12 は realCapOf＝250 を渡す）。渡さない織田編は今まで通り（記憶4GB 以下の予算だけ）
+export function tedoMemCap(rt, dt, capIn) {
+  const F = rt.flags, cap = Math.min(capIn ?? Infinity, MEM_BUDGET.real ?? Infinity);
+  if (!isTouch || !Number.isFinite(cap) || !rt.player?.u || !rt.army) return;
+  if ((F._tdCapT = (F._tdCapT || 0) - dt) > 0) return;
+  //   11/30 クラウドわ（K659 織田編）：始めの十二秒は陣と備が次々に立つ（mem_budget --mobile の山 271 は一秒目）。その間は毎コマ、後も一秒ごとに見る（三秒の間に寄せの組が立ち 265 を越えた）
+  F._tdCapT = rt.t < 12 ? 0 : 1;
+  let over = -cap; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') over++;
+  if (over <= 0) return;
+  const me = rt.player.u.pos, cam = rt.camera?.position;
+  //   道の始めの行軍の列（march_open.js の飾りの味方十八人）は、着いた後に列の誰もが本人の七十m の外なら先に外す（天王寺砦・雑賀・関ヶ原と同じ）
+  const mg = F.marchG;
+  if (mg && rt.t > 45) {
+    const us = (mg.units || []).filter((u) => u.alive && !u.gone);
+    if (us.length && !us.some((u) => Math.hypot(u.pos.x - me.x, u.pos.z - me.z) < 70)) for (const u of us) { try { rt.army.despawn(u); over--; } catch (e) { /* そのまま */ } }
+  }
+  //   11/22 クラウド 手取川の持ち主：列は本人の二十五m ほどで立ち続け（mem=4 の数え 30〜270秒ずっと十八人）、七十m の外へ出ないので外れなかった。
+  //   まだ越える時は、列のうちカメラの後ろにいる兵か本人から四十五m 外の兵から外す（見えている前の兵は残す・名のある将と旗は残す）
+  if (over > 0 && mg && rt.t > 45 && cam) {
+    const fx = me.x - cam.x, fz = me.z - cam.z;
+    for (const u of (mg.units || [])) {
+      if (over <= 0) break;
+      if (!u.alive || u.gone || u.name || u.mounted || u.stdHeld || u.isStandard || u.type === 'busho' || u.atk || (u.target && u.target.alive)) continue;
+      if ((u.pos.x - cam.x) * fx + (u.pos.z - cam.z) * fz < 0 || Math.hypot(u.pos.x - me.x, u.pos.z - me.z) > 45) { try { rt.army.despawn(u); over--; } catch (e) { /* そのまま */ } }
+    }
+  }
+  if (over <= 0) return;
+  const farR = (p, R) => Math.hypot(p.x - me.x, p.z - me.z) > R && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > R);
+  //   12/02 実機 clear32 の志賀（町口の段で 800秒立ち尽くし・刻限）：筋書きの控え（u.keepReal。後の段で寄せて来る組）まで遠い順に外し、
+  //   朝倉の先手 17人が開戦七秒で 3人になり、町口へ寄せる敵が来ず段が進まなかった。keepReal はどの間引き（depth_reserve.js など）も外さない決まりなので、ここでも外さない
+  //   12/02 kaito2 毎時二（K349 姉川の山 252〜255）：一人きりの将へ供回りが上限を越えて足した者（u._retExtra・lord_retinue.js の EXTRA 十二まで）を、ここが外し、
+  //   また足す…が五秒ごとに回り（百二十秒で信長の本陣へ二百二十九人）、いつも上限を二〜五越えていた。足した者は残し、ほかの遠い組から外す
+  const keep = (u) => u._retExtra || u.name || u.isPlayer || u.isSub || u.invuln || u.mustLive || u.mounted || u.stdHeld || u.isStandard || u.keep || u.keepReal || u.type === 'busho';
+  //   11/28 クラウドか（K659/K564 上杉編 u12）：mem=4 の数えで 60〜420秒 271〜354（予算 205）。残りの多くは百m 外で待つ上杉の騎馬の組（馬廻・後続・二番手・退き道へ回る騎馬 各7〜11）で、
+  //   乗り手を keep で外さなかった。誰もが百m 外の組だけは、名の無い乗り手も切ってよい（名のある将・旗・組頭は残す。組は lo 人まで残る）
+  const keepFar = (u) => u._retExtra || u.name || u.isPlayer || u.isSub || u.invuln || u.mustLive || u.stdHeld || u.isStandard || u.keep || u.keepReal || u.type === 'busho' || u.leader || u.isLeader;
+  const gs = [];
+  for (const g of rt.army.groups) {
+    //   11/22 クラウド 手取川の持ち主：南岸の奥（百六十m）を行く滝川の旗本（道を歩く組・十五人）が切られず 30秒 242 に残った。
+    //   道を歩く組も、誰もが本人とカメラから百二十m 外で、四十五m 内に相手がいない時は同じく六人まで残して外す
+    const walk = g.order === 'path' && !g.retreatOnly;
+    //   11/30 クラウドわ（K659 織田編）：陣幕の奥（三百m）へ退く上杉謙信の旗本（move・十五人）が切られず山 271 に残った。
+    //   move の組も、誰もが本人とカメラから二百m 外で、四十五m 内に相手がいない時は同じく外す
+    const mv = g.order === 'move' && !g.retreatOnly && g.units && g.units.every((u) => !u.alive || u.gone || farR(u.pos, 200));
+    if (g.isPlayerSquad || g.routed || g.shFill || !(g.order === 'hold' || g.order === 'yari' || walk || mv) || !g.units) continue;   // 12/08 設楽原の柵の切れ目ない列（shFill）は削らない（kaito「柵の内にびっしり整列」）
+    const us = g.units.filter((u) => u.alive && !u.gone);
+    const lo = us.every((u) => farR(u.pos, 300)) ? 4 : 6;
+    if (us.length <= lo || us.some((u) => u.atk || u.fleeing || u.isPlayer || (u.target && u.target.alive && Math.hypot(u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z) < 30) || !farR(u.pos, walk ? 120 : 100))) continue;
+    // 遠くて間引ける候補だけ、重い敵の近さの走査を行う。
+    if ((walk || mv) && rt.army.foeNear && rt.army.foeNear(g, 45)) continue;
+    const c = g.center ? g.center() : us[0].pos;
+    gs.push({ us, lo, d: Math.hypot(c.x - me.x, c.z - me.z) });
+  }
+  gs.sort((a, b) => b.d - a.d);
+  for (const { us, lo } of gs) {
+    if (over <= 0) break;
+    const cut = us.filter((u) => !keepFar(u)).reverse();
+    for (let k = 0; k < cut.length && over > 0 && us.length - k > lo; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+  }
+  //   11/28 クラウドか：それでも越える時（u12 は 6 人残りの遠い組が三十余りで 250 前後）は、誰もが百五十m 外の組を三人まで（組頭と旗は残る）
+  if (over > 0) for (const { us } of gs) {
+    if (over <= 0) break;
+    const live = us.filter((u) => u.alive && !u.gone);
+    //   11/30 クラウドわ（K659 織田編）：百二十〜百五十m で待つ上杉の五人の組（将と四人）が残り 255〜268 だった。百二十m 外から三人まで
+    if (live.length <= 3 || !live.every((u) => farR(u.pos, 120))) continue;
+    const cut = live.filter((u) => !keepFar(u)).reverse();
+    for (let k = 0; k < cut.length && over > 0 && live.length - k > 3; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+  }
+  //   11/28 18時 クラウド手取川の持ち主（K564）：mem=4（予算 205）の数えで 60秒 284・120秒 265・360秒 250。残りは本人の四十五〜百m で
+  //   出番を待つ上杉の波の組（hold・相手無し・各六人が三十組余り）。まだ越える時は、誰もが本人とカメラから四十五m 外で、
+  //   斬り合っていない待ちの組を三人まで（組頭・旗・名のある将は残す）。遠い組から
+  if (over > 0) {
+    const idle = [];
+    for (const g of rt.army.groups) {
+      if (g.isPlayerSquad || g.routed || g.shFill || !(g.order === 'hold' || g.order === 'yari' || g.order === 'path') || !g.units) continue;
+      const us = g.units.filter((u) => u.alive && !u.gone);
+      if (us.length <= 3 || us.some((u) => u.atk || u.fleeing || u.isPlayer || (u.target && u.target.alive && Math.hypot(u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z) < 30) || !farR(u.pos, 45))) continue;
+      const c = g.center ? g.center() : us[0].pos;
+      idle.push({ us, d: Math.hypot(c.x - me.x, c.z - me.z) });
+    }
+    idle.sort((a, b) => b.d - a.d);
+    for (const { us } of idle) {
+      if (over <= 0) break;
+      const cut = us.filter((u) => !keepFar(u)).reverse();
+      for (let k = 0; k < cut.length && over > 0 && us.length - k > 3; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+    }
+  }
+  //   11/30 クラウドわ（K659 織田編）：二十〜四十五秒（殿の段）は、本人の四十五〜七十m で出番を待つ上杉の三人の組が四十組余りで山 264〜270 だった。
+  //   まだ越える時は、誰もが本人とカメラから六十m 外で斬り合っていない待ちの組を二人まで（組頭・旗・名のある将は残す）。遠い組から
+  if (over > 0) {
+    const idle2 = [];
+    for (const g of rt.army.groups) {
+      if (g.isPlayerSquad || g.routed || g.shFill || g.order !== 'hold' || !g.units) continue;
+      const us = g.units.filter((u) => u.alive && !u.gone);
+      if (us.length <= 2 || us.some((u) => u.atk || u.fleeing || u.isPlayer || (u.target && u.target.alive) || !farR(u.pos, 60))) continue;
+      const c = g.center ? g.center() : us[0].pos;
+      idle2.push({ us, d: Math.hypot(c.x - me.x, c.z - me.z) });
+    }
+    idle2.sort((a, b) => b.d - a.d);
+    for (const { us } of idle2) {
+      if (over <= 0) break;
+      const cut = us.filter((u) => !keepFar(u)).reverse();
+      for (let k = 0; k < cut.length && over > 0 && us.length - k > 2; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+    }
+  }
+  if (over > 0) for (const g of rt.army.groups) {
+    if (over <= 0) break;
+    if (g.isPlayerSquad || !g.units || !(g.routed || g.order === 'flee')) continue;
+    for (const u of g.units) {
+      if (over <= 0) break;
+      if (!u.alive || u.gone || keep(u) || !farR(u.pos, 150)) continue;
+      try { rt.army.despawn(u); over--; } catch (e) { /* そのまま */ }
+    }
+  }
+}
