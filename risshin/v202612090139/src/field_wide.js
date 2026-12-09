@@ -1,0 +1,106 @@
+// 12/08 kaito「戦場を広くするのは、全ての合戦場で共通でできるんじゃない？」（K824 の共通化）
+//   広げる倍（WIDE）を一か所で持つ。戦ごとの持ち場の座標・広さ（groundHalf・moveLim）・寄りの半径はこの倍で掛ける。
+//   布陣表（fujin_layout.js の FUJIN）は WIDE_IDS に入れた戦の分を共通で掛ける。戦のファイルの手書きの座標は
+//   各戦で wideXZ(id) を通す（関ヶ原が手本。b_k06_sekigahara.js）。入れたら bot で流し、近づいて撮ってから WIDE_IDS に足す。
+//   ?k824=0 で全部前の広さ。?k824=<id> でその戦だけ前の広さ。
+const Q = typeof location !== 'undefined' ? location.search : '';
+const OFF = /[?&]k824=0\b/.test(Q);
+const OFF_ID = (/[?&]k824=([a-z0-9_]+)/.exec(Q) || [])[1];
+export const WIDE_K = 1.6;
+// 広げ終えた戦（座標を全部 wideXZ に通し、bot と撮りで確かめた物だけ）
+export const WIDE_IDS = new Set(['h03_kokufudai', 'k14_yao_wakae', 'c15_yao', 'm11_arita', 'm12_gassan1', 'k06_sekigahara', 'i02_azukizaka1', 'i04_azukizaka2', 'i06_fukaya', 'i14_satta', 'i01_hanakura', 'i03_tahara', 'i05_anjo', 'i07_terabe', 'i08_otaka', 'i09_marune', 'i11_kariya', 'i12_ushikubo', 'i13_hikuma', 'i15_kakegawa', 'd02_minowa', 'd05_hanazawa', 'd03_mimasetoge', 'd04_kanbara', 'd08_noda', 'c13_hiketa', 'c12_okamoto', 'd06_futamata', 'm02_oshikibata', 'm04_susuma', 'm13_fube', 'm03_itsukushima', 'm06_tachibana', 'm09_kozuki', 'm15_nangu', 's14_minamata', 's13_hyuga']);
+// 豊臣編・徳川編（クラウド K834 係）：一戦ずつ bot で確かめて足す（別の行にして、ほかの編の行とぶつからないように）
+for (const id of ['u05_hachimanbara', 'e02_kobama', 'e01_soma', 'e04_koriyama', 'd01_kawanakajima', 'c11_yanagare', 't01_yamazaki', 't02_shizugatake', 'k12_kashii', 'k13_domyoji', 'k09_imafuku', 'k10_shigino', 'c05_sogo', 'c04_nakatomi', 'd13_toriitoge', 'm01_koriyama', 'c02_asakura', 'c01_nagahama', 'c03_shimanto', 'd09_takatenjin1', 'c10_sekigahara', 'c14_takao', 'e05_suriagehara', 'e03_hitotoribashi', 'e07_kasai']) WIDE_IDS.add(id);
+WIDE_IDS.add('c08_shimoda');   // 12/08 クラウドあ K834 下田
+WIDE_IDS.add('h09_hachigata');   // 12/08 クラウドホ三 K834 鉢形城
+WIDE_IDS.add('s14_minamata'); WIDE_IDS.add('c09_koseki');   // 12/08 クラウドら K834 黄石山城
+WIDE_IDS.add('u15_hasedo');   // 12/08 クラウドし K834 長谷堂城（e15 は前のまま）
+WIDE_IDS.add('u01_fuse');   // 12/08 クラウドぬ K834 布施
+WIDE_IDS.add('s08_sekigahara');   // 12/09 クラウドへ K834 島津の退き口（持ち場は k06 の倍 WK で通し済み）
+for (const id of ['e13_sukagawa', 'e12_osaki', 's15_satsuma', 'm05_gassan', 'e02_kobama', 'e01_soma', 'e04_koriyama', 'd01_kawanakajima', 'c11_yanagare', 't01_yamazaki', 't02_shizugatake', 'k12_kashii', 'k13_domyoji', 'k09_imafuku', 'k10_shigino', 'c05_sogo', 'c04_nakatomi', 'd13_toriitoge', 'm01_koriyama', 'c02_asakura', 'c01_nagahama', 'c03_shimanto', 'd09_takatenjin1', 'c10_sekigahara', 'c14_takao', 'e05_suriagehara', 'e03_hitotoribashi', 'e07_kasai']) WIDE_IDS.add(id);
+WIDE_IDS.add('h07_wakamiko');   // 12/08 クラウドニ三 K834 若御子
+WIDE_IDS.add('m10_takamatsu');   // 12/08 クラウドリ三 K834 備中高松（if07 は前のまま）
+WIDE_IDS.add('t06_hetsugi');   // 12/09 クラウドリ三 K834 戸次川（豊臣編・長宗我部編 c07 も同じ段を使う）
+WIDE_IDS.add('h13_usui');   // 12/09 クラウドわ K834 臼井城（北条編・u08 と同じ倍の地面）
+WIDE_IDS.add('k05_ueda');   // 12/09 クラウドす K834 上田城（城と町屋は絵図のまま・町屋より東と城の西を東西に倍）
+export function wideOf(id) { return OFF || id === OFF_ID || !WIDE_IDS.has(id) ? 1 : WIDE_K; }
+export function wideXZ(id) { const k = wideOf(id); return (x, z) => ({ x: x * k, z: z * k }); }
+// 軽い型の戦（light_battle の cfg）の座標（x と z を持つ物）を全部 k 倍に広げる。関数と land はそのまま（land は各戦で通す）。
+//   12/08 クラウドせ：i02・i04 で各戦に書いていた wd を共通に（K834）
+export function wideCfg(k, o) {
+  if (k === 1) return o;
+  const wd = (v) => Array.isArray(v) ? v.map(wd)
+    : (v instanceof RegExp) ? v   // 12/08 クラウドせ：sayu の first などの正規表現を {} にしない
+    : (v && typeof v === 'object' && typeof v.x === 'number' && typeof v.z === 'number') ? { ...v, x: v.x * k, z: v.z * k }
+    : (v && typeof v === 'object') ? Object.fromEntries(Object.entries(v).map(([n, w]) => [n, (typeof w === 'function' || n === 'land') ? w : wd(w)]))
+    : v;
+  return { ...wd(o), land: o.land };
+}
+WIDE_IDS.add('e11_kogamori');   // 12/08 クラウドえ K834 小手森
+WIDE_IDS.add('s09_iwatsurugi');   // 12/08 クラウドち K834 岩剣城
+WIDE_IDS.add('h11_kokufudai1');   // 12/08 クラウドえ K834 国府台（第1次）
+WIDE_IDS.add('e14_shiroishi');   // 12/08 クラウドね K834 白石
+WIDE_IDS.add('h14_numajiri');   // 12/08 クラウドヨ三 K834 沼尻
+WIDE_IDS.add('s10_kamou');   // 12/08 クラウドヤ三 K834 蒲生
+WIDE_IDS.add('s11_hishikari');   // 12/08 クラウドけ K834 菱刈
+WIDE_IDS.add('h06_kanna');   // 12/08 クラウドヌ三 K834 神流川
+WIDE_IDS.add('h12_matsuyama');   // 12/08 クラウドム三 K834 松山城
+
+WIDE_IDS.add('u03_uenohara');   // 12/08 クラウドら K834 上野原
+WIDE_IDS.add('u02_saigawa');   // 12/08 クラウドハ三 K834 犀川
+WIDE_IDS.add('h05_mimase');   // 12/08 クラウドれ K834 三増峠（北条）
+WIDE_IDS.add('u06_ikunoyama');   // 12/08 クラウドせ K834 生野山
+WIDE_IDS.add('u07_shiozaki');   // 12/08 クラウドと K834 塩崎の対陣
+WIDE_IDS.add('h12_matsuyama');   // 12/08 クラウドそ K834 松山
+WIDE_IDS.add('u09_honjo');   // 12/08 クラウドう K834 本庄
+WIDE_IDS.add('s01_kizakibaru');   // 12/08 クラウドち K834 木崎原
+WIDE_IDS.add('e09_matsukawa');   // 12/08 クラウドた K834 松川
+WIDE_IDS.add('u10_shiritarezaka');   // 12/08 クラウドえ K834 尻垂坂
+WIDE_IDS.add('h01_kawagoe');   // 12/08 クラウドニ三 K834 河越
+WIDE_IDS.add('s12_takahara');   // 12/08 クラウドな K834 高原
+WIDE_IDS.add('s04_iwaya');   // 12/08 クラウドけ K834 岩屋城
+WIDE_IDS.add('s02_mimikawa');   // 12/08 クラウドせ K834 耳川
+WIDE_IDS.add('h04_odawara_t');   // 12/08 クラウドム三 K834 小田原（武田）
+WIDE_IDS.add('u14_shibata');   // 12/08 クラウドち K834 新発田
+WIDE_IDS.add('u11_nanao');   // 12/08 クラウドし K834 七尾城（城の置き所と縄張りも倍）
+WIDE_IDS.add('u13_otate');   // 12/08 クラウドネ三 K834 御館
+WIDE_IDS.add('s03_okitanawate');   // 12/08 クラウドこ K834 沖田畷
+WIDE_IDS.add('u08_usui');   // 12/09 クラウドし K834 臼井城（h13 は前のまま）
+WIDE_IDS.add('m07_kizugawa1');   // 12/08 クラウドら K834 第一次木津川口
+WIDE_IDS.add('d12_takatenjin2');   // 12/09 クラウドす K834 第二次高天神城（城の中は絵図のまま・囲みの輪と砦と野を倍）
+WIDE_IDS.add('m08_kizugawa2');   // 12/09 クラウドさ K834 第二次木津川口（鉄甲船・澪標・葦も倍）
+WIDE_IDS.add('s07_sacheon');   // 12/09 クラウドし K834 泗川（新城の置き所と塀の長さも倍・ナ三と同時の直しを一つに）
+WIDE_IDS.add('s05_hetsugi');   // 12/09 クラウドさ K834 島津編 戸次川（戦場と布陣は t06 の倍・手書きの持ち場も t06 の倍で通す）
+WIDE_IDS.add('e15_hasedo');   // 12/09 クラウドす K834 長谷堂（伊達編・u15 と同じ地面の倍）
+WIDE_IDS.add('t03_komaki');   // 12/09 クラウドし K834 小牧（座標は WD で通し済みだった）
+WIDE_IDS.add('k02_kawada');   // 12/09 クラウドし K834 河田・米野（布陣の厚みの表 tosen.js と中洲への道も倍）
+WIDE_IDS.add('k04_kuisegawa');   // 12/09 クラウドせ K834 杭瀬川（座標は T の WD・地形は DEM の XY・FUJIN は kqT を共通の倍で通し済みだった）
+WIDE_IDS.add('e10_domyoji');   // 12/09 クラウドし K834 伊達編 道明寺（k13 の地面・DOMYOJI_AT・FUJIN は k13 と同じ物で広がり済み・段は AT からの間合いで書かれていて倍の口が要らなかった）
+WIDE_IDS.add('h02_odawara_k');   // 12/09 クラウドせ K834 小田原（上杉）＝門と城は絵図のまま・野と狼煙台と酒匂川を倍（u04 はまだ前の広さ）
+WIDE_IDS.add('u04_odawara');   // 12/09 クラウドし K834 上杉編 小田原（h02 と同じ地面の広げ方）
+WIDE_IDS.add('t05_ichinomiya'); WIDE_IDS.add('c06_ichinomiya');   // 12/09 クラウドか K834 一宮城（城山の斜面の備は noWide で絵図のまま）
+WIDE_IDS.add('e08_korea');   // 12/09 クラウドせ K834 伊達編 朝鮮出兵（行列）＝海と浜の線・町・人垣・舟・幟ごと倍
+WIDE_IDS.add('t03b_nagakute');   // 12/09 クラウドさ K834 長久手（座標は WD で通し済みだった）
+WIDE_IDS.add('if08_kawanakajima');   // 12/09 クラウドし K834 もしも編 川中島（u05 と同じ倍の地面）
+// 12/09 クラウドわ K834：城・砦を絵図のまま残し、その外の野だけを伸ばす口（箱の外へ出た分だけ k 倍。箱の内は前の座標のまま・境で途切れない）。
+//   box＝{ x0, x1, z0, z1 }（絵図のままの箱）。fw は前の座標→広げた座標、fu はその逆（地面の高さ・色・田などの関数は前の座標で引く）。
+//   wx・wz は片方の軸だけ（前の物差しで書いた閾の数を広げる時）。k が 1 なら何もしない。根白坂 t08・s06 が手本
+export function wideBox(k, box) {
+  const f = (v, a, b, m) => (v < a ? a + (v - a) * m : v > b ? b + (v - b) * m : v);
+  const wx = (x) => f(x, box.x0, box.x1, k), wz = (z) => f(z, box.z0, box.z1, k);
+  const ux = (x) => f(x, box.x0, box.x1, 1 / k), uz = (z) => f(z, box.z0, box.z1, 1 / k);
+  return { k, box, wx, wz, ux, uz, fw: (x, z) => ({ x: wx(x), z: wz(z) }), fp: ([x, z]) => [wx(x), wz(z)], fu: (x, z) => ({ x: ux(x), z: uz(z) }) };
+}
+// wideCfg の写し版：倍でなく fw（wideBox の写し）で、軽い型の cfg の座標（x と z を持つ物）を置き直す。関数・正規表現・land はそのまま
+export function wideCfgMap(B, o) {
+  if (B.k === 1) return o;
+  const wd = (v) => Array.isArray(v) ? v.map(wd)
+    : (v instanceof RegExp) ? v
+    : (v && typeof v === 'object' && typeof v.x === 'number' && typeof v.z === 'number') ? { ...v, ...B.fw(v.x, v.z) }
+    : (v && typeof v === 'object') ? Object.fromEntries(Object.entries(v).map(([n, w]) => [n, (typeof w === 'function' || n === 'land') ? w : wd(w)]))
+    : v;
+  return { ...wd(o), land: o.land };
+}
+WIDE_IDS.add('t08_nejirozaka');   // 12/09 クラウドわ K834 根白坂（砦と坂の上は絵図のまま・外の野だけ wideBox で倍。s06 も同じ戦場・布陣の表は写しで）
+WIDE_IDS.add('t10_oshi');   // 12/09 クラウドせ K834 忍城（城・沼・堤・堰・陣・丸墓山は絵図のまま、囲みの備と野と壁を倍）
+WIDE_IDS.add('k08_osaka_kizu');   // 12/09 クラウドさ K834 木津川口（砦は実寸・砦の外だけ倍：k08/wide.js）
