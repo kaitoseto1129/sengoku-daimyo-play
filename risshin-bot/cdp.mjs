@@ -146,7 +146,7 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
       ...(process.env.CHROME_JSFLAGS ? ['--js-flags=' + process.env.CHROME_JSFLAGS] : []),   // 測り用（例 CHROME_JSFLAGS=--allow-natives-syntax）
       ...(process.env.CHROME_FLAGS ? process.env.CHROME_FLAGS.split(' ') : []),   // 測り用の追加（例 CHROME_FLAGS=--autoplay-policy=no-user-gesture-required で音を鳴らす）
       '--hide-scrollbars', '--mute-audio', 'about:blank',
-    ], { stdio: 'ignore' });
+    ], { stdio: process.env.CHROME_LOG ? ['ignore', openSync(process.env.CHROME_LOG, 'a'), openSync(process.env.CHROME_LOG, 'a')] : 'ignore' });   // CHROME_LOG=<ファイル>：Chrome の出力（--js-flags の --trace-deopt など）を残す（測り用）
     // node が止められた時に Chrome だけが置き去りにならないように（置き去りが十数個たまって機械が重くなった。10/6）
     const reap = () => { try { chrome.kill('SIGKILL'); } catch (e) { /* noop */ } };
     process.once('exit', reap);

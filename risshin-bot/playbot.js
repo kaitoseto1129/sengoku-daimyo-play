@@ -2959,8 +2959,8 @@ async function playPersona(game, spec, aud, c) {
       if (rep.decisionTime == null && (b.over || b.ended || b.flags.ending || !b.player.u.alive)) rep.decisionTime = Math.round(b.t);
       // 負けの札（やり直すか、結果へ進むか）は、初めの戦では選ぶまで残る。読んだら結果へ進む。
       if (b.retryOpen) {
-        if (retryT < 0) retryT = b.t;
-        const go = b.t - retryT > 4 && document.querySelector('.battle-retry [data-result]');
+        if (retryT < 0) retryT = t;   // 札の間は戦の時計（b.t）が止まる（battle_retry.js K349）ので、遊び手の時計で数える
+        const go = t - retryT > 4 && document.querySelector('.battle-retry [data-result]');
         if (go) { if (!pad.tap(go, '結果へ進む（負けの札）')) go.click(); retryT = -1; }
       } else retryT = -1;
       // 勝ち負けが決まった所（終わりの演出の前）を一枚
