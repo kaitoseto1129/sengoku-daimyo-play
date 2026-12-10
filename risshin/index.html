@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<!-- GitHub Pages 版（tools/mkpages.mjs が v202612110546 として写した） -->
+<!-- GitHub Pages 版（tools/mkpages.mjs が v202612110649 として写した） -->
 <title>戦国立身3D　足軽から天下へ、戦国の合戦アクション</title>
 <meta name="description" content="足軽から天下を目指す、戦国の三人称アクション。桶狭間から本能寺まで、織田信長の三十の合戦を、手に汗握る軍勢の中で戦い抜く。スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/">
@@ -69,7 +69,7 @@
 })();
 </script>
 <!-- /Meta Pixel -->
-<link rel="icon" type="image/png" sizes="32x32" href="./v202612110546/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612110546/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612110546/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612110546/assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./v202612110649/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612110649/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612110649/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612110649/assets/icon/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root {
@@ -664,7 +664,7 @@ body.ca #compass .c.foe span { color: #ff9a1a; }
 #killmark { position: absolute; left: 50%; top: 50%; margin: -20px 0 0 -14px; font-family: var(--display); font-weight: 800; font-size: max(12px, calc(28px * var(--text-scale, 1))); color: #e2472c; -webkit-text-stroke: 1px rgba(0,0,0,.8); paint-order: stroke fill; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
 #staring { position: absolute; left: calc(50% - 44px); top: calc(50% - 10px); width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(#8fb4ec calc(var(--p) * 1%), rgba(0,0,0,.4) 0); -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px); mask: radial-gradient(circle, transparent 5px, #000 6px); opacity: .85; }
 #staring.low { background: conic-gradient(#e2472c calc(var(--p) * 1%), rgba(0,0,0,.4) 0); }
-#skiphint { position: absolute; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); padding: 6px 12px; background: var(--lacquer); box-shadow: inset 0 0 0 1px var(--gold-line); font-size: max(12px, calc(12.5px * var(--text-scale, 1))); }
+#skiphint { position: absolute; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); padding: 6px 14px; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; pointer-events: auto; cursor: pointer; background: var(--lacquer); box-shadow: inset 0 0 0 1px var(--gold-line); font-size: max(12px, calc(12.5px * var(--text-scale, 1))); }
 #skiphint kbd { color: var(--kin); margin-right: 8px; font-family: var(--ui); }
 /* 携帯の横（高さが低い画面）：右下の操作の釦の列に重ならないよう、釦の上に置く（B040） */
 @media (max-height: 520px) { #skiphint { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); } }
@@ -1848,7 +1848,7 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 #hud #cheat { box-sizing:border-box; pointer-events:auto; max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
 #hud #cheat-close { position:sticky; top:0; background:var(--sumi-2); }
 </style>
-<link rel="stylesheet" href="./v202612110546/screens.css">
+<link rel="stylesheet" href="./v202612110649/screens.css">
 
 <canvas id="view"></canvas>
 <div id="lens" aria-hidden="true"></div>
@@ -1997,5 +1997,5 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 } }
 </script>
 <script type="module">
-import('./v202612110546/src/main.js').catch((error) => window.__bootFail(error));
+import('./v202612110649/src/main.js').catch((error) => window.__bootFail(error));
 </script>
