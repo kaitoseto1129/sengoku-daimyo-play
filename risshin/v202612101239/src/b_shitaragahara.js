@@ -43,6 +43,7 @@ const shMemK = (z) => (isTouch && shWalkZ(z) && !(typeof location !== 'undefined
 import { nagashinojo } from './b_nagashinojo.js';
 import { nagashinoFar, nagashinoNear } from './shitaragahara/nagashino_far.js';
 import { lordGrace, shKillLord } from './shitaragahara/saigo.js';
+import { k518Look } from './shitaragahara/k518_look.js';   // おかしい所 518 大宮前で目を寄せ手へ一度
 import { nobori as noboriRaw, tawara, lumber, stumps, yagura, hiraTateGeo, WOOD_MAT, paintGeo, umajirushi, solidRect } from './props.js';
 // 11/30 stall_kick 係 Mac（K732⑥ 設楽原の Web の重さ）：幟の束（props.js noboriBatch）が形の高さ（3.5・4.5・5・6.5・8・10）×布三形に割れていた。
 //   形は備の幟と同じ5で作り、元の高さは組の縦の伸び縮みで写す（見た目の高さは今まで通り。本能寺・真田丸と同じ手）
@@ -2530,6 +2531,7 @@ function nfTick(rt, dt) {
   if (N.step === 1) {
     const g = F.waveGroups[0];
     if (p.x < SB.x0 && Math.hypot(p.x - NF_NORTH.x, p.z - NF_NORTH.z) < 30) N.defendedNorth = true;
+    if (!SH.flip) k518Look(rt, g, NF_NORTH, SB.x0);   // おかしい所 518：寄せ手が六十五m 内に来たら一度だけ目を寄せ手へ（shitaragahara/k518_look.js）
     if (!N.near && g.center().x < SB.x0 + 40) { N.near = true; sfx('hooves', 0.8); sfx('toki', 0.7); rt.say(g.units.find((u) => u.type === 'busho' && u.alive)?.name || '真田信綱', '真田の槍、ここを通すぞ！', 3); }
     // 11/15 クラウドす（K340 長篠「討ち取り0で勝つ」）：真田の徒歩は柵の外（SB.x0+4）に止まり、柵越しで本人と一度も槍を合わせず撃ち崩れていた。
     //   柳田前の内藤（pushIn）と同じく、着いたら一の柵の口の内まで押し入り、二の柵の口を守る本人と斬り合う
@@ -2542,10 +2544,18 @@ function nfTick(rt, dt) {
     }
     const sanL = g.units.find((u) => u.type === 'busho' && u.alive && !u.invuln);
     if (N.defendedNorth && nfBroken(rt, g) && !(sanL && lordGrace(rt, N.sanG || (N.sanG = {}), sanL))) {
+      // おかしい所 515・516：兄弟の片方（昌輝）が守りの印のまま生き残り、四十秒〜一分後に遠くで討たれて「兵部様が討たれた」が山県の後に出ていた。
+      //   また見出しの後に使番が同じ討死を運び直していた。「真田信綱・昌輝、討死」と言う時に兄弟二人の討死を記し（声もこの時）、
+      //   meisho の「兄弟二人とも討たれた」の言い直しと使番の運び直しは出さない（?k516=0 で前）
       nfRout(rt, g, true);
       N.done[0] = true; N.step = 2; N.at = rt.t; N.near = false;
       rt.say('組頭', '真田信綱・昌輝、討死！　大宮前は守れた！', 3);
-      if (!g.units.some((u) => u.shPlayerKill)) rt.banner('真田信綱・昌輝、討死', '大宮前の柵を守った');
+      if (K516) { F.shSanadaSaid = true; ST_MEISHO.markFallen(rt, ['真田信綱', '真田昌輝'], shGroundFlag); }   // 兄弟の討死の声はこの時に二人分（後で本物が倒れても言い直さない）
+      if (!g.units.some((u) => u.shPlayerKill)) {
+        // 組頭が今言った討死を、見出しの後に使番が「…討死。大宮前の柵を守った」と運び直さない（515）
+        if (K516) rt._deliveredNotice = true;
+        try { rt.banner('真田信綱・昌輝、討死', '大宮前の柵を守った'); } finally { if (K516) rt._deliveredNotice = false; }
+      }
       // 戦況の変わり目：口の無い所の柵へ土屋昌次が取り付く（shitaragahara/breach.js）
       ST_BREACH.start(rt, stCtx(rt));
       // 第三波の始まり：同じ時に柳田前へ原昌胤も寄せる（二つの区画を走る）
@@ -5435,6 +5445,7 @@ shitaragahara.botBrain = (b, inp, { goTo, patientStrike }) => {
 //   両軍とも同じ小さな倍（SH_FORCE_K）で引き、敵は寄せの波ごとに減る（待つ備は狙われず、討たれるのは寄せて来た兵だけ）。下限は敵の三割（勝頼の旗本と退いた兵）
 // K548（kaito 11/20「味方の兵が減らない。34,000 も残っているのはおかしい」）：味方の討死一つは四十人分（描かずの流しで味方の本物の討死は
 //   十分ほどで百五十〜二百＝六千〜八千減。織田徳川の損害は諸説で六千ほど）。敵の八は K653 のまま
+const K516 = !/[?&]k516=0(&|$)/.test(globalThis.location?.search || "");   // おかしい所 515・516（大宮前の段の終わりに真田兄弟を二人とも倒す）
 const SH_ALLY_K = 40;
 const SH_FORCE_K = 8;   // 描かずの流し（360秒で本物の敵の討死762・味方83）：24では四分で下限に着いた。八で十分ほどの一戦に合わせる
 // 12/10 クラウドわ（おかしい所 526 設楽原「敵15,000が12分で800ほどしか減らない。武田の大敗に見えない」）：敵は本物の討死一つを八人で引くだけで、

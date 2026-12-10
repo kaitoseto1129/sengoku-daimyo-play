@@ -17,6 +17,7 @@ const NEAR_FLAG_OFF = typeof location !== 'undefined' && /[?&]k111tri=0/.test(lo
 // 11/21 K564：Math.hypot は平方根の十倍遅い（箕作で一更新に三万五千回）。よく通る所は二つの数の平方根で同じ距離を出す
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b);
 const SPLINE1206 = typeof location === 'undefined' || !/[?&]spline1206=0(&|$)/.test(location.search);   // 12/06 倒した槍・馬上の自分の槍の線
+const K248_ON = typeof location === 'undefined' || !/[?&]k248=0(&|$)/.test(location.search);   // 12/10 クラウドす おかしい所 248：背に担いだ物の近い避け
 const _spearBox = new THREE.Box3();   // 手前の長柄の測り（毎コマ new しない）
 // 12/06 K787（kaito の写真・関ヶ原 k06 任務5・馬上の一人称）：画面の下から地平まで太い黒と茶の帯と白い刃が大きく写った。
 //   すぐ脇を駆ける騎馬・槍の手の長柄（敵も・倒れた兵の落ち槍も）が目の数十 cm を通ると、一本の柄が画面を貫く帯になる。
@@ -1173,6 +1174,18 @@ export class PlayerView {
       // 骨の入った自分の体も同じ（屋内の狭い所で壁に押されたカメラが肩に入り、黒い塊と刀だけが大写しになっていた。10/10 kaito）
       const sh = su.human && su.human.root;
       if (sh && sh.visible && this.fpK < 0.5 && sdx * sdx + sdz * sdz < 2.25 && cp.y < su.pos.y + (su.mounted ? 3.4 : 2.3)) { this.hideNearFlag(sh); if (su.wpn && su.wpn.visible) this.hideNearFlag(su.wpn); }
+    }
+    // 12/10 クラウドす（おかしい所 248・稲葉山 474秒）：本人が背に担いだ物（竹束など userData.backCover）は、坂でカメラが背へ寄ると
+    //   緑の竹の束が画面の真ん中を覆った。カメラがその物の 1.8m 内に入る間だけ描かない（担いだまま・当たりと速さは変えない）。?k248=0 で前
+    if (K248_ON && this.fpK < 0.5 && this.u.mesh) for (const m of this.u.mesh.children) {
+      if (m.userData.backCover && m.visible && _spearBox.setFromObject(m).distanceToPoint(cp) < (D.backCoverRadius ?? 1.8)) this.hideNearFlag(m);
+    }
+    //   据えた竹束（taketaba.js の rt.flags.tabas）も同じ：稲葉山 610秒 大手の坂で本人の脇に据えた束がカメラの 1m 余りに入り、竹の筒が画面の左の四割を覆った。
+    //   カメラと本人の間を塞ぐ束は camBlock がカメラを手前へ寄せる。脇に来た束は寄せでは避けられないので、カメラの 1.8m 内の間だけ描かない（矢玉を止める当たりは残す）
+    if (K248_ON && this.fpK < 0.5 && this.rt.flags?.tabas) for (const tb of this.rt.flags.tabas) {
+      const m = tb.m;
+      if (!m?.visible || (m.position.x - cp.x) ** 2 + (m.position.z - cp.z) ** 2 > 16) continue;
+      if (_spearBox.setFromObject(m).distanceToPoint(cp) < (D.nearTabaRadius ?? 1.8)) this.hideNearFlag(m);
     }
   }
 

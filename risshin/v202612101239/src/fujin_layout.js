@@ -35,6 +35,17 @@ import { YW as YW09 } from './t09_yamanaka/wide.js';   // 12/09 クラウドし 
 //   row：列の名（真上の写真・名札の読み取り用）。leaders：その列の大名・将（名のある武将として一人ずつ付く。同じ名は一つ）。
 // 出所：docs/fujin/<戦>.md・docs/fujin_all_1109.md・docs/books/*_zukan_1114.md。係三は 他の戦の行を足す（key は戦の def.key）。
 const K1210KITA = (x0, z0, x1, z1) => (typeof location !== 'undefined' && /[?&]k1210kita=0(&|$)/.test(location.search) ? { x: x0, z: z0 } : { x: x1, z: z1 });   // 12/10 クラウドか：関ヶ原の北の前列の後備え
+// 12/10 クラウドか（renraku 12/09 kaito 関ヶ原の地図「これだけみても中央にしかない」の続き）：「南宮山の押さえ」の浅野・池田・山内と有馬の三行が、
+//   11/14 の K127「始めの右が空」で本人の陣の東 100〜200m（戦場の真ん中）に置かれたままで、地図で南宮山の押さえが真ん中に並んでいた。
+//   布陣図（docs/fujin/k06_sekigahara.md・k06/depth_plan.js の南宮山）どおり、桃配山の家康より東の南宮山の麓（毛利・吉川に向く）へ移す。?k1210nangu=0 で前
+const NANGU_OFF = () => typeof location !== 'undefined' && /[?&]k1210nangu=0(&|$)/.test(location.search);
+const K1210NANGU = (x0, z0, x1, z1) => (NANGU_OFF() ? [x0, z0] : [x1, z1]);
+const K1210NANGU_O = (x0, z0, x1, z1) => (NANGU_OFF() ? { x: x0, z: z0 } : { x: x1, z: z1, far: true, tLazy: true });
+const K1210NANGU_F = (f) => (NANGU_OFF() ? f : Math.PI / 2);
+const MATSU_OFF = () => typeof location !== 'undefined' && /[?&]k1210matsu=0(&|$)/.test(location.search);   // 12/10 クラウドか：関ヶ原の小早川の二備を松尾山の麓へ
+const K1210MATSU = (x0, z0, x1, z1) => (MATSU_OFF() ? [x0, z0] : [x1, z1]);
+const K1210MATSU_F = (f) => (MATSU_OFF() ? f : Math.PI);
+const K1210KURO = (x0, z0, x1, z1) => (typeof location !== 'undefined' && /[?&]k1210kuro=0(&|$)/.test(location.search) ? [x0, z0] : [x1, z1]);   // 12/10 クラウドか：関ヶ原の黒田・細川の二の備を本隊の後ろへ
 const S = Math.PI;
 // 11/19 係（kaito 11/19 戸次川「増えた兵は動かず、川すら渡らなかった」）：戸次川の段ごとの行き先（moves の when。fujin_place.js の fujinMoves が歩かせる）
 //   march＝軍議の後の進軍の下知で浅瀬を渡って対岸に陣を敷く・chase＝先手が退いたら追い打ちに前へ・back＝退きの段で浅瀬を渡って元の岸へ
@@ -449,14 +460,17 @@ export const FUJIN = {   // 置き場の行（本物の備を並べる）。docs
     // 11/20 クラウド（kaito 11/19「天王寺レベルの軍勢」・戦の数え 722→）：家ごとの塊（blk）。東軍は井伊・藤堂の後ろと南（徳川の本陣の前）、西軍は宇喜多・大谷の後ろ。
     //   本人の道（井伊の陣→-284,36・春日神社 -212,52）と島津の退き口（-112,-36→-60,40→-10,170）は避ける。持ち場で待つだけ。出所 docs/fujin/k06_sekigahara.md
     blk('skE1', '徳川の旗本の前 1', 0, -60, 100, 3, -S / 2, 'tokugawa', '徳川 桃配山の前'),
-    blk('skE2', '浅野幸長の備', 0, -60, 135, 3, -S / 2, 'asano', '東軍 南宮山の押さえ', { far: true, tLazy: true, ...{ blocks: [{ name: '浅野幸長の備 一', lead: '浅野幸長' }, { name: '浅野幸長の備 二' }, { name: '浅野幸長の備 三' }] } }),   // 12/07 要件定義書 v2 A-23：布陣図の名の将を塊の頭に
-    blk('skE3', '池田輝政の備', 0, -100, 215, 3, -S / 2, 'ikeda', '東軍 南宮山の押さえ', { far: true, tLazy: true, ...{ blocks: [{ name: '池田輝政の備 一', lead: '池田輝政' }, { name: '池田輝政の備 二' }, { name: '池田輝政の備 三' }] } }),   // A-22
+    blk('skE2', '浅野幸長の備', 0, ...K1210NANGU(-60, 135, 400, 225), 3, K1210NANGU_F(-S / 2), 'asano', '東軍 南宮山の押さえ', { far: true, tLazy: true, ...{ blocks: [{ name: '浅野幸長の備 一', lead: '浅野幸長' }, { name: '浅野幸長の備 二' }, { name: '浅野幸長の備 三' }] } }),   // 12/07 要件定義書 v2 A-23：布陣図の名の将を塊の頭に
+    blk('skE3', '池田輝政の備', 0, ...K1210NANGU(-100, 215, 462, 262), 3, K1210NANGU_F(-S / 2), 'ikeda', '東軍 南宮山の押さえ', { far: true, tLazy: true, ...{ blocks: [{ name: '池田輝政の備 一', lead: '池田輝政' }, { name: '池田輝政の備 二' }, { name: '池田輝政の備 三' }] } }),   // A-22
     blk('skE4', '本多忠勝の備', 0, -105, 150, 3, -S / 2, 'honda', '東軍 本多の手'),
     blk('skE5', '寺沢広高の備', 0, -150, 150, 3, -S / 2, 'sashi:字寺沢:#ece6d6:#201f1c', '東軍 福島の後ろ', { blocks: [{ name: '寺沢広高の備 一', lead: '寺沢広高' }, { name: '寺沢広高の備 二' }, { name: '寺沢広高の備 三' }] }),   // A-14   // 11/21 K365：寺沢の家紋は出所が見つからず（ja.wikipedia「寺沢広高」に家紋の記載なし）。葵の旗をやめ、字の指物（塙・馬場と同じ形）で推した。陣笠は東軍の御貸の葵
     blk('skE6', '福島正則の二陣', 0, -235, 90, 3, -S / 2, 'fukushima', '東軍 福島の後ろ'),
-    blk('skE7', '黒田長政の二の備', 0, -230, -20, 3, -S / 2, 'kuroda', '東軍 北の前列', { far: true, tLazy: true }),
+    // 12/10 クラウドか（renraku 12/09 kaito 関ヶ原の地図「中央にしかない」の続き・北の前列）：黒田・細川の二の備が天満山の前の真ん中（表 −230〜−190,−20〜−40）に
+    //   立ち、本隊（陣立て表 depth_plan の黒田 P(−84,−88)・細川 P(−100,−76)＝表 −210,−220・−250,−190）から二百m 余り南に離れていた。
+    //   布陣図（docs/fujin/k06_sekigahara.md「北の前列＝笹尾山の前」）どおり各本隊の後ろ（東）へ寄せ、笹尾山を向ける。?k1210kuro=0 で前
+    blk('skE7', '黒田長政の二の備', 0, ...K1210KURO(-230, -20, -150, -228), 3, -S / 2, 'kuroda', '東軍 北の前列', { far: true, tLazy: true }),
     // 11/20 K365 クラウド38（kaito_now ③）：細川・古田と長益・金森と生駒の備が徳川の葵で、家の見分けが付かなかった。陣立ての表の家の旗に（細川＝九曜・古田＝三引両・金森＝梅鉢）
-    blk('skE8', '細川忠興の二の備', 0, -190, -40, 3, -S / 2, 'kuyo', '東軍 北の前列', { far: true, tLazy: true }),
+    blk('skE8', '細川忠興の二の備', 0, ...K1210KURO(-190, -40, -205, -172), 3, -S / 2, 'kuyo', '東軍 北の前列', { far: true, tLazy: true }),
     blk('skE9', '古田・織田長益の備', 0, -150, -60, 3, -S / 2, 'furuta', '東軍 北の後ろ', { far: true, tLazy: true, ...{ blocks: [{ name: '古田・織田長益の備 一', lead: '古田重然' }, { name: '古田・織田長益の備 二', lead: '織田長益' }, { name: '古田・織田長益の備 三' }] } }),   // A-17・A-18
     blk('skE10', '金森・生駒の備', 0, -110, -90, 3, -S / 2, 'kanamori', '東軍 北の後ろ', { far: true, tLazy: true, ...{ blocks: [{ name: '金森・生駒の備 一', lead: '生駒一正' }, { name: '金森・生駒の備 二' }, { name: '金森・生駒の備 三' }] } }),   // A-19（金森長近は本物の隊 A-06）
     // 11/21 クラウド k06（K491「抜け駆け→福島が怒る→開戦」）：武将の横へ付け直すと三の備が宇喜多の先手の前 (-310,43〜67) に立ち、①の抜け駆けの行き先 (-284,36) の二十六 m で井伊の手と斬り合い、開戦前に東西が百人余り打ち合った。後備えの持ち場のまま（fixedPos）
@@ -470,8 +484,12 @@ export const FUJIN = {   // 置き場の行（本物の備を並べる）。docs
     blk('skW6', '島左近の後備え', 1, -392, -212, 3, S / 2, 'ishida', '石田 後備え', { far: true, tLazy: true, fixedPos: true }),
     // 12/09 クラウドし（おかしい所 9）：織田信高（五百）は布陣図で笹尾山のそば（docs/fujin/k06_sekigahara.md）。照らしの足し（fujin_fill.js）が本人の組の 25m 北に立て、口火の前から弓で組を討っていたので、ここに置く（b_k06 の fillSkip・?k830fill=0 で前）
     blk('skW9', '織田信高の備', 1, -430, -176, 2, S / 2, 'eiraku', '石田 後備え', { far: true, tLazy: true, fixedPos: true, leaders: ['織田信高'] }),
-    blk('skW7', '松尾山の麓の備', 1, -150, 250, 3, S / 2, 'kobayakawa', '松尾山の麓', { far: true, tLazy: true }),
-    blk('skW8', '小早川の前の備', 1, -90, 250, 3, S / 2, 'kobayakawa', '松尾山の麓', { far: true, tLazy: true }),
+    // 12/10 クラウドか（renraku 12/09 kaito 関ヶ原の地図「中央にしかない」の続き・松尾山）：小早川の二備が松尾山（A −400,515）の麓でなく
+    //   家康の陣の前の野（−150〜−90,250）に立ち、寝返りでも西軍のまま残っていた。布陣図（docs/fujin/k06_sekigahara.md「松尾山の上・北の麓」）どおり
+    //   脇坂ら四将の列（A −440〜−335,380〜405）の後ろ・小早川の大軍（jindate koba）の前の松尾山の北の裾へ移し、大谷の方（北）を向ける。
+    //   寝返りで小早川と一緒に東軍へ（b_k06_sekigahara.js flip）。?k1210matsu=0 で前
+    blk('skW7', '松尾山の麓の備', 1, ...K1210MATSU(-150, 250, -300, 425), 3, K1210MATSU_F(S / 2), 'kobayakawa', '松尾山の麓', { far: true, tLazy: true }),
+    blk('skW8', '小早川の前の備', 1, ...K1210MATSU(-90, 250, -350, 452), 3, K1210MATSU_F(S / 2), 'kobayakawa', '松尾山の麓', { far: true, tLazy: true }),
     { key: 'iiB', tN: 14, name: '井伊の後備え', side: 0, x: -118, z: 118, w: 26, d: 8, count: 150, facing: -S / 2, flag: 'ii', armor: 0x8e1f16, row: '井伊 後備え', leaders: [] },
     { key: 'tadayoshi', tN: 14, name: '松平忠吉の後備え', side: 0, x: -126, z: 70, w: 24, d: 8, count: 150, facing: -S / 2, flag: 'tokugawa', armor: 0x2e2a26, row: '松平 後備え', leaders: [] },
     { key: 'kyogoku', name: '京極高知の二陣', side: 0, x: -176, z: 196, w: 28, d: 8, count: 150, facing: -S * 0.7, flag: 'kyogoku', armor: 0x2e2a26, row: '藤堂・京極 二陣', leaders: [] },
@@ -507,7 +525,7 @@ export const FUJIN = {   // 置き場の行（本物の備を並べる）。docs
       blocks: [{ name: '小西の二の備 右の手' }, { name: '小西の二の備 左の手' }], blockW: 12, blockMax: 20, ranks: 5, nobori: true },
     { key: 'otaniB', tLazy: true, name: '大谷の二の備', side: 1, x: -420, z: 150, w: 30, d: 12, count: 200, facing: S / 2, flag: 'otani', armor: 0x2c2a2a, row: '大谷 二の備', leaders: [], far: true,
       blocks: [{ name: '大谷の二の備 右の手' }, { name: '大谷の二の備 左の手' }], blockW: 12, blockMax: 20, ranks: 5, nobori: true },
-    { key: 'yamauchi', name: '山内一豊・有馬豊氏（南宮山の押さえ）', side: 0, x: -84, z: 176, w: 30, d: 8, count: 150, facing: S / 2, flag: 'tokugawa', armor: 0x2e2a26, row: '南宮山の押さえ', leaders: ['山内一豊', '有馬豊氏'] },
+    { key: 'yamauchi', name: '山内一豊・有馬豊氏（南宮山の押さえ）', side: 0, ...K1210NANGU_O(-84, 176, 580, 292), w: 30, d: 8, count: 150, facing: S / 2, flag: 'tokugawa', armor: 0x2e2a26, row: '南宮山の押さえ', leaders: ['山内一豊', '有馬豊氏'] },
   ] },
   // 三方ヶ原（11/14 クラウド束A前半・K125「武田が少なすぎ・武田は魚鱗」）：b_mikatagahara.js の魚鱗（TAKEDA_JIN・本陣 z=-106、先鋒 z=-68）の
   //   両の鱗（第二陣・第三陣の外）と本陣の後ろに、武田の備を足して魚鱗の三角を厚くする（noFake の戦なので本物の備）。出所 docs/fujin/mikatagahara.md

@@ -2707,6 +2707,11 @@ function townTorches(rt) {
   } };
 }
 
+// 12/10 クラウドす（おかしい所 250「268・336秒 七曲りの坂が崖の壁のようで、兵が壁に張り付いて登る」）：
+//   折れと折れの間（約十一歩・高さ約七歩）は、道ごとに四乗の重みで混ぜていたので、道の肩の外で二歩に四〜八歩上がる壁（六十四〜七十六度）になっていた。
+//   二本の道の間にいる所は、道の平ら（中心から一・八歩）の外を下の道から上の道まで一様の坂でつなぐ（四十度ほどの山の斜面）。道の上の高さは変えない（?k250=0 で前）
+const K250 = typeof location === 'undefined' || !/[?&]k250=0(&|$)/.test(location.search);
+const K250_FLAT = 1.8, K250_REACH = 16;
 // 道の左右だけでなく、段の縁の急な高さの変化もならす。曲輪に入る点は同じ床の高さ。
 function gradeInabayamaRoads(terrain) {
   const segments = [];
@@ -2773,8 +2778,10 @@ function gradeInabayamaRoads(terrain) {
       const yg = (t) => nanaY.get(i) + (nanaY.get(i + 1) - nanaY.get(i)) * t;
       const ya = graded && (cuts[j] === 0 || cuts[j] === 1) ? yg(cuts[j]) : Math.max(terrain(x0, z0), terrain(x0 - ex, z0 - ez), terrain(x0 + ex, z0 + ez));
       const yb = graded && (cuts[j + 1] === 0 || cuts[j + 1] === 1) ? yg(cuts[j + 1]) : Math.max(terrain(x1, z1), terrain(x1 - ex, z1 - ez), terrain(x1 + ex, z1 + ez));
-      segments.push({ graded, ax: x0, az: z0, dx: sx, dz: sz, l2: sx * sx + sz * sz || 1, ya, yb,
-        x0: Math.min(x0, x1) - 8.5, x1: Math.max(x0, x1) + 8.5, z0: Math.min(z0, z1) - 8.5, z1: Math.max(z0, z1) + 8.5 });
+      // K250 の坂つなぎは七曲りの折れの間だけ（木戸の内の曲輪の床は今のまま）
+      const nana = K250 && pts === ROAD && i >= NANA_FROM && i + 1 <= NANA_TO, pad = nana ? K250_REACH : 8.5;
+      segments.push({ graded, nana, ax: x0, az: z0, dx: sx, dz: sz, l2: sx * sx + sz * sz || 1, ya, yb,
+        x0: Math.min(x0, x1) - pad, x1: Math.max(x0, x1) + pad, z0: Math.min(z0, z1) - pad, z1: Math.max(z0, z1) + pad });
     }
   }
   return (x, z) => {
@@ -2785,11 +2792,17 @@ function gradeInabayamaRoads(terrain) {
     for (const q of CLEAR_BOUNDS) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.poly, x, z)) { clearing = true; break; }
     let best = 8.5 * 8.5, road = h;
     let nanaBest = 8.5 * 8.5, nanaWeight = 0, nanaHeight = 0;
+    // 近い順に二本の七曲りの区間（中心からの向き・距離・高さ）
+    let n1d = Infinity, n1x = 0, n1z = 0, n1y = 0, n1q = null, n2d = Infinity, n2x = 0, n2z = 0, n2y = 0;
     if (!clearing) for (const q of segments) {
       if (x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) continue;
       const t = Math.max(0, Math.min(1, ((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.l2));
       const dx = x - q.ax - q.dx * t, dz = z - q.az - q.dz * t, d2 = dx * dx + dz * dz;
       const y = q.ya + (q.yb - q.ya) * t;
+      if (q.nana && d2 < K250_REACH * K250_REACH) {
+        if (d2 < n1d) { n2d = n1d; n2x = n1x; n2z = n1z; n2y = n1y; n1d = d2; n1x = dx; n1z = dz; n1y = y; n1q = q; }
+        else if (d2 < n2d) { n2d = d2; n2x = dx; n2z = dz; n2y = y; }
+      }
       if (q.graded) {
         if (d2 < 8.5 * 8.5) {
           const w = (1 - d2 / (8.5 * 8.5)) ** 4;
@@ -2807,6 +2820,12 @@ function gradeInabayamaRoads(terrain) {
     }
     // 大手道の中心と左右三・八歩は登りの高さを優先する。
     // 外縁では裏道・山肌へ戻し、描く地面と歩く地面に同じ高さを渡す。
+    // K250：二本の道の間（二つの足が反対の側＝向きの内積が負）は、平らの外を一様の坂でつなぐ
+    if (n1q && n2d < Infinity && n1x * n2x + n1z * n2z < 0) {
+      const d1 = Math.sqrt(n1d), d2 = Math.sqrt(n2d), span = d1 + d2 - 2 * K250_FLAT;
+      const t = span > 0.01 ? Math.max(0, Math.min(1, (d1 - K250_FLAT) / span)) : 0;
+      return n1y + (n2y - n1y) * t;
+    }
     if (nanaWeight > 0) {
       const fade = Math.max(0, Math.min(1, (8.5 - Math.sqrt(nanaBest)) / (8.5 - 3.8)));
       ground += (nanaHeight / nanaWeight - ground) * fade * fade * (3 - 2 * fade);
@@ -7639,6 +7658,7 @@ const inabayama = {
     if (on && !F.tabaBackMesh) {
       const m = tabaMesh(rt.world, 0, 0, 0);
       m.position.set(0, 0.2, -0.35); m.rotation.set(0.25, 0, 0); m.scale.setScalar(0.62);
+      m.userData.backCover = true;   // 12/10 おかしい所 248：カメラが背へ寄る間は描かない（player_view.js）
       rt.player.u.mesh.add(m);
       F.tabaBackMesh = m;
     } else if (!on && F.tabaBackMesh) { rt.player.u.mesh.remove(F.tabaBackMesh); F.tabaBackMesh = null; }

@@ -30,9 +30,7 @@ export class StaticLight {
     //   11/6 共通の係：夜は下限を下げる（四6「夜の戦は夜に」。夜の上乗せ 0.3 と増感 1.9 倍が重なり、月夜の兵が昼の曇りのように白く浮いていた。
     //   根白坂・岩村・木津川口・有岡の頼み）。月の当たる面と篝火の照りはそのまま残し、陰の側だけ沈める
     const nightK = Math.min(1, w.nightU?.value || 0);
-    //   おかしい所 531（12/10 クラウドさ）：雨の夜は月も雨雲で弱く、この下限がそのまま画面の明るさになる（越前の夜で画面の半分が真っ黒）。
-    //   戦が def.nightFloorCut で夜の下げ幅（既定 0.5）を選べる。既定の戦は変わらない
-    const min = (0.62 + Math.max(0, 1 - direct) * 0.22) * (1 - (w.def?.nightFloorCut ?? 0.5) * nightK);
+    const min = (0.62 + Math.max(0, 1 - direct) * 0.22) * (1 - 0.5 * nightK);
     if (amb >= min) return;
     h.intensity = Math.min(h.intensity * 2.2 + 0.25, h.intensity + (min - amb) / hl);
   }

@@ -132,6 +132,7 @@ const ISE = sc([[-6, 8], [2, 60], [12, 130], [30, 240]]);
 const SHIMA_PATH = [[-300, -70], [-200, -48], [-112, -36], [-60, 40], [-10, 170], [20, 360], [60, 560]].map(([x, z]) => A(x, z));
 const FOG_T0 = 8, FOG_T1 = 40;
 // 12/08 kaito「井伊の鉄砲隊と前に出るまで、敵味方の陣は備えているだけ。戦場は静かで霧」：霧は口火（数騎の一発目）まで濃いまま、そこから七十秒かけて晴れる（史実：辰の刻に霧が晴れ始めて戦が始まった）
+const SAKON_STRONG = !/[?&]k06sakon=0\b/.test(globalThis.location?.search || '');   // 12/10 クラウドさ：島左近の隊は強い
 const FOG_HOLD = !/[?&]sekifog1208=0\b/.test(globalThis.location?.search || '');
 const FOG_CLEAR_S = 70;   // 11/9 kaito：最初の三十秒で「見渡す限り軍勢」が見えるよう、霧は早く晴れる
 const HOLD_S = 90;   // 11/15 クラウドさ K129：32→90（30分の大きさへ。島津を本陣で受ける時間）
@@ -1315,6 +1316,13 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       F.turned = true;
       F.kobaG = turnover(rt, F.kobaE, '小早川秀秋の兵');
       goAttack(F.kobaG, HIRA);
+      // 12/10 クラウドか：松尾山の麓に移した小早川の二備（fujin_layout.js skW7・skW8）も一緒に寝返り、大谷の陣へ下る。?k1210matsu=0 で前（西軍のまま残る）
+      //   後から立つ（tLazy）塊も拾うよう、六十秒後にもう一度見る
+      const matsuTurn = () => { if (F.ending || /[?&]k1210matsu=0(&|$)/.test(typeof location !== 'undefined' ? location.search : '')) return;
+        for (const g of F._fj || []) if (g && g._fujinRow === '松尾山の麓' && g.team === 1 && alive(g)) {
+          turnover(rt, g, g.name); g.stay = false; g.fixed = false; g._fjMoving = true; g.speed = 4.6; goAttack(g, { x: OTANI.x + 60, z: OTANI.z + 50 }, 40, 50);
+        } };
+      matsuTurn(); rt.after(60, matsuTurn);
       itsuwa.kobaVolley(rt, F.kobaG, OTANI);   // 12/09 クラウドす：下山の貝・六百挺の一斉射撃・鬨（関原軍記大成・?k06koba=0 で前）
       rt.objDone('main');
       rt.obj('main', g15(7), 'main');
@@ -1490,6 +1498,12 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     // 左近は柵の口の内で槍を揃え、鉄砲衆は柵の陰から撃つ。左近本人は討たせない（黒田の鉄砲で退く）
     F.sakonG = foe(rt, '島左近の隊', { x: GAP.x - 8, z: GAP.z }, [{ type: 'busho', n: 1, o: { name: '島左近', invuln: true, mustLive: true, onWound: () => {}, horse: false } },
       { type: 'samurai', n: 5 }, { type: 'ashigaru', n: 14 }], ISHIDA, { morale: 95, noRout: true, aggro: 22, seekRange: 26, formation: 'column', colW: 2, noAI: true, historicalOrders: true, stay: true });
+    // 12/10 クラウドさ（renraku 12/09 kaito 関ヶ原「島左近の隊は強い」）：左近の手の侍・足軽は命を1.6倍・一撃を1.25倍に
+    //   （数は増やさない＝重さは同じ。名のある将と本人は触らない）。黒田の鉄砲で左近が退くまで、槍だけでは崩れにくい。?k06sakon=0 で前
+    if (SAKON_STRONG && F.sakonG) for (const u of F.sakonG.units) {
+      if (!u || u.isPlayer || u.name || u.type === 'busho') continue;
+      u.hp = u.maxHp = Math.round(u.maxHp * 1.6); u.dmg *= 1.25;
+    }
     // 柵を横陣のまま横切らず、二列で虎口を抜けてから野の持ち場で槍を揃える。
     goAttack(F.sakonG, SAKON_FRONT, 22, 26);
     const sallyArrive = F.sakonG.onArrive;
@@ -1518,6 +1532,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     rt.after(6, () => rt.say('黒田長政', '島左近が出てくるぞ。鉄砲を揃えて待て！', 3.5));
     rt.after(14, () => rt.say('島左近', 'かかれ、かかれぇっ！　石田の陣に一兵も入れるな！', 3.5));
     rt.after(24, () => rt.say(nm(rt), '鬼の左近……あの声だけで足がすくむ', 3));
+    if (SAKON_STRONG) rt.after(40, () => alive(F.sakonG) && !F.sakonShot && rt.say('黒田長政', '左近が手の者は一人で三人に当たるぞ。槍だけで押すな、鉄砲を待て！', 3.5));
   },
   // 11/18 夜50-20：押し合う段で本人の二十二歩内に敵のいない間が十秒続けば、敵の陣から新手が本人へ打って出る（段ごとに三度まで・段の数えには入れない）
   //   ⑩：描かずの通しで260秒のうち147秒、本人のそばに敵がいなかった（左近の手は黒田・加藤・小早川に先に削られる。act bot「斬り合う相手が少なくて退屈」）。史実でも石田の陣は柵の内から何度も打って出た

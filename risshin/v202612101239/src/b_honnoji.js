@@ -1770,6 +1770,9 @@ function honnoRoomSword(rt, dt) {
   const F = rt.flags, P = rt.player;
   if (!F.T || (F.step || 0) >= 3 || F.ending || !P?.switchWeapon || !P.hasKatana) return;
   if (P.weapon !== 'spear' && P.weapon !== 'sword') return;
+  // 12/10 クラウドか（おかしい所 790「襲われる前〔137秒〕に蘭丸『槍は梁に閊える。刀を抜け！』」）：
+  //   明け方の見回りで寺の棟に入っただけで持ち替えと台詞が出ていた。鬨の声（F.honnoShoutT）の前は替えない・言わない（?k790=0 で前）。
+  if (F.honnoShoutT == null && !(typeof location !== 'undefined' && location.search.includes('k790=0'))) return;
   const p = P.u.pos, inside = !!hallAt(F.T, p.x, p.z);
   const R = F.roomSw || (F.roomSw = { inT: 0, outT: 0, auto: false, off: false });
   if (R.auto && inside && P.weapon !== 'sword') { R.auto = false; R.off = true; }   // 本人が自ら槍へ戻した
