@@ -336,6 +336,61 @@ function shojiRibs(rt) {
   if (typeof location === 'undefined' || !/[?&]k989=0(&|$)/.test(location.search)) m.userData.camBlock = true;
   m.userData.shojiRib = true;
   rt.scene.add(m);
+  if (typeof location === 'undefined' || !/[?&]k981=0(&|$)/.test(location.search)) shojiSkin(rt, rim);
+  return m;
+}
+// 12/10 クラウドす（okashii_1000 の981「障子堀の段なのに堀が絵に無く、ただの草地」）：地面の色は草・土・泥の割合にしか効かず、
+//   堀の底と法は共用の土の写真の薄い灰茶で、まわりの草地と同じ明るさだった。手前の縁から先は対岸の法の上の一〜二m しか見えず、
+//   出丸から寄る間（堀の十五〜六十m 手前）は堀が草地に溶けて読めなかった（描かずの探り _k981_shoji_probe.mjs 携帯 122〜128秒）。
+//   描いた地面が縁より 0.25m 以上低い所（堀の法と底）だけ、描く三角面の 0.07m 上に掘りたての関東ロームの赤土の皮を一枚かぶせ、
+//   縁をくっきりした一筋の線に、対岸の法を赤土の帯にする（見た目だけ・当たりと高さはそのまま・一つの形にまとめて一回で描く・?k981=0 で前）
+function shojiSkin(rt, rim) {
+  const W = rt.world, ST = 1, pos = [], col = [], uvs = [], idx = [];
+  const hz = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+  for (const S of ALL_HORI) {
+    // 堀の外の縁にも、掘った土を踏み荒らした赤土の帯（幅一〜二・六m の斑）を残す。堀は寄せ手の側から下り坂の先にあり、
+    //   手前の縁より奥は縁に隠れるので、縁の帯が十五〜四十m 手前から行く手を横切る赤い筋として堀の口を知らせる
+    const x0 = S.x0 - 6, z0 = S.z0 - 6, nx = Math.ceil((S.x1 - S.x0 + 12) / ST), nz = Math.ceil((S.z1 - S.z0 + 12) / ST);
+    const base = pos.length / 3, dep = [], N = (nx + 1) * (nz + 1);
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * ST, z = z0 + j * ST, y = W.heightAt(x, z);
+      dep.push(rim(x, z) - y);
+      pos.push(x, y + 0.07, z); uvs.push(x / 3, z / 3);
+    }
+    const dd = (i, j) => dep[j * (nx + 1) + i], ok = new Uint8Array(N);
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      if (dd(i, j) >= 0.25) { ok[j * (nx + 1) + i] = 1; continue; }
+      const r = 1 + 1.6 * hz(Math.floor((x0 + i) / 2), Math.floor((z0 + j) / 2)), R = Math.ceil(r);
+      search: for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
+        const ii = i + a, jj = j + b;
+        if (ii < 0 || jj < 0 || ii > nx || jj > nz || a * a + b * b > r * r) continue;
+        if (dd(ii, jj) >= 0.25) { ok[j * (nx + 1) + i] = 2; break search; }
+      }
+    }
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * ST, z = z0 + j * ST, d = dd(i, j), r1 = hz(x, z), k = 0.9 + r1 * 0.16;
+      // 縁ほど乾いて明るい赤土、深いほど湿って暗い。外の帯は踏まれて乾いた赤土に枯れ草が少し。所々に崩れた土の斑
+      const wet = Math.max(0, Math.min(1, (d - 0.3) / (S.depth - 0.3)));
+      if (ok[j * (nx + 1) + i] === 2) col.push(1.04 * k, 0.78 * k, (r1 > 0.7 ? 0.5 : 0.56) * k);
+      else col.push((1.12 - wet * 0.3) * k, (0.76 - wet * 0.22) * k, (0.54 - wet * 0.16) * k);
+    }
+    const at = (i, j) => base + j * (nx + 1) + i, on = (i, j) => ok[j * (nx + 1) + i];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      // 三角ごとに見る（升ごとだと斜めの縁が一m の階段になる）
+      if (on(i, j) && on(i, j + 1) && on(i + 1, j)) idx.push(at(i, j), at(i, j + 1), at(i + 1, j));
+      if (on(i + 1, j) && on(i, j + 1) && on(i + 1, j + 1)) idx.push(at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: bankTex(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.Mesh(geo, mat);
+  m.receiveShadow = true; m.userData.shojiSkin = true;
+  rt.scene.add(m);
   return m;
 }
 // 北条の板の櫓（天守櫓・西櫓）：土の高まりに建つ板壁・板葺の櫓。漆喰も瓦も石垣も無い（戦国の関東の土の城）。

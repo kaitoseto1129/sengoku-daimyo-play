@@ -128,6 +128,10 @@ const FUJI_RIVER = [0, 1].reduce((pts) => [pts[0], ...pts.slice(0, -1).flatMap((
   return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; }), pts[pts.length - 1]], FUJI);
 const NAKASENDO = sc([[240, 70], [130, 54], [40, 16], [0, 6], [-80, 8], [-150, 30], [-200, 56], [-240, 70]]);
 const HOKKOKU = sc([[-60, 6], [-110, -30], [-150, -70], [-180, -150], [-200, -230]]);
+// 全体の地図の山と街道（陣跡の緯度経度から写した持ち場に合わせる。天満山は北の小西と南の宇喜多の間・南宮山は毛利の備の奥の峰）
+const LAND1210 = { roads: [{ name: '中山道', pts: NAKASENDO }, { name: '北国街道', pts: HOKKOKU }],
+  peaks: [{ name: '笹尾山', x: SASAO.x - 14, z: SASAO.z }, { name: '天満山', x: (KONISHI.x + UKITA_H.x) / 2 - 30, z: (KONISHI.z + UKITA_H.z) / 2 },
+    { name: '松尾山', x: MATSUO.x, z: MATSUO.z + 30 }, { name: '桃配山', x: IEYASU0.x + 10, z: IEYASU0.z + 24 }, { name: '南宮山', x: 610 * WIDE, z: 270 * WIDE }] };
 const ISE = sc([[-6, 8], [2, 60], [12, 130], [30, 240]]);
 const SHIMA_PATH = [[-300, -70], [-200, -48], [-112, -36], [-60, 40], [-10, 170], [20, 360], [60, 560]].map(([x, z]) => A(x, z));
 const FOG_T0 = 8, FOG_T1 = 40;
@@ -571,6 +575,8 @@ const k06_sekigahara = {
   lethal: { max: 5, firstAt: 70, gap: 45 },   // 命懸けの戦場（docs/lethal_howto.md）
   fearKind: { kind: '天下分け目', note: '寝返りと島津の突撃で本陣に迫られる', w: { honjin: 1.8, flank: 1.4 }, line: '本陣が危ない！' },
   depth: DEPTH,   // 各家の備・二陣・旗本・南宮山の毛利（k06/depth_plan.js・docs/army_depth_howto.md）
+  // 12/10 クラウドか（renraku 12/09 kaito「布陣図は全部このフォーマット」：山は ▲ と名前・街道は白い太線に名前）：全体の地図（gunbai.js drawLand）に描く。?k1210land=0 で前
+  mapLand: () => LAND1210,
   noCouriers: true,
   noTaisho: true,
   noReserve: true,

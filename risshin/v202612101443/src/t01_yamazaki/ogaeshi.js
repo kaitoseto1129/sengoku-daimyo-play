@@ -271,26 +271,37 @@ function council(rt, ctx) {
   if (F.proMaku) F.proMaku.visible = true;
   if (F.proCouncil) F.proCouncil.visible = true;
   for (const k in P) { const p = P[k]; p.t0 = undefined; p.m.position.set(p.from.x, 0.82, p.from.z); }
-  warp(rt, inner ? COUNCIL.in : COUNCIL.out, [F.ikeda, F.tired, F.newG]);
   // 11/24 Sanae（前後写真 844×390）：warp は組を本人の後ろ（カメラとの間）に並べ、組はまた本人の後ろへ寄るので、幕の口が足軽の背で塞がり、台も諸将も見えなかった。
   //   軍議の間だけ、組を本人の左右（交互）に一列で立たせ、幕の口から内が見通せるようにする（足軽は幕の外から見る）。軍議の終わりに元へ戻す
-  {
+  const placeWing = () => {
     const at = inner ? COUNCIL.in : COUNCIL.out, W = rt.world, me = rt.player.u; let k = 0;
     rt.cutT = rt.t;   // 11/28 クラウド山崎の持ち主（K582）：暗転の明けの組の並べ直し。warp が K667 の札待ちで置き直しをしない時も audit が「兵が飛んだ」に数えない（act bot 333秒 107回）
     F.councilWing = [];
+    // 12/10 クラウドさ おかしい所 809（227秒 幕の内で兵が台や幕を突き抜けて走り回る）：内に控える身分では組の要を幕の内（南の幕の 0.9m 手前）に置き、
+    //   手で並べた所と組の持ち場（slotPos の横一列）が違うので、明けた途端に皆が持ち場へ駆け出し台と幕に当たっていた。
+    //   軍議の間だけ、組の要を南の幕の外（幕の口の左右）に置き、持ち場そのものを手で並べた所にする（駆け出さない・unwing で元へ・?kgungi=0 で前）
+    const K809 = typeof location === 'undefined' || !/[?&]kgungi=0(&|$)/.test(location.search);
+    const wz = K809 ? Math.max(at.z + 0.5, HON.z + 7) : at.z + 0.5;
     for (const g of [...(rt.squadGroups || []), F.ikeda, F.tired, F.newG]) {
       if (!g || !g.anchor) continue;
       const side = k % 2 ? 1 : -1, off = 5 + Math.floor(k / 2) * 3.2;
-      F.councilWing.push([g, { ...g.anchor }, g.order, g.fixed, g.facing]);
-      g.anchor.x = at.x + side * off; g.anchor.z = at.z + 0.5; g.order = 'hold'; g.fixed = true; g.facing = Math.PI;
+      F.councilWing.push([g, { ...g.anchor }, g.order, g.fixed, g.facing, K809 ? (Object.prototype.hasOwnProperty.call(g, 'slotPos') ? g.slotPos : null) : undefined]);
+      g.anchor.x = at.x + side * off; g.anchor.z = wz; g.order = 'hold'; g.fixed = true; g.facing = Math.PI;
+      const ax = g.anchor.x, az = g.anchor.z;
+      const spot = (i, out) => { out = out || {}; out.x = ax + side * Math.floor(i / 3) * 1.4; out.z = az + (i % 3) * 1.5; return out; };
+      if (K809) g.slotPos = (i, n, out) => spot(Math.max(0, i), out);
       let i = 0;
       for (const u of g.units) if (u.alive && !u.gone && u !== me) {
-        const x = g.anchor.x + side * Math.floor(i / 3) * 1.4, z = g.anchor.z + (i % 3) * 1.5;
+        const p = spot(K809 ? Math.max(0, u.slot) : i), x = p.x, z = p.z;
         u.pos.set(x, W.heightAt(x, z), z); u.mesh?.position.copy(u.pos); u.moveTo = null; u.heading = Math.PI; i++;
       }
       k++;
     }
-  }
+  };
+  placeWing();
+  // おかしい所 809：本人の移し（K667 のボタン待ち）の warpNow が組を本人の前へ並べ直すので、移した後にもう一度幕の外へ並べる
+  const atC = inner ? COUNCIL.in : COUNCIL.out;
+  if (askThen(rt, atC.x, atC.z, '次の場所へ移る', () => { warpNow(rt, atC, [F.ikeda, F.tired, F.newG]); if (F.councilWing && !/[?&]kgungi=0(&|$)/.test(typeof location === 'undefined' ? '' : location.search)) { unwing(F); placeWing(); } })) { /* 近ければその場で移る */ }
   rt.obj('main', COUNCIL_TEXT[inner ? 1 : 0], 'main');
   rt.banner('摂津　富田の本陣', '六月十二日。明日の戦の軍議');
   const move = (...ks) => { for (const k of ks) if (P[k]) P[k].t0 = rt.t; };
@@ -306,7 +317,10 @@ function council(rt, ctx) {
   after(rt, 35.5, () => { F.holdPlayer = false; unwing(F); next(rt, ctx, 4); });
 }
 function unwing(F) {
-  for (const [g, a, order, fixed, facing] of F.councilWing || []) { g.anchor.x = a.x; g.anchor.z = a.z; g.order = order; g.fixed = fixed; g.facing = facing; }
+  for (const [g, a, order, fixed, facing, sp] of F.councilWing || []) {
+    g.anchor.x = a.x; g.anchor.z = a.z; g.order = order; g.fixed = fixed; g.facing = facing;
+    if (sp) g.slotPos = sp; else if (sp === null) delete g.slotPos;   // 軍議の間だけの持ち場（おかしい所 809）を外す
+  }
   F.councilWing = null;
 }
 

@@ -5619,15 +5619,23 @@ tennoji.force = (rt) => {
   const F = rt.flags;
   // 両軍それぞれの討死を数える。敵の討死だけで味方の棒も減らさない。
   let allyDead = 0, allyTotal = 0, enemyDead = 0, enemyTotal = 0;
+  // 12/10 クラウドせ（おかしい所 592「435〜725秒 敵13,823が3分以上ひとりも減らない」）：討死の割合〔死/今いる全部〕は新手が湧くたびに分母だけ増え、
+  //   追撃と殿の段（317〜602秒）は討ち取りが 197→326 と進んでも割合が前の最大を越えず棒が止まっていた（_k592_force_probe.mjs）。
+  //   討ち取った兵を一人ずつ数え〔隊が消えても減らない〕、一人ごとに決まった分だけ減らす。本願寺勢は約三百八十人の討ち取りで公記の二千七百余、
+  //   後詰は六十人の討死で一割。?k592=0 で前。
+  const seen = K592 ? (F.forceSeen ||= new WeakSet()) : null;
   for (const g of rt.army?.groups || []) for (const u of g.units) if (!u.isStruct) {
     // 地図外へ退いた兵も despawn で alive が偽になる。命を残して消えた者は討死に含めない。
     const killed = !u.alive && !(u.gone && u.hp > 0);
     if (g.team === 0 && F.relief?.includes(g)) { allyTotal++; if (killed) allyDead++; }
     else if (g.team === 1) { enemyTotal++; if (killed) enemyDead++; }
+    if (seen && killed && !seen.has(u) && (g.team === 1 || (g.team === 0 && F.relief?.includes(g)))) {
+      seen.add(u); if (g.team === 1) F.forceKillE = (F.forceKillE || 0) + 1; else F.forceKillA = (F.forceKillA || 0) + 1;
+    }
   }
   // 段替わりで架空の討取りを足さず、前の段の討取りも捨てない。
-  const enemyWant = enemyDead / Math.max(1, enemyTotal);
-  const allyWant = allyDead / Math.max(1, allyTotal);
+  const enemyWant = seen ? Math.min(1, (F.forceKillE || 0) / 380) : enemyDead / Math.max(1, enemyTotal);
+  const allyWant = seen ? Math.min(1, (F.forceKillA || 0) / 60) : allyDead / Math.max(1, allyTotal);
   // 討死を滑らかに反映する。史料の戦果は歴史の説明に残し、勝利だけで残数を減らさない。
   const dt = Math.max(0, Math.min(1, rt.t - (F.forceT ?? rt.t)));
   F.forceT = rt.t;
@@ -5649,6 +5657,7 @@ const TN_ORDER = { 0: 0, 2.5: 0, 1: 1, 2: 2, 2.75: 2, 3: 3, 4: 4 };
 // 12/10 クラウドわ（おかしい所 590 天王寺砦：殿の段へ移った後も右上の五つ目は「退く門徒を、大坂の城戸口まで追う」のまま、中身の任務は
 //   「城戸口の殿を払い…」に替わり、札と中身が違った）：殿の段（kidoCut）からは五つ目の字も同じ行いに替える。
 //   「押し戻す」は押されていない間に共通の言い替え（pressWords）で「迎え撃つ」になるので、追い込むと書く。?k590=0 で前。
+const K592 = !(typeof location !== 'undefined' && /[?&]k592=0\b/.test(location.search));
 const K590 = !(typeof location !== 'undefined' && /[?&]k590=0\b/.test(location.search));
 const TN_KIDO_GOAL = '城戸口の殿を払い、門徒を木戸の内へ追い込む';
 const TN_BOARD_CSS = `

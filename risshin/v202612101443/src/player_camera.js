@@ -8,6 +8,7 @@ import { setScene } from './audio.js';
 import { S, reduceMotion } from './settings.js';
 import { isTouch } from './touch.js';
 import { groundAt } from './floors.js';
+const K794_ON = typeof location === 'undefined' || !/[?&]k794=0(&|$)/.test(location.search);   // 12/10 クラウドす おかしい所 794：寄せた後の真上からの見下ろしを肩の高さへ
 import { NAKA, nakaCamClamp } from './naka.js';
 import { decisiveCameraReset, decisiveCameraApply } from './decisive_camera.js';
 import { avoidCameraBodies } from './render_camera.js';
@@ -1060,6 +1061,32 @@ export class PlayerCamera {
       this.roomFpNeed = this.rt.t - (this.roomFpOut ?? -99) < 1.5 ? Math.min(4, (this.roomFpNeed || 0.6) * 2) : 0.6;
       // 12/4 クラウドし：立てたこのコマはまだ寄り具合が0で、混ぜの印（roomFpBlend）も次のコマまで立たず、背と兜が一コマ描かれた。このコマから兜と胴を描かない
       this.roomFp = true; this.roomFpT = 0; this.roomFpBlend = true;
+    }
+    // 12/10 クラウドす おかしい所 794（本能寺 591・613秒「カメラが頭の真上に来て、頭のてっぺんと石垣だけ」）：携帯の横持ちは目を本人の上二・六m に
+    //   上げる（landscapeFrame）。壁・塀の当たりで本人の一m 内まで寄せても高さはそのままで、戦ごとの注視（本能寺の frameCamera は本人の胸を見る）と
+    //   合わさって四十〜六十度の見下ろしになっていた（描かずの探り _k794_cam_probe.mjs 630秒：横〇・八五m・上二・七m・見下ろし四十七度）。
+    //   野で本人の一・六m 内まで寄った時だけ、寄った分だけ目を肩の高さへ下ろし、見下ろしを二十度ほどまでに収める（向きは変えない・?k794=0 で前）
+    {
+      let want = 0;
+      if (K794_ON && !inRoom && e < .5 && !this.mounted && u.alive && !this.cine && !this.camShot && !this.rt.game?.photo && dt < 0.5) {
+        const hd = Math.hypot(camera.position.x - u.pos.x, camera.position.z - u.pos.z);
+        if (hd < 1.6 && camera.position.y - u.pos.y > 2.0) want = Math.min(1, (1.6 - hd) / 0.6);
+      }
+      this.k794K = dt >= 0.5 ? want : (this.k794K || 0) + (want - (this.k794K || 0)) * Math.min(1, dt * 6);
+      const k = this.k794K;
+      if (k > 0.01) {
+        const P = camera.position, hd = Math.hypot(P.x - u.pos.x, P.z - u.pos.z);
+        const y0 = Math.max(u.pos.y + 1.75 + hd * 0.25, cameraGroundAt(this.rt.world, P.x, P.z) + 0.65);
+        if (P.y > y0) P.y += (y0 - P.y) * k;
+        let lx = look.x - P.x, lz = look.z - P.z, span = Math.hypot(lx, lz);
+        if (span < 3) {
+          if (span < 0.05) { lx = Math.sin(u.heading); lz = Math.cos(u.heading); span = 1; }
+          const s3 = 3 / span; look.x = P.x + lx * s3 * k + lx * (1 - k); look.z = P.z + lz * s3 * k + lz * (1 - k);
+          span = Math.hypot(look.x - P.x, look.z - P.z);
+        }
+        const minY = P.y - span * 0.36;
+        if (look.y < minY) look.y += (minY - look.y) * k;
+      }
     }
     camera.lookAt(look);
     // 合戦では視点補正の後にも本人の足を画面内へ戻し、下端に余白を残す。

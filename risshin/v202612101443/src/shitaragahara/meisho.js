@@ -18,6 +18,22 @@ const NAMED = {
   '馬場信春': { hq: 'shitara_baba', cry: '美濃守様！', r: 60 },
 };
 
+// おかしい所 516：段の終わりに「真田信綱・昌輝、討死」と言った時、兄弟の討死をその場で記し声を出す。
+//   本物の将は鉄砲の関所（K708）で遅れて倒れ、山県の後に「兵部様が討たれた」と順が戻っていた。後で倒れても言い直さない。
+export function markFallen(rt, names, groundFlag) {
+  const F = rt.flags, fallen = F.shFallen || (F.shFallen = new Set());
+  let d = 0.6;
+  for (const nm of names) {
+    const N = NAMED[nm];
+    if (!N || fallen.has(nm)) continue;
+    fallen.add(nm);
+    const h = F.jinkeiBound?.[N.hq];
+    if (h?.namedFlag) { try { groundFlag?.(rt, h.namedFlag); } catch (e) { /* 旗が無くても進む */ } }
+    rt.after(d, () => { if (!F.ending) rt.say('武田の足軽', N.cry, 2.2); });
+    d += 1.6;
+  }
+}
+
 // ctx：{ groundFlag(rt, flag) }
 export function onKill(rt, v, ctx) {
   if (v.team !== SH.tak || v.type !== 'busho' || !v.name) return;
@@ -53,7 +69,7 @@ export function onKill(rt, v, ctx) {
   rt.after(0.6, () => { if (!F.ending) rt.say('武田の足軽', N.cry, 2.2); });
   try { sfx('toki', 0.5); } catch (e) { /* なし */ }
   // 真田は兄弟二人とも倒れて崩れる
-  if (N.pair && fallen.has(N.pair)) rt.after(2.6, () => { if (!F.ending) rt.say('組頭', '真田の兄弟、二人とも討たれた！　真田隊が崩れるぞ！', 3.2); });
+  if (N.pair && fallen.has(N.pair) && !F.shSanadaSaid) rt.after(2.6, () => { if (!F.ending) rt.say('組頭', '真田の兄弟、二人とも討たれた！　真田隊が崩れるぞ！', 3.2); });
   // 名のある将が三人を超えたら、川向こうの武田の大軍もじりじり下がり始める
   if (fallen.size >= 3 && !F.shShaken) {
     F.shShaken = true;

@@ -23,6 +23,7 @@ import { tedoMemCap } from './tedorigawa/yasumi.js';   // K659 携帯の本物�
 import { isEn, addEn } from './i18n.js';
 import { tickZenmon } from './inou/zenmon.js';   // 12/10 クラウドす：押し返しで居合わせた時だけ禅門が神戸平四郎を斬り、造酒丞が首を取らず先へ（公記・?k_zenmon=0 で前）
 import { tickOhara } from './inou/ohara.js';   // 12/10 クラウドわ：向き直りで旗本が着いた時、造酒丞と森が土田の大原を突き伏せ首を取ろうとする所へ柴田勢が押し返し→大音声（公記・?k_ohara=0 で前）
+import { tickHashimoto } from './inou/hashimoto.js';   // 12/10 クラウドわ：押し返しで名塚の砦から佐久間大学が打って出て、橋本十蔵と組み打ちで討つ（公記・甫庵・?k_hashimoto=0 で前）
 // K516 英語版：英語の時だけ稲生の字の表を読む（日本語の時は読まない・重さ0）
 if (isEn()) import('./i18n_inou.js').then((m) => addEn(m.default)).catch(() => {});
 
@@ -1164,6 +1165,7 @@ const ino = {
     tedoMemCap(rt, dt, 250);
     tickZenmon(rt, dt);
     tickOhara(rt, dt);
+    tickHashimoto(rt, dt);
     // K78 始めの物見の斬り合い：七十秒か手ほどきが済めば、林方の物見は北へ退き、信長方の物見はその場で構える
     if (F.skirm && !F.skirmEnd && (rt.t > 70 || F.ph !== 'march')) {
       F.skirmEnd = true;

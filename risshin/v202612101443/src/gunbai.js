@@ -788,6 +788,50 @@ function monImg(k) {
   return (MON_IMG[k] = c);
 }
 
+// 12/10 クラウドか（renraku 12/09 kaito「布陣図は全部このフォーマットで統一」：山は ▲ と名前・街道は白い太線に名前）：
+//   戦が mapLand（{ roads: [{ name, pts: [[x, z], …] }], peaks: [{ name, x, z }] }）を持てば、全体の地図の地形の上・備の下に描く。?k1210land=0 で前
+const LAND1210 = typeof location === 'undefined' || !/[?&]k1210land=0(&|$)/.test(location.search);
+function drawLand(g, land, w, h, part) {
+  if (!land) return;
+  g.save();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const r of part === 'roads' ? land.roads || [] : []) {
+    if (!r.pts || r.pts.length < 2) continue;
+    const P = r.pts.map(([x, z]) => toScr(x, z));
+    for (const [col, lw] of [['rgba(40,34,26,.55)', 6], ['rgba(246,242,232,.92)', 3.5]]) {
+      g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(P[0][0], P[0][1]);
+      for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]);
+      g.stroke();
+    }
+    if (!r.name) continue;
+    // 名前は画面に入っている一番長い区間の真ん中に、線に沿わせて置く
+    let best = -1, bi = 0;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const [a1, c1] = P[i], [a2, c2] = P[i + 1], ma = (a1 + a2) / 2, mc = (c1 + c2) / 2;
+      if (ma < 20 || mc < 20 || ma > w - 20 || mc > h - 20) continue;
+      const L = Math.hypot(a2 - a1, c2 - c1); if (L > best) { best = L; bi = i; }
+    }
+    if (best < 40) continue;
+    const [a1, c1] = P[bi], [a2, c2] = P[bi + 1];
+    let ang = Math.atan2(c2 - c1, a2 - a1); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+    g.save(); g.translate((a1 + a2) / 2, (c1 + c2) / 2); g.rotate(ang);
+    g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.lineWidth = 3; g.strokeStyle = 'rgba(20,17,13,.85)'; g.strokeText(r.name, 0, -4);
+    g.fillStyle = '#f6f2e8'; g.fillText(r.name, 0, -4);
+    g.restore();
+  }
+  g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  for (const pk of part === 'peaks' ? land.peaks || [] : []) {   // 山は備の札の上に（札に隠れて天満山が読めなかった）
+    const [a, c] = toScr(pk.x, pk.z);
+    if (a < -10 || c < -10 || a > w + 10 || c > h + 10) continue;
+    g.fillStyle = '#3a2e1e'; g.strokeStyle = '#f3ead2'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(a, c - 8); g.lineTo(a + 7, c + 5); g.lineTo(a - 7, c + 5); g.closePath(); g.fill(); g.stroke();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(243,234,210,.9)'; g.strokeText(pk.name, a + 10, c);
+    g.fillStyle = '#2a2116'; g.fillText(pk.name, a + 10, c);
+  }
+  g.restore();
+}
+
 function render(force) {
   if (!M.open || !M.cv) return;
   // 大きさ・縮尺・操作・見聞きした内容が変わった時だけ描く。
@@ -801,6 +845,7 @@ function render(force) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.drawImage(terrain(w, h), 0, 0, w, h);
   const b = M.b, s = scale();
+  if (LAND1210 && b.def.mapLand) drawLand(g, b.def.mapLand(b), w, h, 'roads');
   // 柵・塀
   g.lineWidth = 2;
   for (const st of b.army.structs) { if (!st.seg) continue; const [a1, c1] = toScr(st.seg[0], st.seg[1]), [a2, c2] = toScr(st.seg[2], st.seg[3]); g.strokeStyle = st.alive ? 'rgba(210,190,140,.85)' : 'rgba(192,69,46,.8)'; g.beginPath(); g.moveTo(a1, c1); g.lineTo(a2, c2); g.stroke(); }
@@ -971,6 +1016,7 @@ function render(force) {
   g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 12); g.lineTo(0, 6); g.lineTo(-12, 12); g.closePath();
   g.lineJoin = 'round'; g.strokeStyle = '#14120f'; g.lineWidth = 3.5; g.stroke(); g.fillStyle = '#fff'; g.fill();
   g.restore();
+  if (LAND1210 && b.def.mapLand) drawLand(g, b.def.mapLand(b), w, h, 'peaks');
   g.fillStyle = '#f3d98a'; g.strokeStyle = 'rgba(10,8,6,.9)'; g.lineWidth = 3; g.font = '700 13px system-ui, sans-serif';
   const me = b.lord ? '信長' : '自分'; g.strokeText(me, pa, pc + 32 * pms); g.fillText(me, pa, pc + 32 * pms);
   // 囲み
