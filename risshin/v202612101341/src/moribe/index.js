@@ -14,6 +14,8 @@ import * as yumi from './yumi.js';
 import * as yoin from './yoin.js';
 import * as hineno from './hineno.js';   // 12/10 森部口の日根野弥次右衛門の一番槍（docs/direction/moribe.md）
 import * as wakashu from './wakashu.js';   // 12/10 近江猿楽の若衆が主のそばで討死（docs/direction/moribe.md）
+import * as yarifusuma from './yarifusuma.js';   // 12/10 真円の陣と槍衾「まだ突くな、引き付けよ」（docs/direction/moribe.md）
+import * as kuzure from './kuzure.js';   // 12/10 未の刻 崩れ：西の青柳へも崩れ・在所に火（docs/direction/moribe.md）
 import { GOALS15 } from './goals.js';
 
 const S = (rt) => (rt.flags.m15 ||= {});
@@ -50,6 +52,8 @@ export function tick(rt, dt) {
   if (F.stage === 'hold' || v.yumiT) yumi.tick(rt, dt);
   hineno.tick(rt, dt);
   wakashu.tick(rt);
+  yarifusuma.tick(rt, v.C);
+  kuzure.tick(rt);
 }
 export function target(rt) {
   const v = S(rt);

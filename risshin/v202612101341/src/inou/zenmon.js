@@ -88,7 +88,7 @@ export function tickZenmon(rt, dt) {
     S.walk = Math.max(0.8, dist(S.fr, S.to) / 5.5);
     // 造酒丞：60m 内にいれば禅門の後ろへ歩み寄る（居なければ声だけ）
     const z = F.nobuG?.units?.find((u) => u.name === '織田造酒丞');
-    if (alive(z) && dist(z.pos, S.to) < 60) {
+    if (alive(z) && !z._oharaHeld && dist(z.pos, S.to) < 60) {   // 12/10 クラウドわ：大原の場面（ohara.js）で押さえている間は使わない
       S.z = z; hold(z, true); z._zenHeld = true;
       S.zFr = { x: z.pos.x, z: z.pos.z }; S.zTo = { x: S.to.x + Math.sin(ang) * 3, z: S.to.z + Math.cos(ang) * 3 };
       S.zDur = Math.max(1.5, dist(S.zFr, S.zTo) / 5);
