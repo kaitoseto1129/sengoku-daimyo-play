@@ -4,6 +4,12 @@ import * as THREE from 'three';
 import { groundAt } from './floors.js';
 import { S } from './settings.js';
 
+// 12/10 クラウドす おかしい所「印」の根（259・420・498・564・598・732・767・800・850・867・897・927・991）：
+//   歩いているだけで敵の足元に赤い輪が出て、何の印か分からなかった。輪は「突いている間」と突いた後の二秒だけ出す
+//   （押した時・振りの間・続けの間）。突く相手が分かる（AP7）はそのまま、歩く間の印は消える。?k259=0 で前
+const K259_ON = typeof location === 'undefined' || !/[?&]k259=0(&|$)/.test(location.search);
+const FIGHT_HOLD = 2.0;
+
 // 場面ごとに一つ。弱く持つ（場面を強く持つと、閉じた戦の場面が丸ごと記憶に残った。11/17 記憶の測り）
 const RINGS = new WeakMap();
 function ensure(rt) {
@@ -12,7 +18,7 @@ function ensure(rt) {
   const g = new THREE.RingGeometry(0.62, 0.74, 40);
   g.rotateX(-Math.PI / 2);
   // 11/8 critic60 賤ヶ岳（五2）：白い輪が自分の足元の意味の分からない印に見えた。敵の▼と同じ赤にして、突ける相手の印と分かるように
-  ring = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xe0261a, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, fog: false }));
+  ring = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xe0261a, transparent: true, opacity: 0.4, depthWrite: false, depthTest: true, fog: false }));
   ring.renderOrder = 998; ring.frustumCulled = false; ring.visible = false;
   // def.spearRingDepth（根白坂 11/18 持ち主 ⑥ 120秒・270秒 874×402）：相手が本人の真ん前にいると、透けて描く輪が本人の腰に巻いた輪に見えた。
   //   この指定の戦は体と塀の後ろの輪を隠す（見える所だけ描く）
@@ -25,7 +31,9 @@ export function spearRingTick(p) {
   const rt = p.rt;
   if (p.weapon !== 'spear' && !RINGS.has(rt.scene)) return;
   const u = p.u;
-  const on = p.weapon === 'spear' && !p.mounted && u.alive && !rt.over && !rt.choice && !(p.knockT > 0) && !rt.def?.spearRingOff;   // spearRingOff：PV の道具が撮る時だけ立てる
+  if (K259_ON && (p.buffer > 0 || p.cd > 0 || p.pending || p.chargeT > 0 || p.swingImpact || p.assistImpact)) p._ringFightT = rt.t;
+  const fighting = !K259_ON || (p._ringFightT != null && rt.t - p._ringFightT < FIGHT_HOLD && rt.t >= p._ringFightT);
+  const on = fighting && p.weapon === 'spear' && !p.mounted && u.alive && !rt.over && !rt.choice && !(p.knockT > 0) && !rt.def?.spearRingOff;   // spearRingOff：PV の道具が撮る時だけ立てる
   let foe = null;
   if (on) {
     const reach = p.meleeReach('thrust'), half = p.meleeHalf('thrust');

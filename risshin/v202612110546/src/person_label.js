@@ -17,7 +17,7 @@ export function shownName(name) { return SHOWN[name]?.[0] || name; }
 export function shownText(text) { return typeof text === 'string' && text ? text.replace(SHOWN_RE, (k) => SHOWN[k][0]) : text; }
 // K697 足し（kaito 11/26「棒人間マジでくそ」長篠の写真）：名の無い役の名（侍大将・組頭・〇〇の旗本・使番など）は頭上の札に出さない。名札は実名だけ
 const ROLE_RE = /(侍大将|足軽大将|組頭|物頭|旗本|使番|大将|武者|武将|侍|足軽|雑兵)$/;
-export function roleName(name) { return typeof name !== 'string' || !name || ROLE_RE.test(name.replace(/　討死$/, '')); }
+export function roleName(name) { return typeof name !== 'string' || !name || ROLE_RE.test(name.replace(/　討(?:死|ち死に)$/, '')); }
 export function personReading(name) {
   return SHOWN[name]?.[1] || READINGS[name] || BUSHO[name]?.[0] || '';
 }

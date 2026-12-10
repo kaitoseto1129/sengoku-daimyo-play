@@ -2857,6 +2857,8 @@ export class Battle {
     if (/^i(07|10|11)_/.test((BATTLES[this.index] && BATTLES[this.index].id) || this.def.id || '') && ((this._imaSoftT = (this._imaSoftT || 0) - dt) <= 0)) { if (this.def.floorGmMin === undefined) this.def.floorGmMin = (rt) => 0.25; this._imaSoftT = 1; { const pu = this.player.u; if (pu?.alive && pu.maxHp && pu.hp < pu.maxHp * 0.28) pu.hp = pu.maxHp * 0.28; } for (const g of this.army.groups) if (g.team !== this.player.u.team && g.dmgMultPlayer == null) g.dmgMultPlayer = this.G.lord ? 0.06 : 0.15; }
     // 出陣札を読む間は兵と任務を止める。有岡は直接刻む試走でも開戦札を待つ。
     if (this.hud.introWaiting && (this.game.battle === this || (this.def.waitForIntro && !this.over))) return;
+    // 12/10 JPjoy t8（試し遊び「出陣の札の間も裏で戦が進む・森部は任務4まで」）：出陣の釦の札が見えている間は、待ちの印が下りていても戦を止める（全戦）
+    if (this.game.battle === this && typeof document !== 'undefined' && !this._goGateOff) { const ig = document.getElementById('intro-go'); if (ig && !document.getElementById('intro')?.hidden) return; }
     // 初めの振り向く練習では、兵・飛び道具・任務の時計をまとめて止める。
     const practice = this.turnPractice;
     if (practice?.active && !this.over && this.player.u.alive && !this.choice) {

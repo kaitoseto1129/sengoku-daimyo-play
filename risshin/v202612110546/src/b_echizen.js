@@ -1110,8 +1110,26 @@ echizen.world = {
   // 携帯でも足場と同じ格子を描く。粗い別の三角形が目線を覆わないようにする。
   keepTerrainGrid: true,
   // 11/6 fixc2220（critic60「峠が平らな野原に見える」）：郭と道の高さはそのまま、道から離れた左右の山肌だけを高くする。
-  height(x, z) { return passCourtHeight.call(this, x, z) + passFlanks(x, z); },
+  height(x, z) { return passRamp.call(this, x, z, passCourtHeight.call(this, x, z) + passFlanks(x, z)); },
 };
+// おかしい所 534（12/10 クラウドわ）：副郭から主郭への本道（x=0・z 0→88）は、z 30〜62 で五十度を超える坂（二歩で四m 上がる所も）、
+// その先は主郭の高さの平らな尾根だった。携帯では地面が壁のように立ち、馬が壁を登って見えた（255〜322秒）。
+// 本道の上り（郭の床の高さ→主郭の木戸の高さ）を z 0→88 の一様な坂（約三十度）にならし、道の両脇八m は道と同じ、三十二m で元の地面へ戻す（地面の格子は十五m なので一つ外の列まで坂に乗せる）。
+// 二つの端の高さは元のまま（木戸・郭・柵の高さは動かない）。?k534=0 で前。
+const K534 = !/[?&]k534=0(&|$)/.test(globalThis.location?.search || '');
+const RAMP = { z0: 0, z1: 88, in: 8, out: 32, h0: null, h1: null };
+function passRamp(x, z, h) {
+  if (!K534 || z < RAMP.z0 || z > RAMP.z1) return h;
+  const ax = Math.abs(x);
+  if (ax >= RAMP.out) return h;
+  if (RAMP.h0 === null) {
+    RAMP.h0 = passCourtHeight.call(this, 0, RAMP.z0);
+    RAMP.h1 = passCourtHeight.call(this, 0, RAMP.z1);
+  }
+  const road = RAMP.h0 + (RAMP.h1 - RAMP.h0) * (z - RAMP.z0) / (RAMP.z1 - RAMP.z0);
+  const s = Math.max(0, Math.min(1, (RAMP.out - ax) / (RAMP.out - RAMP.in)));
+  return h + (road - h) * s * s * (3 - 2 * s);
+}
 function passCourtHeight(x, z) {
     const raw = kinome.world.height.call(this, x, z);
     for (const c of courts) {

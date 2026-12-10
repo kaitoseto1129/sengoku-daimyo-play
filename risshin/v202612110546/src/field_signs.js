@@ -11,6 +11,9 @@ import { markedEnemy } from './mission_pin.js';
 import { enemyKnown } from './battle_intel.js';
 import { reduceMotion } from './settings.js';
 import { VIEW, safeInsets } from './viewport.js';
+// 12/10 クラウドわ（おかしい所 521 設楽原「『土屋昌次 討ち死に』『馬場信春 討死』と討ち死にの札の書き方が二通り」）：
+//   真ん中の札（battle_uchijini・K401 kaito の例「長宗我部信親 討ち死に」）に合わせ、頭上の名札も「〇〇 討ち死に」に（?k521=0 で前の「　討死」）
+const DEAD_TAG = typeof location !== 'undefined' && /[?&]k521=0(&|$)/.test(location.search) ? '　討死' : '　討ち死に';
 import { ARMY_NEAR, ARMY_P, ARMY_REAL_P, ARMY_REAL_R, DIST_FAKE_NEAR } from './world_army_shader.js';
 
 const CAP = 360, BARS = 12, NAMES = 24, GLOW = 8, HOT = 16;
@@ -1224,7 +1227,7 @@ function drawNames(rt, s, me, cam, commander, special, rects, skip, alliesOnly =
     if (v.z > 1 || Math.abs(v.x) > .98 || Math.abs(v.y) > .96) { if (!e.hidden) e.hidden = true; continue; }
     // K103（金ヶ崎 kaito 11/5「名前が出ない」）：20m 内の将は有名な将と同じく、行き先の▼・札に当たってもそのすぐ下へ置いて名を出す（8m 先の馬上の木下藤吉郎の名が▼の札よけで三段とも外れ、出なかった）
     const it = e._it || (e._it = {}); it.e = e; it.u = u; it.d = d; it.f = !!u._fsFamous || d < 20; it.nearOnly = !u._fsFamous && d < 20;
-    const dead = !u.alive, label = u.name.replace(/足軽 /g, '') + (dead ? '　討死' : ''), lord = !dead && u.team !== me.team && u.type === 'busho';
+    const dead = !u.alive, label = u.name.replace(/足軽 /g, '') + (dead ? DEAD_TAG : ''), lord = !dead && u.team !== me.team && u.type === 'busho';
     // 名と命の棒が替わった時だけ実寸を測る。隠した札も測り、毎コマの測り直しは避ける。
     // 11/18 クラウドす（真田丸 874×402 の200秒）：親（HUD）が隠れている間に測ると幅が 0＋2 点になり、測り直さないまま端の判定を素通りして、長宗我部盛親の名が画面の左端で切れた。幅が字一つより狭ければ測り直す
     if (e._n !== label || e._sizeLord !== lord || !(e._nameW > 20)) {
@@ -1320,7 +1323,7 @@ function placeName(e, u, x, y, d, me) {
   // 名札は名前だけ（kaito の物差し 五-1：「味方」「敵」の字は出さない。敵味方は縁の色と太さで分ける）
   // 11/17 K353④：討死した名のある将は名の後に「討死」を添え、灰の縁と字にする（kaito「名前が追加されて、あ、死んだんだなって分かる」）
   const dead = !u.alive;
-  const label = `${u.name.replace(/足軽 /g, '')}${dead ? '　討死' : ''}`;
+  const label = `${u.name.replace(/足軽 /g, '')}${dead ? DEAD_TAG : ''}`;
   if (e._n !== label) { e._n = label; setPersonLabel(e._name, label); }
   // 味方は金の縁と字、敵は赤い縁と字（色だけに頼らず、敵は縁を太くする）
   const foe = u.team !== me.team;

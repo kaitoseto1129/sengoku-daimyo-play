@@ -113,6 +113,11 @@ const KURODA = p(-84, -88);       // 黒田長政（岡山の烽火場の麓）
 const HOSOKAWA = p(-100, -76);    // 細川忠興
 const KATO_P = p(-96, -54);       // 加藤嘉明・田中吉政の手
 const IEYASU0 = p(130, 60);       // 家康の本陣（はじめ・桃配山）
+// 12/10 mini 係（JPjoy）kaito 12/09 夜「主人公は井伊隊として家康の本陣（桃配山）から前線へ。供は松平忠吉と鉄砲6人・赤い騎馬武者6人だけ。
+//   途中ほかの軍勢を横目に、最後は福島隊を横目に最前線へ」：本人と数騎は桃配山の西の裾から出る（道は井伊の陣→福島の脇→両陣の間）。
+//   井伊の槍の手と鉄砲衆は井伊の陣（START）に残る。兵の総数は同じ（騎馬・鉄砲の二ずつを陣の組から移す）。?k1210momo=0 で前
+const MOMO = !/[?&]k1210momo=0\b/.test(globalThis.location?.search || '');
+const SPAWN = MOMO ? { x: IEYASU0.x + (START.x - IEYASU0.x) * 0.4, z: IEYASU0.z + (START.z - IEYASU0.z) * 0.4 } : START;
 const IEYASU1 = p(-34, -39);      // 前へ出た本陣（陣場野）
 const HONDA = p(-9, -17);         // 本多忠勝
 const TODO_P = p(-82, 62);        // 藤堂高虎・京極高知
@@ -128,6 +133,10 @@ const FUJI_RIVER = [0, 1].reduce((pts) => [pts[0], ...pts.slice(0, -1).flatMap((
   return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; }), pts[pts.length - 1]], FUJI);
 const NAKASENDO = sc([[240, 70], [130, 54], [40, 16], [0, 6], [-80, 8], [-150, 30], [-200, 56], [-240, 70]]);
 const HOKKOKU = sc([[-60, 6], [-110, -30], [-150, -70], [-180, -150], [-200, -230]]);
+// 全体の地図の山と街道（陣跡の緯度経度から写した持ち場に合わせる。天満山は北の小西と南の宇喜多の間・南宮山は毛利の備の奥の峰）
+const LAND1210 = { roads: [{ name: '中山道', pts: NAKASENDO }, { name: '北国街道', pts: HOKKOKU }],
+  peaks: [{ name: '笹尾山', x: SASAO.x - 14, z: SASAO.z }, { name: '天満山', x: (KONISHI.x + UKITA_H.x) / 2 - 30, z: (KONISHI.z + UKITA_H.z) / 2 },
+    { name: '松尾山', x: MATSUO.x, z: MATSUO.z + 30 }, { name: '桃配山', x: IEYASU0.x + 10, z: IEYASU0.z + 24 }, { name: '南宮山', x: 610 * WIDE, z: 270 * WIDE }] };
 const ISE = sc([[-6, 8], [2, 60], [12, 130], [30, 240]]);
 const SHIMA_PATH = [[-300, -70], [-200, -48], [-112, -36], [-60, 40], [-10, 170], [20, 360], [60, 560]].map(([x, z]) => A(x, z));
 const FOG_T0 = 8, FOG_T1 = 40;
@@ -571,6 +580,11 @@ const k06_sekigahara = {
   lethal: { max: 5, firstAt: 70, gap: 45 },   // 命懸けの戦場（docs/lethal_howto.md）
   fearKind: { kind: '天下分け目', note: '寝返りと島津の突撃で本陣に迫られる', w: { honjin: 1.8, flank: 1.4 }, line: '本陣が危ない！' },
   depth: DEPTH,   // 各家の備・二陣・旗本・南宮山の毛利（k06/depth_plan.js・docs/army_depth_howto.md）
+  // 12/10 クラウドか（renraku 12/09 kaito「布陣図は全部このフォーマット」：山は ▲ と名前・街道は白い太線に名前）：全体の地図（gunbai.js drawLand）に描く。?k1210land=0 で前
+  mapLand: () => LAND1210,
+  // 12/10 クラウドか（renraku 12/09 kaito 布陣図の形）：右上の色の見本は東軍・西軍、寝返りの五家は紫（gunbai.js drawLegend・?k1210leg=0 で前）
+  mapSides: ['東軍', '西軍'],
+  mapTurn: ['小早川', '脇坂', '朽木', '小川', '赤座'],
   noCouriers: true,
   noTaisho: true,
   noReserve: true,
@@ -663,6 +677,7 @@ const k06_sekigahara = {
   //   始まりに居ない島津義弘（筋が⑪で北の小池村から出す F.shima）を西軍の将の真ん中の脇＝本人の組の横（-190,173）に千人で立て、3秒から組と斬り合っていた
   //   （口火の前に組の伝七・喜三郎らが討たれ「副頭の孫七が討たれた」）。島津は筋が出すので足さない（?k830fill=0 で前）
   fillSkip: ['島津義弘', '織田信高'],   // 織田信高は笹尾山のそばの備（fujin_layout.js skW9）に置く
+  noHaori: true,   // 12/10 JPjoy（renraku 12/09 夜 kaito 関ヶ原「陣羽織は全員なし」）：名のある将も陣羽織を重ねない（units.js fieldLook.noHaori）
   prelude: false,      // 霧の中の会話が開戦の溜め。共通の溜め（十五秒）を重ねると、三十秒近く立ち尽くす（newbie60）
   introText: () => '慶長五年九月十五日の朝。霧の関ヶ原で、東西およそ十五万が向き合う。井伊直政の手に付き、天下分け目の口火を切る。',
   minutes: 15,
@@ -674,7 +689,7 @@ const k06_sekigahara = {
     first: /大谷|宇喜多|小西|石田|三成|平塚|戸田|明石|島左近|蒲生/,
     still: (name, rt, flag) => /小早川|脇坂|朽木|小川|赤座|島津|長寿院|毛利|吉川|長宗我部|長束|安国寺|松尾山/.test(name) || /kobayakawa|wakisaka|shimazu|mori|kikkawa|chosokabe/.test(flag),
   },
-  spawn: { x: START.x, z: START.z, heading: -Math.PI / 2 },
+  spawn: { x: SPAWN.x, z: SPAWN.z, heading: -Math.PI / 2 },
   sides: { a: { name: '東軍', mon: 'tokugawa', faction: 'tokugawa' }, b: { name: '西軍', mon: 'ishida', faction: 'toyotomi' } },
   date: () => '慶長五年（1600）九月十五日　朝・霧　美濃国 関ヶ原',
   force(rt) {
@@ -856,18 +871,19 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     //   （本人の後ろの陣では、駆け出す本人の背のカメラに一人も映らなかった。福島の後ろ・南という布陣図の場所の内）
     const toN = Math.hypot(NUKE.x - START.x, NUKE.z - START.z) || 1, dN = { x: (NUKE.x - START.x) / toN, z: (NUKE.z - START.z) / toN };
     const iiAt = (fwd, lat) => ({ x: START.x + dN.x * fwd - dN.z * lat, z: START.z + dN.z * fwd + dN.x * lat });
+    const momoAt = (fwd, lat) => ({ x: SPAWN.x + dN.x * fwd - dN.z * lat, z: SPAWN.z + dN.z * fwd + dN.x * lat });   // 桃配山の裾（数騎の出る所）
     // 12/08 メイン（写真 kaisen_mae：①「井伊の鉄砲衆の脇で待つ」のに本人が野原に一人。本人は進軍の道の始め＝START の四十m 東に立つ）：
     //   陣に残る井伊の鉄砲衆と槍の手は、本人の始めの立ち所の左右に整列させる（数・強さは同じ。④で福島に続いて出るのも同じ）
     const SP0 = rt.player?.u?.pos ? { x: rt.player.u.pos.x, z: rt.player.u.pos.z } : START;
-    const iiAtP = FOG_HOLD && K825 ? (fwd, lat) => ({ x: SP0.x + dN.x * fwd - dN.z * lat, z: SP0.z + dN.z * fwd + dN.x * lat }) : iiAt;
+    const iiAtP = MOMO ? iiAt : FOG_HOLD && K825 ? (fwd, lat) => ({ x: SP0.x + dN.x * fwd - dN.z * lat, z: SP0.z + dN.z * fwd + dN.x * lat }) : iiAt;
     yield;   // K626：読み込みの一続きの止まりを割る（描く支度はここで一コマ返す・K112 の段分け）
-    F.ii = ally(rt, '井伊直政の手', iiAt(16, -8), [
+    F.ii = ally(rt, '井伊直政の手', MOMO ? momoAt(6, -6) : iiAt(16, -8), [
       // 島津を追う前に共通の手傷で退場させない。直政の負傷は退き口の台本で解く。
       { type: 'busho', n: 1, o: { name: '井伊直政', invuln: true, mustLive: true, onWound: keepCommander, horse: true } }, { type: 'busho', n: 1, o: { name: '松平忠吉', invuln: true, mustLive: true, onWound: keepCommander, horse: true, flag: 'tokugawa', armor: TK } },
-      ...(K825 ? [{ type: 'cavalry', n: 4 }, { type: 'gun', n: 4 }] : SEKI_ARMY.ii())], II, { fullStrength: true, formation: K825 ? 'line' : 'yari', ...(K825 ? { width: 10 } : {}) });
+      ...(K825 ? [{ type: 'cavalry', n: MOMO ? 6 : 4 }, { type: 'gun', n: MOMO ? 6 : 4 }] : SEKI_ARMY.ii())], II, { fullStrength: true, formation: K825 ? 'line' : 'yari', ...(K825 ? { width: 10 } : {}) });
     // K825：数騎（直政・忠吉・騎馬四・徒の鉄砲四）の外の井伊の槍の手（侍八・足軽九）は陣に残す。④で数騎の組へ戻す
-    if (K825) F.iiFoot = ally(rt, '井伊の槍の手', iiAtP(3, -9), [{ type: 'samurai', n: 8 }, { type: 'ashigaru', n: 9 }], II, { fullStrength: true, formation: 'yari', order: 'hold', aggro: 8, seekRange: 10 });
-    F.iiGun = ally(rt, '井伊の鉄砲衆', iiAtP(3, 7), K825 ? [{ type: 'gun', n: 10 }] : SEKI_ARMY.iiGun(), II, { fullStrength: true, width: 16, aggro: 10, seekRange: 12, ...(K825 ? { order: 'hold' } : {}) });
+    if (K825) F.iiFoot = ally(rt, '井伊の槍の手', iiAtP(3, -9), [{ type: 'samurai', n: 8 }, { type: 'ashigaru', n: MOMO ? 7 : 9 }], II, { fullStrength: true, formation: 'yari', order: 'hold', aggro: 8, seekRange: 10 });
+    F.iiGun = ally(rt, '井伊の鉄砲衆', iiAtP(3, 7), K825 ? [{ type: 'gun', n: MOMO ? 8 : 10 }] : SEKI_ARMY.iiGun(), II, { fullStrength: true, width: 16, aggro: 10, seekRange: 12, ...(K825 ? { order: 'hold' } : {}) });
     // 12/05 iMac K749（始めの十五〜三十秒が霧の野だけ）：井伊の行く先の霧の奥（本人の前 八十〜百m・福島の陣から五十m 離した北の脇）に、宇喜多の物見の小勢を二つ、
     //   大きな旗を一本ずつ立てて始めから立たせる（霧の見通し九十五m の端に灰の影と旗が浮かぶ）。①で本人が四十五m に寄るか①の十四秒で、二つとも本人へ斬りかかる（下の fogRaid）
     F.kage = [[80, 36], [100, 26]].map(([f, l]) => foe(rt, '宇喜多の物見', iiAt(f, l), [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 1, o: { flagScale: 2.1 } }, { type: 'ashigaru', n: 5 }], UKITA,
@@ -931,6 +947,11 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     F.takenaka = ally(rt, '竹中重門の隊', p(-70, -100), [{ type: 'busho', n: 1, o: { name: '竹中重門', invuln: true, horse: true } }, { type: 'ashigaru', n: 4 }], TOKU, { order: 'hold', aggro: 0, seekRange: 0 });
     F.kinoshita = foe(rt, '木下頼継の隊', p(-130, 58), [{ type: 'busho', n: 1, o: { name: '木下頼継', invuln: true, horse: true } }, { type: 'gun', n: 2 }, { type: 'ashigaru', n: 3 }], OTANI_LK, { order: 'hold', aggro: 12, seekRange: 16, facing: Math.PI / 2 });
     for (const g of [F.takenaka, F.kinoshita]) if (g) g.noFrontline = true;
+    // 12/10 JPjoy（renraku 12/09 夜 kaito「石田の脇の豊臣家の兵」）：笹尾山の柵の内・石田の本陣の南の脇に、大坂から付けられた豊臣家の兵（黄母衣と桐の旗）。柵の内で構えて動かない。?k1210toyo=0 で前
+    if (!/[?&]k1210toyo=0\b/.test(globalThis.location?.search || '')) {
+      F.toyoW = foe(rt, '豊臣家の兵', p(-178, -60), [{ type: 'busho', n: 1, o: { name: '豊臣家の物頭', invuln: true } }, { type: 'gun', n: 2 }, { type: 'ashigaru', n: 3 }], { flag: 'sashi:toyotomi:#e8e2d2:#201f1c', armor: WS }, { order: 'hold', aggro: 8, seekRange: 10, facing: Math.PI / 2 });
+      if (F.toyoW) F.toyoW.noFrontline = true;
+    }
     // 寝返りの下知までは陣に残す。討死を防ぐ指定だけでは共通の手傷で先に退場してしまう。
     for (const g of [F.kobaE, F.wakiE]) for (const u of g.units) if (u.type === 'busho') {
       u.mustLive = true; u.onWound = keepCommander;
@@ -939,6 +960,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     for (const g of [F.kobaE, F.wakiE, F.hide, F.mitsu, F.otaniH]) g.noFrontline = true;
     jindate.install(rt, { UKITA_H, UKITA_F, KONISHI, SASAO, SAKON, KURODA, HOSOKAWA, KATO_P, IEYASU0, IEYASU1, HONDA, TODO_P, MATSUO, WAKI_P, OTANI, HIRA, FUKU, START, HOLD5, SHIMAZU });
     // 戦の前の会話（霧の中の対陣）
+    if (MOMO) rt.after(3, () => rt.say('徳川家康', '兵部、下野守を頼むぞ。物見と申して前へ出よ', 3.2));
     rt.after(0.5, () => rt.say('井伊直政', '霧が深い。先陣は福島殿と決まっておる。だが徳川の手で口火を切らねば、豊臣の家の戦で終わる', 5));
     rt.after(6, () => rt.say('松平忠吉', '物見と申して、福島の脇を抜け申そう。鉄砲衆も召し連れよ', 3.5));
     rt.after(10, () => rt.say(nm(rt), '豊臣の世を見届けた槍、今日は徳川の先にて振るい申す', 3.5));
@@ -952,6 +974,8 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
   stage1(rt) {
     const F = rt.flags;
     F.step = 1; F.s1t = rt.t;
+    // 12/10 MOMO：桃配山から両陣の間までの道のり（小走り 4.4m/秒）の分だけ、口火の待ちの時計を遅らせる（着く前に口火を切らない）
+    if (MOMO) F.s1t = rt.t + Math.max(0, (Math.hypot(SPAWN.x - START.x, SPAWN.z - START.z)) / 4.4);
     if (NEW15) rt.objDone('main');
     rt.obj('main', g15(0), 'main');
     if (F.ii?._fz) { const z = F.ii._fz; F.ii._fz = null; F.ii.anchor = z.anchor; F.ii.noEngage = z.noEngage; F.ii.noAI = z.noAI; F.ii.stay = z.stay; }   // 12/08：陣で待たせていた数騎を放す

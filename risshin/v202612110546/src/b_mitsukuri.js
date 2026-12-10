@@ -6128,7 +6128,7 @@ const mitsukuri = {
   },
 };
 
-mitsukuri.sides = { a: { name: '織田勢（仮の人数）', mon: 'oda' }, b: { name: '六角勢（仮の人数）', mon: 'rokkaku' } };
+mitsukuri.sides = { a: { name: '織田勢', mon: 'oda' }, b: { name: '六角勢', mon: 'rokkaku' } };
 mitsukuri.noTaishoRaid = true;   // 短い強襲では殿の守りの襲来を出さない（A059）
 mitsukuri.stackMove = true;   // 11/19 う：act bot 276秒 inside で木戸を破る組5人が move のまま (-36,-36) に重なる★★。狙い無しで重なる move 組を渦に散らす
 mitsukuri.holdUnstack = true; mitsukuri.stackAllAttack = true;   // 11/18 い：act bot 81秒 木戸を破る組7人の重なり★★＝共通の渦の散らしを使う

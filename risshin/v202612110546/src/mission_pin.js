@@ -1063,7 +1063,7 @@ function drawJoinGround(rt, want, visible) {
   let ring = rt.missionJoinRing;
   if (!ring && visible) {
     ring = rt.missionJoinRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.03, 64),
-      new THREE.MeshBasicMaterial({ color: 0xd8ccb0, side: THREE.DoubleSide, transparent: true, opacity: .85,
+      new THREE.MeshBasicMaterial({ color: 0xd8ccb0, side: THREE.DoubleSide, transparent: true, opacity: .35,
         depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     ring.frustumCulled = false;
     rt.scene.add(ring);

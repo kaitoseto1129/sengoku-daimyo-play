@@ -46,7 +46,10 @@ body:has(#center-call .cc) #goal-sign .gs-tag { opacity:0 !important; }
 const actionPoint = { x: 0, z: 0, unit: null };
 const arrivedPlaces = new WeakMap();
 // 戦を出た時に兵の控えを外す（11/8 docs/crash_1108.md）
-export function goalSignRelease(rt) { actionPoint.unit = null; const h = rt?.hud || rt?.game?.hud; if (h) h.goalSignPoint = null; }   // K481 cloud-28：hud は戦をまたぐ。▼の一点（marker.guidePerson の手）が前の戦の地形・flags を抱えていた
+export function goalSignRelease(rt) { actionPoint.unit = null; const h = rt?.hud || rt?.game?.hud; if (h) h.goalSignPoint = null; 
+  // 12/10 JPjoy（おかしい所 666 木津川口「始まりの札に前の戦（信貴山）の行き先の札『松永屋敷との道』が残る」）：▼の札は頁に一つで戦をまたぐ。片付けで隠して字を空に（?k666=0 で前）
+  if (el && !(typeof location !== 'undefined' && /[?&]k666=0(&|$)/.test(location.search))) { el.hidden = true; el._tw = 0; el._label = null; el._name.textContent = ''; }
+}   // K481 cloud-28：hud は戦をまたぐ。▼の一点（marker.guidePerson の手）が前の戦の地形・flags を抱えていた
 let el = null;
 const v = new THREE.Vector3(), dir = new THREE.Vector3();
 function build(root) {

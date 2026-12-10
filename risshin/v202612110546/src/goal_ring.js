@@ -15,7 +15,7 @@ const reached = new WeakMap();
 function make(rt) {
   if (!ring) {
     const g = new THREE.RingGeometry(0.88, 1, 64); g.rotateX(-Math.PI / 2);
-    const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false });
+    const m = new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false });
     ring = new THREE.Mesh(g, m); ring.name = 'goal-ring'; ring.renderOrder = 3; ring.frustumCulled = false;
     ring.userData.noShadow = true; ring.castShadow = ring.receiveShadow = false;
   }
@@ -58,10 +58,10 @@ export function goalRingTick(rt) {
   // 12/05 12:50 クラウド 田野の持ち主（act bot 1230 の山場の写真：段2で半径十二歩の丸＝二十四m が携帯の横の画面に収まらず、
   //   外から寄ると丸でなく画面を横切る白い帯に見えた。前の直しで幅を細くしても残った）：見せる丸の半径は七歩まで（画面に丸ごと収まる）。
   //   着いた判定の r は替えない（戦の流れと bot の数はそのまま。丸の外の縁の少し手前で消えて「済」になる）
-  const rv = Math.min(r, 7);
+  const rv = Math.min(r, 4);   // 12/10 JPjoy t8（試し遊び「地面の白い円が景色を壊す」）：細く淡く小さく
   const key2 = `${rv}|${t.x}|${t.z}|${y0}|${t.y != null}`;
   if (R.userData.k !== key2) {
-    const r = rv, P = R.geometry.attributes.position, w = Math.min(r * 0.12, 0.5), drape = t.y == null && rt.world?.heightAt;
+    const r = rv, P = R.geometry.attributes.position, w = Math.min(r * 0.05, 0.16), drape = t.y == null && rt.world?.heightAt;
     for (let i = 0; i < P.count; i++) {
       const a = (i % 65) * Math.PI * 2 / 64, rad = i < 65 ? r - w : r, px = Math.cos(a) * rad, pz = -Math.sin(a) * rad;
       let py = 0;

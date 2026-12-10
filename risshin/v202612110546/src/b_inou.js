@@ -1596,7 +1596,7 @@ const inou = {
         if (F.caught && !F.firstHitAt && F.strikeN > F.strikeCaught) F.firstHitAt = rt.t;
         // 初めの攻撃から三十秒は、敵は自分へ打ち込まない（打ち込む前も待つ）。
         if (F.caught && (!F.firstHitAt || rt.t < F.firstHitAt + 30)) rt.army.playerCounterUntil = rt.army.time + 0.3;
-        if (P.u.alive) P.u.hp = Math.max(P.u.hp, P.u.maxHp * 0.7);
+        if (P.u.alive) P.u.hp = Math.max(P.u.hp, P.u.maxHp * 0.25);
         if (F.caught && !practiceLeft(rt)) { rt.tutMark('kill'); rt.say('組頭 源八', 'よし、討ったな！　まだ来るぞ', 3); this.trainingPhase(rt, 3); }
         // 追いつく前に林兵が皆討たれた（味方が先に討った）時も先へ進む。敵のいない野で全員が立ち尽くさない（kaito 10/27）。
         else if (!F.caught && !practiceLeft(rt)) { F.chase = false; rt.unmark('chase'); if (F.chaseA) vanish(rt, F.chaseA); this.trainingPhase(rt, 3); }
@@ -1610,7 +1610,7 @@ const inou = {
         }
       } else if (F.training >= 2 && F.training <= 4) {
         // 最初の実戦は死なせず、一度に敵を足さない。
-        if (P.u.alive) P.u.hp = Math.max(P.u.hp, P.u.maxHp * 0.7);
+        if (P.u.alive) P.u.hp = Math.max(P.u.hp, P.u.maxHp * 0.25);
         if (false) {
           // 先に敵を倒した人にも、防御の次に反撃する順番を残す。
           F.counterHp = 0; lesson(rt, 'counter');

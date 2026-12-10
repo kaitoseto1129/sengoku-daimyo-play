@@ -788,6 +788,85 @@ function monImg(k) {
   return (MON_IMG[k] = c);
 }
 
+// 12/10 クラウドか（renraku 12/09 kaito「布陣図は全部このフォーマットで統一」：山は ▲ と名前・街道は白い太線に名前）：
+//   戦が mapLand（{ roads: [{ name, pts: [[x, z], …] }], peaks: [{ name, x, z }] }）を持てば、全体の地図の地形の上・備の下に描く。?k1210land=0 で前
+const LAND1210 = typeof location === 'undefined' || !/[?&]k1210land=0(&|$)/.test(location.search);
+// 12/10 クラウドか（renraku 12/09 kaito「布陣図は全部このフォーマット」の続き：右上の色の見本・寝返りは紫）：
+//   戦が mapSides（[味方の名, 敵の名]・例 ['東軍', '西軍']）を持てばその名で、無ければ「味方・敵」で色の見本を縮尺の釦の左に置く。
+//   戦が mapTurn（寝返った家の大将の名の列）を持てば、その備の塊・印・札の縁を紫にし、見本にも「寝返り」を足す。全戦共通・?k1210leg=0 で前
+const LEG1210 = typeof location === 'undefined' || !/[?&]k1210leg=0(&|$)/.test(location.search);
+const TURN_COL = { fill: 'rgba(150,70,190,.42)', line: 'rgba(96,30,130,.95)', mark: '#b06ad8', card: 'rgba(190,130,230,.95)' };
+function isTurn(b, e) {
+  const L = LEG1210 && b.def.mapTurn;
+  if (!L || !L.length) return false;
+  if (e._turnKey === e.name) return e._turn;
+  e._turnKey = e.name; e._turn = L.some((n) => String(e.name).includes(n) || (e.lead && String(e.lead).includes(n)));
+  return e._turn;
+}
+function drawLegend(g, b, w) {
+  if (!LEG1210) return;
+  const sides = b.def.mapSides || ['味方', '敵'];
+  const rows = [[0, sides[0]], [1, sides[1]]];
+  if (b.def.mapTurn && b.def.mapTurn.length) rows.push([2, '寝返り']);
+  g.save();
+  g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  let tw = 0; for (const [, t] of rows) tw = Math.max(tw, g.measureText(t).width);
+  const rh = 17, bw0 = tw + 34, bh0 = rows.length * rh + 8, x0 = w - 74 - bw0, y0 = 8;
+  if (x0 < w * 0.62) { g.restore(); return; }   // 狭い画面で上の集計の帯にかかるなら出さない
+  g.fillStyle = 'rgba(10,9,7,.78)'; g.fillRect(x0, y0, bw0, bh0);
+  g.strokeStyle = 'rgba(194,162,90,.35)'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, y0 + 0.5, bw0 - 1, bh0 - 1);
+  rows.forEach(([k, t], i) => {
+    const cy = y0 + 4 + rh * i + rh / 2, cx = x0 + 14;
+    // 色だけに頼らず形も：味方は四角・敵は三角・寝返りは菱
+    g.lineWidth = 1.5;
+    if (k === 0) { g.fillStyle = 'rgba(52,96,200,.85)'; g.strokeStyle = 'rgba(20,50,140,.95)'; g.fillRect(cx - 5, cy - 5, 10, 10); g.strokeRect(cx - 5, cy - 5, 10, 10); }
+    else if (k === 1) { g.fillStyle = '#d4553b'; g.beginPath(); g.moveTo(cx, cy - 6); g.lineTo(cx + 6, cy + 5); g.lineTo(cx - 6, cy + 5); g.closePath(); g.fill(); }
+    else { g.fillStyle = TURN_COL.mark; g.beginPath(); g.moveTo(cx, cy - 6); g.lineTo(cx + 6, cy); g.lineTo(cx, cy + 6); g.lineTo(cx - 6, cy); g.closePath(); g.fill(); }
+    g.fillStyle = '#ece4d2'; g.fillText(t, cx + 12, cy + 0.5);
+  });
+  g.restore();
+}
+function drawLand(g, land, w, h, part) {
+  if (!land) return;
+  g.save();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const r of part === 'roads' ? land.roads || [] : []) {
+    if (!r.pts || r.pts.length < 2) continue;
+    const P = r.pts.map(([x, z]) => toScr(x, z));
+    for (const [col, lw] of [['rgba(40,34,26,.55)', 6], ['rgba(246,242,232,.92)', 3.5]]) {
+      g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(P[0][0], P[0][1]);
+      for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]);
+      g.stroke();
+    }
+    if (!r.name) continue;
+    // 名前は画面に入っている一番長い区間の真ん中に、線に沿わせて置く
+    let best = -1, bi = 0;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const [a1, c1] = P[i], [a2, c2] = P[i + 1], ma = (a1 + a2) / 2, mc = (c1 + c2) / 2;
+      if (ma < 20 || mc < 20 || ma > w - 20 || mc > h - 20) continue;
+      const L = Math.hypot(a2 - a1, c2 - c1); if (L > best) { best = L; bi = i; }
+    }
+    if (best < 40) continue;
+    const [a1, c1] = P[bi], [a2, c2] = P[bi + 1];
+    let ang = Math.atan2(c2 - c1, a2 - a1); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+    g.save(); g.translate((a1 + a2) / 2, (c1 + c2) / 2); g.rotate(ang);
+    g.font = '600 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.lineWidth = 3; g.strokeStyle = 'rgba(20,17,13,.85)'; g.strokeText(r.name, 0, -4);
+    g.fillStyle = '#f6f2e8'; g.fillText(r.name, 0, -4);
+    g.restore();
+  }
+  g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  for (const pk of part === 'peaks' ? land.peaks || [] : []) {   // 山は備の札の上に（札に隠れて天満山が読めなかった）
+    const [a, c] = toScr(pk.x, pk.z);
+    if (a < -10 || c < -10 || a > w + 10 || c > h + 10) continue;
+    g.fillStyle = '#3a2e1e'; g.strokeStyle = '#f3ead2'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(a, c - 8); g.lineTo(a + 7, c + 5); g.lineTo(a - 7, c + 5); g.closePath(); g.fill(); g.stroke();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(243,234,210,.9)'; g.strokeText(pk.name, a + 10, c);
+    g.fillStyle = '#2a2116'; g.fillText(pk.name, a + 10, c);
+  }
+  g.restore();
+}
+
 function render(force) {
   if (!M.open || !M.cv) return;
   // 大きさ・縮尺・操作・見聞きした内容が変わった時だけ描く。
@@ -801,6 +880,7 @@ function render(force) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.drawImage(terrain(w, h), 0, 0, w, h);
   const b = M.b, s = scale();
+  if (LAND1210 && b.def.mapLand) drawLand(g, b.def.mapLand(b), w, h, 'roads');
   // 柵・塀
   g.lineWidth = 2;
   for (const st of b.army.structs) { if (!st.seg) continue; const [a1, c1] = toScr(st.seg[0], st.seg[1]), [a2, c2] = toScr(st.seg[2], st.seg[3]); g.strokeStyle = st.alive ? 'rgba(210,190,140,.85)' : 'rgba(192,69,46,.8)'; g.beginPath(); g.moveTo(a1, c1); g.lineTo(a2, c2); g.stroke(); }
@@ -816,9 +896,9 @@ function render(force) {
   // 隊は塊で（味方は青・敵は赤。点だけだと何も読めない）
   for (const e of M.list) {
     if (!e.real) continue;
-    const [a, c] = toScr(e.x, e.z), R = Math.max(14, e.r * s * 1.25);
-    g.fillStyle = e.team === 0 ? 'rgba(52,96,200,.36)' : 'rgba(210,50,34,.38)';
-    g.strokeStyle = e.team === 0 ? 'rgba(20,50,140,.95)' : 'rgba(150,20,10,.95)'; g.lineWidth = 2;
+    const [a, c] = toScr(e.x, e.z), R = Math.max(14, e.r * s * 1.25), tc = isTurn(b, e);
+    g.fillStyle = tc ? TURN_COL.fill : e.team === 0 ? 'rgba(52,96,200,.36)' : 'rgba(210,50,34,.38)';
+    g.strokeStyle = tc ? TURN_COL.line : e.team === 0 ? 'rgba(20,50,140,.95)' : 'rgba(150,20,10,.95)'; g.lineWidth = 2;
     g.beginPath(); g.arc(a, c, R, 0, Math.PI * 2); g.fill(); g.stroke();
   }
   // 札に出ない味方の兵（自分の組・陣の者）も、近い者を一つの青い塊にする
@@ -850,9 +930,9 @@ function render(force) {
   // 軽い大軍は広がりを塗る
   for (const e of M.list) {
     if (e.real) continue;
-    const [a, c] = toScr(e.x, e.z), R = e.r * s;
-    g.fillStyle = e.team === 0 ? 'rgba(52,96,200,.4)' : 'rgba(210,50,34,.42)';
-    g.strokeStyle = e.team === 0 ? 'rgba(20,50,140,.95)' : 'rgba(150,20,10,.95)'; g.lineWidth = 2;
+    const [a, c] = toScr(e.x, e.z), R = e.r * s, tc = isTurn(b, e);
+    g.fillStyle = tc ? TURN_COL.fill : e.team === 0 ? 'rgba(52,96,200,.4)' : 'rgba(210,50,34,.42)';
+    g.strokeStyle = tc ? TURN_COL.line : e.team === 0 ? 'rgba(20,50,140,.95)' : 'rgba(150,20,10,.95)'; g.lineWidth = 2;
     g.save(); g.translate(a, c); g.rotate(-(e.face || 0));
     g.beginPath(); g.rect(-R, -R * 0.55, R * 2, R * 1.1); g.fill(); g.stroke(); g.restore();
   }
@@ -932,7 +1012,9 @@ function render(force) {
     const [a, c] = toScr(e.x, e.z);
     const on = M.sel.has(e.o), hv = M.hover === e;
     // 敵は三角の印も（色だけに頼らない）
-    if (e.team !== 0) { g.fillStyle = '#d4553b'; g.beginPath(); g.moveTo(a, c - 6); g.lineTo(a + 5, c + 3); g.lineTo(a - 5, c + 3); g.closePath(); g.fill(); }
+    const tc = isTurn(b, e);
+    if (tc && !on) { g.fillStyle = TURN_COL.mark; g.beginPath(); g.moveTo(a, c - 6); g.lineTo(a + 6, c); g.lineTo(a, c + 6); g.lineTo(a - 6, c); g.closePath(); g.fill(); }
+    else if (e.team !== 0) { g.fillStyle = '#d4553b'; g.beginPath(); g.moveTo(a, c - 6); g.lineTo(a + 5, c + 3); g.lineTo(a - 5, c + 3); g.closePath(); g.fill(); }
     else { g.fillStyle = on ? '#f3d98a' : '#8fa6c8'; g.fillRect(a - 3.5, c - 3.5, 7, 7); }
     if (!e.bx) continue;
     const [x0, y0] = e.bx;
@@ -941,7 +1023,7 @@ function render(force) {
     g.fillStyle = e.team === 0 ? 'rgba(20,24,34,.88)' : 'rgba(40,14,10,.88)';
     g.fillRect(x0, y0, bw, bh);
     g.lineWidth = on ? 2.5 : 1;
-    g.strokeStyle = on ? '#f3d98a' : hv ? '#ece4d2' : e.team === 0 ? 'rgba(143,166,200,.9)' : 'rgba(212,85,59,.9)';
+    g.strokeStyle = on ? '#f3d98a' : hv ? '#ece4d2' : tc ? TURN_COL.card : e.team === 0 ? 'rgba(143,166,200,.9)' : 'rgba(212,85,59,.9)';
     g.strokeRect(x0, y0, bw, bh);
     g.drawImage(monImg(e.mon), x0 + 2, y0 + 3, 18, 18);
     g.fillStyle = '#ece4d2'; g.fillText(numberHint(e.n), x0 + 48, y0 + 12);
@@ -971,6 +1053,8 @@ function render(force) {
   g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 12); g.lineTo(0, 6); g.lineTo(-12, 12); g.closePath();
   g.lineJoin = 'round'; g.strokeStyle = '#14120f'; g.lineWidth = 3.5; g.stroke(); g.fillStyle = '#fff'; g.fill();
   g.restore();
+  if (LAND1210 && b.def.mapLand) drawLand(g, b.def.mapLand(b), w, h, 'peaks');
+  drawLegend(g, b, w);
   g.fillStyle = '#f3d98a'; g.strokeStyle = 'rgba(10,8,6,.9)'; g.lineWidth = 3; g.font = '700 13px system-ui, sans-serif';
   const me = b.lord ? '信長' : '自分'; g.strokeText(me, pa, pc + 32 * pms); g.fillText(me, pa, pc + 32 * pms);
   // 囲み
