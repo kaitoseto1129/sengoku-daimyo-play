@@ -34,7 +34,7 @@ export function returnTurn(rt, ctx) {
 export function sevenSpears(rt, ctx, at) {
   const F = rt.flags;
   if (at === 'oiwa') {
-    say(rt, '福島正則', '一番槍、福島市松！', 12, 2.4);
+    say(rt, '福島正則', '福島市松、大岩山へ一番乗り！', 12, 2.4);   // 12/10 クラウドか：賤嶽合戦記では一番槍は石川兵助（段⑪の逸話 itsuwa.js）。ここは大岩山への一番乗りに
     rt.after(12, () => { if (!rt.over && !F.ending && F.phase === 3) rt.army.play('toki', { ...ctx.OI }, 1.0); });
     say(rt, '加藤清正', '虎之助も続くぞ！　破れた柵から押し込め！', 26, 2.6);
     say(rt, '脇坂安治', '甚内、ここにあり！', 40, 2.2);

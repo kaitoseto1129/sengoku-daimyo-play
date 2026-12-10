@@ -43,6 +43,7 @@ const shMemK = (z) => (isTouch && shWalkZ(z) && !(typeof location !== 'undefined
 import { nagashinojo } from './b_nagashinojo.js';
 import { nagashinoFar, nagashinoNear } from './shitaragahara/nagashino_far.js';
 import { lordGrace, shKillLord } from './shitaragahara/saigo.js';
+import { k518Look } from './shitaragahara/k518_look.js';   // おかしい所 518 大宮前で目を寄せ手へ一度
 import { nobori as noboriRaw, tawara, lumber, stumps, yagura, hiraTateGeo, WOOD_MAT, paintGeo, umajirushi, solidRect } from './props.js';
 // 11/30 stall_kick 係 Mac（K732⑥ 設楽原の Web の重さ）：幟の束（props.js noboriBatch）が形の高さ（3.5・4.5・5・6.5・8・10）×布三形に割れていた。
 //   形は備の幟と同じ5で作り、元の高さは組の縦の伸び縮みで写す（見た目の高さは今まで通り。本能寺・真田丸と同じ手）
@@ -2530,6 +2531,7 @@ function nfTick(rt, dt) {
   if (N.step === 1) {
     const g = F.waveGroups[0];
     if (p.x < SB.x0 && Math.hypot(p.x - NF_NORTH.x, p.z - NF_NORTH.z) < 30) N.defendedNorth = true;
+    if (!SH.flip) k518Look(rt, g, NF_NORTH, SB.x0);   // おかしい所 518：寄せ手が六十五m 内に来たら一度だけ目を寄せ手へ（shitaragahara/k518_look.js）
     if (!N.near && g.center().x < SB.x0 + 40) { N.near = true; sfx('hooves', 0.8); sfx('toki', 0.7); rt.say(g.units.find((u) => u.type === 'busho' && u.alive)?.name || '真田信綱', '真田の槍、ここを通すぞ！', 3); }
     // 11/15 クラウドす（K340 長篠「討ち取り0で勝つ」）：真田の徒歩は柵の外（SB.x0+4）に止まり、柵越しで本人と一度も槍を合わせず撃ち崩れていた。
     //   柳田前の内藤（pushIn）と同じく、着いたら一の柵の口の内まで押し入り、二の柵の口を守る本人と斬り合う
@@ -5437,9 +5439,22 @@ shitaragahara.botBrain = (b, inp, { goTo, patientStrike }) => {
 //   十分ほどで百五十〜二百＝六千〜八千減。織田徳川の損害は諸説で六千ほど）。敵の八は K653 のまま
 const SH_ALLY_K = 40;
 const SH_FORCE_K = 8;   // 描かずの流し（360秒で本物の敵の討死762・味方83）：24では四分で下限に着いた。八で十分ほどの一戦に合わせる
+// 12/10 クラウドわ（おかしい所 526 設楽原「敵15,000が12分で800ほどしか減らない。武田の大敗に見えない」）：敵は本物の討死一つを八人で引くだけで、
+//   名のある将が討たれ備が崩れても、総崩れの追い討ちに入っても数は動かなかった。将の討死（meisho.js の shFallen＝討死の札と大旗が倒れる時）ごとに
+//   その備の七割を、追い討ち（F.pursuit から四分）でさらに総勢の三割五分を引く。下限は今のまま三割（勝頼の旗本と退いた兵）＝終わりに一万ほど減る（?k526=0 で前）
+const K526 = !/[?&]k526=0(&|$)/.test(globalThis.location?.search || '');
+const SH_BREAK_MEN = { 山県昌景: 1500, 真田信綱: 600, 真田昌輝: 400, 内藤昌豊: 1000, 原昌胤: 800, 土屋昌次: 1000, 馬場信春: 1200 };
+function shTakedaBreak(rt) {
+  const F = rt?.flags;
+  if (!K526 || !F) return 0;
+  let n = 0;
+  if (F.shFallen) for (const nm of F.shFallen) n += (SH_BREAK_MEN[nm] || 500) * 0.7;
+  if (F.pursuit > 0) n += Math.min(1, Math.max(0, (rt.t - F.pursuit) / 240)) * SHITARA_N.b * 0.35;
+  return Math.round(n);
+}
 shitaragahara.force = (rt) => K653_OLD
   ? ({ a: Math.max(0, SHITARA_N.a - (rt?.flags?.ak || 0) * 40), a0: SHITARA_N.a, b: Math.max(4000, SHITARA_N.b - (rt?.flags?.ek || 0) * 60), b0: SHITARA_N.b })
-  : ({ a: Math.max(0, SHITARA_N.a - (rt?.flags?.ak || 0) * SH_ALLY_K), a0: SHITARA_N.a, b: Math.max(Math.round(SHITARA_N.b * 0.3), SHITARA_N.b - (rt?.flags?.ek || 0) * SH_FORCE_K), b0: SHITARA_N.b });
+  : ({ a: Math.max(0, SHITARA_N.a - (rt?.flags?.ak || 0) * SH_ALLY_K), a0: SHITARA_N.a, b: Math.max(Math.round(SHITARA_N.b * 0.3), SHITARA_N.b - (rt?.flags?.ek || 0) * SH_FORCE_K - shTakedaBreak(rt)), b0: SHITARA_N.b });
 // 持ち場へ着き、仲間と並べてから待ち時間だけを飛ばす。
 // 11/6 fixc1721：待ちを飛ばす釦は出さない（夜明けの知らせから九秒で寄せが始まる）
 shitaragahara.canSkip = () => '';

@@ -21,6 +21,8 @@ import * as kaeri from './kaeri.js';
 import * as saigo from './saigo.js';
 import * as yoin from './yoin.js';
 import * as sugoi from './sugoi.js';
+import * as kubimodo from './kubimodo.js';   // 12/10 クラウドし：若衆が先手の首を手に戻る・殿の下知（docs/direction/okehazama.md 9章 3:10・?k_kubimodo=0 で前）
+import * as kubikage from './kubikage.js';   // 12/10 クラウドし：義元の首を殿の馬の先に下げて引き揚げる（docs/direction/okehazama.md 13章 4・?k_kubikage=0 で前）
 import * as kutsuwa from './kutsuwa.js';   // 12/10 クラウドせ：家老が殿の馬の轡に取り付いて止める（docs/direction/okehazama.md・?k_kutsuwa=0 で前）   // kaito 11/9 夜の三つの瞬間（大軍の遠景・豪雨の総懸かり・幟が倒れる）
 import { GOALS15 } from './goals.js';
 const S = (rt) => (rt.flags.o15 ||= {});
@@ -84,6 +86,7 @@ export function tick(rt, dt) {
   if (v.musterT && !v.musterDone) muster.tick(rt, dt);
   if (rt.phase === 'march' || v.taniT) tani.tick(rt, dt);
   if (rt.phase === 'march' || F.kutsuwa) kutsuwa.tick(rt, dt);
+  if (rt.phase === 'march' || F.kubimodo) kubimodo.tick(rt, dt);
   if (rt.phase === 'wait' || v.zeneiT) zenei.tick(rt, dt);
   if (v.nidaT) nida.tick(rt, dt);
   if (v.iiT) ii.tick(rt, dt);
@@ -91,6 +94,7 @@ export function tick(rt, dt) {
   if (F.entered && !F.victory) kinju.tick(rt, dt);
   if (F.yoshiDown && !F.victory) saigo.tick(rt, dt);
   if (F.victory) kaeri.tick(rt, dt);
+  if (F.victory || F.kubikage) kubikage.tick(rt);
   sugoi.tick(rt, dt);
 }
 

@@ -1205,3 +1205,82 @@ export function tickMatsuno(rt) {
   else if (S.ph === 2 && t >= 9.6) { S.ph = 3; rt.say('村上忠兵衛', '内通はもはや決まっており申す。せめて麓までは下りられよ', 3.2); }
   else if (S.ph === 3 && t >= 14) { S.ph = 9; rt.say('松野主馬', '……下りはした。されど槍は合わせぬ。ここで見物いたす', 3.4); }
 }
+
+// ----------------------------------------------------------------------
+// 使番 山上郷右衛門と黒田長政（関原軍記大成 巻二十六・docs/books/sekigahara_neta.md 場面3）：
+//   昼に及んでも勝ち負けが決まらぬ時、家康の使番 山上郷右衛門が馬上から長政に「甲州、筑前中納言の裏切りは相違ないか」と叫んだ。
+//   長政は「裏切りかどうか、わしも知らぬ。たとえ内府に楯突こうと何ほどの事か。目の前の石田の旗本を突き崩し、その後に筑前を討つ」と答え、
+//   家康は「甲斐守はいつもそういう男よ」と喜び、長政は「馬上から呼ばわるとは無礼者」と不興だった。
+//   前は左近が撃たれた後、長政の「南宮山も松尾山も、まだ動かぬ……腑に落ちぬ」の一言だけで、松尾山が動くまで黙っていた。
+//   左近が撃たれて二十九秒〜三十一秒の内に、本人が長政の 50m 内に居合わせた時だけ一度：近くの味方の騎馬一騎が使番として
+//   長政のそばへ駆け寄りながら叫ぶ→長政の答え二つ→使番は駆け戻る→藤堂の陣の鉄砲の知らせの後に長政の不興の一言。
+//   台詞の時刻は左近が撃たれた時からの決まった秒（藤堂の鉄砲 +40・寝返り +50 の知らせと重ねない）。騎馬が近くにいなければ声だけ。
+//   松尾山が動き出したら（F.flipT）残りは言わない。字の説明は出さず台詞だけ。?k06yama=0 で前（起きない）。
+// 入れ方：b_k06_sekigahara.js の update で tickYama(rt, dt, F.kuroG) を毎コマ。
+// ----------------------------------------------------------------------
+const YAMA_OFF = OFF || typeof location !== 'undefined' && /[?&]k06yama=0(&|$)/.test(location.search);
+const YAMA_NEAR = 50;
+const YAMA_T = [29.3, 32.9, 36.6, 43.8];   // 左近が撃たれてからの秒：叫び・答え一・答え二・不興
+function pickRider(rt, team, at, P) {
+  let best = null, bd = 1e9;
+  for (const g of rt.army.groups) {
+    if (g.team !== team || g.routed || g.people || g.isRunner || !g.units) continue;
+    for (const u of g.units) {
+      if (!alive(u) || !u.mounted || u.isPlayer || u === g.leader || u.noTarget || u.fleeing || u.woundOut || u.target || u.atk) continue;
+      const d = Math.hypot(u.pos.x - at.x, u.pos.z - at.z);
+      if (d < 12 || d > 70) continue;   // そばすぎると駆けて見えず、遠すぎると着く前に終わる
+      const s = d + Math.hypot(u.pos.x - P.x, u.pos.z - P.z) * 0.3;
+      if (s < bd) { bd = s; best = u; }
+    }
+  }
+  return best;
+}
+export function tickYama(rt, dt, kuroG) {
+  if (YAMA_OFF || rt.over) return;
+  const F = rt.flags;
+  const S = F.yamaItsu || (F.yamaItsu = { ph: 0 });
+  if (S.ph === 9 || !F.sakonShot) return;
+  const t = rt.t - F.sakonShot;
+  if (S.ph === 0) {
+    if (t < YAMA_T[0]) return;
+    if (t > YAMA_T[0] + 1.7 || F.flipT || F.ending || !rt.player?.u || !kuroG?.units) { S.ph = 9; return; }
+    const L = alive(kuroG.leader) ? kuroG.leader : null;
+    const at = L ? L.pos : kuroG.center(), P = rt.player.u.pos;
+    if (Math.hypot(P.x - at.x, P.z - at.z) > YAMA_NEAR) return;
+    S.L = L; S.ph = 1;
+    const u = pickRider(rt, rt.player.u.team, at, P);
+    if (u) {
+      hold(u, true);
+      const a = Math.atan2(u.pos.x - at.x, u.pos.z - at.z);
+      S.u = u; S.fr = { x: u.pos.x, z: u.pos.z }; S.to = { x: at.x + Math.sin(a) * 3.2, z: at.z + Math.cos(a) * 3.2 };
+      S.dur = Math.max(1.5, Math.hypot(S.to.x - S.fr.x, S.to.z - S.fr.z) / 7.5); S.rt = 0;
+    }
+    rt.say('山上郷右衛門', '甲州殿！　筑前中納言の裏切りは、相違ござらぬか！', 3.2);
+    return;
+  }
+  const u = S.u;
+  if (u) {
+    // 駆け寄る→長政の前で馬を止めて聞く→答えを聞いたら本陣の方（来た方）へ駆け戻り、元の持ち場で放す
+    if (!alive(u)) S.u = null;
+    else if (S.ph < 3) {
+      S.rt += dt;
+      if (lerpTo(rt, u, S.fr, S.to, S.rt / S.dur) && S.L && alive(S.L)) u.heading = Math.atan2(S.L.pos.x - u.pos.x, S.L.pos.z - u.pos.z);
+    } else {
+      S.rt += dt;
+      if (lerpTo(rt, u, S.to, S.fr, S.rt / S.dur)) { hold(u, false); S.u = null; }
+    }
+  }
+  if (S.L && alive(S.L) && S.u && S.ph < 3) S.L.heading = Math.atan2(S.u.pos.x - S.L.pos.x, S.u.pos.z - S.L.pos.z);   // 長政は使番の方を向いて答える
+  if (F.ending) { if (S.u) hold(S.u, false); S.ph = 9; return; }
+  if (S.ph === 1 && t >= YAMA_T[1]) {
+    S.ph = 2;
+    if (!F.flipT) rt.say('黒田長政', '裏切りかどうか、わしも知らぬ！　たとえ筑前が人質を捨てて内府に楯突こうと、何ほどの事か', 3.5);
+  } else if (S.ph === 2 && t >= YAMA_T[2]) {
+    S.ph = 3; S.rt = 0;
+    if (!F.flipT) rt.say('黒田長政', '目の前の石田の旗本を突き崩し、その後で筑前を討つまでよ、と申し上げよ！', 3);
+  } else if (S.ph === 3 && t >= YAMA_T[3]) {
+    if (S.u) { hold(S.u, false); S.u = null; }
+    S.ph = 9;
+    if (!F.flipT) rt.say('黒田長政', '……馬上から大将に呼ばわるとは、無礼な奴よ', 2.6);
+  }
+}

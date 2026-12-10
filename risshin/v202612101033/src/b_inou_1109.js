@@ -21,6 +21,8 @@ import { depthReserve } from './depth_reserve.js';
 import { isTouch as TOUCH } from './touch.js';
 import { tedoMemCap } from './tedorigawa/yasumi.js';   // K659 携帯の本物の兵の間引き（共通・上限を越える時だけ）
 import { isEn, addEn } from './i18n.js';
+import { tickZenmon } from './inou/zenmon.js';   // 12/10 クラウドす：押し返しで居合わせた時だけ禅門が神戸平四郎を斬り、造酒丞が首を取らず先へ（公記・?k_zenmon=0 で前）
+import { tickOhara } from './inou/ohara.js';   // 12/10 クラウドわ：向き直りで旗本が着いた時、造酒丞と森が土田の大原を突き伏せ首を取ろうとする所へ柴田勢が押し返し→大音声（公記・?k_ohara=0 で前）
 // K516 英語版：英語の時だけ稲生の字の表を読む（日本語の時は読まない・重さ0）
 if (isEn()) import('./i18n_inou.js').then((m) => addEn(m.default)).catch(() => {});
 
@@ -690,7 +692,24 @@ const ino = {
       rt.after(0.5, () => { if (!F.ending && !rt.over) this.hayashiFall(rt); });
       return;
     }
-    if (B?.alive && F.hanbeiMetT && rt.t - F.hanbeiMetT < 3) {
+    // 12/10 クラウドさ（docs/direction/inou.md 8章「黒田半平が左手を失い、美作守と二人で荒い息をつく間に信長が駆け込み、杉若が続く」・公記）：
+    //   斬り合い3.5秒 → 半平が左手を落とされ二人とも離れて肩で息（u.fat）→ 2.5秒の間 → 信長の声・口中杉若が寄る → 突き伏せる。?k_hanbei=0 で前
+    const HB = !/[?&]k_hanbei=0/.test(globalThis.location?.search || '');
+    const metFor = F.hanbeiMetT ? rt.t - F.hanbeiMetT : 0;
+    if (B?.alive && F.hanbeiMetT && metFor < (HB && !waitedOut ? 7 : 3)) {
+      if (HB && metFor >= 3.5 && !F.hanbeiHurtT) {
+        F.hanbeiHurtT = rt.t;
+        say(rt, '黒田半平', 'ぐっ……左の手を！　まだじゃ！', 2.4);
+        for (const u of [H, B]) if (u?.alive && !u.gone) { u.target = null; u.atk = null; u.swing = null; u.moveTo = null; u.watch = null; u.fat = 1; u.aiT = 2.5; }
+        rt.after(2.5, () => {
+          if (F.ending || rt.over || !B?.alive) return;
+          if (!rt.G.lord) say(rt, '織田信長', '半平、退け！　美作はこの信長が討つ！', 2.4);
+          const S = F.nobuG?.units.find((u) => u.name === '口中杉若');
+          if (S?.alive && !S.gone) { S.moveTo = { x: B.pos.x + 1.5, z: B.pos.z + 1.5 }; S.target = B; S.aiT = 0; }
+        });
+      } else if (F.hanbeiHurtT) {
+        for (const u of [H, B]) if (u?.alive && !u.gone) { u.target = null; u.fat = Math.max(u.fat || 0, 0.9); }
+      }
       rt.after(0.5, () => { if (!F.ending && !rt.over) this.hayashiFall(rt); });
       return;
     }
@@ -889,7 +908,9 @@ const ino = {
         rt.after(0.5, turn);
         return;
       }
-      say(rt, '足軽', '殿だ！', 1.8);
+      // 12/10 クラウドわ：造酒丞と森が土田の大原を突き伏せている間（多くて十四秒）は、大音声を待つ（公記の順：大原→柴田の押し返し→大音声）
+      if (F.oharaBusy && rt.t - F.rallyT < 90) { rt.after(0.5, turn); return; }
+      if (!F.tonoSaid) { F.tonoSaid = true; say(rt, '足軽', '殿だ！', 1.8); }
       // 12/10 クラウドさ（docs/direction/inou.md 6章 8・8章「大音声の一瞬」・公記「信長大音声を上て御怒りなされ候を見申し、さすがに御内の者共に候間、御威光に恐れ立とゞまり終に逃崩れ候」）：
       //   音を一度沈めて信長の一声だけを聞かせる。怒鳴りは短く、敵の名でなく柴田の兵へ向ける（言葉は公記に無く創作）。
       //   柴田の列は主家の怒りに足が止まり、前の列から順にたじろいで下がる（一斉でなく）。鬨と「返せ」はその後。?k_onjo=0 で前
@@ -1141,6 +1162,8 @@ const ino = {
     const F = rt.flags, P = rt.player.u;
     // 11/30 stall_kick 係 Mac（K659）：携帯だけ、本物の兵が 250 を越える間は本人とカメラから遠く待つ名の無い兵から外す（森部・小谷と同じ共通の手・パソコンは動かない）
     tedoMemCap(rt, dt, 250);
+    tickZenmon(rt, dt);
+    tickOhara(rt, dt);
     // K78 始めの物見の斬り合い：七十秒か手ほどきが済めば、林方の物見は北へ退き、信長方の物見はその場で構える
     if (F.skirm && !F.skirmEnd && (rt.t > 70 || F.ph !== 'march')) {
       F.skirmEnd = true;

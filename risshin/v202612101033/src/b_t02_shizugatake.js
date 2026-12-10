@@ -38,6 +38,7 @@ import { farSight } from './far_sight.js';
 // 15分の段（kaito 11/8 夜 docs/toyo15_plan_1108.md）：段の中身は t02_shizugatake/ に
 import * as Open from './t02_shizugatake/open.js';
 import { returnTurn, sevenSpears, epilogue } from './t02_shizugatake/turn.js';
+import { tick as itsuwaTick } from './t02_shizugatake/itsuwa.js';   // 12/10 クラウドか：本の逸話 石川兵助の一番槍（居合わせた時だけ・?k_hyosuke=0 で前）
 import { flagTexture } from './textures.js';
 import { T02_DEPTH } from './t02_shizugatake/depth.js';
 import { depthRout } from './army_depth.js';
@@ -962,6 +963,7 @@ const t02_shizugatake = {
       { team: 0, list: [{ type: 'busho', n: 1, o: { name: '丹羽長秀', flag: NIWA } }, { type: 'samurai', n: 1, o: { flag: NIWA } }, { type: 'ashigaru', n: 1, o: { flag: NIWA } }, { type: 'gun', n: 1, o: { flag: NIWA } }] },
       { team: 0, list: [{ type: 'busho', n: 1, o: { name: '羽柴秀吉', horse: true } }, { type: 'samurai', n: 1, o: { keep: true } }] },
       { team: 0, list: [...KOSHO.map((name) => ({ type: 'samurai', n: 1, o: { name, horse: true, flag: HASHIBA } })), { type: 'ashigaru', n: 1 }] },
+      { team: 0, list: [{ type: 'samurai', n: 1, o: { name: '石川兵助', flag: HASHIBA } }] },   // 12/10 クラウドか：段⑪の逸話で初めて出る石川兵助（t02_shizugatake/itsuwa.js）
       { team: 1, o: { ...SHIBATA }, list: [{ type: 'busho', n: 1, o: { name: '毛受勝照', horse: true, flag: SHIBATA.flag } }, { type: 'samurai', n: 1 }, { type: 'ashigaru', n: 1, o: { uma: 'gohei', flag: null, weapon: 'none', dmg: 0 } }] },
       { team: 1, o: { ...SHIBATA }, list: [{ type: 'busho', n: 1, o: { name: '柴田勝家', horse: true, flag: SHIBATA.flag } }, { type: 'samurai', n: 1, o: { flag: SHIBATA.flag } }] },
     ]);
@@ -1764,6 +1766,7 @@ const t02_shizugatake = {
     // 11/27 cloud-06（main の K708『受けられない一撃を二割五分重く』・K674 一戦十任務の後、act bot で倒れた：山崎 715秒 阿閉の隊に囲まれ・賤ヶ岳 298秒 佐久間の別手）：
     //   深手で囲まれたか撃たれ続けたら、近い味方の組を本人の横へ寄せて守らせる（共通の sideGuard。敵の数と強さは変えない）
     sideGuard(rt, { key: '_szGdT', shot: true, hp: 0.6 });
+    itsuwaTick(rt, dt, { yari: F.yari, saku: [F.saku, F.mori, F.kmG], HASHIBA });   // 12/10 クラウドか：本の逸話（賤嶽合戦記）石川兵助の一番槍
     // 12/05 11:20 クラウド 賤ヶ岳の持ち主（act bot --mobile 1052 の一戦目 571秒：終いの段13 で柴田勝家の先手に囲まれ、構えを崩された所へ四人の槍が重なり命68→0 が四秒）：
     //   段11〜13 で命が半分を切ったら、同時に打ち込むのは三人まで（共通の下限・道明寺と同じ型）。六割に戻れば四人へ。敵の数・強さは変えない
     { const PU = rt.player.u, W0 = rt.world?.def;

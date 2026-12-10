@@ -163,6 +163,32 @@ export function collect(b) {
       return e;
     });
   if (GBFJ && !M.own) for (const e of pendRows(b, res)) res.push(e);
+  if (DEPMAP && !M.own) for (const e of depthRows(b, res)) res.push(e);
+  return res;
+}
+// 12/10 クラウドか（renraku 12/09 kaito 関ヶ原「中央にしかない」の続き）：陣立ての表（army_depth・def.depth）の備は軽い兵の束で描くが、大将の名を持たないので
+//   軍配の地図に一つも出ず、関ヶ原では南宮山の毛利秀元・吉川・安国寺・長束・長宗我部（家康の東の奥）が地図に無かった。
+//   大将の名のある備（立っている物・寝返りや後詰でまだ来ていない物は除く）を持ち場に名で出す（下知はできない・数と士気は伏せる）。全戦共通・?depmap=0 で前
+const DEPMAP = typeof location === 'undefined' || !/[?&]depmap=0(&|$)/.test(location.search);
+function depthRows(b, have) {
+  const V = b.flags?.depth;
+  if (!V || !V.vis) return [];
+  const seen = new Set(have.map((e) => e.team + '|' + baseName(e.name)));
+  const res = [];
+  for (const D of [V.A, V.B]) {
+    if (!D || !D.sonae) continue;
+    const team = D.team === 1 ? 1 : 0;
+    for (const s of D.sonae) {
+      if (!s.taisho || s.o?.bind || s.o?.show === false || s.gone || !(s.men > 0) || !Number.isFinite(s.x) || !Number.isFinite(s.z)) continue;
+      const v = V.vis.get(s);
+      if (!v || !v.g || v.g.visible === false) continue;
+      const nm = `${s.taisho}の備`, k = team + '|' + baseName(nm);
+      if (seen.has(k) || have.some((e) => e.team === team && String(e.name).includes(s.taisho)) || res.some((e) => e.team === team && e.name === nm)) continue;
+      seen.add(k);
+      const n = Math.max(1, Math.round(s.men));
+      res.push({ o: s, real: false, ghost: true, team, x: s.x, z: s.z, n, m: team === 0 ? 100 : 50, name: nm, lead: '', mon: s.flag || D.P?.flag || (team === 0 ? 'tokugawa' : 'oda'), routed: false, order: 'hold', sq: false, r: Math.max(6, Math.min(40, Math.sqrt(n) * 0.35)), known: false, named: true, big: n >= 5000 });
+    }
+  }
   return res;
 }
 // 12/10 クラウドさ（renraku 12/09 kaito 関ヶ原「中央にしかない」の続き）：布陣の表の備のうち、まだ本物で立っていない行（本人から遠く、軽い描きで見せている
@@ -876,7 +902,7 @@ function render(force) {
   const bw = 76, bh = 44, gap = 8;
   const boxes = [];
   const over = (q) => boxes.some((r) => q[0] < r.q[0] + bw + gap && q[0] + bw + gap > r.q[0] && q[1] < r.q[1] + bh + gap && q[1] + bh + gap > r.q[1]);
-  const pri = (e) => (M.sel.has(e.o) ? 0 : 2) + (e.team === 0 ? 0 : 1) + (e.ghost ? 4 : 0);   // 立っていない布陣の備の札は後
+  const pri = (e) => (M.sel.has(e.o) ? 0 : 2) + (e.team === 0 ? 0 : 1) + (e.ghost ? (e.big ? 0 : 4) : 0);   // 立っていない布陣の備の札は後（12/10 か：陣立ての五千人を越える大将の備＝南宮山の毛利などは先に札を取る）
   const wide = GBZEN && M.view.half > 320;
   const vis = M.list.filter((e) => { e.bx = null; e.more = 0; const [a, c] = toScr(e.x, e.z); return !(a < -40 || c < -40 || a > w + 40 || c > h + 40); });
   vis.sort((p, q) => pri(p) - pri(q));
