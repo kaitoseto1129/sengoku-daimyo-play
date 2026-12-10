@@ -32,7 +32,7 @@ function parts() {
   return PARTS;
 }
 // 首包み：白布の包み＋上の結び目＋鞍へ結わえる紐（六十の三角ほど）。顔は描かない
-function makeBundle() {
+export function makeBundle() {
   const P = parts(), g = new THREE.Group();
   const b = new THREE.Mesh(P.ball, P.cloth); b.scale.set(1, 1.12, 0.95); g.add(b);
   const k = new THREE.Mesh(P.knot, P.cloth); k.position.y = 0.17; g.add(k);

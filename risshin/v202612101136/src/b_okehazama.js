@@ -23,7 +23,9 @@ import { palisade, hut, dou, yagura, nobori, tawara, campfire, koshi, umaFollow 
 import { KIT } from './battle_army_kit.js';
 import { customFlag, enemyFlagKinds } from './textures.js';
 import { farArmy, moveFar, gone, sky } from './b_shared.js';
-import { sfx, hush } from './audio.js';
+import { sfx, hush, stillMoment } from './audio.js';
+// 12/10 クラウドし：docs/direction/okehazama.md 9章 4:30「雨が一番うるさい所で突然止み、静けさ1〜1.5秒→殿の声→法螺→喊声」。?k_shizu=0 で前
+const K_SHIZU = !(typeof location !== 'undefined' && /[?&]k_shizu=0(&|$)/.test(location.search));
 import { sightPoint, sightScreenUnit } from './battle_sight.js';
 import { revealName } from './battle_intel.js';
 import { demBlend, demDetail } from './dem.js';
@@ -3342,6 +3344,23 @@ html:root body #hud:has(#h-prog[data-battle="okehazama"]):has(#intro:not([hidden
       for (const g of F.enemies) g.guardSight = 32;
       rt.banner('かかれ', '豪雨に紛れて松井勢を破り、桶狭間山の本陣へ攻め上れ');
       // 視点を奪わず、目の前の仲間が一斉に動き出す様子を合図にする。
+    }
+    if (rt.t >= F.waitReadyAt && !F.kakare && K_SHIZU) {
+      // 雷と石氷で一番うるさくした直後、雨の音も戦の音も消える。その静けさに殿の一声、法螺、喊声の順。
+      // 雨の絵は止めない（kaito 11/9「かかれは豪雨の中」）。音だけを落として、声を前に出す。
+      F.kakare = true;
+      rt.world.setRainTarget(1); rt.world.hailT = 3; sfx('thunder', 1);
+      rt.after(0.35, () => { try { stillMoment(2.0, 0.02); } catch (e) { /* 音の無い時も続ける */ } });
+      rt.after(1.45, () => {
+        if (rt.over || F.ending || rt.phase !== 'wait') return;
+        rt.say(rt.G.lord ? '自分' : '織田信長', 'すわ、かかれ、かかれ！', 2.6);   // 静けさの中なので、少し離れていても殿の声は届く
+      });
+      rt.after(2.9, () => {
+        if (rt.over || F.ending || rt.phase !== 'wait') return;
+        this.startAssault(rt);   // 法螺（sig_kakari）はここで鳴る
+        rt.after(0.7, () => { if (!rt.over) sfx('toki', 1); });
+        if (!rt.G.lord) rt.after(1.1, () => localSay(rt, rt.hostGroup, '組頭', '者ども、かかれ！　松井の先手を突き破れ！', 2.5));
+      });
     }
     if (rt.t >= F.waitReadyAt && !F.kakare) {
       F.kakare = true; hush(2);

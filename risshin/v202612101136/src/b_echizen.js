@@ -32,7 +32,6 @@ import * as EC_FUCHU from './echizen/fuchu.js';   // 15分の構成（docs/oda15
 import { isEn, addEn } from './i18n.js';
 import { ikkoMemCap } from './echizen_ikko/memcap.js';
 import { MEM_BUDGET, realCapOf } from './device_tier.js';   // 11/22 K564 記憶4GB 以下の携帯（予算205）で本物の兵を予算の内へ（mem=4 の描かずの数え 30秒 225＞205・越前一向と同じ手）
-const K531 = !(typeof location !== 'undefined' && /[?&]k531=0\b/.test(location.search));
 // K516 英語版：英語の時だけ越前・木ノ芽峠の字の表を読む（日本語の時は読まない・重さ0）。クラウド 越前の持ち主 11/21
 if (isEn()) import('./i18n_echizen.js').then((m) => { addEn(m.default); addEn(m.PATTERNS); addEn([[echizen.history, m.HISTORY_ECHIZEN], [kinome.history, m.HISTORY_KINOME]]); }).catch(() => {});
 
@@ -1099,11 +1098,9 @@ echizen.world = {
   // 10/31 雨の日差しが真上から一様で、兵の顔と胴が平らだった。雲越しの日を斜めから当て、陰の側を残す。
   // 11/6 fixc0917_echizen（kaito「十五日は風雨なのに木の影と日の光がくっきり」）：日の光を弱め、空の明るさで照らす（影を立てない）
   stormLight: { sunI: 0.7, hemiI: 2.9, sunPos: [-70, 80, 55] },
-  nightLift: K531 ? 2.0 : 1.5,   // 観音丸を落とした後は夜（府中が焼かれた夜に峠の一揆勢が退いた）。月夜の兵が白く浮かないよう持ち上げを下限に
+  nightLift: 1.5,   // 観音丸を落とした後は夜（府中が焼かれた夜に峠の一揆勢が退いた）。月夜の兵が白く浮かないよう持ち上げを下限に
   // 兵だけの白い補光を止め、地面と同じ月光と篝火で照らす。人の形と材質は変えない。
-  // おかしい所 531（12/10 クラウドさ）：雨の夜で下限の持ち上げ・散る光 .4 だと、携帯の画面の半分が真っ黒（明るさ 31/255・暗い所 53%）で本人も兵も沈んだ。
-  //   本能寺・信貴山の夜（1.7〜1.8）と同じ程度へ持ち上げ、散る光を少し足す（月の影は雨雲で出ないまま）。?k531=0 で前
-  unitNightScale: 0, nightFill: K531 ? .6 : .4, nightMoonMin: .5,
+  unitNightScale: 0, nightFill: .4, nightMoonMin: .5,
   unevenCrowns: true,
   // 遠景も枝の輪郭を崩し、雑木の重複頂点は一緒に動かして樹冠を裂かない。
   softFarNeedles: true,

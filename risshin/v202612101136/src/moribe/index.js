@@ -13,12 +13,14 @@ import * as aze from './azemichi.js';
 import * as yumi from './yumi.js';
 import * as yoin from './yoin.js';
 import * as hineno from './hineno.js';   // 12/10 森部口の日根野弥次右衛門の一番槍（docs/direction/moribe.md）
+import * as wakashu from './wakashu.js';   // 12/10 近江猿楽の若衆が主のそばで討死（docs/direction/moribe.md）
+import * as yarifusuma from './yarifusuma.js';   // 12/10 真円の陣と槍衾「まだ突くな、引き付けよ」（docs/direction/moribe.md）
 import { GOALS15 } from './goals.js';
 
 const S = (rt) => (rt.flags.m15 ||= {});
 export function install(rt, def, C) {
   const v = S(rt); v.C = C; v.def = def;
-  aze.prepare(rt, C); yumi.prepare(rt, C); hineno.prepare(rt, C);
+  aze.prepare(rt, C); yumi.prepare(rt, C); hineno.prepare(rt, C); wakashu.prepare(rt);
   kishi.start(rt, def, C);
 }
 export function heading(rt) {
@@ -48,6 +50,8 @@ export function tick(rt, dt) {
   if (v.azeT) aze.tick(rt, dt);
   if (F.stage === 'hold' || v.yumiT) yumi.tick(rt, dt);
   hineno.tick(rt, dt);
+  wakashu.tick(rt);
+  yarifusuma.tick(rt, v.C);
 }
 export function target(rt) {
   const v = S(rt);

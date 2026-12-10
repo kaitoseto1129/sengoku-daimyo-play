@@ -3731,6 +3731,12 @@ const moribe = {
   nameRange: 280, nameRangeSamurai: true,
   foeMarks: true,
   missionPinCaption: '',
+  // 12/10 クラウドへ K781（kaito「布陣図を変えるだけでなく実際の戦も変える」）：左右の翼（sayu_army.js）は、先手の柴田勝家と左の森可成を先に。
+  //   後詰の丹羽長秀・佐久間信盛は川の南で控え（布陣の表・docs/fujin/moribe.md）なので、斬り合わせず二線に。
+  sayu: {
+    first: /柴田|森/,
+    still: (name) => /丹羽|佐久間信盛/.test(name),
+  },
   spawn: { x: START2.x - 2, z: START2.z + 9, heading: Math.PI },   // 11/15 owner-1：開戦で後ろの柳の陰へ歩かせず、味方の備の中で下知を待たせる
   // 信長で遊ぶ時は前へ出た所から始め、後方からの長い行軍で任務を止めない。
   lordSpawn: { x: POINT2.x + 4, z: POINT2.z + 4, heading: Math.PI },

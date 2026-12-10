@@ -9,6 +9,7 @@ import * as k15Machi from './inabayama/machi_deguchi.js';
 import * as k15Nino from './inabayama/ninomon.js';
 import * as k15Hon from './inabayama/honmaru_seiei.js';
 import * as k15Yoin from './inabayama/yoin.js';
+import * as inabaItsuwa from './inabayama/itsuwa.js';   // 12/10 クラウドか：本の逸話（半兵衛の十六人）
 import { KILLS, broke } from './stages.js';
 import { goalsTick } from './hud_goals.js';
 import { battleJin, buildBattleJin } from './b_jinkei_g1.js';
@@ -7638,6 +7639,7 @@ const inabayama = {
     if (on && !F.tabaBackMesh) {
       const m = tabaMesh(rt.world, 0, 0, 0);
       m.position.set(0, 0.2, -0.35); m.rotation.set(0.25, 0, 0); m.scale.setScalar(0.62);
+      m.userData.backCover = true;   // 12/10 おかしい所 248：カメラが背へ寄る間は描かない（player_view.js）
       rt.player.u.mesh.add(m);
       F.tabaBackMesh = m;
     } else if (!on && F.tabaBackMesh) { rt.player.u.mesh.remove(F.tabaBackMesh); F.tabaBackMesh = null; }
@@ -8178,6 +8180,7 @@ const inabayama = {
     //   町の出口の段（約六十秒）と入口曲輪・中枢曲輪の段（約百七十秒）で任務の札が空のままだった。この戦の札はほかと同じくその場で出す
     { const pend = rt.orderObjectives?.get('dp'); if (pend && !pend.state) { rt.orderObjectives.delete('dp'); const n = rt.obj('dp', pend.text, pend.kind, true); n.progress = pend.progress; } }
     k15Hon.tick(rt);
+    inabaItsuwa.tick(rt, dt, { HON });   // 12/10 クラウドか：本丸に居合わせた時だけ、藤吉郎が半兵衛の乗っ取りを語る（?k_hanbe=0 で前）
     // 11/17 クラウド kaito2 K365：合図の札が出てから、本丸の上 (-19,-104) で火付け口に届かず四百五十秒立って倒れた（act 1126秒）。
     //   札から九十秒で残りの守り（旗本・馬廻・居所の旗本）を退かせ、百四十秒たっても火が上がらなければ、仲間の手で小屋に火を付ける
     // 11/17 K365：木戸を抜いた後の入口曲輪の段で、act が木戸の下の角 (24,-45)（高さ六十・木戸の内より五歩低い）に百二十秒立ち、段が時切れで本丸へ進んで射られた。
