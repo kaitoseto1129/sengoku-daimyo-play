@@ -701,7 +701,9 @@ export function brain(b, inp) {
   //   既定の動きは印より敵を追い続け、堤の印の十四m 手前で千二百秒立っていた（人は印へ向かう）。六秒追って一m も寄れない敵は、二十秒は追わずに印へ向かう。
   //   全戦に効かすと小谷の京極丸（塀の上の鉄砲）で倒れが増えた（単独 act 0/3）ので、戦の定義の botSkipStuckFoe を立てた戦だけ
   const ign = b._botIgnore || (b._botIgnore = new Map());
-  const e = b.army.nearestEnemy(u, b.index === 0 && b.phase !== 'assault' ? 0 : 40, (o) => o.type !== 'dummy' && !o.noTarget && !((o.fleeing || o.group?.routed) && !o.name) && !(ign.get(o) > b.t));
+  // 12/11 クラウド（台帳 361〜450・佐和山 act bot --mobile 二戦：二の丸の下の段で「塀の裏の城方の鉄砲衆」〔K826・塀越しで斬れない〕を追って三の丸の東の口 (20,-105) に六百秒張り付き、日暮れ負け）：
+  //   戦の定義が botSkipWallGuns の戦だけ、塀の裏に据えた撃ち手（g.k826）は追わずに印へ向かう（長谷堂 e15 は同じ型を noAutoWallGuns で外した。こちらは撃ち手を残す）
+  const e = b.army.nearestEnemy(u, b.index === 0 && b.phase !== 'assault' ? 0 : 40, (o) => o.type !== 'dummy' && !o.noTarget && !((o.fleeing || o.group?.routed) && !o.name) && !(ign.get(o) > b.t) && !(b.def.botSkipWallGuns && o.group?.k826));
   inp.k.delete('KeyW');
   if (e) {
     const d = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
