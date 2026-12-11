@@ -109,11 +109,12 @@ export async function ensureServer(port = PORT) {
     }
     // world.js・main.js が同じ別の worktree のサーバーも通ってしまう（11/16 iMac 二回：別の枝の作りで bot と動画を撮った）。
     //   自分の置き場に置いた印の札（.cdp_stamp・git 外）がそのサーバーから同じ中身で返るかで、置き場が同じかを確かめる
-    const stampF = join(root, '.cdp_stamp');
+    // 12/11 JPjoy：同じ置き場で道具を並べて走らせると一枚の札を書き合って「札が違う」で落ちた。ポートごとの札にする
+    const stampN = `.cdp_stamp${port}`, stampF = join(root, stampN);
     const token = String(Date.now()) + Math.random();
     try { writeFileSync(stampF, token); } catch (e) { /* 書けない置き場（公開先）は比べない */ }
     if (existsSync(stampF)) {
-      const got = await fetch(`http://localhost:${port}/.cdp_stamp?r=${token}`).then((r) => r.ok ? r.text() : null).catch(() => null);
+      const got = await fetch(`http://localhost:${port}/${stampN}?r=${token}`).then((r) => r.ok ? r.text() : null).catch(() => null);
       if (got !== token) throw new Error(`ポート ${port} のサーバーは別の置き場を見ています（印の札が違う）。RISSHIN_PORT で別のポートを使ってください`);
     }
     return null;
