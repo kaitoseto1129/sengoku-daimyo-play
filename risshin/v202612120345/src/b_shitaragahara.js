@@ -41,7 +41,10 @@ const K743_OLD = typeof location !== 'undefined' && /[?&]k743old\b/.test(locatio
 const SH_MEMK = isTouch ? 2 : 1;
 // 12/08 kaito 12/04「柵の内にびっしり整列」：本人が歩く大宮前〜柳田前（z -300〜40）は携帯もパソコンと同じ詰め（二・四m 間）。遠い所は休む（army.parked）ので重さは本人の四十五m だけ。?k808=0 で前
 const shWalkZ = (z) => z > -300 && z < 40;
-const shMemK = (z) => (isTouch && shWalkZ(z) && !(typeof location !== 'undefined' && /[?&]k808=0/.test(location.search)) ? 1 : SH_MEMK);
+// 12/11 JPjoy（kaito「長篠、敵がいなかった」「もうちょい自軍減らそう、長篠」）：携帯は柵の切れ目ない鉄砲の列だけで味方の本物が約190人になり、上限250を食って
+//   武田の寄せが湧けず、本人の回りの敵が10〜40人だった。見せ場の列の間を二・四m→三・六m に（並び・三段・持ち場は同じ。数は三分の二）。?k1211nk=0 で前
+const K1211NK = !(typeof location !== 'undefined' && /[?&]k1211nk=0(&|$)/.test(location.search));
+const shMemK = (z) => (isTouch && shWalkZ(z) && !(typeof location !== 'undefined' && /[?&]k808=0/.test(location.search)) ? (K1211NK ? 1.5 : 1) : SH_MEMK);
 import { nagashinojo } from './b_nagashinojo.js';
 import { nagashinoFar, nagashinoNear } from './shitaragahara/nagashino_far.js';
 import { lordGrace, shKillLord } from './shitaragahara/saigo.js';

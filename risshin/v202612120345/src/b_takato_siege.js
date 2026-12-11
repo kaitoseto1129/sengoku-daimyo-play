@@ -4149,6 +4149,18 @@ takato_siege.k780Resume = (rt) => { rt.setPhase('end'); return false; };
       if (K7) { if (on) { g.dropGuard = 3; g.gunGuard = 2.6; } else if (g._tkVan || g.dropGuard) { g.dropGuard = 0; g.gunGuard = 0; } }
       if (!on && g._tkVan) { g.defMult = g._tkVan.d; if (g._idleAid && K7) { g._idleAid.def = g._tkVan.d; g.defMult = (g._tkVan.d ?? 1) * 2.5; } g._tkVan = null; }
     }
+    // 12/11 クラウドさ（八）：上の受けを入れても②の七十五〜百二十秒に森 18→1・河尻 14→4 と尽きていた。描かずの探りで討ち手を数えると、
+    //   二十一人のうち十五人が三の丸の門の内の三の丸の備え（諏訪勝右衛門）＝名のある将の一太刀 27（兵どうしの倍 1.6 も掛かる）で、2.6 で割っても二太刀で倒れていた。
+    //   門の前へは二の丸の備え（小山田昌行）も降りて来て討つ（森・河尻の討たれの三分の一）。
+    //   → ②から二の丸が落ちるまで、三の丸の備え・城方の控え・二の丸の備えの刃は本人でない者へだけ 0.35（曲輪の備えの tkBal と同じ型・本人への刃は前のまま・?k1211tk8=0 で前）
+    if (!/[?&]k1211tk8=0(&|$)/.test(globalThis.location?.search || '')) {
+      const on8 = F.step >= 1 && !F.niFell && !rt.over;
+      for (const b of [F.sanSpear, F.reserveDef, F.niSpear]) {
+        const g = b?.real; if (!g) continue;
+        if (on8 && !g._tk8) { g._tk8 = { d: g.dmgMult, p: g.dmgMultPlayer }; if (g.dmgMultPlayer == null) g.dmgMultPlayer = g.dmgMult ?? 1; g.dmgMult = (g.dmgMult ?? 1) * 0.35; }
+        else if (!on8 && g._tk8) { g.dmgMult = g._tk8.d; g.dmgMultPlayer = g._tk8.p; g._tk8 = null; }
+      }
+    }
   }
   // 12/11 クラウドさ（三）：逆寄せ（k780 取って返す新手）の間は戦の update が止まる（jikanFrozen）ので、上の寄せが動かず味方が討ち減り 3〜4 になっていた。
   //   逆寄せの毎コマの口（k780WaveTick）からも同じ寄せを回す（?k1211tk3=0 でこの分だけ前・?k1211tk=0 で全部前）
@@ -4156,7 +4168,10 @@ takato_siege.k780Resume = (rt) => { rt.setPhase('end'); return false; };
   takato_siege.k780WaveTick = function (rt, W, dt) { wt0?.call(this, rt, W, dt); if (!/[?&]k1211tk3=0(&|$)/.test(globalThis.location?.search || '')) tkAllyPull(rt); };
   function tkAllyPull(rt) {
     const F = rt.flags, me = rt.player?.u;
-    if (!K1211TK || SH.flip || !(F?.ending || F?.keepFell || rt._k780j?.wave) || rt.over || !me?.alive || F._tkAfT > rt.t) return;
+    // 12/11 クラウドさ（九）：⑤（二の丸が落ちてから本丸の旗まで）も、描かずの探りで本人が二の丸から本丸へ一人で歩き、六十m 内の味方 1〜8・二十五m 内 0（210〜270秒）。
+    //   二の丸の東に満ちた大手の後続（十八人の二組）が道行きのまま x78 に留まっていた → 二の丸が落ちたらこの寄せも回し、⑤の間は敵が少なくても味方が十人を割れば寄せる（?k1211tk9=0 で前）
+    const K9 = !!F?.niFell && !/[?&]k1211tk9=0(&|$)/.test(globalThis.location?.search || '');
+    if (!K1211TK || SH.flip || !(F?.ending || F?.keepFell || rt._k780j?.wave || K9) || rt.over || !me?.alive || F._tkAfT > rt.t) return;
     F._tkAfT = rt.t + 3;
     const P = me.pos, my = me.team ?? 0;
     let a = 0, e = 0, ex = 0, ez = 0;
@@ -4185,7 +4200,8 @@ takato_siege.k780Resume = (rt) => { rt.setPhase('end'); return false; };
       if (d < 45 || d > 260) continue;
       cand.push({ g, c, d });
     }
-    if (e <= 5 || a + coming >= 25 || !cand.length) return;
+    const k9w = K9 && !(F.ending || F.keepFell || rt._k780j?.wave);
+    if ((k9w ? (e <= 5 && a >= 10) : e <= 5) || a + coming >= 25 || !cand.length) return;
     cand.sort((p, q) => p.d - q.d);
     const { g, c } = cand[0];
     const C = F.C?.kuruwa, inHon = (x, z) => !!C?.hon?.test(x, z);
@@ -4193,6 +4209,15 @@ takato_siege.k780Resume = (rt) => { rt.setPhase('end'); return false; };
     // 本丸より東（二の丸・三の丸・土橋）の組は本丸の門の道を通す。本人が本丸の外（搦手の西・北）なら搦手の道から出す
     if (c.x > -45 && !inHon(c.x, c.z) && P.x < -40) pts.push([GATE_HON.x, GATE_HON.z], [-45, -8], [-43.6, -4], [-45, 0]);
     if (P.x < -60 && !inHon(P.x, P.z) && c.x > -76) pts.push(...HON_OUT.filter(([x]) => x <= Math.min(c.x, -52)));
+    // 12/11 クラウドさ（十）：⑥の逆寄せの終わり（585〜660秒）に本人が本丸の搦手の口 (-53,0) で二十五m 内の味方 0 のまま。
+    //   描かずの探りで、寄せに選ばれた『信忠の搦手の後ろ』（四十四人・(-170,25)）が行き先へまっすぐ歩き、搦手の西の切岸の帯（x −135〜−95・z −10〜−5／5）に詰まって百秒着かなかった
+    //   → 搦手より西（x < −90）の組は搦手の道（[-146,0]〜ROAD_KARAMETE）を本人に一番近い道の点まで通す（?k1211tk10=0 で前）
+    if (c.x < -90 && !/[?&]k1211tk10=0(&|$)/.test(globalThis.location?.search || '')) {
+      const road = [[-146, 0], ...ROAD_KARAMETE];
+      let k = 0, kd = 1e9; road.forEach(([x, z], j) => { const dd = Math.hypot(x - P.x, z - P.z); if (dd < kd) { kd = dd; k = j; } });
+      const i0 = road.findIndex(([x]) => x > c.x + 4);
+      if (i0 >= 0 && i0 <= k && kd < 40) pts.push(...road.slice(i0, k + 1));
+    }
     const back = Math.atan2(c.x - P.x, c.z - P.z);
     let to = null;
     for (const rr of [8, 12, 16, 22]) { for (const da of [0, 0.6, -0.6, 1.2, -1.2]) { const x = P.x + Math.sin(back + da) * rr, z = P.z + Math.cos(back + da) * rr; if (rt.world.walkable?.(x, z) !== false && Math.abs(rt.world.heightAt(x, z) - P.y) < 4) { to = { x, z }; break; } } if (to) break; }

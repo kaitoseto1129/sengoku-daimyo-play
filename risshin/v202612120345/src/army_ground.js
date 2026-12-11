@@ -171,7 +171,11 @@ function bentShared(src, direction, entryOnly = false) {
   const g = new THREE.BufferGeometry();
   for (const k in src.attributes) {
     const a = src.attributes[k];
-    g.setAttribute(k, k === 'position' ? e.position : k === 'normal' ? e.normal : a._unitShared ? a : a.clone());
+    // 12/11 改修01 t44 四巡目：CPU の写しを手放した兵ごとの色などは丸写し（GPU から読み戻し）せず、同じ属性を借りる（GL の buffer も同じ）。
+    //   元の形・倒れた形のどちらを返しても、借りが残る間は buffer を消さない（この下の dispose の見張り）。?apx の borrowrb で前の通り
+    const lend = a._gpuRef && !a._unitShared && !globalThis.__apx?.borrowrb;
+    if (lend) { a._borrowN = (a._borrowN || 0) + 1; (g._borrows || (g._borrows = new Set())).add(a); BENT_STAT.borrowed = (BENT_STAT.borrowed || 0) + 1; }
+    g.setAttribute(k, k === 'position' ? e.position : k === 'normal' ? e.normal : (a._unitShared || lend) ? a : a.clone());
   }
   if (!g.attributes.normal) g.setAttribute('normal', e.normal);
   g.setIndex(src.index);
@@ -179,6 +183,27 @@ function bentShared(src, direction, entryOnly = false) {
   g.userData = { ...src.userData }; delete g.userData.ck; delete g.userData.cpuUse; delete g.userData.gpuUse;
   g.boundingBox = e.box.clone(); g.boundingSphere = e.sphere.clone();
   return g;
+}
+// 12/11 改修01 t44：借りた属性（_borrowN）は、返す形（dispose）から一時に外して three に buffer を消させない。
+//   倒れた形を返す時は借りを一つ減らし、元の形がまだ持つ（または他の倒れた形が借りる）間は外す。元の形を返す時は借りが残れば外し、
+//   最後の倒れた形を返す時に消す。返した後は属性を戻す（形をまた描いても同じ buffer を使う）
+{
+  const GPd = THREE.BufferGeometry.prototype, d0 = GPd.dispose;
+  GPd.dispose = function () {
+    let out = null;
+    for (const k in this.attributes) {
+      const a = this.attributes[k];
+      if (!a || a._borrowN === undefined) continue;
+      let keep;
+      if (this._borrows && this._borrows.has(a)) { this._borrows.delete(a); a._borrowN--; (this._borrowsDone || (this._borrowsDone = new Set())).add(a); keep = a._borrowN > 0 || !a._srcGone; }
+      else if (this._borrowsDone && this._borrowsDone.has(a)) keep = a._borrowN > 0 || !a._srcGone;   // 倒れた形の二度目
+      else { keep = a._borrowN > 0; if (keep) a._srcGone = true; }   // 元の形
+      if (keep) (out || (out = [])).push(k, a);
+    }
+    if (!out) return d0.call(this);
+    for (let i = 0; i < out.length; i += 2) delete this.attributes[out[i]];
+    try { return d0.call(this); } finally { for (let i = 0; i < out.length; i += 2) this.attributes[out[i]] = out[i + 1]; }
+  };
 }
 // 12/11 改修13（docs/specs/perf_audit_1211.md 17-3）：倒れた体の曲げた形（四方向・共有の形ごと）を「戦いの支度」の間に作っておく。
 //   開戦後に一斉に倒れても、曲げ（全頂点の書き換え・法線の計り直し）と GPU からの読み戻しを戦の中でしない（写すのは兵ごとの色の組だけ）。
@@ -210,7 +235,13 @@ export async function fallenPrebake(army, alive, pause) {
 }
 function bendFallen(src, direction, plain = false) {
   if (!plain && typeof WeakRef === 'function') { const s = bentShared(src, direction); if (s) return s; }
-  const g = src.clone(), p = g.attributes.position, m = g.attributes.mtl;
+  // 12/11 改修01 t44：共有の曲げた形（plain）は位置と法線しか使わない。丸写し（clone）すると兵ごとの色・uv なども GPU から読み戻していた（天王寺 1.4MB）。
+  //   位置だけ写し、布の印（mtl）と index は元を借りる。?apx の bendrb で前の通り
+  const lean = plain && !globalThis.__apx?.bendrb;
+  let g;
+  if (lean) { g = new THREE.BufferGeometry(); g.setAttribute('position', src.attributes.position.clone()); if (src.attributes.mtl) g.setAttribute('mtl', src.attributes.mtl); if (src.index) g.setIndex(src.index); g.userData = {}; }
+  else g = src.clone();
+  const p = g.attributes.position, m = g.attributes.mtl;
   // 元の形の表の鍵（ck）を写さない（作り直した時に元の鍵の表へ倒れた形を入れてしまう）
   delete g.userData.ck; delete g.userData.cpuUse; delete g.userData.gpuUse;
   for (let i = 0; i < p.count; i++) {

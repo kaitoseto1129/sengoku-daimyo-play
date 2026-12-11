@@ -826,7 +826,7 @@ if (MEM_TIGHT) {
       //   読み戻しの要る形は、GPU が空いたコマ（STAT.may）まで返すのを待たせ、空いたコマの頭で六つずつ返す（一秒半たてば空かなくても返す）。待つ間 GPU の分が残るだけで、
       //   返した後の中身（CPU の配列）は前と同じ。戦を出る時の大きな片付けは四十八個を超えた分を今までどおりその場で返す。?apx の nodeferdisp で前の通り
       const defQ = []; let flushing = false;
-      const needsRestore = (g) => { for (const k in g.attributes) { const a = g.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && !a._f02ref) return true; } return !!(g.index && g.index._gpuRef && !g.index.gpuOnly); };
+      const needsRestore = (g) => { for (const k in g.attributes) { const a = g.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && !a._f02ref && a._borrowN === undefined) return true; } return !!(g.index && g.index._gpuRef && !g.index.gpuOnly); };
       STAT.deferred = 0;
       STAT.flushDispose = (all) => {
         if (!defQ.length || flushing) return;
@@ -850,7 +850,7 @@ if (MEM_TIGHT) {
         if (this._dispDefer && !flushing) return;   // 待たせてある形（二度目の dispose）
         if (!flushing && defQ.length < 48 && STAT.frame > 0 && !STAT.may() && !window.__apx?.nodeferdisp && needsRestore(this)) { this._dispDefer = STAT.frame; defQ.push(this); STAT.deferred++; return; }
         // 12/05 F02：GPU の中で写した形は、入れ物の場所がまだその形の物なら読み戻さず預けへ戻す（units.js の __soloRevert）
-        for (const k in this.attributes) { const a = this.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && !(a._f02ref && window.__soloRevert?.(a))) void a.array; }
+        for (const k in this.attributes) { const a = this.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && a._borrowN === undefined && !(a._f02ref && window.__soloRevert?.(a))) void a.array; }   // 倒れた体が借りた属性（army_ground.js の _borrowN）は buffer を残すので読み戻さない
         if (this.index && this.index._gpuRef && !this.index.gpuOnly) void this.index.array;
         return gd.call(this);
       };

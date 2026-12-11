@@ -27,6 +27,8 @@ import { reset as flReset } from './floors.js';
 import { depth as nagaDepth } from './nagashinojo/depth.js';
 import { runnerWay as nagaRunnerWay } from './nagashinojo/runner.js';
 import { missionTarget } from './mission_pin_target.js';
+const K1211NG = !(typeof location !== 'undefined' && /[?&]k1211ng=0/.test(location.search));   // 12/11 クラウドわ：強右衛門を送る段のピン
+const SUNE_MK = 'suneGuide';
 import { NB, NB_WORLD, NB_AREA, nbRiver } from './nagashinojo/wide.js';   // 12/09 クラウドし K834：城と北の坂・川筋は絵図のまま、外の陣と原だけ伸ばす写し
 import { SH, shSide, allyGroup, enemyGroup, shPos, shGhostTick } from './nagashinojo/side.js';   // K661：両軍の側（元の戦と武田編 d10 が同じ setup・update を使う）
 import { sideGuard } from './guard_refill.js';   // 深手で囲まれたら近くの味方の組が横へ（設楽原・長久手と同じ共通の形）
@@ -1296,7 +1298,17 @@ export const nagashinojo = {
     // 12/05 20:45 UTC クラウド 長篠城の持ち主（act bot --mobile 160秒 sune：右上の任務の札が二行に折れ、下の右上の地図（#jk-map）と重なり読めない★×3）：一行に収まる短さに（十字まで）
     rt.obj('hold', '強右衛門を川まで送れ', 'main');   // K358：右上の一行も今の段の事に
     rt.obj('stay', '強右衛門と搦手を出て、見張りを討て', 'order');
-    rt.marker('sune', unitPos(s), '鳥居強右衛門', { h: 2.8 });
+    // 12/11 クラウドわ（kaito_play_1211 の19・43・描かずの初めての人の通し：この段の144〜320秒、行き先のピンが一度も出ず本人は塀の内で百七十秒立ち、
+    //   強右衛門が「もう待てぬ」と一人で出た）＝印 'sune' は同じ名の副任務 'sune' に結ばれ、今の任務（order「強右衛門と搦手を出て…」）と違うので案内から外れ、
+    //   川の印は名が一字で札の字と照らせなかった→強右衛門の印は副任務と別の名にし、案内の先（本人について歩く人）にする（?k1211ng=0 で前）
+    //   本人が二の丸（境の塀の北）にいる間は、塀に押し当たらないよう先に本丸の門を示す（寄せ手の assaultFn と同じ抜け方）
+    const sunePin = () => {
+      const u = rt.player.u.pos;
+      if (inNi()) return Math.hypot(u.x - GATE2.x, u.z - (IN_Z - 2.5)) < 4.5 || Math.abs(u.x - GATE2.x) < 2.2 && u.z > IN_Z - 3 ? { x: GATE2.x, z: IN_Z + 5 } : { x: GATE2.x, z: IN_Z - 2.5 };
+      return F.sune?.alive ? F.sune.pos : null;
+    };
+    const inNi = () => { const u = rt.player.u.pos; return u.z < IN_Z + 1 && insideCastle(u.x, u.z, -0.4); };
+    rt.marker(K1211NG ? SUNE_MK : 'sune', K1211NG ? sunePin : unitPos(s), K1211NG ? () => (inNi() ? '本丸の門' : '鳥居強右衛門') : '鳥居強右衛門', K1211NG ? { h: 2.8, guidePriority: 50 } : { h: 2.8 });
     rt.marker('river', { x: SUNE_PATH[SUNE_PATH.length - 1][0], z: SUNE_PATH[SUNE_PATH.length - 1][1] }, '川（宇連川）', { h: 1.5 });
     rt.marker('watch', centerOf(F.watch), () => `武田の見張り・${moraleWord(F.watch.morale)}`, { red: true, group: F.watch });
   },
@@ -1309,7 +1321,7 @@ export const nagashinojo = {
     if (F.suneState) return;
     if (!s.alive) {
       F.suneState = 'fail';
-      rt.objFail('sune'); rt.unmark('sune'); rt.unmark('river'); rt.unmark('watch');
+      rt.objFail('sune'); rt.unmark('sune'); rt.unmark(SUNE_MK); rt.unmark('river'); rt.unmark('watch');
       rt.banner('強右衛門が討たれた');
       rt.say('奥平信昌', '……強右衛門が。いや、まだ望みは捨てぬ。別の者を出す', 4);
       rt.after(6, () => this.startNews(rt));
@@ -1383,7 +1395,7 @@ export const nagashinojo = {
     // 川に着いた
     if (g.pathIdx >= g.path.length) {
       F.suneState = 'done';
-      rt.objDone('sune'); rt.objProgress('sune', ''); rt.unmark('sune'); rt.unmark('river'); rt.unmark('watch');
+      rt.objDone('sune'); rt.objProgress('sune', ''); rt.unmark('sune'); rt.unmark(SUNE_MK); rt.unmark('river'); rt.unmark('watch');
       rt.award((t) => t.side.push('強右衛門を送り出した'), '副任務：強右衛門を送り出した');
       rt.say('鳥居強右衛門', 'かたじけない。必ず後詰を連れて戻りまする', 3.5);
       rt.banner('強右衛門、川へ', '鳴子の綱の下を潜り、流れを下っていった');
@@ -1394,7 +1406,7 @@ export const nagashinojo = {
     // 送り出せずに長く経った
     if (rt.t - F.suneAt > 170) {
       F.suneState = 'fail';
-      rt.objFail('sune'); rt.unmark('sune'); rt.unmark('river'); rt.unmark('watch');
+      rt.objFail('sune'); rt.unmark('sune'); rt.unmark(SUNE_MK); rt.unmark('river'); rt.unmark('watch');
       rt.say('鳥居強右衛門', 'もう待てぬ。ひとりで参る！', 3);
       rt.after(1.5, () => rt.army.despawn(s));
       rt.after(6, () => this.startNews(rt));
