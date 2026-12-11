@@ -81,6 +81,11 @@ const K1211IN8 = typeof location === 'undefined' || !/[?&]k1211in8=0(&|$)/.test(
 //   入口曲輪・中枢曲輪の段（ninomon）の間は十二組まで・本人の三十m 内の味方が十二人より少ない間・十八秒ごとに送る。?k1211in9=0 で前
 const K1211IN9 = typeof location === 'undefined' || !/[?&]k1211in9=0(&|$)/.test(location.search);
 const K1211IN10 = typeof location === 'undefined' || !/[?&]k1211in10=0(&|$)/.test(location.search);
+// 12/11 クラウドし 五：入口曲輪・中枢曲輪の段で駆け上がる組が本人の二十m 下・四十〜七十m 後ろの道で列の遅れ待ちのまま討ち減り、三十m 内の味方 0〜4・敵 41〜50 だった
+//   〔組の要は道の終わりまで進むが、兵は七曲りの切岸の下に止まったまま動けなかった〕
+//   →この段は本人の後ろの近い見えない道の点（十二m より遠く・本人より十m 内の低さ）から送り、そこが無い時は待つ。切岸の下で止まった組の兵も、
+//   見えない所なら同じ点へ置き直す（見えない所の置き直し＝ninoLift と同じ手）。着いたら本人の六m 手前を持ち場に。?k1211in11=0 で前
+const K1211IN11 = typeof location === 'undefined' || !/[?&]k1211in11=0(&|$)/.test(location.search);
 // K516 英語版：英語の時だけ稲葉山の字の表を読む（日本語の時は読まない・重さ0）
 if (isEn()) import('./i18n_inabayama.js').then((m) => addEn(m.default)).catch(() => {});
 
@@ -3980,6 +3985,17 @@ function inabaRetreat(g) {
 }
 
 // 山道を歩く間は縦列。下り切ってから槍をそろえ、打って出る。
+// 12/11 クラウドし 五：入口曲輪・中枢曲輪の段で寄せ手を送る・置き直す道の点。本人の後ろ（一〜八つ前の点）で、見えず、十二m より遠く、本人より十m 内の低さ。無ければ -1
+function gateUpSpot(rt, p, kp) {
+  const W = rt.world, py = rt.player.u.pos.y;
+  for (let k = Math.min(kp - 1, TSUKE_ALL.length - 1); k >= Math.max(0, kp - 8); k--) {
+    const q = TSUKE_ALL[k], y = W.heightAt(q[0], q[1]);
+    if (Math.hypot(q[0] - p.x, q[1] - p.z) < 12 || py - y > 10 || W.walkable?.(q[0], q[1]) === false) continue;
+    if (sightPoint(rt, { x: q[0], y, z: q[1] })) continue;
+    return k;
+  }
+  return -1;
+}
 function march(g, path, next = 'hold', speed = 2.4) {
   if (gone(g)) return;
   g.order = 'path'; g.path = path; g.pathIdx = 0; g.formation = 'column'; g.colW = 2; g.roadColumn = true; g.speed = speed;
@@ -7338,14 +7354,19 @@ const inabayama = {
       for (const g of rt.army.groups) for (const u of g.units) { if (!u.alive || u.fleeing) continue; all++; if (g.team === rt.player.u.team && !u.isPlayer && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 30) near++; }
       if (near < (upFight ? 12 : 8) && all < 240 && rt.player.u.alive) {
         const kp = nearestWay(rt, p, TSUKE_ALL);
+        const near11 = K1211IN11 && upFight;
         let k = Math.max(0, kp - 3);
         const seen = (q) => sightPoint(rt, { x: q[0], y: rt.world.heightAt(q[0], q[1]), z: q[1] });
-        while (k > 0 && (seen(TSUKE_ALL[k]) || Math.hypot(TSUKE_ALL[k][0] - p.x, TSUKE_ALL[k][1] - p.z) < 35)) k--;
+        if (near11) k = gateUpSpot(rt, p, kp);
+        else while (k > 0 && (seen(TSUKE_ALL[k]) || Math.hypot(TSUKE_ALL[k][0] - p.x, TSUKE_ALL[k][1] - p.z) < 35)) k--;
+        if (k < 0) F.gateUpAt = rt.t + 3;
+        else {
         const at = TSUKE_ALL[k];
         const g = allyGroup(rt, { fixed: true, name: '七曲りを駆け上がった寄せ手', anchor: { x: at[0], z: at[1] }, facing: Math.atan2(p.x - at[0], p.z - at[1]), width: 3, aggro: 12, seekRange: 24, order: 'hold', formation: 'yari' },
           dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 10 }], ODA));
         F.gateUpN = (F.gateUpN || 0) + 1; F.gateUpAt = rt.t + (upFight ? 18 : 25);
-        if (g) { g.noRout = true; march(g, TSUKE_ALL.slice(k + 1, Math.max(k + 2, kp + 1)), 'attack', 3.8); (F.gateUps || (F.gateUps = [])).push(g); }
+        if (g) { g.noRout = true; if (near11 && k >= kp) { g.order = 'attack'; g.anchor = { x: at[0], z: at[1] }; } else march(g, TSUKE_ALL.slice(k + 1, Math.max(k + 2, kp + 1)), 'attack', 3.8); (F.gateUps || (F.gateUps = [])).push(g); }
+        }
       }
     }
     // 12/11 クラウドし 四：入口曲輪・中枢曲輪で着いた組も塀の裏の鉄砲衆と中枢曲輪の守りに討ち減り、敵の方が多いままだった
@@ -7361,6 +7382,36 @@ const inabayama = {
         if (!lead || lead.target || Math.hypot(lead.pos.x - p.x, lead.pos.z - p.z) < 18) continue;
         const kg = nearestWay(rt, lead.pos, TSUKE_ALL);
         if (kg < kp) march(g, TSUKE_ALL.slice(kg + 1, kp + 1), 'attack', 3.8);
+        // 道の点まで着いても本人が曲輪の中（道の外）なら離れたまま。同じ段（高さの差三m 内）なら本人の六m 手前を持ち場に
+        else if (K1211IN11 && F.dp?.on && Math.abs(lead.pos.y - rt.player.u.pos.y) < 4) {
+          const d = Math.hypot(lead.pos.x - p.x, lead.pos.z - p.z), ax = p.x + (lead.pos.x - p.x) * 6 / d, az = p.z + (lead.pos.z - p.z) * 6 / d;
+          if (Math.abs(rt.world.heightAt(ax, az) - rt.player.u.pos.y) < 3) { g.anchor = { x: ax, z: az }; g.order = 'attack'; }
+        }
+      }
+    }
+    // 12/11 クラウドし 五：切岸の下で止まった駆け上がった組の兵を、見えない所なら本人の後ろの近い道の点へ置き直す（三秒ごと・一度に六人まで）
+    if (K1211IN11 && upFight && F.gateUps && !F.sig && rt.t >= (F.gateLiftAt || 0)) {
+      F.gateLiftAt = rt.t + 3;
+      const P = rt.player.u;
+      if (P.alive && !P.downed && !P.dying) {
+        const kp = nearestWay(rt, p, TSUKE_ALL), k = gateUpSpot(rt, p, kp);
+        let moved = 0;
+        if (k >= 0) for (const g of F.gateUps) {
+          if (gone(g) || moved >= 6) continue;
+          let mq = 0;
+          for (const u of g.units) {
+            if (moved >= 6) break;
+            if (!u.alive || u.gone || u.fleeing || u.target || u.downed || u.dying || u.woundOut) continue;
+            if (P.pos.y - u.pos.y < 10 || Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 30 || sightPoint(rt, u.pos)) continue;
+            const a = (moved + 1) * 1.9, x = TSUKE_ALL[k][0] + Math.cos(a) * 1.4, z = TSUKE_ALL[k][1] + Math.sin(a) * 1.4, y = rt.world.heightAt(x, z);
+            if (rt.world.walkable?.(x, z) === false || sightPoint(rt, { x, y, z })) continue;
+            u.warpedOnce = true; u.pos.x = x; u.pos.z = z; u.pos.y = y; u.mesh?.position.copy(u.pos);
+            if (u.mv) u.mv.x = u.mv.z = 0;
+            u.moveTo = null;
+            moved++; mq++;
+          }
+          if (mq) { g.order = 'attack'; g.path = null; g.onArrive = null; g.anchor = { x: TSUKE_ALL[k][0], z: TSUKE_ALL[k][1] }; }
+        }
       }
     }
     // 11/20 クラウドか kaito_now 3：登りの列（藤吉郎・柴田・麓から続く手）は隊の速さで歩き、駆け上る本人に木戸の前で六十 m 遅れた。

@@ -520,7 +520,9 @@ export function dressK705(h, L, spec = null) {
   const k2 = K2.ready && !!(spec && spec.sam) && (K2_ON || K7_ON || K6_ON && !!spec.kiba);   // kacchu6：騎馬の侍だけ
   const k4 = K4_ON && K4.ready && !!(spec && spec.sam);   // kacchu4（12/02）：AI の形を組み直した具足（兜・面頬・拳まで一つの形）
   const sp = spec || k705Spec(L), LODS = k4 ? K4.lod : k2 ? k2Lods(sp) : sp.haori ? K705.lod : K705.lodN;
-  const m = new THREE.SkinnedMesh(LODS[0], k4 ? K4.mat : k2 ? k2Material(sp) : k705Material(sp));
+  // 12/11 改修01 t44：中の段の meshopt の軽い形は、CPU の写しがあるうち（作った時）に作っておく。描く時に初めて作ると、手放した頂点を GPU から読み戻していた（関ヶ原 0.36MB）。?apx の moptlate で前の通り
+  if (LODS[1] && !globalThis.__apx?.moptlate) { const A = LODS[1].attributes; let cpu = !LODS[1].index?._gpuRef; for (const k in A) if (A[k]?._gpuRef) cpu = false; if (cpu) moptLite(LODS[1]); }
+  const m = new THREE.SkinnedMesh(LODS[0],k4 ? K4.mat : k2 ? k2Material(sp) : k705Material(sp));
   if (k4) { m.userData.k2 = true; m.userData.k4 = true; K4.n++; } else if (k2) { m.userData.k2 = sp.k7 !== 'busho'; m.userData.k2b = true; K2.n++; }   // k2：兜・面頬まで一つの形（武将の形は兜を持たない）／k2b：新しい体
   m.name = 'k705';
   m.bind(susoSkeleton(bones, m), K705.bind);   // K739：裾の骨（陣羽織の揺れ）

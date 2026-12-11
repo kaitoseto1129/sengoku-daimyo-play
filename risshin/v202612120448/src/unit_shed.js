@@ -34,7 +34,10 @@ export function shedModel(u) {
   //   隊の表（g.units）に残る兵は桶狭間5分で千人あまり・一人約11KB（鍵 約320）で、狙い・傷の元から倒れた兵を鎖でつかんでいた。
   //   外した兵はもう動かず描かれない（兵の表・写しの外）。'_' で始まる鍵は後から足す作り置き（無ければ作り直す）なので消し、
   //   判断の参照は空にする。生死・体力・隊・型・名・位置・姿（look）は数えと札のために残す
-  for (const k of Object.keys(u)) if (k.charCodeAt(0) === 95 && !SHED_KEEP.has(k)) delete u[k];
+  // 12/11 改修03（t47）：delete で鍵を消すと兵が辞書の形に替わり、外すたびに新しい表（一人 数KB）を作って残していた（関ヶ原 4分で約5.7MB・HeapProfiler）。
+  //   鍵は残して中身だけ空にする（無い時と同じく作り直す。参照は放す）。?apx の shedold で前の通り
+  if (typeof window !== 'undefined' && window.__apx?.shedold) { for (const k of Object.keys(u)) if (k.charCodeAt(0) === 95 && !SHED_KEEP.has(k)) delete u[k]; }
+  else for (const k in u) if (k.charCodeAt(0) === 95 && !SHED_KEEP.has(k) && u[k] !== undefined) u[k] = undefined;
   for (const k of SHED_NULL) if (u[k] != null && typeof u[k] === 'object') u[k] = null;
   const g = u._shrunk && u.group;
   if (g && g.units && g.leader !== u) { const i = g.units.indexOf(u); if (i >= 0) g.units.splice(i, 1); }
