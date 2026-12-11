@@ -37,6 +37,11 @@ export const u14_shibata = withCastle(lightBattle(wideCfg(W, {
   playerTaken: 0.5,   // K652②：段を足して長くなった分、本人の受ける傷を六割→五割（信長で出陣の一回目が足した段の前後で倒れた）
   restHp: 0.8,   // K652②：途中の立て直しで命を八割まで戻す（長くなった戦の後半で、信長で出陣の一回目が倒れた）
   stepLimit: 160,   // K652②：一つの段は百六十秒で次へ（light_battle.js）
+  // 12/11 クラウドろ：K781 左右の翼（sayu_army.js）は、その日先に斬り合った手を先に。物見・守り・殿は動かず二線に立つだけ（?k781sayu=0 で前）
+  sayu: {
+    first: /新発田の打って出る手|城から出た新発田の兵|新発田の鉄砲|蘆名の後詰|土橋の新発田の足軽/,
+    still: (name) => /堀の前の守り|新発田城の残りの兵|五十公野の残りの兵|忍ぶ新発田の足軽|荷駄を守る蘆名の足軽|荷駄の鉄砲/.test(name),
+  },
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: {
     seed: 1587, overcast: true, rain: 0.35, time: 'day', autumn: true, fogFar: 400,

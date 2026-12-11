@@ -71,6 +71,11 @@ export const u13_otate = withCastle(lightBattle(wideCfg(W, {
   restHp: 0.8,   // K652②：途中の立て直しで命を八割まで戻す（長くなった戦の後半で、信長で出陣の一回目が倒れた）
   stepLimit: 160,   // K652②：一つの段は百六十秒で次へ（light_battle.js）
   allyDmg: 0.3,   // 11/21 cloud-07 の見つけ「斬り合う相手が少ない」：味方が先に討ち切らないよう味方の刃を 0.4→0.3（42 の u01〜u08 と同じ）
+  // 12/11 クラウドろ：K781 左右の翼（sayu_army.js）は、その日先に斬り合った手を先に。物見・守り・殿は動かず二線に立つだけ（?k781sayu=0 で前）
+  sayu: {
+    first: /景虎方の先手|景虎方の二の手|三の丸の景虎方|府内の景虎方|御館の新手|援軍の弓/,
+    still: (name) => /御館の前の守り|御館の最後の備え|景虎の殿|景虎の供の手|援軍の殿|援軍の後ろ備え/.test(name),
+  },
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: {
     seed: 1578, overcast: true, time: 'day', fogFar: 420,

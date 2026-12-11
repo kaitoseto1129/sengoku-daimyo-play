@@ -38,6 +38,11 @@ export const u11_nanao = withCastle(lightBattle(wideCfg(W, {
   playerTaken: 0.3,   // K652②：段を足して長くなった分、本人の受ける傷を六割→五割（信長で出陣の一回目が足した段の前後で倒れた）
   restHp: 0.8,   // K652②：途中の立て直しで命を八割まで戻す（長くなった戦の後半で、信長で出陣の一回目が倒れた）
   stepLimit: 100,   // K652②：一つの段は百六十秒で次へ（light_battle.js）
+  // 12/11 クラウドろ：K781 左右の翼（sayu_army.js）は、その日先に斬り合った手を先に。物見・守り・殿は動かず二線に立つだけ（?k781sayu=0 で前）
+  sayu: {
+    first: /回り込む城方の足軽|走る城方の足軽|石を落とす城方|尾根の鉄砲の城方|抜け道の弓/,
+    still: (name) => /城方の物見|谷の見回り|本丸の守り|城下の守り|米を運ぶ城方|米運びの城方|連龍の殿/.test(name),
+  },
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: {
     seed: 1577, time: 'day', autumn: true, fogFar: 420,

@@ -52,6 +52,11 @@ export const u10_shiritarezaka = lightBattle(wideCfg(W, {
   restHp: 0.8,   // K652②：途中の立て直しで命を八割まで戻す（長くなった戦の後半で、信長で出陣の一回目が倒れた）
   stepLimit: 160,   // K652②：一つの段は百六十秒で次へ（light_battle.js）
   allyDmg: 0.2,   // 11/21 cloud-07 の見つけ「斬り合う相手が少ない」：味方が先に討ち切らないよう味方の刃を 0.4→0.2（0.3 でも本人の討ち取り2だった）
+  // 12/11 クラウドろ：K781 左右の翼（sayu_army.js）は、その日先に斬り合った手を先に。物見・守り・殿は動かず二線に立つだけ（?k781sayu=0 で前）
+  sayu: {
+    first: /一揆の先手|一揆の坊官の手|一揆の本隊|舟寄せの一揆|富山城の新手|上杉の別働隊/,
+    still: (name) => /一揆の殿|逃げる一揆の手|一揆の弓と鉄砲|坂の上の一揆の鉄砲|舟の上の弓/.test(name),
+  },
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: {
     seed: 1572, overcast: true, time: 'day', autumn: true, fogFar: 420,

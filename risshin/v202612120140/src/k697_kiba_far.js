@@ -129,6 +129,8 @@ function kfFlush(P) {
 }
 
 // 毎コマ（humans_runtime.js の updateHumans の終わり）：遠い騎馬の乗り手を焼き付けた形へ
+// 12/11 改修02：戦の終わりに前の戦の場面を掴み続けない
+export function kibaFarRelease() { for (const G of pool.values()) { try { G.im.removeFromParent(); G.im.dispose(); } catch (e) {} } pool = new Map(); poolScene = null; }
 export function kibaFar(rt, tintOf) {
   const army = rt.army, cam = rt.camera, scene = rt.scene;
   if (!army || !cam || !scene) return;

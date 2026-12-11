@@ -51,6 +51,9 @@ export function start(rt, ctx) {
 // 12/11 クラウド（kaito_play_1211 の19「任務と中身の不一致」）：見回りの段（s 0＝鉄砲組の持ち場へ歩く。物見はまだ出ていない）の間も右上の札が
 //   「柵の内で武田の物見を撃ち退ける」で、印は持ち場を指していた（手放しの描かずの記録：三百秒この札のまま・近い敵は百七十m 先）。歩く間は行いの字を出す。?k1211sh=0 で前
 const K1211 = !(typeof location !== 'undefined' && /[?&]k1211sh=0(&|$)/.test(location.search));
+// 12/11 JPjoy（kaito「長篠、敵がいなかった」）：持ち場へ歩くまで物見も本隊も出ず、近い敵が百七十m 先のまま何分も続いた。
+//   歩かなくても十五秒で持ち場に着いた扱い、さらに七秒で物見が寄せる（敵が必ず目の前へ来る）。?k1211nt=0 で前
+const K1211NT = !(typeof location !== 'undefined' && /[?&]k1211nt=0(&|$)/.test(location.search));
 export function heading(rt) { const I = rt.flags.shIntro; return K1211 && I && I.s === 0 ? '柵の内を歩き、鉄砲組の持ち場へ行け' : null; }
 export function active(rt) { const I = rt.flags.shIntro; return !!I && I.s < 9; }
 
@@ -72,7 +75,7 @@ export function tick(rt, dt) {
   const P = rt.player.u, p = P.pos, T = rt.t - I.at, c = I.ctx;
   // ① 鉄砲組の持ち場へ
   if (I.s === 0) {
-    if (near(p, I.POST, 7)) {
+    if (near(p, I.POST, 7) || (K1211NT && T > 15)) {
       I.s = 1; I.at = rt.t;
       rt.say('前田利家', '玉は込めてある。柵の内から、引き付けて放つ', 3.4);
       try { sfx('taiko', 0.5); } catch (e) { /* 音が無くても進む */ }
@@ -84,7 +87,7 @@ export function tick(rt, dt) {
   // ② 柵の外、連吾川の手前へ。着くと武田の物見が段丘から下りて来る
   if (I.s === 1) {
     if (T < 7) return true;
-    if (near(p, I.BACK, 12) && p.x < c.SB.x0 - 2) {
+    if ((near(p, I.BACK, 12) && p.x < c.SB.x0 - 2) || (K1211NT && T > 7)) {
       I.s = 2; I.at = rt.t;
       I.g = c.black(() => enemyGroup(rt, { faction: 'takeda', name: '武田の物見', fixed: true, noGuard: true, anchor: { x: I.OUT.x + 40, z: I.OUT.z - 6 }, facing: -Math.PI / 2, fleeDir: { x: 1, z: 0 }, aggro: 22, width: 8, morale: 90, speed: 3.4 },
         [{ type: 'samurai', n: 1, o: { flag: 'takeda' } }, { type: 'ashigaru', n: 9, o: { flag: 'takeda' } }]));

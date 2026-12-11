@@ -149,7 +149,7 @@ const mtlHash = new WeakMap();
 let bentSets = 0;
 export const BENT_STAT = { made: 0, shared: 0 };
 if (typeof window !== 'undefined') window.__bentStat = BENT_STAT;
-function bentShared(src, direction) {
+function bentShared(src, direction, entryOnly = false) {
   const sp = src.attributes.position, shape = sp && sp._unitShape;
   if (!shape || shape.position !== sp || shape.index !== src.index || !sp._bentId && !(sp._bentId = ++bentSets)) return null;
   const m = src.attributes.mtl;
@@ -167,6 +167,7 @@ function bentShared(src, direction) {
     if (bentShapes.size % 256 === 0) for (const [k, r] of bentShapes) if (!r.deref()) bentShapes.delete(k);
     BENT_STAT.made++;
   } else BENT_STAT.shared++;
+  if (entryOnly) return e;
   const g = new THREE.BufferGeometry();
   for (const k in src.attributes) {
     const a = src.attributes[k];
@@ -179,9 +180,43 @@ function bentShared(src, direction) {
   g.boundingBox = e.box.clone(); g.boundingSphere = e.sphere.clone();
   return g;
 }
+// 12/11 改修13（docs/specs/perf_audit_1211.md 17-3）：倒れた体の曲げた形（四方向・共有の形ごと）を「戦いの支度」の間に作っておく。
+//   開戦後に一斉に倒れても、曲げ（全頂点の書き換え・法線の計り直し）と GPU からの読み戻しを戦の中でしない（写すのは兵ごとの色の組だけ）。
+//   作った形は army._fallenPre が戦の間だけ持つ（戦の片付けで army ごと放す）。一刻み 8ms で pause（一コマ返す）を挟む。?apx の fallenpreoff で前の通り
+const _gpuHeld = (g) => { for (const k in g.attributes) if (g.attributes[k]._gpuRef) return true; return !!(g.index && g.index._gpuRef); };
+export async function fallenPrebake(army, alive, pause) {
+  if (!army || !army.units?.length || globalThis.__apx?.fallenpreoff || typeof WeakRef !== 'function') return 0;
+  const keep = army._fallenPre || (army._fallenPre = []), seen = new Set(), srcs = [];
+  for (const u of army.units) {
+    if (u.isPlayer || u.mounted || u.type === 'dummy' || !u.body) continue;
+    const lod = u.body.userData.lod;
+    const gs = lod ? (lod.peekHi && !lod.peekHi() ? [lod[1]] : [lod[0], lod[1]]) : [u.body.geometry];
+    for (const g of gs) {
+      const sp = g?.attributes?.position, m = g?.attributes?.mtl;
+      if (!sp || !sp._unitShape || _gpuHeld(g)) continue;
+      // 同じ共有の形・同じ布の印の並びは一度だけ（mtl の属性ごとに一つ選ぶ。中身の同じ並びは bentShared の鍵がまとめる）
+      const key = m || sp;
+      if (!seen.has(key)) { seen.add(key); srcs.push(g); }
+    }
+  }
+  let n = 0, t0 = performance.now();
+  const had = new Set(keep);
+  for (const g of srcs) {
+    for (let d = 0; d < 4; d++) { const e = bentShared(g, d, true); if (e && !had.has(e)) { had.add(e); keep.push(e); n++; } }
+    if (performance.now() - t0 > 8) { await pause(); if (!alive()) break; t0 = performance.now(); }
+  }
+  BENT_STAT.pre = (BENT_STAT.pre || 0) + n;
+  return n;
+}
 function bendFallen(src, direction, plain = false) {
   if (!plain && typeof WeakRef === 'function') { const s = bentShared(src, direction); if (s) return s; }
-  const g = src.clone(), p = g.attributes.position, m = g.attributes.mtl;
+  // 12/11 改修01 t44：共有の曲げた形（plain）は位置と法線しか使わない。丸写し（clone）すると兵ごとの色・uv なども GPU から読み戻していた（天王寺 1.4MB）。
+  //   位置だけ写し、布の印（mtl）と index は元を借りる。?apx の bendrb で前の通り
+  const lean = plain && !globalThis.__apx?.bendrb;
+  let g;
+  if (lean) { g = new THREE.BufferGeometry(); g.setAttribute('position', src.attributes.position.clone()); if (src.attributes.mtl) g.setAttribute('mtl', src.attributes.mtl); if (src.index) g.setIndex(src.index); g.userData = {}; }
+  else g = src.clone();
+  const p = g.attributes.position, m = g.attributes.mtl;
   // 元の形の表の鍵（ck）を写さない（作り直した時に元の鍵の表へ倒れた形を入れてしまう）
   delete g.userData.ck; delete g.userData.cpuUse; delete g.userData.gpuUse;
   for (let i = 0; i < p.count; i++) {

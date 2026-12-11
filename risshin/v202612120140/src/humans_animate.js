@@ -126,6 +126,7 @@ function ragdoll47(h, B, u, dt, m) {
 // ---------------- 動かす ----------------
 // 骨を世界の軸のまわりに回す（動きの後から足す）
 const _pq = new THREE.Quaternion();
+const MLOOK = typeof location === 'undefined' || !/[?&]mlook=0/.test(location.search);
 const _ax = new THREE.Vector3();
 const _dgP = new THREE.Vector3(), _dgM = new THREE.Vector3();
 const DEATH_GRIP = typeof location === 'undefined' || !/[?&]deathgrip=0/.test(location.search);
@@ -512,6 +513,14 @@ function driveHuman0(h, dt, fine = true, arms = true) {
     // 向きを変える時は、体が一瞬では回らない：顔と胸が先に向き、腰と脚は遅れて付いて行く（兵の向きは units.js が一度に変える）
     h.turnLag = Math.max(-1.2, Math.min(1.2, ((h.turnLag || 0) - dh) * Math.exp(-dt * (5 + sp))));
     if (HUM.fx && Math.abs(h.turnLag) > 0.01) { rotWorld(B.Hips, _up, h.turnLag); rotWorld(B.Spine1, _up, -h.turnLag * 0.35); rotWorld(B.Neck, _up, -h.turnLag * 0.4); }
+    // 逃げる兵の振り返り（12/11 JPjoy・人の動き）：本物の敗走は数秒ごとに肩越しに追っ手を見る。胸を少し・首を大きく後ろへ捻る。?mlook=0 で前
+    if (MLOOK && HUM.fx && u.fleeing && !h.far && sp > 1.5 && B.Neck) {
+      const ph = ((performance.now() * 0.001 + (h.seed || 0) * 9) % 3.4) / 3.4, k = ph < 0.22 ? Math.sin(ph / 0.22 * Math.PI) : 0;
+      if (k > 0.01) { const sd = (h.seed || 0) < 0.5 ? 1 : -1; rotWorld(B.Spine2, _up, sd * 0.35 * k); rotWorld(B.Neck, _up, sd * 0.75 * k); rotWorld(B.Spine2, _right, -0.12 * k); }
+      // つまずき：敗走の兵は凸凹で時々足を取られ、上体が前へ泳いで腕を張り、すぐ立て直す（7.3秒に一度・0.45秒）
+      const pt = ((performance.now() * 0.001 + (h.seed || 0) * 23) % 7.3) / 7.3, kt = pt < 0.062 ? Math.sin(pt / 0.062 * Math.PI) : 0;
+      if (kt > 0.01) { rotWorld(B.Spine1, _right, 0.32 * kt); rotWorld(B.Neck, _right, -0.22 * kt); if (B.LeftArm) rotWorld(B.LeftArm, _fwd, 0.5 * kt); if (B.RightArm) rotWorld(B.RightArm, _fwd, -0.5 * kt); }
+    }
     // 坂や凸凹の地面：足の裏を、その足の下の地面に合わせる（低い方の足に合わせて腰を落とし、高い方の足は膝を曲げる）
     // 足の補正は構え・被弾・踏み込みを重ねた後に一度だけ行う。
   }

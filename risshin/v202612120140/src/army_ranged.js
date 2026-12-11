@@ -431,7 +431,7 @@ export const ArmyRanged = {
             opts.d = distance; opts.y = hitY; opts.incoming.x = dx; opts.incoming.z = dz; opts.out.res = null; opts.out.horse = null;
             // youken H4：撃ち手の組に g.gunNoOneShot が立っていれば、この「一発で倒す」と army_combat の手足の一発を外す（胴は深手・頭は倒れる・既定は無し）
             // K644（kaito 11/23「本質は鉄砲隊の弾が本当に敵に当たって敵が死ぬ事」）：百m の内で兵（本人・名のある者・大将でない敵）に当たった弾は、その一発で倒す
-            if (!K644_OLD && !b.u.group?.gunNoOneShot && !victim.isPlayer && !victim.name && !victim.isTaisho && !victim.invuln && !b.u.isPlayer && victim.team !== b.u.team && distance <= 100 && victim.hp > 0) dmg = Math.max(dmg, victim.hp * 1.05 + 1);
+            if (!K644_OLD && !b.u.group?.gunNoOneShot && !victim.group?.gunGuard && !victim.isPlayer && !victim.name && !victim.isTaisho && !victim.invuln && !b.u.isPlayer && victim.team !== b.u.team && distance <= 100 && victim.hp > 0) dmg = Math.max(dmg, victim.hp * 1.05 + 1);
             // 12/04 クラウド17（K551・K559 kaito 11/20「命中率100%・撃てば必ず死ぬ・武将だけは一度起き上がってよい」）：本人の弾が敵に当たれば、兵は一発で倒す。
             //   名のある将・大将は一発目は深手（命の六割）で倒れ込み、二発目で倒す（K644 は本人の弾を外していた）。動けない印（invuln）の者は今まで通り
             else if (b.u.isPlayer && victim.team !== b.u.team && !victim.isPlayer && !victim.invuln && victim.hp > 0 && !horse) {
@@ -439,6 +439,8 @@ export const ArmyRanged = {
               else if (victim._pGunOnce) dmg = Math.max(dmg, victim.hp * 1.05 + 1);
               else { victim._pGunOnce = true; dmg = Math.max(dmg, Math.min(victim.hp - 1, victim.maxHp * 0.6)); }
             }
+            // 12/11 クラウドし：戦が組に g.gunGuard（数）を立てた時だけ、その組の兵は一発で倒れず、弾の傷をその数で割る（稲葉山の駆け上がる寄せ手・既定は無し）
+            if (victim.group?.gunGuard && !victim.isPlayer) dmg /= victim.group.gunGuard;
             // K708：本物の弾の当たりの道（ここで倒れた兵だけが本物の倒れ）
             this._k708R = (this._k708R || 0) + 1;
             try {

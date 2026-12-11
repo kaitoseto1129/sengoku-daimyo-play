@@ -292,6 +292,8 @@ export function hinstBefore(r, scene, cam, playerHorse, mainCam) {
 }
 // 影の描き込みの間（main.js の影の包みの中・humans_horses.js の horseShadowLod から）。本描きの並びは描く前に出来ているので、ここで隠し・戻すのは影だけに効く
 const SH = new Map();
+// 12/11 改修02：戦の終わりに前の戦の場面を掴み続けない
+export function hinstRelease() { ENT.length = 0; for (const G of groups.values()) { try { G.im.removeFromParent(); G.im.dispose(); } catch (e) {} } groups = new Map(); poolScene = null; }
 export function hinstShadow(on) {
   if (!on) { for (const G of groups.values()) if (G.shadow) { G.im.visible = false; G.im.count = 0; } return; }
   if (!ENT.length || off() || (typeof window !== 'undefined' && window.__apx?.k809cnosh)) return;   // k809cnosh：測り（道具）

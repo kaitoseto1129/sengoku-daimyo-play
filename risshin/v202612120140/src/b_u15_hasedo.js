@@ -157,6 +157,11 @@ export const u15_hasedo = withCastle(lightBattle(wideCfg(WK, {
   playerTaken: 0.5,   // K652②：段を足して長くなった分、本人の受ける傷を六割→五割（信長で出陣の一回目が足した段の前後で倒れた）
   restHp: 0.8,   // K652②：途中の立て直しで命を八割まで戻す（長くなった戦の後半で、信長で出陣の一回目が倒れた）
   stepLimit: 95,   // K652②：一つの段は百六十秒で次へ（light_battle.js）。12/03 kaito2 毎時（K582・K563）：Web 版 act bot 953秒・手元 960秒と長すぎ（殿の構えが百六十秒の打ち切りまで・山形街道108秒・退き口120秒）→ 九十五秒（二つの受けの段は百→八十秒・三の手は70→52秒）
+  // 12/11 クラウドろ：K781 左右の翼（sayu_army.js）は、その日先に斬り合った手を先に。物見・守り・殿は動かず二線に立つだけ（?k781sayu=0 で前）
+  sayu: {
+    first: /最上の追い手|伊達の追い手|最上の鉄砲|江口光清の手|志村光安の手|山形の新手|畑谷の城兵/,
+    still: (name) => /最上の後詰|大手の上の鉄砲|畦の上の鉄砲|深田を囲む城方|城方の首取りの手|忍び寄る最上の足軽|伊達の援け/.test(name),
+  },
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: 0 },
   world: hasedoLand(WK),
   setup(rt) { hasedoPaddy(rt, WK); hasedoView(rt, 0, WK); },   // K661：遠くの陣は e15 と同じ

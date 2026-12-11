@@ -400,6 +400,7 @@ const townLoad = () => import('./town3d.js').then((m) => (townModule = m));
 import { initTouch, touchFrame, isTouch, usesTouchControls } from './touch.js';
 import { setupSideButtons } from './hud_side_buttons.js';
 import { staticBatchPrepare } from './static_batch.js';   // 12/11 改修14
+import { fallenPrebake } from './army_ground.js';   // 12/11 改修13
 import { HSTAT, humanBuilding, loadHumans, loadHorse, primeHorses, preparationFrame, loadDomaru, loadKabuto, primeHumans, warmBattleFaces, prefetchHumanShapes, prebuildKeyMen, updateHumans, setHumanCompiler, humanShadowLod, horseShadowLod, vatBakePending, DOMARU as DOMd, HUM as HUMd } from './humans.js';
 import { loadCgt, cgtOn } from './cgt.js';   // 買った素材（城の部品）。低・描かない時は読まない
 import { lordGame, lordDef, lordOf, applyLord, lordFrame, LORD_BATTLES, lordList } from './lord.js';
@@ -3081,7 +3082,7 @@ const game = {
       
       // 11/22 K626：最初の一枚の前に、まだ組んでいない描き方（布陣の後に出来た物・初めて見える物）を裏で組んで出来上がりを待つ（描く所で組むと 0.3〜0.7 秒止まった。佐和山）
       // 12/11 改修14：動かない物の束（static_batch.js）を、開戦後でなくこの支度の間に作り切る（組みと送りも下の支度に乗る）
-      if (!tool && !isNorender()) { const tS = performance.now(); try { await staticBatchPrepare(b, () => my === this.startSeq && this.battle === b, preparationFrame); } catch (e) { LT.sbPrepErr = String(e?.message || e); } LT.sbPrep = Math.round(performance.now() - tS); if (my !== this.startSeq) { b.dispose(); return; } }
+      if (!tool && !isNorender()) { const tS = performance.now(); try { await staticBatchPrepare(b, () => my === this.startSeq && this.battle === b, preparationFrame); } catch (e) { LT.sbPrepErr = String(e?.message || e); } LT.sbPrep = Math.round(performance.now() - tS); { const tF = performance.now(); try { LT.fallenPre = await fallenPrebake(b.army, () => my === this.startSeq && this.battle === b, preparationFrame); } catch (e) { LT.fallenPreErr = String(e?.message || e); } LT.fallenPreMs = Math.round(performance.now() - tF); } if (my !== this.startSeq) { b.dispose(); return; } }
       if (!tool && !isNorender() && !/[?&]k626old/.test(location.search)) {
         const tP = performance.now();
         try { battleShadow(); await compileBattleSlice(renderer, b.scene, camera, b.scene, () => my === this.startSeq, 4000); } catch (e) { /* 描く時に組む */ }

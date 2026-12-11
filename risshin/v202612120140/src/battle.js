@@ -202,7 +202,10 @@ import { chokuCut } from './choku.js';   // K598 直属兵
 import { nagareHousesTick } from './nagare_houses.js';   // K793 戦の流れ帳の出来事（織田・豊臣・徳川のほかの編・もしも編。?nagare1207=0 で前）
 import { gateAutoTick } from './gate_auto.js';   // K747 自分の側の城の門の開け閉め（全部の城の戦）
 import { battleEvent, battleEventsStart, battleEventsTick, EVENT_FLAG_FALL, EVENT_COMMANDER_KILLED, EVENT_VOLLEY, EVENT_UNIT_BREAK, EVENT_GATE_BREAK, EVENT_MESSENGER } from './battle_events.js';
-import { hinstBefore, hinstAfter } from './horse_inst.js';
+import { hinstBefore, hinstAfter, hinstRelease } from './horse_inst.js';
+import { hvatRelease } from './horse_vat.js';
+import { kibaFarRelease } from './k697_kiba_far.js';
+import { memGuardReset } from './mem_guard.js';
 import { tick as senjoKoe } from './senjo_koe.js';   // 12/09 kaito 戦場の武将が斬り合いで自分の一言を叫ぶ（?senkoe=0 で前）
 import { tick as kakareTick } from './kakare.js';   // 12/09 kaito 関ヶ原「ゆっくり進軍→かかれで走り出す」（?kakare=0 で前）
 import { tickDrums } from './jindaiko_uchi.js';   // 12/10 クラウドせ：陣太鼓の打ち手を全戦の本陣に（?taikouchi=k06 で前の関ヶ原だけ）
@@ -3743,6 +3746,9 @@ export class Battle {
     for (const fn of this.cleanupTasks) this.owner.script.own(fn);
     this.cleanupTasks.clear();
     clean(() => this.owner.dispose());
+    // 12/11 改修02：前の戦を掴み続ける模様の外の控え（mem_chain の MC_RETAIN=Battle で見つけた道）を戦と一緒に放す
+    clean(hinstRelease); clean(hvatRelease); clean(kibaFarRelease);
+    clean(() => { const M = globalThis.__memGuard; if (M && M.rt === this) memGuardReset(); });
     if (globalThis.__K665?.owner === this) globalThis.__K665 = null;   // K665 塀と門の記録を戦と一緒に捨てる（終えた戦を掴み続けない）
     clean(() => disposeBodiesWorker(this.army));
     this._spWalk.nodes.length = this._spWalk.next.length = 0;

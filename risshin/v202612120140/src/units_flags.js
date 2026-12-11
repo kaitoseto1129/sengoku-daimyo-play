@@ -659,6 +659,7 @@ export { lodSwap, lodSwapLazy, faceOf, flagMaterial, umaGeometry, muddyFlag, num
 //   材質が前の戦の布を掴んで残っていた
 export function flagMatsRelease() { for (const m of flagMatCache.values()) if (m && m.isMaterial) m.dispose(); flagMatCache.clear(); }
 export function disposeBattleFlags(resources) {
+  freshFlag = null;   // 12/11 改修02：前の戦の旗を掴み続けない
   resources.add([fadedWpnCache, muddyCache]);
   fadedWpnCache.clear(); muddyCache.clear();
 }

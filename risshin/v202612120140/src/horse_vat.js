@@ -268,6 +268,8 @@ function groupFor(src, scene, need, neg) {
   HVAT.groups = groups.size;
   return G;
 }
+// 12/11 改修02：戦の終わりに前の戦の場面を掴み続けない（束は場面と一緒に返る）
+export function hvatRelease() { for (const G of groups.values()) { try { G.im.removeFromParent(); G.im.dispose(); } catch (e) {} } groups = new Map(); poolScene = null; }
 export function horseVatFrame(rt) {
   const scene = rt.scene, cam = rt.camera;
   if (!scene || !cam) return;

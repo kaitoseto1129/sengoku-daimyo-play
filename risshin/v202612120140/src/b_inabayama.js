@@ -80,6 +80,7 @@ const K1211IN8 = typeof location === 'undefined' || !/[?&]k1211in8=0(&|$)/.test(
 // 12/11 クラウドし 三：入口曲輪の上（490秒より先）で駆け上がる組が六組で尽き、中枢曲輪の守りが出た後は本人の三十m 内の味方 2〜5・敵 30〜36→
 //   入口曲輪・中枢曲輪の段（ninomon）の間は十二組まで・本人の三十m 内の味方が十二人より少ない間・十八秒ごとに送る。?k1211in9=0 で前
 const K1211IN9 = typeof location === 'undefined' || !/[?&]k1211in9=0(&|$)/.test(location.search);
+const K1211IN10 = typeof location === 'undefined' || !/[?&]k1211in10=0(&|$)/.test(location.search);
 // K516 英語版：英語の時だけ稲葉山の字の表を読む（日本語の時は読まない・重さ0）
 if (isEn()) import('./i18n_inabayama.js').then((m) => addEn(m.default)).catch(() => {});
 
@@ -7347,6 +7348,9 @@ const inabayama = {
         if (g) { g.noRout = true; march(g, TSUKE_ALL.slice(k + 1, Math.max(k + 2, kp + 1)), 'attack', 3.8); (F.gateUps || (F.gateUps = [])).push(g); }
       }
     }
+    // 12/11 クラウドし 四：入口曲輪・中枢曲輪で着いた組も塀の裏の鉄砲衆と中枢曲輪の守りに討ち減り、敵の方が多いままだった
+    //   →この段の間、駆け上がった組だけ討たれにくく（defMult 2.4・鉄砲は一発で倒さず傷を 2.4 で割る gunGuard・数・刃・崩れは同じ・高遠の tkVanGuard と同じ手）。?k1211in10=0 で前
+    if (K1211IN10 && upFight && F.gateUps) for (const g of F.gateUps) if (!g._in10) { g._in10 = true; g.defMult = Math.max(g.defMult ?? 1, 2.4); g.gunGuard = 2.4; }
     // 着いた組は本人が先の曲輪へ上がると置いて行かれた（描かずの通し 490秒から味方 1・組は木戸に七人）。三秒ごとに本人の道の点まで続けて登らせる
     if (K1211IN8 && F.gateUps && !F.sig && rt.t >= (F.gateFolAt || 0)) {
       F.gateFolAt = rt.t + 3;
