@@ -1,0 +1,1785 @@
+// 中景の兵（目安 8〜40m）を、前もって焼いた骨の動きの絵（VAT）で InstancedMesh として描く（10/24）。
+//   骨の入った人（humans.js）と同じ骨の並び（ALLB）と同じ束の形（crowdGeometry の全身の形）を使い、
+//   待ち・歩き・走り・構え・突き／振り・よろけ・倒れの骨の行列を、得物の組ごとに一度だけ絵（浮動小数の DataTexture）へ焼く。
+//   兵ごとには根の行列と、絵の行（動きの番号と時刻）・色の場所だけを渡し、頂点はシェーダーで動かす。骨の木も部品の木も辿らない。
+//   焼くのは場面の外の作り物の兵（Unit＋buildModel＋骨の入った人）。本物の兵の状態には触らない。
+//   近く（8m の内）・本人・武将・騎馬・一騎打ちの者は今の骨入りのまま。指物と足もとの影は軽い兵の束がそのまま描く。
+import * as THREE from 'three';
+import { MEM_TIGHT } from './settings.js';
+import { TIER } from './device_tier.js';
+import { HUM, SRC, ALLB, humanLook, isSohei, qualityKeeper, skinOpponent, realNear } from './humans_shared.js';
+import { crowdGeometry } from './humans_crowd_geometry.js';
+import { nearArmorParts, soldierTint, PLAIN_UV } from './humans_dress.js';
+import { K697, K697S, K697_ON, k697Want, k697SWant, k697VatGeo } from './k697_body.js';
+import { K7_ON, k7Kind, k2VatK } from './kacchu2.js';   // kacchu7（12/03）：中景の束も新しい具足の形で
+import { K705, k705SamSpec, k7AshiSpec } from './k705_bushou.js';
+const VSLIDE = typeof location === 'undefined' || !/[?&]vsl=0(&|$)/.test(location.search);   // 中景の兵の足の滑り（下の stateOf）。?vsl=0 で前
+const VAT_2S = typeof location === 'undefined' || !/[?&](vat2s|vatds)=0(&|$)/.test(location.search);   // 携帯も中景の体を両面で描く（下の vatMaterial）。?vat2s=0 で前（F04 の枝の ?vatds=0 も同じ）
+const A6_WAIT = typeof location === 'undefined' || !/[?&]a6=0(&|$)/.test(location.search);   // youken A6/H2：新しい具足の形が読めるまで束の形を作らない
+import { lookParts, Unit, buildModel, DEATH_END } from './units.js';
+import { MAT, makeWeapon } from './units_model.js';
+import { gripPose, humans } from './humans_combat.js';
+import { driveHuman } from './humans_animate.js';
+import { dropHuman } from './humans_lifecycle.js';
+import { EFUDA } from './efuda.js';
+import { FLAT } from './flat_rule.js';
+import { isNoRender } from './world.js';
+import { COMPILE_ASYNC } from './humans_face_materials.js';
+import { simplifyAsync, geoArrays } from './qem_index.js';
+import { MeshoptSimplifier as MOPT } from './vendor/meshopt_simplifier.js';   // K737（12/04 iMac 重さ）：meshoptimizer（MIT・zeux）の面を減らす道具
+import { selectNear10 } from './near10.js';   // K705 近くの10人（骨の入った本物の作りへ）
+
+const qs = typeof location !== 'undefined' ? location.search : '';
+// 12/05 F13：込めの動き・得物を戻した焼きで行が増え、組が十あると 3072 行の上限で最後の一組が焼けず落ちていた（数えに出ない落ち方）。上限を 4096 行へ（絵の記憶は最大 +1.5MB）。?vatload=0 で前
+const VLOAD_ROWS = !/[?&]vatload=0(&|$)/.test(qs);
+// K737：中景の兵の形を meshoptimizer で減らす（誤差の上限つき・骨と色の境は留める）。?k737=0 で前の形のまま
+const K737 = !/[?&]k737=0(&|$)/.test(qs);
+const MOPT_OK = { on: false };
+// 戦の始めに近い・中の形を作る時に間に合うよう、この部品を読む時に wasm の用意を待つ（50KB ほど・数十 ms）。用意が出来なければ前の形のまま
+if (K737) { try { await MOPT.ready; MOPT_OK.on = MOPT.supported !== false; } catch (e) { MOPT_OK.on = false; } }
+const K622_OLD = /[?&]k622old/.test(qs);   // 測り：VAT の近さを前の形（カメラからだけ）で
+export const VAT = {
+  on: !/[?&]vat=0/.test(qs) && !(typeof window !== 'undefined' && /x_novat/.test(String(window.__autoplay || ''))),
+  // 11/13 K065「3〜5m 先で急にリアルになる」：携帯も 15m 内の VAT は骨の人の近い形と同じ部品で描く（骨の枠十六人の境で形が替わって見えた）。
+  //   弱い端末だけは従来どおり遠い部品の全身。携帯は近い形を nearCap 姿までに抑える（形と色の絵を増やし過ぎない）
+  near: 8, hyst: 0.8, fps: 20, nearShape: !TIER.weak && !/[?&]vatnear=0/.test(qs), nearCap: MEM_TIGHT ? 10 : Infinity, nearN: 0,
+  moptNear: 0.008, moptMid: 0.015, moptFar: 0.06, moptFar3: 0.12, far3D: Infinity,   // K737：meshopt の誤差の上限（m）。携帯の横の画面で一画素は 8m 先で約 2.3cm・15m で約 4cm・24m で約 7cm＝どれも一画素の内（遠い形は中の形からさらに 6cm まで）
+  nearD: 15, triFar: 0, triNear: 0,   // 中景の一人の三角の上限（0＝減らさない）。10/24 に 700・900 を試したが、QEM で陣笠が消え体が欠けたので止めた（部品ごとに減らす作りが要る）
+  hooks: { build: null },   // humans_runtime.js が buildHuman を渡す（循環の import を避ける）
+  stat: { units: 0, drawn: 0, rigs: 0, rows: 0, looks: 0, shapes: 0, bakeMs: 0, selMs: 0, drawMs: 0, fails: 0 },
+};
+// 色の絵の幅：携帯は 1024（three が弱い端末に答える絵の上限。2048 だと送るたびに「too big」の知らせが出ていた）
+const NB = ALLB.length + 1, WPN = ALLB.length, TW = NB * 3, ROWS = VLOAD_ROWS ? 4096 : 3072, CW = MEM_TIGHT ? 1024 : 2048, COL_MAX_TIGHT = 512;
+const CLIP = { idle: 0, walk: 1, run: 2, guard: 3, atk: 4, hit: 5, dieF: 6, dieB: 7, dieS: 8, idleUp: 9, walkUp: 10, idleHedge: 11, kneel: 12, dieK: 13 };
+// 長柄の構えの違い：前の味方の背につく者は槍を立て（Up）、槍衾の前の段は穂先を前へ寝かせる（Hedge）。長柄でない組は元の動きを使う
+// 12/04 motion_aaa 46（倒れ方を全員同じにしない）：膝から崩れる倒れ（dieK）を焼き足す。横倒れ（dieS）は前の録った倒れの使い回しをやめ、横へ崩れる作りで焼く。?k46die=0 で前
+const K46 = !(typeof location !== 'undefined' && /[?&]k46die=0/.test(location.search));
+const CLIPS = ['idle', 'walk', 'run', 'guard', 'atk', 'hit', 'dieF', 'dieB', 'dieS', 'idleUp', 'walkUp', 'idleHedge', 'kneel'].concat(K46 ? ['dieK'] : []);
+const VARIANT = { idleUp: 'idle', walkUp: 'walk', idleHedge: 'idle' };
+// 12/05 クラウド F13（司令塔【難】）：鉄砲の座って込める姿を焼き足す（前は込めている中景の鉄砲も「構え」の立って狙う姿で、近い者だけが膝をついて込めた）。
+//   鉄砲の組だけ、膝をついて込める手順（筒を立てる・込め矢・口薬・火縄）を一周焼く。他の組は構えの行を使う（焼かない）。?vatload=0 で前
+const VQ = !(typeof location !== 'undefined' && /[?&]vatq=0(&|$)/.test(location.search)), VYAW = !(typeof location !== 'undefined' && /[?&]vatyaw=0(&|$)/.test(location.search)), VTWIST = !(typeof location !== 'undefined' && /[?&]vattwist=0(&|$)/.test(location.search));
+const VLOAD = !(typeof location !== 'undefined' && /[?&]vatload=0(&|$)/.test(location.search));
+if (VLOAD) { CLIP.load = CLIPS.length; CLIPS.push('load'); }
+const VWPN = !(typeof location !== 'undefined' && /[?&]vatwpn=0(&|$)/.test(location.search)), VREARM = !(typeof location !== 'undefined' && /[?&]vatrearm=0(&|$)/.test(location.search)), VREARM2 = !(typeof location !== 'undefined' && /[?&]vatrearm2=0(&|$)/.test(location.search)), VSAYA = !(typeof location !== 'undefined' && /[?&]vatsaya=0(&|$)/.test(location.search)), VSAYA_ALL = typeof location !== 'undefined' && /[?&]vatsayaall=1(&|$)/.test(location.search);   // 数えだけ：刀に絞る前（全部の得物）
+
+// ---- 絵（骨の行列）と色の置き場 ----
+let vatTex = null, vatData = null, rowsUsed = 0, vatRows = 0;
+let colTex = null, colData = null, colRows = 0, colUsed = 0;
+const colSeen = new Map();   // 形と色の並びの目印 → 色の置き場の場所（同じ色の姿で使い回す）
+let colScratch = new Float32Array(0);
+const U_VAT = { value: null }, U_COL = { value: null };
+// K622 三回目：兵ごとの漆と布の色の差・待つ間の動きの入り切り（window.__k622same で切って同じコマの前後を撮る）
+const U_K622 = { value: 1 };
+// 12/05 F08（1.11「遠くの角ばった兵」・60m 先）：焼いた得物（槍・鉄砲の筒・刀）の柄は太さ 3〜4cm で、携帯の描く画素（874×402 の 0.85 倍）では
+//   30m より先で一画素の三分の一より細くなり、槍の列が点線にちぎれて見えた（設楽原・関ヶ原）。柄の芯から 2.5cm 内の頂点だけを、
+//   その距離の一画素の半分の太さ（半径＝太さ一画素）より細くならないよう芯から押し広げる。20m の内は元の太さのまま（20〜30m でなめらかに入れる）。?f08wpx=0 で前
+const U_WPX = { value: /[?&]f08wpx=0(&|$)/.test(qs) ? 0 : 1 }, U_VPH = { value: 402 };
+const _vph = new THREE.Vector2();
+VAT.wpx = U_WPX;
+// 12/05 F08（1.11 遠くの角ばった兵の二つ目・体の縁）：携帯は描く画素が画面の 0.85 倍で、遠い束の兵（25m より先）の体の輪郭が一画素の段のぎざぎざに見えた。
+//   描く倍率（重さ）は上げずに、遠い束の兵の体だけ、輪郭（面が視線と平行に近い所）の不透明を下げ、重ね描き（MSAA 二つ）の濃淡で縁をなめらかにする（alphaToCoverage）。
+//   描く回数・面の数は同じ。25m の内は前のまま。VAT.edge.value で同じコマの切り替え（?f08edge=1 の時）
+//   12/05 試した結果：携帯の重ね描きは二つだけで、遊ぶ画面の前後に目で分かる違いが出なかった（docs/status/f08_far/README.md 五つ目）＝既定は切る。?f08edge=1 で入る
+const F08EDGE = /[?&]f08edge=1(&|$)/.test(qs), U_EDGE = { value: F08EDGE ? 1 : 0 };
+// 12/06 sanae-1206-kuzure1（1.11③『黒い三角』）：携帯の両面の中景の体（12/04 F03 VAT_2S）で、陣笠の内の殻（下を向いた面）の裏が
+//   外の殻を突き抜けて上から見え、8〜25m の足軽の陣笠が灰白に浮き、その上に外の殻の黒い三角の斑が並んでいた（片面にすると消える・三方ヶ原 844×390）。
+//   頭と陣笠の骨の面だけ、裏から見えていて元の向きが下を向く面を描かない（上からは外の殻だけ。下から笠の内を見る時は外の殻の裏で埋まるので穴は出ない）。
+//   袖口・草摺は今まで通り両面。形・色・三角の数・描く回数は同じ。?vathat=0 で前
+const U_HATB = { value: /[?&]vathat=0(&|$)/.test(qs) ? 0 : 1 };
+VAT.hatBack = U_HATB;
+VAT.edge = U_EDGE;   // 同じコマの前後の測り：VAT.wpx.value = 0（前）／1（後）
+let k622T = 0, k622On = 1;
+function ensureTex() {
+  if (vatTex) return;
+  // K737（12/04 iMac 重さ）：前は骨の絵を初めから 3072 行（浮動小数の RGBA・JS の並びと GPU で約 21MB）取っていたが、焼くのは一戦で 600 行ほど。
+  //   512 行から始めて、焼く組が足りなくなった時だけ倍に伸ばす（上限は前と同じ 3072）。?k737=0 で前
+  growVat(K737 ? 512 : ROWS);
+  growCol(64);
+}
+function growVat(rows) {
+  rows = Math.min(ROWS, rows);
+  if (rows <= vatRows) return;
+  const nd = new Float32Array(TW * rows * 4);
+  if (vatData) nd.set(vatData);
+  const old = vatTex;
+  vatTex = new THREE.DataTexture(nd, TW, rows, THREE.RGBAFormat, THREE.FloatType);
+  vatTex.minFilter = vatTex.magFilter = THREE.NearestFilter; vatTex.generateMipmaps = false; vatTex.needsUpdate = true;
+  vatData = nd; vatRows = rows; U_VAT.value = vatTex; VAT.stat.vatRows = rows;
+  if (old) old.dispose();
+}
+function growCol(rows) {
+  const nd = new Float32Array(CW * rows * 4);
+  if (colData) nd.set(colData);
+  const old = colTex;
+  colTex = new THREE.DataTexture(nd, CW, rows, THREE.RGBAFormat, THREE.FloatType);
+  colTex.minFilter = colTex.magFilter = THREE.NearestFilter; colTex.generateMipmaps = false; colTex.needsUpdate = true;
+  colData = nd; colRows = rows; U_COL.value = colTex;
+  if (old) old.dispose();
+}
+function writeRow(row, b, m) {
+  if (row >= vatRows) growVat(Math.max(vatRows * 2, row + 64));   // K737：一つの動きが 64 行を越えても書き落とさない
+  const e = m.elements, o = (row * TW + b * 3) * 4;
+  vatData[o] = e[0]; vatData[o + 1] = e[4]; vatData[o + 2] = e[8]; vatData[o + 3] = e[12];
+  vatData[o + 4] = e[1]; vatData[o + 5] = e[5]; vatData[o + 6] = e[9]; vatData[o + 7] = e[13];
+  vatData[o + 8] = e[2]; vatData[o + 9] = e[6]; vatData[o + 10] = e[10]; vatData[o + 11] = e[14];
+}
+
+// ---- 材質（兵の材質に、骨の絵で頂点を動かす所と、色の絵から色を引く所を足す） ----
+const VAT_GLSL = `
+uniform highp sampler2D uVat;
+uniform highp sampler2D uVatCol;
+attribute vec4 aVat;
+// K622：aVar は得物の束にも入れてある（growBatch）。得物の傾き（二回目 85856bcbae）も読むので体だけに限らない（限ると得物の描き方が組み上がらない）
+attribute vec3 aVar;
+uniform float uK622;
+uniform float uWpx; uniform float uVpH;
+attribute vec4 skinIndex;
+attribute vec4 skinWeight;
+mat4 vatBone(int b, int row) {
+  int x = b * 3;
+  vec4 r0 = texelFetch(uVat, ivec2(x, row), 0), r1 = texelFetch(uVat, ivec2(x + 1, row), 0), r2 = texelFetch(uVat, ivec2(x + 2, row), 0);
+  return mat4(r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0);
+}
+vec3 vatUnpack(float p) { return vec3(floor(p / 65536.0), mod(floor(p / 256.0), 256.0), mod(p, 256.0)) / 255.0; }
+`;
+function vatMaterial(body, shp = false) {
+  const m = MAT.clone();
+  m.defines = Object.assign({}, MAT.defines, body ? { VAT_BODY: 1 } : { VAT_WPN: 1 }, shp ? { VAT_SHP: 1 } : {});
+  m.onBeforeCompile = (sh, r) => {
+    MAT.onBeforeCompile(sh, r);
+    sh.uniforms.uVat = U_VAT; sh.uniforms.uVatCol = U_COL; sh.uniforms.uK622 = U_K622; sh.uniforms.uWpx = U_WPX; sh.uniforms.uVpH = U_VPH;
+    if (shp) sh.uniforms.uShp = U_SHP;
+    let v = VAT_GLSL + sh.vertexShader;
+    // 11/21 K564（姿の組）：同じ面の並び・骨の重みの姿は一つの束で描く。姿ごとの位置・法線・絵の座標は uShp の絵から頂点の番号で読む
+    //   （以下の position・normal・uv は読んだ値に置き換わる。色は今まで通り uVatCol から）
+    if (shp) v = v.replace('void main() {', `attribute float aShp;
+uniform highp sampler2D uShp;
+vec3 vatShpPos; vec3 vatShpNrm; vec2 vatShpUv;
+void main() {
+  {
+    int shI = int(aShp + 0.5) + gl_VertexID * 2;
+    vec4 shA = texelFetch(uShp, ivec2(shI % ${SHW}, shI / ${SHW}), 0), shB = texelFetch(uShp, ivec2((shI + 1) % ${SHW}, (shI + 1) / ${SHW}), 0);
+    vatShpPos = shA.xyz; vatShpNrm = shB.xyz; vatShpUv = vec2(shA.w, shB.w);
+  }
+  #define position vatShpPos
+  #define normal vatShpNrm
+  #define uv vatShpUv`);
+    v = v.replace('void main() {', 'varying float vVatHat;\nvoid main() {');
+    v = v.replace('#include <skinbase_vertex>', `
+      int vRowA = int(aVat.x + 0.5), vRowB = int(aVat.y + 0.5);
+      // 12/05 F13：aVat.z＝混ぜの重み w（0〜1）＋上半身のひねり k（整数の段・2 刻み）を詰めた数（put）。w＝(z−2k)/0.998・ひねり＝k/40−1.5 rad
+      float vatK = floor(aVat.z * 0.5), vatW = clamp((aVat.z - 2.0 * vatK) / 0.998, 0.0, 1.0), vatTw = vatK / 40.0 - 1.5;
+      #ifdef VAT_BODY
+        int vb0 = int(skinIndex.x + 0.5), vb1 = int(skinIndex.y + 0.5);
+        mat4 vatM = (vatBone(vb0, vRowA) * skinWeight.x + vatBone(vb1, vRowA) * skinWeight.y) * (1.0 - vatW)
+          + (vatBone(vb0, vRowB) * skinWeight.x + vatBone(vb1, vRowB) * skinWeight.y) * vatW;
+        // 上半身（胸より上の骨・腕・袖・笠・背の竿）だけを縦の軸でひねる。腰の骨は半分
+        float vUp0 = vb0 == 1 ? 0.5 : (vb0 >= 2 && vb0 <= 9) || (vb0 >= 17 && vb0 <= 22) ? 1.0 : 0.0;
+        float vUp1 = vb1 == 1 ? 0.5 : (vb1 >= 2 && vb1 <= 9) || (vb1 >= 17 && vb1 <= 22) ? 1.0 : 0.0;
+        float vTw = vatTw * (vUp0 * skinWeight.x + vUp1 * skinWeight.y);
+        vVatHat = (vb0 == ${ALLB.indexOf('Head')} || vb0 == ${ALLB.indexOf('swHat')} ? skinWeight.x : 0.0) + (vb1 == ${ALLB.indexOf('Head')} || vb1 == ${ALLB.indexOf('swHat')} ? skinWeight.y : 0.0);
+      #else
+        mat4 vatM = vatBone(${WPN}, vRowA) * (1.0 - vatW) + vatBone(${WPN}, vRowB) * vatW;
+        float vTw = vatTw;   // 得物は手と一緒にひねる
+        // K622（11/22 kaito「足軽・侍・騎馬の見た目と動き」）：焼いた動きは全員同じ得物の角度なので、隊の長槍が一本の角度にそろい、
+        //   斬り合いへ駆ける列が同じ斜線の網に見えた（姉川 874×402）。兵ごとの数（aVar.z）で、持ち手を軸に前後へ ±4°・横へ ±3° ずらす
+        if (aVar.z > 0.001) {
+          float wax = (aVar.z - 0.5) * 0.14, waz = (fract(aVar.z * 7.31) - 0.5) * 0.1;
+          float wcx = cos(wax), wsx = sin(wax), wcz = cos(waz), wsz = sin(waz);
+          vatM = vatM * mat4(wcz, wsz, 0.0, 0.0, -wsz * wcx, wcz * wcx, wsx, 0.0, wsz * wsx, -wcz * wsx, wcx, 0.0, 0.0, 0.0, 0.0, 1.0);
+        }
+      #endif
+      if (abs(vTw) > 0.001) { float tc = cos(vTw), ts = sin(vTw); vatM = mat4(tc, 0.0, -ts, 0.0, 0.0, 1.0, 0.0, 0.0, ts, 0.0, tc, 0.0, 0.0, 0.0, 0.0, 1.0) * vatM; }`)
+      .replace('#include <skinnormal_vertex>', 'objectNormal = mat3(vatM) * objectNormal;')
+      .replace('#include <skinning_vertex>', `
+      #ifndef VAT_BODY
+        if (uWpx > 0.5) {
+          float wr = length(transformed.xy);
+          if (wr < 0.025) {
+            vec4 wo = modelViewMatrix * instanceMatrix * vatM * vec4(0.0, 0.0, 0.0, 1.0);
+            float wpx = max(-wo.z, 0.0) * 2.0 / (projectionMatrix[1][1] * max(uVpH, 1.0));
+            float wk = mix(1.0, max(1.0, 0.5 * wpx / 0.016), smoothstep(20.0, 30.0, -wo.z));   // 20m の内は元のまま（30m で全部）
+            transformed.xy *= mix(wk, 1.0, smoothstep(0.018, 0.025, wr));
+          }
+        }
+      #endif
+      transformed = (vatM * vec4(transformed, 1.0)).xyz;`);
+    if (body) v = v.replace(/vMtl = mtl; vCol2 = col2;/, `{
+        int vci = int(aVat.w + 0.5) + gl_VertexID;
+        vec4 vcc = texelFetch(uVatCol, ivec2(vci % ${CW}, vci / ${CW}), 0);
+        vColor = vatUnpack(vcc.x); vCol2 = vatUnpack(vcc.y); vMtl = vcc.z;
+        // 兵ごとの使い込み（aVar：x 日焼けの褪せ・y 明るさ・z 泥）。布と漆だけ。色相は家の色のまま、褪せは暖かい灰へ寄せる（青くしない）
+        float vmA = floor(vMtl + 0.001);
+        if (vmA < 1.5) {
+          float vfk = aVar.x * (vmA < 0.5 ? 1.0 : 0.5);
+          vColor = mix(vColor, vec3(dot(vColor, vec3(0.299, 0.587, 0.114))) * vec3(1.07, 1.0, 0.88) + 0.03, vfk) * aVar.y;
+          vCol2 = mix(vCol2, vec3(dot(vCol2, vec3(0.299, 0.587, 0.114))) * vec3(1.07, 1.0, 0.88) + 0.03, vfk) * aVar.y;
+          vMtl = vmA + min(0.9, vMtl - vmA + aVar.z * 0.25);
+          // K622 三回目（kaito「甲冑の色が一様」）：御貸具足でも塗りの古さと地金で色が違う。漆は 黒のまま・溜塗（赤茶）・錆地（鉄の灰茶）の三つ、
+          //   布は 生成り寄り・柿渋寄り・そのまま に兵ごとに分ける（青へは寄せない＝味方に青を使わない決まり）。明るさは保つ
+          float vk = fract(aVar.z * 5.17 + aVar.x * 3.1) * uK622;
+          if (uK622 > 0.5) {
+            float vl = dot(vColor, vec3(0.299, 0.587, 0.114));
+            //   暗い色は色相だけ変えても見えない（一回目の写真で差が見えなかった）ので、溜塗・錆地・柿渋・生成りは明るさも上げる（暗い色ほど強く。上限あり）
+            float vb = clamp(0.06 / max(vl, 0.004), 1.0, 2.6);
+            vec3 vt = vmA > 0.5 ? (vk < 0.34 ? vColor : vk < 0.67 ? vec3(0.62, 0.34, 0.2) * (vl / 0.39) * 1.3 * vb : vec3(0.5, 0.46, 0.42) * (vl / 0.465) * 1.5 * vb)
+                                : (vk < 0.34 ? vColor : vk < 0.67 ? vec3(0.58, 0.4, 0.26) * (vl / 0.443) * 1.25 * vb : vec3(0.52, 0.5, 0.44) * (vl / 0.5) * 1.4 * vb);
+            vColor = mix(vColor, vt, 0.75);
+          }
+        }
+      }`);
+    sh.vertexShader = v;
+    if (body) {
+      sh.uniforms.uEdge = U_EDGE; sh.uniforms.uHatB = U_HATB;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float uEdge, uHatB; varying float vVatHat;
+void main() {
+  #if defined(DOUBLE_SIDED) && !defined(FLAT_SHADED)
+  if (uHatB > 0.5 && !gl_FrontFacing && vVatHat > 0.5 && dot(vNormal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) < 0.0) discard;
+  #endif`)
+        .replace(/(#include <opaque_fragment>)(?![\s\S]*#include <opaque_fragment>)/, `$1
+      if (uEdge > 0.5) {
+        float eD = length(vViewPosition);
+        if (eD > 25.0) {
+          float eN = abs(dot(normalize(normal), normalize(vViewPosition)));
+          gl_FragColor.a *= mix(mix(0.45, 1.0, smoothstep(0.04, 0.35, eN)), 1.0, 1.0 - smoothstep(25.0, 32.0, eD));
+        }
+      }`);
+    }
+    // 12/04 F03：携帯の両面（下の VAT_2S）は、カメラが兵の体に触れるほど近い時（1.2m の内）だけ裏面を捨てる。敵は近くても隠さない決まり（units.js）なので、
+    //   カメラが敵の焼いた体の中へ入ると、体の内側の面が黒い塊になって画面の下半分を覆った（戸次川 60秒・toumei_shot）。前の片面と同じ見え方に戻すだけ
+    if (body && MEM_TIGHT && VAT_2S) sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {\n  if (!gl_FrontFacing && gl_FragCoord.w > 0.8333) discard;');
+  };
+  // 11/1：体は裏面も描く（袖口・草摺の裏から向こうが透けていた）。携帯は関節の内張りだけで埋め、面の数を増やさない
+  // 12/04 F03（K159「どんな時も透けさせない」）：携帯（iPhone・iPad）も両面に。携帯は骨の人の枠が 16 人で、本人のすぐ周り（2〜8m）の兵もこの焼いた形で描かれ、
+  //   片面だと袖口・草摺・陣笠の裏から体の向こうの地面や空が抜けて「体に穴」に見えた。三角の数・描く回数は同じ（裏を捨てないだけ）。?vat2s=0 で前の片面
+  if (body && (!MEM_TIGHT || VAT_2S)) m.side = THREE.DoubleSide;
+  if (body && F08EDGE) m.alphaToCoverage = true;   // F08 体の縁（上の U_EDGE）。不透明 1 の所は今まで通り
+  m.customProgramCacheKey = () => (body ? (m.side === THREE.DoubleSide ? (MEM_TIGHT && VAT_2S ? 'vatBody2dn' : 'vatBody2d') : 'vatBody2') : 'vatWpn1') + (shp ? 'S' : '');
+  return m;
+}
+let MAT_BODY = null, MAT_WPN = null, MAT_SHP = null;
+function vatMats() { if (!MAT_BODY) { MAT_BODY = vatMaterial(true); MAT_WPN = vatMaterial(false); } if (!MAT_SHP) MAT_SHP = vatMaterial(true, true); }
+
+// ---- 姿の組（11/21 K564 iMac 立身）----
+//   遠い兵の束は姿の形ごとに一つの入れ物で、一コマ二十五〜四十回描いていた（一つの入れ物に一〜三人。全戦で同じ）。
+//   姿の形は、面の並び・骨の番号と重みが同じで、頂点の位置・法線・絵の座標だけが違う物が殆ど（三方ヶ原 29 姿が 2 つの並び）。
+//   同じ並びの姿を一つの組（一つの入れ物）で描き、姿ごとの位置・法線・絵の座標は一枚の浮動小数の絵（一頂点に二画素）へ入れて頂点の番号で読む。
+//   形・色・動き・兵の数は前のまま。絵に入りきらない姿・送る前の姿は前の通り姿ごとの入れ物で描く。?vatgrp=0 で前の描き方
+const SHW = 2048, SHP_MAX = MEM_TIGHT ? 128 : 256;
+const GRP_ON = !/[?&]vatgrp=0/.test(qs);
+VAT.grp = GRP_ON;   // 試し：window.__vat.grp = false で前の描き方（同じコマで見比べる）
+const U_SHP = { value: null };
+let shpTex = null, shpData = null, shpRows = 0, shpUsed = 0;
+const SHPUP = { dirty: false, gen: 0, at: -99 };
+const topo = new Map();      // 面の並びの鍵 → 組（newBatch の形・MAT_SHP）
+function growShp(rows) {
+  const nd = new Float32Array(SHW * rows * 4);
+  if (shpData) nd.set(shpData);
+  const old = shpTex;
+  shpTex = new THREE.DataTexture(nd, SHW, rows, THREE.RGBAFormat, THREE.FloatType);
+  shpTex.minFilter = shpTex.magFilter = THREE.NearestFilter; shpTex.generateMipmaps = false; shpTex.needsUpdate = true;
+  shpData = nd; shpRows = rows; U_SHP.value = shpTex;
+  old?.dispose();
+}
+function hashArr(a) {
+  let h1 = 0x811c9dc5, h2 = a.length | 0;
+  for (let i = 0; i < a.length; i++) { const q = a[i] | 0; h1 = Math.imul(h1 ^ q, 16777619); h2 = (Math.imul(h2, 31) + q) | 0; }
+  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
+// 姿 S を組へ入れる（位置・法線・絵の座標を絵へ写す）。入らない時は組に入れない（前の描き方）
+function joinGroup(S) {
+  if (!GRP_ON || VAT.triFar || VAT.triNear) return;
+  const g = S.geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+  if (!P || !N || !U || !g.index) return;
+  const n = P.count;
+  const key = n + '|' + g.index.count + '|' + hashArr(g.index.array) + '|' + hashArr(g.attributes.skinIndex.array) + '|' + hashArr(g.attributes.skinWeight.array);
+  const need = n * 2;
+  if (shpUsed + need > shpRows * SHW) {
+    let r = Math.max(16, shpRows); while (shpUsed + need > r * SHW) r *= 2;
+    if (r > SHP_MAX) { VAT.stat.shpFull = (VAT.stat.shpFull || 0) + 1; return; }
+    growShp(r);
+  }
+  let G = topo.get(key);
+  if (!G) {
+    vatMats();
+    const geo = new THREE.BufferGeometry();
+    for (const k in g.attributes) geo.setAttribute(k, g.attributes[k]);
+    geo.setIndex(g.index);
+    G = newBatch(geo, MAT_SHP); G.shp = true;
+    topo.set(key, G); VAT.stat.groups = topo.size;
+  }
+  const base = shpUsed; shpUsed += need;
+  for (let i = 0; i < n; i++) {
+    const o = (base + i * 2) * 4;
+    shpData[o] = P.getX(i); shpData[o + 1] = P.getY(i); shpData[o + 2] = P.getZ(i); shpData[o + 3] = U.getX(i);
+    shpData[o + 4] = N.getX(i); shpData[o + 5] = N.getY(i); shpData[o + 6] = N.getZ(i); shpData[o + 7] = U.getY(i);
+  }
+  if (S.lockB && !G.lockB) G.lockB = S.lockB;
+  if (S.fullIndex && !G.fullIndex) G.fullIndex = S.fullIndex;   // 前後の写真（k737ab）で前の形へ戻すため   // K737：同じ面の並び・同じ骨の重みの組なので留める頂点も同じ
+  S.grp = G; S.vbase = base; S.shpGen = SHPUP.gen + 1; SHPUP.dirty = true;
+}
+
+// ---- 形（姿ごとの全身の形と、得物の形） ----
+const shapes = new Map();   // 形の鍵 → { geo, mesh, n, cap, arr, vat }
+// K737 測り：形ごとの三角（元・今・遠い形）。tools/_k737_tri.mjs が読む
+// K737 前後の写真：同じコマで形の面の並びだけを替える。'full'＝減らさない・'old'＝前（中景は減らさず、遠い形は自作 QEM＋穴）・'new'＝meshopt
+VAT.k737ab = async (mode) => {
+  const setIx = (b, ix) => { if (!b || !ix) return; b.geo.setIndex(ix); if (b.mesh) b.mesh.geometry.setIndex(ix); };
+  for (const S of [...shapes.values(), ...topo.values()]) {
+    S.ixNew = S.ixNew || S.geo.index; const full = S.fullIndex || S.ixNew;
+    setIx(S, mode === 'new' ? S.ixNew : full);
+    if (!S.far) continue;
+    S.far.ixNew = S.far.ixNew || S.far.geo.index;
+    if (mode === 'old' && !S.far.ixOld) {
+      const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', S.geo.attributes.position); if (S.geo.attributes.uv) g0.setAttribute('uv', S.geo.attributes.uv); g0.setIndex(full);
+      const { P, U, I } = geoArrays(g0);
+      let J = await simplifyAsync(P, U, I, Math.round(full.count / 3 * 0.4));
+      if (J) { J = dropBridges(S.geo, J); S.far.ixOld = new THREE.BufferAttribute(S.geo.attributes.position.count > 65535 ? J : Uint16Array.from(J), 1); }
+    }
+    setIx(S.far, mode === 'new' ? S.far.ixNew : mode === 'old' ? S.far.ixOld || full : full);
+  }
+  return VAT.triList();
+};
+VAT.dbgRigs = () => ({ h: !!RIG.h, build: !!RIG.build, failed: RIG.failed, hooks: !!VAT.hooks.build, rigs: [...rigs.values()].map((R) => ({ done: !!R.done, failed: !!R.failed, tries: R.tries || 0, clips: R.clips ? R.clips.length : -1, gen: !!R.gen, u: !!R.u })) });   // 測り（道具）：焼きの待ちの中身
+VAT.dbgShapes = () => [...shapes.values(), ...topo.values()];   // 測り（tools/f08_far.mjs）：形の中身を読む
+VAT.triList = () => [...shapes.values(), ...topo.values()].map((S) => [S.shp ? 'G' : 'S', S.fullIndex ? S.fullIndex.count / 3 : S.geo.index.count / 3, S.geo.index.count / 3, S.far ? S.far.geo.index.count / 3 : null, S.mesh ? S.mesh.count : 0, S.far ? S.far.mesh.count : 0]);
+// u.look → { shape, colBase } か null（描けない姿）
+// 12/01 K564 設楽原・長久手の実機の落ち：前は Map で、援軍・退く兵の入れ替わりのたびに兵ごとの姿の物（u.look）を戦の終わりまで掴み続けていた
+//   （中身の同じ姿は looksC の一つの rec を使い回すので、表の行だけが増え続ける）。姿の物は弱い表で引き、作った rec だけを重なりなしで持つ（答えは同じ）
+const looks = { w: new WeakMap(), p: new Map(), recs: new Set(),
+  has(k) { return k && typeof k === 'object' ? this.w.has(k) : this.p.has(k); },
+  get(k) { return k && typeof k === 'object' ? this.w.get(k) : this.p.get(k); },
+  set(k, v) { (k && typeof k === 'object' ? this.w : this.p).set(k, v); if (v) this.recs.add(v); return this; },
+  values() { return this.recs.values(); },
+  clear() { this.w = new WeakMap(); this.p.clear(); this.recs.clear(); } };
+// 11/16 K314：天王寺・岡山は兵ごとに別の姿の物（2165）を持ち、一コマ一つの形づくりが追いつかず、VAT に乗れる兵が数百人骨の人のまま残った。
+//   中身が同じ姿（1033 種）は同じ形を使い回す（見た目は同じ）。鍵の文字は姿の物ごとに一度だけ作る
+const looksC = new Map(), lookKeys = new WeakMap();
+function lookKey(L0) { let k = lookKeys.get(L0); if (k === undefined) { try { k = JSON.stringify(L0); } catch (e) { k = null; } lookKeys.set(L0, k); } return k; }
+const wpns = new Map();     // 得物の鍵 → { geo, mesh, ... } か null
+let scene = null;
+// 遠い VAT の兵（携帯・40m より先）は、面を半分にした形で描く（10/30 桶狭間の VAT が一コマ約 30 万三角）。
+//   頂点・色・骨の重みはそのまま、面の並びだけを替える。40m 先の兵は画面で二十画素ほどなので、陣笠と旗の形は残る割合に留める。出来るまでは元の形
+const XFAR2_D = +(/[?&]vatfar2=(\d+)/.exec(qs) || [])[1] || Infinity;   // 11/20 K460（kaito「遠い所は絵のような兵、近づくと本物の兵に変わる」）：面の 15% の形は陣笠・脚が欠けて黒い塊に見え、近づくと人に替わった。使わない（?vatfar2=60 で前の見え方）
+// 12/05 クラウド F13（F18 の d15 天目山の終盤：85m 先の 19人が一人 1,778三角）：K460 を守る三段目（far3）。替わりを見せないため、形の誤差を
+//   その遠さの一画素より小さく（携帯の横で 60m 先の一画素は約 17cm＝誤差の上限 12cm）して面を減らす。陣笠・脚を欠く 15% の形（far2）とは別。?vatfar3=0 で前
+const XFAR3_D = /[?&]vatfar3=0(&|$)/.test(qs) ? Infinity : 60;   // 写真の道具は VAT.far3D をその場で替えて同じコマの前後を撮る
+VAT.far3D = XFAR3_D;
+// 前：   // 11/13 K073：80m より先の本物は さらに軽い形（面の 15%）。11/15 K073：60m から（60m 先の兵は背丈十五画素ほど）
+const XFAR_D = (MEM_TIGHT || typeof navigator !== 'undefined' && (/iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !/[?&]vatxfar=0/.test(qs) ? 24 : Infinity;   // 11/15 K073：30→24m（24m 先の兵は背丈四十画素ほど）
+// 11/30 K732⑥（kaito「Web でも重い」）：パソコンは XFAR_D が無く、遠い兵も細かい形のまま（設楽原 PC 高で群れの兵 66万三角）。
+//   画面で携帯の24m と同じ背丈（画面の高さ390画素の時の24m）に見える距離から先を同じ軽い形にする＝24m×画面の高さ/390（1600×900 で約55m）。?vatxfar=0 で前の見え方
+const XFAR_PC = XFAR_D === Infinity && !/[?&]vatxfar=0/.test(qs);
+let xfarD = XFAR_D;
+// F08（12/04 kaito 1.11「遠くの角ばった兵」）：遠い形（24m より先・元の三割ほどの面）は、形ぜんたいを一度に減らすと、面の細かい小さな部品（手・脛の紐・草鞋の緒・顔）に面が残り、
+//   面の少ない大きな部品（草摺の板・胴の段・帯・脛当）がつぶれて消え、腕と肩がとげになって、近くの本物と違う角ばった体に見えた（設楽原の足軽 2988→854 面）。
+//   同じ面の数のまま、つながった部品ごとに「見える広さ」に比べて面を割り振って減らす：広い部品（笠・胴・草摺・脚）はほぼ元の形で残し、
+//   広さの割に面の細かい小さな部品（紐・緒）は外し、手・足・顔は少ない面に。頂点・色・骨の重みはそのまま、面の並びだけ（重さは同じか軽い）。?f08far=0 で前の形
+const F08FAR = !/[?&]f08far=0(&|$)/.test(qs);
+const F08_HEAD = new Set([ALLB.indexOf('Head'), ALLB.indexOf('swHat')]);
+function partFar(S, budget) {
+  try {
+    const geo = S.geo, P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
+    const full = (S.fullIndex || geo.index).array, n = P.count, lock = new Uint8Array(n);   // 部品ごとに減らすので、別の部品へ伸びる面は出来ない（骨の境は留めない）
+    if (!N || !SI || !SW || budget < 60 || full.length / 3 <= budget) return null;
+    const t0 = performance.now(), pos = new Float32Array(n * 3), att = new Float32Array(n * 5);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i);
+      att[i * 5] = N.getX(i); att[i * 5 + 1] = N.getY(i); att[i * 5 + 2] = N.getZ(i);
+      if (UV) { att[i * 5 + 3] = UV.getX(i); att[i * 5 + 4] = UV.getY(i); }
+    }
+    // 同じ場所の頂点を一つに見て（0.5mm の升目・±4m の内を一つの数に）、つながった部品に分ける
+    const wid = new Int32Array(n), km = new Map();
+    for (let i = 0; i < n; i++) { const k = (Math.round(pos[i * 3] * 2000) + 8192) * 268435456 + (Math.round(pos[i * 3 + 1] * 2000) + 8192) * 16384 + Math.round(pos[i * 3 + 2] * 2000) + 8192; let w = km.get(k); if (w === undefined) { w = km.size; km.set(k, w); } wid[i] = w; }
+    const par = new Int32Array(km.size); for (let i = 0; i < par.length; i++) par[i] = i;
+    const find = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    for (let t = 0; t + 2 < full.length; t += 3) { const a = find(wid[full[t]]); par[find(wid[full[t + 1]])] = a; par[find(wid[full[t + 2]])] = a; }
+    const cm = new Map(), CL = [];
+    for (let t = 0; t + 2 < full.length; t += 3) {
+      const a = full[t], b = full[t + 1], c = full[t + 2], r = find(wid[a]);
+      let C = cm.get(r); if (!C) { C = { tris: [], area: 0, head: true, bones: new Set() }; cm.set(r, C); CL.push(C); }
+      C.tris.push(a, b, c);
+      const ax = pos[b * 3] - pos[a * 3], ay = pos[b * 3 + 1] - pos[a * 3 + 1], az = pos[b * 3 + 2] - pos[a * 3 + 2], bx = pos[c * 3] - pos[a * 3], by = pos[c * 3 + 1] - pos[a * 3 + 1], bz = pos[c * 3 + 2] - pos[a * 3 + 2];
+      C.area += 0.5 * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+      for (const v of [a, b, c]) { const bn = SW.getX(v) >= SW.getY(v) ? SI.getX(v) : SI.getY(v); if (C.bones.size < 3) C.bones.add(bn); if (!F08_HEAD.has(bn)) C.head = false; }
+    }
+    if (CL.length < 4) return null;   // 一つながりの形は今までの減らし方で足りる
+    // 割り振り：広さに比べて（笠と頭は 2.6 倍・骨を三本またぐ体と脚は 1.25 倍）。八面までの板はそのまま、ほかは六面より下げない。
+    //   ごく小さい欠片（広さが全体の 0.15% に満たない）と、広さの割に面の細かい小さな部品（0.4% に満たず二十四面より多い＝紐・緒）は外す
+    let SA = 0; for (const C of CL) SA += C.area;
+    const W = CL.map((C) => C.area * (C.head ? 2.6 : C.bones.size >= 3 ? 1.25 : 1)), T = CL.map((C) => C.tris.length / 3), fix = new Map(), res = new Map();
+    const gone = CL.map((C, i) => C.area < 0.0015 * SA || T[i] > 24 && C.area < 0.004 * SA);
+    let A = null;
+    for (let pass = 0; pass < 4; pass++) {
+      const alloc = (k) => { let sum = 0; const out = CL.map((C, i) => { let v; if (fix.has(i)) v = fix.get(i); else v = gone[i] ? 0 : T[i] <= 8 ? T[i] : Math.min(T[i], Math.max(6, Math.round(k * W[i]))); sum += v; return v; }); out.sum = sum; return out; };
+      let lo = 0, hi = 1e6; for (let it = 0; it < 40; it++) { const k = (lo + hi) / 2; if (alloc(k).sum > budget) hi = k; else lo = k; }
+      A = alloc(lo); let over = false;
+      for (let i = 0; i < CL.length; i++) {
+        if (!A[i] || A[i] >= T[i] || fix.has(i)) continue;
+        const had = res.get(i); if (had && had.length / 3 <= A[i]) { fix.set(i, had.length / 3); continue; }
+        const [J] = MOPT.simplifyWithAttributes(Uint32Array.from(CL[i].tris), pos, 3, att, 5, [0.5, 0.5, 0.5, 0.25, 0.25], lock, A[i] * 3, 0.12, ['ErrorAbsolute', 'Sparse']);
+        res.set(i, J);
+        if (J.length / 3 > A[i]) { fix.set(i, J.length / 3); over = true; }
+      }
+      if (!over) break;
+    }
+    const out = [];
+    for (let i = 0; i < CL.length; i++) { if (!A[i]) continue; const J = res.get(i); const src = J && (fix.has(i) || A[i] < T[i]) ? J : CL[i].tris; for (let k = 0; k < src.length; k++) out.push(src[k]); }
+    VAT.stat.partFarMs = (VAT.stat.partFarMs || 0) + performance.now() - t0;
+    if (out.length < 90 || out.length / 3 > budget) return null;   // 収まらない時は今までの形
+    return n > 65535 ? Uint32Array.from(out) : Uint16Array.from(out);
+  } catch (e) { VAT.stat.partFarErr = (VAT.stat.partFarErr || 0) + 1; return null; }
+}
+// 測り・前後の写真：同じコマで遠い形の面の並びだけを替える（'mae'＝前の減らし方・'ato'＝部品ごと）
+VAT.f08ab = (mode) => { let k = 0; for (const S of [...shapes.values(), ...topo.values()]) for (const key of ['far', 'far2', 'far3']) { const F = S[key]; if (!F || !F.ixF08) continue; const ix = F.ixF08[mode === 'mae' ? 0 : 1]; F.geo.setIndex(ix); if (F.mesh) F.mesh.geometry.setIndex(ix); k++; } return k; };
+function farOf(S, key = 'far', ratio = 0.4) {
+  if (S[key] !== undefined) return S[key];
+  // 12/05 F20（重い五戦の続き）：元の形の配列を手放してある（GPU だけ）時は、読み戻しを許すコマ（main.js の may）まで元の形で描いて待つ。
+  //   描く途中で面を減らした形を作ると、元の形を GPU から読み戻して描き終わりを待っていた（天目山で一戦に二回 約200KB）。?apx の farnow で前の通り
+  { const GO = globalThis.__gpuOnly, A = S.geo.attributes; if (GO?.may && !GO.may() && !globalThis.window?.__apx?.farnow && (S.geo.index?._gpuRef || ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].some((k) => A[k]?._gpuRef))) return null; }
+  S[key] = null;
+  const ix = S.geo.index, pos = S.geo.attributes.position;
+  if (!ix || ix.count < 900) return null;
+  // K737：meshopt が使える時は、骨の境を留めて同じ割合まで減らす（穴をあける dropBridges が要らない）。その場で出来る
+  // 留めを外すと同じ割合でも面が一割ほど減る（留めた版は 0.4 を頼んでも 0.44〜0.52 で止まっていた）。その分を 0.44 まで形へ返す（前の面の数を越えない）
+  const ERR = key === 'far3' ? VAT.moptFar3 : VAT.moptFar;
+  // 12/05 F23b：gh3＝見せの兵だけの遠い形（ghostDraw）。法線と骨の重みを軽く見た meshopt（?ghf3sloppy=1 で粗い減らし）
+  const J7 = K153_FAR && (key === 'fv' ? sloppyFar(S, ratio, GH_F3SLOPPY_E) : key === 'gh4' ? weldFar(S, ratio, GH4_E, ['ErrorAbsolute', 'Prune']) : key === 'gh3' ? (GH_F3SLOPPY ? sloppyFar(S, ratio, GH_F3SLOPPY_E) : moptFar(S, VAT.moptFar * GH_FAR3_ERR, ratio, FAR3_O)) : moptFar(S, ERR, key === 'far' ? Math.max(ratio, 0.44) : ratio)) || key !== 'far3' && key !== 'gh3' && key !== 'fv' && S.lockB && moptLighten(S.geo, S.lockB, VAT.moptFar, ratio);
+  if (!J7 && (key === 'far3' || key === 'gh3' || key === 'gh4' || key === 'fv')) return null;   // 三段目は meshopt の誤差の上限が守れる時だけ（守れなければ二段目のまま）
+  if (J7) {
+    // F08：同じ面の数のまま、部品ごとに割り振って減らした形（partFar）。出来なければ今までの形（J7）
+    const JP = F08FAR && (key !== 'gh3' && key !== 'gh4' && key !== 'fv' || GH_F3PART) ? partFar(S, J7.length / 3) : null;
+    const geo = new THREE.BufferGeometry();
+    for (const k in S.geo.attributes) geo.setAttribute(k, S.geo.attributes[k]);
+    geo.setIndex(new THREE.BufferAttribute(JP || J7, 1));
+    S[key] = newBatch(geo, S.mat); S[key].shp = !!S.shp;
+    if (JP) { S[key].ixF08 = [new THREE.BufferAttribute(J7, 1), geo.index]; VAT.stat.partFar = (VAT.stat.partFar || 0) + 1; }
+    return S[key];
+  }
+  const { P, U, I } = geoArrays(S.geo);
+  simplifyAsync(P, U, I, Math.round(ix.count / 3 * ratio)).then((J) => {
+    if (!J) return;
+    J = dropBridges(S.geo, J);
+    const geo = new THREE.BufferGeometry();
+    for (const k in S.geo.attributes) geo.setAttribute(k, S.geo.attributes[k]);
+    geo.setIndex(new THREE.BufferAttribute(pos.count > 65535 ? J : Uint16Array.from(J), 1));
+    S[key] = newBatch(geo, S.mat); S[key].shp = !!S.shp;
+  });
+  return null;
+}
+// 面を減らした形（QEM）は、腕と胴・脚と脚のように別の骨で動く頂点を一つの三角でつなぐ事がある。動くと細長く伸びるので外す
+//   （主の骨が違い、かつ縁が 10cm を超える三角だけ。小さな継ぎ目の三角は残す）
+function dropBridges(geo, J) {
+  const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
+  if (!SI || !SW) return J;
+  const main = (i) => SW.getX(i) >= SW.getY(i) ? SI.getX(i) : SI.getY(i);
+  const d2 = (a, b) => (P.getX(a) - P.getX(b)) ** 2 + (P.getY(a) - P.getY(b)) ** 2 + (P.getZ(a) - P.getZ(b)) ** 2;
+  const out = [];
+  for (let t = 0; t + 2 < J.length; t += 3) {
+    const a = J[t], b = J[t + 1], c = J[t + 2];
+    if ((main(a) !== main(b) || main(b) !== main(c)) && Math.max(d2(a, b), d2(b, c), d2(a, c)) > 0.01) continue;
+    out.push(a, b, c);
+  }
+  return out.length === J.length ? J : ArrayBuffer.isView(J) ? J.constructor.from(out) : Uint32Array.from(out);
+}
+function newBatch(geo, mat) {
+  return { geo, mat, mesh: null, cap: 0, n: 0, vat: null };
+}
+function growBatch(b, need) {
+  let cap = Math.max(16, b.cap);
+  while (cap < need) cap *= 2;
+  const old = b.mesh;
+  const g = new THREE.BufferGeometry();
+  for (const k in b.geo.attributes) g.setAttribute(k, b.geo.attributes[k]);
+  g.setIndex(b.geo.index);
+  const vat = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aVat', vat);
+  const vv = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aVar', vv);
+  if (b.shp) { b.sh = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aShp', b.sh); }
+  const mesh = new THREE.InstancedMesh(g, b.mat, cap);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+  mesh.name = 'vatCrowd'; if (b.mat === MAT_WPN) mesh.onBeforeRender = (r) => { r.getDrawingBufferSize(_vph); U_VPH.value = _vph.y; }; mesh.userData.noFreeze = true; mesh.userData.armyBatch = true; mesh.count = 0;
+  // 11/15 K328：兵の根は左右に映してある（units_look.js mirrorMatrix・行列の向きが負）。束の一人ずつの行列が負だと three は表と裏を取り違え、
+  //   体の外側を「裏」として描いていた（裏の暗化 0.3・光も裏から）＝遠くの兵が黒い影の塊に見えた。束の側を左右に映し（three が表裏を返す）、
+  //   一人ずつの行列は put で映し返す（形の位置は同じ）
+  mesh.matrix.makeScale(-1, 1, 1); mesh.matrixWorld.copy(mesh.matrix);
+  if (old) { scene?.remove(old); old.geometry.dispose(); old.dispose(); }
+  b.mesh = mesh; b.vat = vat; b.var = vv; b.cap = cap;
+  scene?.add(mesh);
+}
+// 中景の形を軽くする（10/24）：一人の三角を VAT.triFar（15m より先）・VAT.triNear（8〜15m）までに減らす。
+//   頂点はそのまま、面の並びだけを替える（色・骨の重み・絵の座標はそのまま）。主の糸を止めないよう、別の糸（qem_index.js の simplifyAsync）で作る。
+//   出来るまでは元の形で描く。別の糸が使えない時は元の形のまま
+// K737（12/04）：meshoptimizer の simplifyWithAttributes で面の並びだけを減らす（頂点はそのまま＝色の置き場・骨の重み・組の決まりは同じ）。
+//   10/24 の自作 QEM は陣笠が消え体が欠け、遠い形は骨をまたぐ面を外して穴があいていた。①誤差の上限（m）で止める
+//   ②骨の主が違う面の頂点を留める（腕と胴の間に伸びる面を作らないので、面を外して穴をあける要が無い）。中景は色・材質を重みに入れる（色のにじみを抑える）
+//   ③縁も誤差の上限の内でしか動かない（開いた縁を全部留める LockBorder は、板を重ねた具足ではほとんど減らなくなるので使わない）。同じ形からは同じ答え＝組（GRP_ON）もそのまま
+function moptLocks(geo) {
+  const SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, I = geo.index.array, n = geo.attributes.position.count;
+  const bone = new Uint16Array(n), lockB = new Uint8Array(n);
+  for (let i = 0; i < n; i++) bone[i] = SW.getX(i) >= SW.getY(i) ? SI.getX(i) : SI.getY(i);
+  for (let t = 0; t + 2 < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], c = I[t + 2];
+    if (bone[a] !== bone[b] || bone[b] !== bone[c]) lockB[a] = lockB[b] = lockB[c] = 1;
+  }
+  return lockB;
+}
+// 色と材質の印（最初の姿の物）を、減らす時の重みに使う並び（r・g・b・材質）にする。色の境の頂点は留めず、色が大きく違う所ほど動きにくくする
+function moptCols(g, n) {
+  const C = g && g.attributes.color, M = g && g.attributes.mtl;
+  if (!C) return null;
+  const out = new Float32Array(n * 4);
+  for (let i = 0; i < n && i < C.count; i++) { out[i * 4] = C.getX(i); out[i * 4 + 1] = C.getY(i); out[i * 4 + 2] = C.getZ(i); out[i * 4 + 3] = M && i < M.count ? M.getX(i) : 0; }
+  return out;
+}
+function moptLighten(geo, lock, err, ratio = 0, cols = null) {
+  if (!K737 || !MOPT_OK.on || !err || !lock) return null;
+  const P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv, ix = geo.index;
+  if (!P || !N || !ix || ix.count < 900) return null;
+  const n = P.count, AS = cols ? 9 : 5, pos = new Float32Array(n * 3), att = new Float32Array(n * AS);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i);
+    const o = i * AS;
+    att[o] = N.getX(i); att[o + 1] = N.getY(i); att[o + 2] = N.getZ(i);
+    if (UV) { att[o + 3] = UV.getX(i); att[o + 4] = UV.getY(i); }
+    if (cols) { att[o + 5] = cols[i * 4]; att[o + 6] = cols[i * 4 + 1]; att[o + 7] = cols[i * 4 + 2]; att[o + 8] = cols[i * 4 + 3]; }
+  }
+  const I = Uint32Array.from(ix.array), t0 = performance.now();
+  const target = ratio ? Math.floor(I.length / 3 * ratio) * 3 : 0;
+  let J = null;
+  try { [J] = MOPT.simplifyWithAttributes(I, pos, 3, att, AS, cols ? [0.5, 0.5, 0.5, 0.25, 0.25, 0.3, 0.3, 0.3, 0.3] : [0.5, 0.5, 0.5, 0.25, 0.25], lock, target, err, ['ErrorAbsolute']); } catch (e) { VAT.stat.moptErr = (VAT.stat.moptErr || 0) + 1; return null; }   // 減らせない時は前の形のまま
+  VAT.stat.moptMs = (VAT.stat.moptMs || 0) + performance.now() - t0;
+  if (!J || J.length < 3 || J.length > I.length * 0.92) return null;
+  VAT.stat.mopt = (VAT.stat.mopt || 0) + 1; VAT.stat.moptTri0 = (VAT.stat.moptTri0 || 0) + I.length / 3; VAT.stat.moptTri1 = (VAT.stat.moptTri1 || 0) + J.length / 3;
+  return n > 65535 ? J : Uint16Array.from(J);
+}
+// K153（12/04 kaito「遠くの兵が角ばって箱のよう」）：遠い形（24m より先）の面の減らし方。
+//   前（K737）は骨の境の頂点を全部留めていた（lock）。留める頂点が体じゅうの関節の輪に多く、減らす分が腕・脚・胴・笠の筒に寄って四角い柱になっていた。
+//   留めずに、骨の重み（二本）を三つの数にして減らす時の重みに足す（骨の違う頂点どうしは寄せにくい）。面の数（割合）と誤差の上限は前と同じ＝重さは同じ。
+//   meshopt は辺に沿ってだけ寄せるので、つながっていない腕と胴を結ぶ三角は出来ない。?k153far=0 で前
+const K153_FAR = !/[?&]k153far=0(&|$)/.test(qs);
+const FAR_O = { lock: false, bone: 0.6, nrm: 0.5 };
+// 12/05 F23b：見せの兵の遠い形（gh3）は法線と骨の重みを軽く見て、面を 5% ほどまで減らす（背丈二十〜四十画素の所で、陣笠・肩・脚の外形が残る所まで）
+const GH_F3PART = /[?&]ghf3part=1/.test(qs);
+// gh4（12/05 F23b）：五十 m より先の見せの兵。継ぎ目の頂点を一つに見て、一画素（約 15cm）より小さい離れた小物（紐・房）を外して約 680 面。
+//   3 倍に寄せた写真で脚・胴の一部が欠けて塊に見えた（docs/status/f23_kieru_online/ghost_gh4_55m_tameshi_ng.jpg）ので既定にしない。?gh4=1 で試す・?gh4d=<m>・?gh4e=<m>
+const GH4 = /[?&]gh4=1/.test(qs), GH4_D2 = (+(/[?&]gh4d=(\d+)/.exec(qs) || [])[1] || 50) ** 2, GH4_E = +(/[?&]gh4e=([\d.]+)/.exec(qs) || [])[1] || 0.15;
+const GH_F3SLOPPY = /[?&]ghf3sloppy=1/.test(qs), GH_F3SLOPPY_E = +(/[?&]ghf3se=([\d.]+)/.exec(qs) || [])[1] || 0.05;
+const FAR3_O = { lock: false, bone: +(/[?&]ghf3b=([\d.]+)/.exec(qs) || [])[1] || 0.3, nrm: +(/[?&]ghf3n=([\d.]+)/.exec(qs) || [])[1] || 0.1 };
+const boneVec = (b, k) => { const s = Math.sin((b + 1) * (k === 0 ? 12.9898 : k === 1 ? 78.233 : 37.719)) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+function moptFar(S, err, ratio, o = FAR_O) {
+  if (!K737 || !MOPT_OK.on || !err) return null;
+  const geo = S.geo, P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, ix = geo.index;
+  if (!P || !N || !SI || !SW || !ix || ix.count < 900) return null;
+  const n = P.count, AS = 8, pos = new Float32Array(n * 3), att = new Float32Array(n * AS);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i);
+    const a = i * AS, b0 = SI.getX(i), b1 = SI.getY(i), w0 = SW.getX(i), w1 = SW.getY(i), ws = w0 + w1 || 1;
+    att[a] = N.getX(i); att[a + 1] = N.getY(i); att[a + 2] = N.getZ(i);
+    if (UV) { att[a + 3] = UV.getX(i); att[a + 4] = UV.getY(i); }
+    for (let k = 0; k < 3; k++) att[a + 5 + k] = (w0 * boneVec(b0, k) + w1 * boneVec(b1, k)) / ws;
+  }
+  const I = Uint32Array.from(ix.array), target = Math.floor(I.length / 3 * ratio) * 3;
+  let J = null;
+  try { [J] = MOPT.simplifyWithAttributes(I, pos, 3, att, AS, [o.nrm, o.nrm, o.nrm, 0.25, 0.25, o.bone, o.bone, o.bone], o.lock ? S.lockB || null : null, target, err, ['ErrorAbsolute']); } catch (e) { VAT.stat.moptErr = (VAT.stat.moptErr || 0) + 1; return null; }
+  if (!J || J.length < 3 || J.length > I.length * 0.92) return null;
+  return n > 65535 ? J : Uint16Array.from(J);
+}
+// 12/05 F23b（司令塔「見せの兵の体の見えない面だけを削る」）：形を立たせた姿のまま、周り 42 の向き（上・横・斜め下）から CPU で
+//   画素 RES 角の奥行きの絵を描き、どの向きからも一画素も勝たなかった面（体の内・具足の下の肌・袖の内）を「見えない面」とする。継ぎ目は割らない（面を外すだけ）
+function hidJob(geo, idx, RES = 384) {
+  const P = geo.attributes.position, I = idx.array, nT = I.length / 3;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const dirs = [];
+  for (const el of [-0.35, 0, 0.35, 0.8]) for (let k = 0; k < (el > 0.7 ? 6 : 12); k++) { const a = k / (el > 0.7 ? 6 : 12) * Math.PI * 2 + (el === 0 ? Math.PI / 12 : 0); dirs.push([Math.cos(el) * Math.sin(a), Math.sin(el), Math.cos(el) * Math.cos(a)]); }
+  return { P, I, nT, RES, dirs, k: 0, seen: new Uint8Array(nT), c: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], R: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 || 1,
+    zb: new Float32Array(RES * RES), id: new Int32Array(RES * RES), sx: new Float32Array(P.count), sy: new Float32Array(P.count), sz: new Float32Array(P.count), done: false };
+}
+// 一つの向きだけ描く（一コマに一つ。iPhone で数ミリ秒）
+function hidStep(J) {
+  const { P, I, nT, RES, seen, zb, id, sx, sy, sz, R } = J, [cx, cy, cz] = J.c, [dx, dy, dz] = J.dirs[J.k++];
+  let ux = 0, uy = 1, uz = 0; if (Math.abs(dy) > 0.95) { uy = 0; uz = 1; }
+  let rx = uy * dz - uz * dy, ry = uz * dx - ux * dz, rz = ux * dy - uy * dx; const rl = Math.hypot(rx, ry, rz); rx /= rl; ry /= rl; rz /= rl;
+  ux = dy * rz - dz * ry; uy = dz * rx - dx * rz; uz = dx * ry - dy * rx;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i) - cx, y = P.getY(i) - cy, z = P.getZ(i) - cz;
+    sx[i] = ((x * rx + y * ry + z * rz) / R * 0.5 + 0.5) * RES; sy[i] = ((x * ux + y * uy + z * uz) / R * 0.5 + 0.5) * RES; sz[i] = -(x * dx + y * dy + z * dz); }
+  zb.fill(Infinity); id.fill(-1);
+  for (let t = 0; t < nT; t++) {
+    const a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2];
+    const ax = sx[a], ay = sy[a], bx = sx[b], by = sy[b], qx = sx[c], qy = sy[c];
+    const area = (bx - ax) * (qy - ay) - (qx - ax) * (by - ay); if (Math.abs(area) < 1e-9) continue;
+    const mnx = Math.max(0, Math.floor(Math.min(ax, bx, qx))), mxx = Math.min(RES - 1, Math.ceil(Math.max(ax, bx, qx))), mny = Math.max(0, Math.floor(Math.min(ay, by, qy))), mxy = Math.min(RES - 1, Math.ceil(Math.max(ay, by, qy)));
+    for (let py = mny; py <= mxy; py++) for (let px = mnx; px <= mxx; px++) {
+      const X = px + 0.5, Y = py + 0.5;
+      const w0 = ((bx - X) * (qy - Y) - (qx - X) * (by - Y)) / area, w1 = ((qx - X) * (ay - Y) - (ax - X) * (qy - Y)) / area, w2 = 1 - w0 - w1;
+      if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+      const z = w0 * sz[a] + w1 * sz[b] + w2 * sz[c], k = py * RES + px;
+      if (z < zb[k]) { zb[k] = z; id[k] = t; }
+    }
+    // 一画素より小さい面は、真ん中の画素で奥行きを競わせる（小さい外の面を落とさない）
+    if (mxx - mnx <= 1 && mxy - mny <= 1) { const px = Math.min(RES - 1, Math.max(0, Math.floor((ax + bx + qx) / 3))), py = Math.min(RES - 1, Math.max(0, Math.floor((ay + by + qy) / 3))), k = py * RES + px, z = (sz[a] + sz[b] + sz[c]) / 3; if (z < zb[k] + 0.004) seen[t] = 1; }
+  }
+  for (let k = 0; k < id.length; k++) if (id[k] >= 0) seen[id[k]] = 1;
+  if (J.k >= J.dirs.length) J.done = true;
+}
+function hiddenFaces(geo, idx, RES = 384) { const J = hidJob(geo, idx, RES); while (!J.done) hidStep(J); let n = 0; for (let t = 0; t < J.nT; t++) if (!J.seen[t]) n++; return { seen: J.seen, hidden: n, total: J.nT }; }
+// 見せの兵だけが使う、見えない面を外した形（B.inH）。出来るまでは null（今の形で描く）。作りは全部で一コマに一つの向きだけ進める
+const HID = { on: !/[?&]ghhid=0/.test(qs), frame: -1, built: 0 }, HIDB = new Set();
+function hidOf(B) {
+  if (!HID.on || !B || !B.geo?.index) return null;
+  if (B.inH !== undefined && !B.hidJ) return B.inH;
+  if (!B.hidJ) { if (B.geo.attributes.position._gpuRef || B.geo.index._gpuRef) return null; B.inH = null; B.hidJ = hidJob(B.geo, B.geo.index); }
+  if (globalThis.__ghHidNow) while (!B.hidJ.done) hidStep(B.hidJ);   // 測りの時だけ（この箱は一コマが遅く、一つの向きずつだと出来上がりを待てない）
+  else if (HID.frame !== frame) { HID.frame = frame; hidStep(B.hidJ); }
+  if (!B.hidJ.done) return null;
+  const J = B.hidJ, out = []; B.hidJ = null;
+  for (let t = 0; t < J.nT; t++) if (J.seen[t]) out.push(J.I[t * 3], J.I[t * 3 + 1], J.I[t * 3 + 2]);
+  if (out.length > J.I.length * 0.97) return (B.inH = null);   // 減りが小さい時は作らない
+  const geo = new THREE.BufferGeometry();
+  for (const k in B.geo.attributes) geo.setAttribute(k, B.geo.attributes[k]);
+  geo.setIndex(new THREE.BufferAttribute(B.geo.attributes.position.count > 65535 ? Uint32Array.from(out) : Uint16Array.from(out), 1));
+  B.inH = newBatch(geo, B.mat); B.inH.shp = !!B.shp; HID.built++; HIDB.add(B.inH);
+  return B.inH;
+}
+VAT.hidProbe = (RES) => [...shapes.values(), ...topo.values()].filter((S) => S.geo?.index && !S.geo.attributes.position._gpuRef).map((S) => { const t0 = performance.now(); const H = hiddenFaces(S.geo, S.geo.index, RES); const F = S.far && S.far.geo.index ? hiddenFaces(S.far.geo, S.far.geo.index, RES) : null; return [S.geo.index.count / 3, H.hidden, F ? F.total : null, F ? F.hidden : null, Math.round(performance.now() - t0)]; });
+// 12/05 F23b：見せの兵の遠い形（gh3）の面の数を、形ごとに誤差・重みを替えて数える（確かめ用・形は変えない）
+// gh3 用：形の縁や色の継ぎ目に縛られない粗い減らし（meshopt の sloppy）。骨の違う所をつなぐ細長い面は dropBridges で外す
+function sloppyFar(S, ratio, err) {
+  if (!MOPT_OK.on || !MOPT.simplifySloppy) return null;
+  const geo = S.geo, P = geo.attributes.position, ix = geo.index;
+  if (!P || !ix || ix.count < 900) return null;
+  const n = P.count, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); }
+  let J = null;
+  try { [J] = MOPT.simplifySloppy(Uint32Array.from(ix.array), pos, 3, null, Math.floor(ix.count / 3 * ratio) * 3, err); } catch (e) { return null; }
+  if (!J || J.length < 3 || J.length > ix.count * 0.92) return null;
+  J = dropBridges(geo, J);
+  return n > 65535 ? Uint32Array.from(J) : Uint16Array.from(J);
+}
+// 12/05 F23b（司令塔「50m 先の見せの兵は輪郭を保った約 400 面に」）：同じ場所の頂点（色・uv の継ぎ目で分かれた物）を一つに見て meshopt で減らし、
+//   残った面は元の頂点の番号へ戻す（継ぎ目の向こうの頂点を使う面は、元の面にあった頂点の組へ寄せる）。継ぎ目に縛られないので輪郭を保ったまま面が減る
+function weldFar(S, ratio, err, flags = ['ErrorAbsolute']) {
+  if (!MOPT_OK.on) return null;
+  const geo = S.geo, P = geo.attributes.position, ix = geo.index;
+  if (!P || !ix || ix.count < 900) return null;
+  const n = P.count, rep = new Uint32Array(n), km = new Map();
+  for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 2000) + ',' + Math.round(P.getY(i) * 2000) + ',' + Math.round(P.getZ(i) * 2000); let r = km.get(k); if (r === undefined) { r = i; km.set(k, i); } rep[i] = r; }
+  const I = ix.array, W = new Uint32Array(I.length);
+  for (let t = 0; t < I.length; t++) W[t] = rep[I[t]];
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); }
+  let J = null;
+  try { [J] = MOPT.simplify(W, pos, 3, Math.floor(I.length / 3 * ratio) * 3, err, flags); } catch (e) { return null; }
+  if (!J || J.length < 3 || J.length > I.length * 0.92) return null;
+  // 元の頂点へ戻す：面の頂点（代表）ごとに、元の面でその代表を使っていた元の頂点の一つ（最初に見た物）を使う
+  const back = new Int32Array(n).fill(-1);
+  for (let t = 0; t < I.length; t++) { const r = rep[I[t]]; if (back[r] < 0) back[r] = I[t]; }
+  const out = new (n > 65535 ? Uint32Array : Uint16Array)(J.length);
+  for (let t = 0; t < J.length; t++) out[t] = back[J[t]] >= 0 ? back[J[t]] : J[t];
+  return dropBridges(geo, out);
+}
+VAT.f3weld = (ratio, err, flags) => [...shapes.values(), ...topo.values()].filter((S) => S.geo?.index && S.geo.attributes.skinIndex && !S.geo.attributes.position._gpuRef).map((S) => { const J = weldFar(S, ratio, err, flags); return [S.geo.index.count / 3, J ? J.length / 3 : null]; });
+VAT.f3sloppy = (ratio, err) => [...shapes.values(), ...topo.values()].filter((S) => S.geo?.index && S.geo.attributes.skinIndex && !S.geo.attributes.position._gpuRef).map((S) => { const J = sloppyFar(S, ratio, err); return [S.geo.index.count / 3, J ? J.length / 3 : null]; });
+VAT.f3probe = (err, ratio, o) => [...shapes.values(), ...topo.values()].filter((S) => S.geo?.index && S.geo.attributes.skinIndex && !S.geo.attributes.position._gpuRef).map((S) => { const J = moptFar(S, err, ratio, o); return [S.geo.index.count / 3, J ? J.length / 3 : null]; });
+// K153 前後の写真：同じコマで遠い形の面の並びだけを替える。o＝null で今の形へ戻す・{ old: true } で前（骨の境を留める）・ほかは試しの値
+VAT.k153ab = (o, ratio = 0.4, err = VAT.moptFar) => {
+  for (const S of [...shapes.values(), ...topo.values()]) {
+    if (!S.far) continue;
+    S.far.ixNow = S.far.ixNow || S.far.geo.index;
+    let ix = S.far.ixNow;
+    if (o) { const J = o.old ? S.lockB && moptLighten(S.geo, S.lockB, err, ratio) : moptFar(S, err, ratio, { ...FAR_O, ...o }); if (J) ix = new THREE.BufferAttribute(J, 1); }
+    S.far.geo.setIndex(ix); if (S.far.mesh) S.far.mesh.geometry.setIndex(ix);
+  }
+  return VAT.triList();
+};
+function lighten(S, target, key) {
+  const ix = S.geo.index, pos = S.geo.attributes.position;
+  if (!target || !ix || ix.count / 3 <= target * 1.15) return;
+  const { P, U, I } = geoArrays(S.geo);
+  simplifyAsync(P, U, I, target).then((J) => {
+    if (!J || shapes.get(key) !== S) return;
+    J = dropBridges(S.geo, J);
+    const attr = new THREE.BufferAttribute(pos.count > 65535 ? J : Uint16Array.from(J), 1);
+    S.fullIndex = S.geo.index; S.geo.setIndex(attr);   // fullIndex：前と比べる写真の時だけ使う
+    if (S.mesh) S.mesh.geometry.setIndex(attr);
+    VAT.stat.lightened = (VAT.stat.lightened || 0) + 1;
+  });
+}
+// 0〜1 の正規化した色を 8 bit の整数三つから一つの浮動小数へ
+const pack3 = (a, i) => {
+  const r = Math.round(Math.min(1, Math.max(0, a.getX(i))) * 255), g = Math.round(Math.min(1, Math.max(0, a.getY(i))) * 255), b = Math.round(Math.min(1, Math.max(0, a.getZ(i))) * 255);
+  return r * 65536 + g * 256 + b;
+};
+// 骨の重みを VAT の決まり（骨二本・重みの和 1・番号は得物の骨より前）にそろえる。
+//   重みが三本目以降に残る・和が 1 に足りない・番号が骨の絵の外、のどれでも頂点が原点へ縮み、黒い細長い三角が飛び出していた（11/1）
+// 11/2 1.6.5：番号と重みを 32 bit の数（一頂点 32 byte）で持たず、番号は 8 bit（骨は 256 本より少ない）、重みは 8 bit の 0〜1 で持つ（一頂点 8 byte）。
+//   この直しの入った取り込み（76c775f094）から iPhone の設楽原の5分が落ちるようになった分の記憶を減らす
+const SI_T = WPN < 256 ? Uint8Array : Uint16Array;
+function cleanSkin(geo, SI, SW) {
+  const n = SI.count, si = new SI_T(n * 4), sw = new Float32Array(n * 4);
+  const fb = Math.max(0, ALLB.indexOf('Spine1'));
+  let bad = 0;
+  for (let i = 0; i < n; i++) {
+    let b0 = -1, w0 = 0, b1 = -1, w1 = 0;
+    for (let k = 0; k < 4; k++) {
+      const b = SI.getComponent(i, k), w = SW ? SW.getComponent(i, k) : (k ? 0 : 1);
+      if (!(w > 0) || !(b >= 0) || b >= WPN) { if (w > 1e-4) bad++; continue; }
+      if (b === b0) { w0 += w; continue; }
+      if (b === b1) { w1 += w; continue; }
+      if (w > w0) { b1 = b0; w1 = w0; b0 = b; w0 = w; } else if (w > w1) { b1 = b; w1 = w; }
+    }
+    if (b0 < 0) { b0 = i > 0 ? si[(i - 1) * 4] : fb; w0 = 1; bad++; }
+    if (b1 < 0) { b1 = b0; w1 = 0; }
+    const t = w0 + w1;
+    si[i * 4] = b0; si[i * 4 + 1] = b1; sw[i * 4] = w0 / t; sw[i * 4 + 1] = w1 / t;
+  }
+  if (bad) VAT.stat.skinFixed = (VAT.stat.skinFixed || 0) + bad;
+  const sw8 = new Uint8Array(n * 4);
+  for (let i = 0; i < n * 4; i += 4) { const a = Math.round(sw[i] * 255); sw8[i] = a; sw8[i + 1] = sw[i + 1] > 0 ? 255 - a : 0; }   // 二つの和を 255 にそろえる
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw8, 4, true));
+}
+// 束の形 g を、形の束（形ごとに一つ）と色の置き場（姿ごと）へ入れる
+function addShape(g, near = false) {
+  if (!g || !g.index || !g.attributes.position.count || !g.attributes.skinIndex || !g.attributes.color) return null;
+  const sk = g.userData.shapeKey || g.uuid;
+  let S = shapes.get(sk);
+  if (!S) {
+    // 形の配列は自分の物に写す（束の形の表が掃除で手放しても、こちらは残る）
+    const geo = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv']) {
+      const a = g.attributes[k];
+      if (a) geo.setAttribute(k, new THREE.BufferAttribute(a.array.slice(), a.itemSize, a.normalized));
+    }
+    cleanSkin(geo, g.attributes.skinIndex, g.attributes.skinWeight);
+    geo.setIndex(new THREE.BufferAttribute(g.index.array.slice(), 1));
+    const L737 = K737 && MOPT_OK.on ? moptLocks(geo) : null;
+    const J737 = L737 && moptLighten(geo, L737, near ? VAT.moptNear : VAT.moptMid, 0, moptCols(g, geo.attributes.position.count));
+    let full737 = null;
+    if (J737) { full737 = geo.index; geo.setIndex(new THREE.BufferAttribute(J737, 1)); }
+    S = newBatch(geo, MAT_BODY);
+    if (full737) S.fullIndex = full737;
+    if (L737) S.lockB = L737;
+    shapes.set(sk, S); VAT.stat.shapes++;
+    lighten(S, near ? VAT.triNear : VAT.triFar, sk);
+    joinGroup(S);
+  }
+  // K153：同じ形の物（k697VatGeo は家の色ごとに一つを使い回す）は、色の並びも同じ。この戦で一度数えた答えを形に覚え、頂点ごとの数え直し（一人 0.5ms ほど）を省く
+  const memo = K153_LOOK && g.userData.vatMemo;
+  if (memo && memo.ep === colEpoch && memo.near === near && memo.S === S) { VAT.stat.colShared = (VAT.stat.colShared || 0) + 1; return { S, base: memo.base, gen: memo.gen }; }
+  const n = g.attributes.position.count;
+  const C = g.attributes.color, C2 = g.attributes.col2 || C, M = g.attributes.mtl;
+  // 10/30 夜：姿（u.look）は兵ごとに別の物なので、援軍が出るたびに同じ色の並びを足し、色の絵が 2048×1024（32MB）まで増え続けて
+  //   iPhone の WebContent が落ちていた（木津川口・設楽原）。同じ形・同じ色の並びは前の場所を使い回す（見た目は同じ）
+  if (colScratch.length < n * 3) colScratch = new Float32Array(n * 3 * 2);
+  let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+  for (let i = 0; i < n; i++) {
+    const a = pack3(C, i), b = pack3(C2, i), m = M ? M.getX(i) : 0;
+    colScratch[i * 3] = a; colScratch[i * 3 + 1] = b; colScratch[i * 3 + 2] = m;
+    const q = (a ^ (b * 31) ^ Math.round(m * 1024) * 7919) | 0;
+    h1 = Math.imul(h1 ^ q, 16777619); h2 = Math.imul(h2 + q, 2246822519) ^ (h2 >>> 13);
+  }
+  const ck = sk + '|' + n + '|' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+  const seen = colSeen.get(ck);
+  if (seen) { VAT.stat.colShared = (VAT.stat.colShared || 0) + 1; g.userData.vatMemo = { ep: colEpoch, near, S, base: seen.base, gen: seen.gen }; return { S, base: seen.base, gen: seen.gen }; }
+  if (colUsed + n > colRows * CW) {
+    let r = colRows; while (colUsed + n > r * CW) r *= 2;
+    // 携帯は色の絵を 1024×512（8MB）までにする。越えた姿は軽い兵の束のまま描く（記憶が時間で増え続けない）
+    if (MEM_TIGHT && r > COL_MAX_TIGHT) { VAT.stat.colFull = (VAT.stat.colFull || 0) + 1; return null; }
+    if (r > 1024) throw new Error('色の置き場があふれる');
+    growCol(r);
+  }
+  const base = colUsed; colUsed += n;
+  for (let i = 0; i < n; i++) {
+    const o = (base + i) * 4;
+    colData[o] = colScratch[i * 3]; colData[o + 1] = colScratch[i * 3 + 1]; colData[o + 2] = colScratch[i * 3 + 2]; colData[o + 3] = 0;
+  }
+  COLUP.dirty = true;
+  colSeen.set(ck, { base, gen: COLUP.gen + 1 });
+  VAT.stat.colRows = colRows;
+  g.userData.vatMemo = { ep: colEpoch, near, S, base, gen: COLUP.gen + 1 };
+  return { S, base, gen: COLUP.gen + 1 };
+}
+let colEpoch = 1;   // 色の置き場を空けるたびに進める（vatReset）
+const BUILD = { left: 0, t0: 0, ms: MEM_TIGHT ? 1.5 : 2.5 };
+const K153_LOOK = !/[?&]k153look=0(&|$)/.test(qs);
+// 色の絵の送り直しは一度に全部を送るので、十五コマに一度にまとめる（新しい姿は送った後から描く）
+const COLUP = { dirty: false, gen: 0, at: -99 };
+const nearQ = [];
+// 近い形は後のコマで一つずつ作る（出来るまでは遠い形）
+function nearStep() {
+  const rec = nearQ.shift();
+  if (!rec) return;
+  try {
+    const P = nearArmorParts(lookParts(rec.look)); P.look.sohei = !!rec.sohei;
+    const near = addShape(crowdGeometry(P, P.look, null, true, true), true);
+    if (near) { rec.nS = near.S; rec.nB = near.base; rec.ngen = near.gen; }
+  } catch (e) { VAT.stat.fails++; VAT.stat.err = String(e.message || e).slice(0, 80); }
+}
+// 姿ごとの形：15m の内は近い部品の全身（骨の人の近い形と同じ部品）、その先は遠い部品の全身（骨の人の遠い形と同じ）
+function lookOf(u) {
+  const L0 = u.look;
+  if (looks.has(L0)) return looks.get(L0);
+  const ck = L0 && typeof L0 === 'object' && !(typeof window !== 'undefined' && window.__apx?.nolookc) ? ((u.type === 'ashigaru' || K697_ON.gun && (u.type === 'gun' || u.type === 'bow')) && K697_ON.on ? 'k6|' : u.type === 'samurai' && K697_ON.sam ? 'k6s|' : '') + lookKey(L0) : null;   // x_nolookc：前と比べる時だけ切る
+  if (ck && looksC.has(ck)) { const r = looksC.get(ck); looks.set(L0, r); return r; }
+  // 新しい姿の形づくりは一コマに一つまで（束ねる形を作る重さを散らす）
+  // K153（12/04 kaito「角ばった古い作りの兵」）：戦の始めの数秒、近くの足軽 60〜70 人が古い部品の体（箱の人形）のまま見えていた（設楽原 2秒 73人・4秒 34人）。
+  //   訳は一コマ一つの決まり。足軽・侍の姿は形（三つほど）も色の並びも殆ど使い回しで、一つ 0.2ms ほど。一つ目の後も、そのコマに使った時間が枠（BUILD.ms）の内なら続けて作る。?k153look=0 で前
+  if (BUILD.left <= 0 && !(K153_LOOK && BUILD.t0 && performance.now() - BUILD.t0 < BUILD.ms)) return undefined;
+  // K697 手順1：足軽は骨入りの本物の人の中の段（3,000 三角）を同じ焼いた骨で（k697_body.js k697VatGeo）。読めるまで・型が出来るまでは待つ
+  const k6s = (() => { try { return k697SWant(u, humanLook(L0)); } catch (e) { return false; } })();   // 手順2：名の無い徒歩の侍
+  const k6 = k6s || (() => { try { return k697Want(u, humanLook(L0)); } catch (e) { return false; } })();
+  let KK = k6s ? K697S : K697;
+  // youken A6/H2（12/03 クラウド Sanae）：新しい具足（K705 の読みの後に kacchu2 の七種）が読める前に束の形を作ると、前の K697 の形で作られ looksC に残り、
+  //   戦の終わりまで前の形と新しい形が混ざった（姉川・設楽原）。読めるまで（読めずに止まった時は前の形で）待つ。?a6=0 で前
+  if (k6 && K7_ON && A6_WAIT && !K705.ready && !K705.err) return undefined;
+  if (k6 && K7_ON) { const k7 = k2VatK(k6s ? 'taisho' : k7Kind(u, humanLook(L0)), K705, k6s ? (T) => k705SamSpec(T, null) : (T) => k7AshiSpec(T, null)); if (k7) KK = k7; }
+  if (k6) {
+    const tb = performance.now();
+    const g = k697VatGeo(soldierTint(L0), PLAIN_UV, 1, KK);
+    if (!g) return undefined;
+    BUILD.left--;
+    let rec = null;
+    try { const far = addShape(g); if (far) {
+      // パソコンは 15m 内の束を近い段（12,000 三角）で（中の段は寄ると粗い）。携帯は中の段のまま（束の三角を増やさない）
+      const gn = !MEM_TIGHT && VAT.nearShape ? k697VatGeo(soldierTint(L0), PLAIN_UV, 0, KK) : null, near = gn ? addShape(gn, true) : null;
+      rec = { shape: far.S, colBase: far.base, nshape: near ? near.S : far.S, ncolBase: near ? near.base : far.base, look: humanLook(L0), nq: true, gen: near ? Math.max(far.gen, near.gen) : far.gen, sohei: false, k697: true, kk: KK.vkey || (KK === K697S ? 's' : 'a') }; VAT.stat.looks++; VAT.stat.k697 = (VAT.stat.k697 || 0) + 1; } }
+    catch (e) { rec = null; VAT.stat.fails++; VAT.stat.err = String(e.message || e).slice(0, 80); }
+    looks.set(L0, rec); if (ck) looksC.set(ck, rec);
+    VAT.stat.lookMs = (VAT.stat.lookMs || 0) + performance.now() - tb; VAT.stat.lookN = (VAT.stat.lookN || 0) + 1;   // K153 測り：姿ひとつの形づくりの時間
+    return rec;
+  }
+  if (K697_ON.on && !K697.ready && !K697.err && (u.type === 'ashigaru' || K697_ON.gun && (u.type === 'gun' || u.type === 'bow'))) return undefined;
+  if (K697_ON.sam && !K697S.ready && !K697S.err && u.type === 'samurai' && !u.mounted) return undefined;   // 侍の形が読めるまで待つ   // 足軽の形が読めるまでは今の形を作らない（作ると戦の終わりまで今の形のまま）
+  BUILD.left--;
+  let rec = null;
+  try {
+    const look = humanLook(L0);
+    // 11/18 K365 僧兵（比叡山・長島）も束ねた形で：骨の人の枠から溢れた僧兵が古い人形の体のまま立っていた。
+    //   僧兵は MakeHuman の体を使わず、骨の人と同じ衣・袈裟・裹頭の部品（soheiBody）で全身を作る
+    const sohei = isSohei(L0);
+    if (!look.nanban && !look.hero && (!look.kosode || sohei)) {
+      const Plo = lookParts(look, false);
+      if (sohei) Plo.look.sohei = true;
+      const far = addShape(crowdGeometry(Plo, Plo.look, null, true, true));
+      if (far) {
+        rec = { shape: far.S, colBase: far.base, nshape: far.S, ncolBase: far.base, look, nq: false, gen: far.gen, sohei };
+        VAT.stat.looks++;
+      }
+    }
+  } catch (e) { rec = null; VAT.stat.fails++; VAT.stat.err = String(e.message || e).slice(0, 80); }
+  looks.set(L0, rec); if (ck) looksC.set(ck, rec);
+  return rec;
+}
+// 得物の形：得物の根（u.wpn）の座標に、見えている兵の材質の部品をまとめる
+const _wm = new THREE.Matrix4(), _wi = new THREE.Matrix4();
+// K582③（12/06 iMac k744-mure・1.11 重さ）：VAT の選び（vatSelect）は兵ごと毎コマ、得物の鍵と骨組みの鍵の字を繋ぎ直していた（桶狭間 250人で一コマ数百の字を作って捨てる）。
+//   鍵の元（得物の形・遠い形・得物の種類・利き手・K697 の体）が前と同じなら、前に作った字をそのまま返す（返す字は前と同じ）。?k582vk=0 で前の通り
+const K582VK = !/[?&]k582vk=0(&|$)/.test(qs);
+function wpnKeyOf0(u) { return u.wpn && u.wpn.geometry ? u.wpn.geometry.uuid + '|' + (u.wpn.userData.lod ? u.wpn.userData.lod[1].uuid : '') : null; }
+function wpnKeyOf(u) {
+  const w = u.wpn;
+  if (!K582VK || globalThis.__k582vkOff || !w || !w.geometry) return wpnKeyOf0(u);
+  const g = w.geometry, l = w.userData.lod ? w.userData.lod[1] : null, m = w._vwk;
+  if (m && m[0] === g && m[1] === l) return m[2];
+  const k = wpnKeyOf0(u); w._vwk = [g, l, k]; return k;
+}
+function wpnOf(u) {
+  const k = wpnKeyOf(u);
+  if (!k) return null;
+  if (wpns.has(k)) return wpns.get(k);
+  let rec = null;
+  try {
+    const w = u.wpn, list = [];
+    w.updateMatrixWorld(true);
+    _wi.copy(w.matrixWorld).invert();
+    const add = (o, geo) => {
+      const A = geo.attributes;
+      if (!A.position || !A.color || !A.mtl) return;
+      const g = new THREE.BufferGeometry();
+      _wm.multiplyMatrices(_wi, o.matrixWorld);
+      const n = A.position.count;
+      const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2), C = new Float32Array(n * 3), C2 = new Float32Array(n * 3), MT = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        P[i * 3] = A.position.getX(i); P[i * 3 + 1] = A.position.getY(i); P[i * 3 + 2] = A.position.getZ(i);
+        if (A.normal) { N[i * 3] = A.normal.getX(i); N[i * 3 + 1] = A.normal.getY(i); N[i * 3 + 2] = A.normal.getZ(i); }
+        if (A.uv) { UV[i * 2] = A.uv.getX(i); UV[i * 2 + 1] = A.uv.getY(i); }
+        C[i * 3] = A.color.getX(i); C[i * 3 + 1] = A.color.getY(i); C[i * 3 + 2] = A.color.getZ(i);
+        const c2 = A.col2 || A.color;
+        C2[i * 3] = c2.getX(i); C2[i * 3 + 1] = c2.getY(i); C2[i * 3 + 2] = c2.getZ(i);
+        MT[i] = A.mtl.getX(i);
+      }
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+      g.setAttribute('col2', new THREE.BufferAttribute(C2, 3)); g.setAttribute('mtl', new THREE.BufferAttribute(MT, 1));
+      const ix = geo.index ? Array.from(geo.index.array) : Array.from({ length: n }, (_, i) => i);
+      g.setIndex(ix);
+      g.applyMatrix4(_wm);
+      list.push(g);
+    };
+    const walk = (o, top) => {
+      if (!o.visible && !top) return;
+      if (o.isMesh && o.material === MAT || o.isMesh && o.material?.userData?.batchAs === MAT) {
+        const L = o.userData.lod;
+        add(o, L ? L[1] : o.geometry);
+      }
+      for (const c of o.children) walk(c, false);
+    };
+    walk(w, true);
+    if (list.length) {
+      const merged = list.length === 1 ? list[0] : mergeAll(list);
+      if (merged) { rec = newBatch(merged, MAT_WPN); }
+    }
+  } catch (e) { rec = null; VAT.stat.fails++; VAT.stat.err = String(e.message || e).slice(0, 80); }
+  wpns.set(k, rec);
+  return rec;
+}
+function mergeAll(list) {
+  let nv = 0, ni = 0;
+  for (const g of list) { nv += g.attributes.position.count; ni += g.index.count; }
+  const out = new THREE.BufferGeometry();
+  for (const [k, s] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['col2', 3], ['mtl', 1]]) {
+    const A = new Float32Array(nv * s); let o = 0;
+    for (const g of list) { A.set(g.attributes[k].array, o); o += g.attributes[k].array.length; }
+    out.setAttribute(k, new THREE.BufferAttribute(A, s));
+  }
+  const I = new Uint32Array(ni); let o = 0, base = 0;
+  for (const g of list) { const ix = g.index.array; for (let i = 0; i < ix.length; i++) I[o++] = ix[i] + base; base += g.attributes.position.count; }
+  out.setIndex(new THREE.BufferAttribute(I, 1));
+  return out;
+}
+
+// ---- 焼く（場面の外の作り物の兵と人で、動きの組ごとに一度だけ） ----
+const rigs = new Map();   // 得物の組の鍵 → { key, src, u, clips, done, failed }
+const RIG = { h: null, build: null, look: null, owner: null };
+// 動きの組は得物の種類だけで分ける（槍の長さ・兵の種類の違いは骨の動きにほとんど出ない。焼く数を減らす）
+// 12/05 クラウドさ（kaito 12/04 zombie_toku_mikatagahara「近づかないとゾンビのような兵」）：新しい体（K697・K705・kacchu7）の中景の形は、頂点を骨ごとに
+//   K697 の骨の座標から見本（MakeHuman）の骨の立ち姿へ写して作る（k697_body.js vatBase）。焼く作り物の人は見本の骨の長さのままだったので、首が 17cm ほど
+//   縮んで頭が胴へ沈み（陣笠が胴の上に載り顔が無い）、腕の長さも違って手が柄から離れ、腕を上げて固まった姿に見えた（8〜40m の兵の全部）。
+//   新しい体の兵は別の組で焼き、焼く人の骨の位置を近い人と同じ K697 の比にする（近い人の dressK697・k705 と同じ。k697Pose が毎コマ戻す）。?vk6=0 で前
+const VK6 = !/[?&]vk6=0(&|$)/.test(qs);
+const k6Of = (u) => {
+  if (!VK6) return false;
+  if (u._vk6 !== undefined) return u._vk6;
+  let r = false; try { const L = humanLook(u.look); r = !!(k697SWant(u, L) || k697Want(u, L)); } catch (e) { r = false; }
+  if (K697.ready) u._vk6 = r;   // 体が読めるまでは覚えない（読めた後に新しい組へ）
+  return r;
+};
+const rigKey0 = (u) => (u.wpnKind || u.lookWeapon || 'none') + '|' + (u.look.swordHand || '') + (k6Of(u) ? '|k6' : '');
+const rigKey = (u) => {
+  if (!K582VK || globalThis.__k582vkOff) return rigKey0(u);
+  const a = u.wpnKind || u.lookWeapon || 'none', b = u.look.swordHand || '', c = !!k6Of(u), m = u._vrk;
+  if (m && m[0] === a && m[1] === b && m[2] === c) return m[3];
+  const k = a + '|' + b + (c ? '|k6' : ''); u._vrk = [a, b, c, k]; return k;
+};
+// 焼く人の骨の位置を K697 の比へ（on）／見本の比へ戻す（off）
+function rigProp(h, on) {
+  const B = h.bones;
+  if (on) {
+    if (h.k697T || !K697.T) return;
+    const T = [], save = [];
+    for (const n in K697.T) { const b = B[n]; if (b && n !== 'Hips') { save.push(b, b.position.clone()); b.position.copy(K697.T[n]); b.updateMatrix(); T.push(b, K697.T[n]); } }
+    h.k697T = T; h.k697F = K697.f; h.vk6Save = save;
+  } else if (h.vk6Save) {
+    const S = h.vk6Save;
+    for (let i = 0; i < S.length; i += 2) { S[i].position.copy(S[i + 1]); S[i].updateMatrix(); }
+    h.k697T = null; h.vk6Save = null;
+  }
+}
+const _Ri = new THREE.Matrix4(), _M = new THREE.Matrix4();
+function capture(u, h, row) {
+  u.mesh.updateMatrixWorld(true);
+  _Ri.copy(u.mesh.matrixWorld).invert();
+  const arm = h.parts.armor, sk = arm.skeleton;
+  // 骨の数は読み込んだ時の並び（WPN）まで。ALLB は胴丸を読むと後から伸びる（小谷で 88→108。伸びた先を読んで焼きが全部落ち、近い兵が部品の姿で残った 10/29）
+  for (let i = 0; i < WPN; i++) {
+    _M.multiplyMatrices(sk.bones[i].matrixWorld, sk.boneInverses[i]).multiply(arm.bindMatrix).premultiply(_Ri);
+    writeRow(row, i, _M);
+  }
+  // 12/05 F12（1.11 中景の浮き・刀）：歩き・駆けで落ち着いた侍は刀を鞘へ納めて得物を見えなくする（army_anim の sayaPose）。焼きは見えない刀も
+  //   手の据わりに焼いたので、中景の歩く侍の手から 0.43m 離れた所に抜き身が浮いて見えた。見えない得物は大きさ 0 で焼く（近い兵と同じく見えない）。?vatsaya=0 で前
+  //   鞘へ入るのは刀だけ。槍・鉄砲・弓が焼く間に見えない形でも消さない（稲葉山の「槍なしの槍足軽」の恐れを避ける・12/05 司令塔）
+  if (u.wpn) { if (VSAYA && u.wpn.visible === false && (VSAYA_ALL || (u.wpnKind || u.lookWeapon) === 'sword')) _M.makeScale(0, 0, 0); else _M.multiplyMatrices(_Ri, u.wpn.matrixWorld); writeRow(row, WPN, _M); }
+}
+function freshState(u) {
+  u.target = null; u.atk = null; u.swing = null; u.hit = null; u.poseTarget = null; u.watch = null; u.moving = 0;
+  u.charging = false; u.contactBrace = 0; u.guard = 0; u.guarding = 0; u.stagger = 0; u.recoil = 0; u.strikeT = 0; u.sweepT = 0;
+  u.alive = true; u.dying = false; u.death = null; u.deadT = 0; u.fall = 1; u.forceSpd = 0; u.cheer = 0; u.confused = 0;
+  u.mesh.rotation.set(0, 0, 0); u.mesh.position.set(0, 0, 0); u.pos.set(0, 0, 0); u.heading = 0;
+}
+function makeFoe(u) {
+  const f = new Unit({ type: 'ashigaru', team: 1 - (u.team || 0) });
+  f.pos.set(0, 0, 2.6); f.heading = Math.PI; f.target = u; f.lookWeapon = u.lookWeapon; f.wpnKind = u.wpnKind;
+  f.group = { morale: 100, units: [f] }; f.bakeFoe = true;
+  return f;
+}
+// 一つの動きを焼く。行の並びと長さを返す
+const DL = { t: 0 };   // 焼きの一コマの締め切り
+const BAKE_REST = !/[?&]bakerest=0(&|$)/.test(qs);   // 12/04 クラウドさ：動きを焼く前ごとに骨を立ち姿へ（下の bakeClip）
+function* bakeClip(army, R, name) {
+  const u = R.u, h = RIG.h, F = VAT.fps;
+  freshState(u);
+  // 12/05 クラウド F13：倒れ（die*）を焼くと手から得物が落ち（army_anim.js dropWeapon・wpnKind 'none'）、その後に焼く動き（槍を立てた待ち・歩き・穂先を寝かせた待ち・
+  //   膝つき・込め）は得物を持たない手と「得物無し」の形で焼かれていた。動きを焼く前ごとに、最初に持っていた得物を同じ手の同じ据わりへ戻す。?vatrearm=0 で前
+  if (VREARM) {
+    if (!u._vatWpn && u.wpn && u.wpn.parent) u._vatWpn = { w: u.wpn, par: u.wpn.parent, p: u.wpn.position.clone(), q: u.wpn.quaternion.clone(), s: u.wpn.scale.clone(), kind: u.wpnKind };
+    const K = u._vatWpn;
+    if (K && (u.wpn !== K.w || K.w.parent !== K.par)) {
+      if (K.w.parent) K.w.parent.remove(K.w);
+      // 12/05 F12（1.11 中景の浮き・司令塔の決め）：落ちた得物を拾い直すと、焼きの合間にゲームの側（地の散らかりの間引き・止める仕組み）が
+      //   動かした行列が残り、倒れの後に焼く動き（込め・槍を立てた待ち・膝つき）の鉄砲・槍・弓が手から 2〜13m 離れて焼かれる回があった（島津・今川・長宗我部）。
+      //   落ちた物は拾わず、同じ見た目の得物を新しく作って同じ手の同じ据わりへ持たせる。焼きの作り物が落とした物は戦場に残さない。?vatrearm2=0 で前
+      if (VREARM2 && u.look) {
+        const L = army && army.litter; if (L) { const i = L.indexOf(K.w); if (i >= 0) L.splice(i, 1); }
+        const lk = u.look, nw = makeWeapon(lk.weapon, lk.weaponExtra || 0, lk.spear, lk.swordMount);
+        if (nw.userData.rainCover) nw.userData.rainCover.visible = !!u.gunRainCover;
+        K.w = nw;
+      }
+      K.w.position.copy(K.p); K.w.quaternion.copy(K.q); K.w.scale.copy(K.s); K.par.add(K.w);
+      if (K.w.userData.ember) K.w.userData.ember.visible = true;
+      u.wpn = K.w; u.dropped = null;
+    }
+    if (K) u.wpnKind = K.kind;
+  }
+  // 12/04 クラウドさ（kaito 写真 zombie_toku・ashi_umaru「近づかないとゾンビの兵」「足が地に埋まる」）：焼く作り物の人は一人を全部の動き・全部の組に使い回す。
+  //   倒れる動き（dieF・dieB・dieS・dieK）で使う録った倒れ（mocapDeath）が混ぜ器に重み1で残り、後の動き・二つ目の組から先の全部に倒れかけの形が混ざって
+  //   腰が 0.93→0.47m に落ちたまま焼かれ、中景の兵が全員膝まで地に沈み・片腕が頭の上に上がった（三方ヶ原 1600×900：VAT の足裏が地の下 0.39〜0.49m）。
+  //   動きを焼く前ごとに骨を立ち姿（SRC.template）へ戻し、体の高さも 0 へ。?bakerest=0 で前
+  if (BAKE_REST && h && SRC.template) {
+    const T = SRC.template.bones;
+    for (const nm in h.bones) { const b = h.bones[nm], t = T[nm]; if (!b || !t || !b.isBone) continue; b.position.copy(t.position); b.quaternion.copy(t.quaternion); b.scale.copy(t.scale); }
+    h.model.position.set(0, 0, 0); h.model.rotation.set(0, 0, 0); h.fpDrop = 0; h.fpSettle = 0; h.settledY = 0; h.kneelK = 0;
+    // 録った倒れ（humans_mocap.js の mocapDeath）は重み1のまま混ぜ器に残る（生き返る兵はいないので誰も下げない）。下げないと次の動きにも倒れかけの腰と腕が混ざる
+    if (h.mc) { for (const k in h.mc.act) h.mc.act[k].setEffectiveWeight(0); h.mc.ki = h.mc.ka = h.mc.kw = h.mc.kf = 0; h.mc.one = null; h.mcAtk = 0; h.mcHit = 0; }
+    if (h.act) for (const k of ['idle', 'walk', 'run']) if (h.act[k]) h.act[k].setEffectiveWeight(k === 'idle' ? 1 : 0);
+    h.settledOffset = false; h.settledX = h.settledZ = 0; h.rd47 = null;
+    h.root.updateMatrixWorld(true);
+  }
+  const foe = R.foe, g = u.group;
+  g.formation = null; g.order = null; g.marching = true; u._lineFront = null; u.pressBack = null;
+  if (VARIANT[name]) {
+    // 長柄でない組は元の動きの行を使う（焼かない）
+    if ((u.wpnKind || u.lookWeapon) !== 'spear') return { ...R.clips[CLIP[VARIANT[name]]] };
+    if (name === 'idleHedge') { g.formation = 'yari'; g.order = 'yari'; g.marching = false; g._stepCols = 1; u.slot = 0; }
+    else u._lineFront = R.friend;
+    name = VARIANT[name];
+  }
+  const step = (dt) => { army.animate(u, dt, true); gripPose(h, dt); driveHuman(h, dt, true, true); };
+  const idleA = h.act.idle, idleDur = idleA.getClip().duration / Math.max(0.01, idleA.timeScale);
+  const start = rowsUsed;
+  let n = 0, loop = false, len = 0;
+  const rec = () => { if (typeof window !== 'undefined' && window.__vatDbgOn && u.wpn && h.bones.RightHand) { const w = u.wpn, hd = u.hand, sd = String(R.key).startsWith('bow') ? 'Left' : 'Right'; u.mesh.updateMatrixWorld(true); const wp = w.getWorldPosition(new THREE.Vector3()), bp = h.bones[sd + 'Hand'].getWorldPosition(new THREE.Vector3()), d = wp.distanceTo(bp); const D = window.__vatDbg || (window.__vatDbg = []); const key = R.key + ' ' + name; let e = D.find((x) => x.key === key); if (!e) D.push(e = { key, d: -1 }); if (d > e.d) Object.assign(e, { d: +d.toFixed(2), at: n, par: w.parent === hd ? 'hand' : w.parent ? (w.parent.name || w.parent.type) : null, hdPar: hd && hd.parent ? (hd.parent === u.mesh ? 'mesh' : hd.parent.name || hd.parent.type) : null, wAuto: w.matrixAutoUpdate, hAuto: hd && hd.matrixAutoUpdate, wPos: w.position.toArray().map((v) => +v.toFixed(2)), hPos: hd && hd.position.toArray().map((v) => +v.toFixed(2)), hRot: hd && [hd.rotation.x, hd.rotation.y, hd.rotation.z].map((v) => +v.toFixed(2)), bLoc: bp.clone().sub(u.mesh.getWorldPosition(new THREE.Vector3())).toArray().map((v) => +v.toFixed(2)), wLoc: wp.clone().sub(u.mesh.getWorldPosition(new THREE.Vector3())).toArray().map((v) => +v.toFixed(2)), kind: u.wpnKind, kPar: u._vatWpn ? (u._vatWpn.par === hd ? 'hand' : 'other:' + (u._vatWpn.par.name || u._vatWpn.par.type) + (u._vatWpn.par.parent ? '' : '(浮き)')) : null, kSame: u._vatWpn ? u._vatWpn.w === w : null, hdRoot: (() => { let q = hd; while (q && q.parent) q = q.parent; return q ? (q.isScene ? 'scene' : q.name || q.type) : null; })(), perch: !!u.perch, crouch: !!u._crouch, gunPh: u.gunPh, mtMat: !!h.mtMat, f12: !!h.f12on, dg0: !!h.dg0 }); } capture(u, h, rowsUsed++); n++; };
+  if (name === 'load') {
+    if (!String(R.key || '').startsWith('gun|')) return { ...R.clips[CLIP.guard] };   // 組の鍵で見る（焼く作り物の人の得物の名は組の鍵と違う事がある）
+    // 込めを止めた所から始め、膝をつき切るまで待ってから、込めの割合 0→1 を一周焼く（一秒に六枚）
+    loop = true; const D = 10, N = Math.round(D * 3), dt = D / N;   // 一秒三枚（焼く行の上限 3072 に近いので）
+    const r = u.reloadPose || (u.reloadPose = { t: 0, dur: 0 }); r.t = 0; r.dur = D; u.reload = r; u.cd = D; u.moving = 0;
+    // 焼く時は待ちの揺れ（idleFx）を回さないので、膝の値を先に作って 1 にしておく（込めの膝は idleFx が保つ）
+    try { army.idleFx(u, 0); } catch (e) { /* 無くても焼ける */ } if (u.idl) { u.idl.sit = 1; u.idl.sitT = 99; }
+    // 前に焼いた駆けの速さ（h.spd）が残ると待ちの重みが 0 になり、膝を折る形（humans_motion.js の I.sit）が掛からない。込めの間は止まった速さに保つ
+    const still = () => { h.spd = 0; h.strideK = 0; if (h.last) h.last.copy(u.pos); u.moving = 0; u.forceSpd = undefined; };
+    for (let k = 0; k < Math.round(1.5 * F); k++) { r.t = 0; still(); if (u.idl) u.idl.sit = Math.max(u.idl.sit, 0.99); step(1 / F); } if (performance.now() > DL.t) yield;
+    for (let k = 0; k < N; k++) { r.t = k * dt; still(); if (u.idl) u.idl.sit = Math.max(u.idl.sit, 0.99); step(dt); if (performance.now() > DL.t) yield; rec(); }
+    len = D; u.reload = null; u.cd = 0;
+    if (u.idl) { u.idl.sit = 0; u.idl.sitW = 0; }
+    h.model.position.y = 0;
+  } else if (name === 'kneel') {
+    // 舟・台の上に屈む兵（u._crouch かつ u.perch）。膝をついた待ちを八枚だけ焼く（行を食わない）
+    loop = true; u._crouch = true; u.perch = { x: 0, y: 0, z: 0 }; h.kneelK = 0;
+    for (let k = 0; k < Math.round(0.8 * F); k++) step(1 / F); if (performance.now() > DL.t) yield;
+    const N = 8, dt = idleDur / N;
+    for (let k = 0; k < N; k++) { step(dt); if (performance.now() > DL.t) yield; rec(); }
+    len = idleDur; u._crouch = false; u.perch = null; h.kneelK = 0; h.model.position.y = 0;
+  } else if (name === 'idle' || name === 'guard') {
+    loop = true;
+    if (name === 'guard') { u.target = foe; u.poseTarget = foe; u.watch = foe; }
+    n = 0; const N = Math.max(8, Math.round(idleDur * 10)), dt = idleDur / N;   // 待ちと構えはゆっくりなので一秒に十枚（間は混ぜる）
+    for (let k = 0; k < Math.round(0.6 * F); k++) step(1 / F); if (performance.now() > DL.t) yield;
+    idleA.time = ((-dt) % idleDur + idleDur) % idleDur;
+    for (let k = 0; k < N; k++) { if (name === 'guard') { u.target = foe; } step(dt); if (performance.now() > DL.t) yield; rec(); }
+    len = idleDur;
+  } else if (name === 'walk' || name === 'run') {
+    loop = true;
+    const sp = name === 'walk' ? 1.3 : 4.5;
+    h.strideK = 1;
+    const wd = h.act.walk.getClip().duration, rd = h.act.run.getClip().duration;
+    const rate = name === 'walk' ? (sp / SRC.vWalk) / wd : Math.max(0.7, Math.min(1.35, sp / SRC.vRun)) / rd;
+    const N = Math.max(8, Math.round(F / rate)), dt = 1 / (N * rate);
+    u.moving = sp; u.forceSpd = sp; h.spd = sp;
+    h.gaitPhase = 1 - 1 / N;
+    for (let k = 0; k < N; k++) { h.spd = sp; h.last.copy(u.pos); step(dt); if (performance.now() > DL.t) yield; }
+    h.gaitPhase = 1 - 1 / N;
+    for (let k = 0; k < N; k++) { h.spd = sp; h.last.copy(u.pos); step(dt); if (performance.now() > DL.t) yield; rec(); }
+    len = 1;   // 一周（時刻は歩みの割合 0〜1）
+    u.forceSpd = undefined;
+  } else if (name === 'atk') {
+    u.target = foe; u.poseTarget = foe;
+    const w = u.wpnKind || u.lookWeapon;
+    for (let k = 0; k < Math.round(0.4 * F); k++) step(1 / F); if (performance.now() > DL.t) yield;
+    if (w === 'gun') {
+      const dur = 1.4; u.atk = { t: dur, dur, target: foe, ranged: true };
+      const N = Math.ceil(dur * F) + 1;
+      for (let k = 0; k < N; k++) { u.atk.t = Math.max(0, dur - k / F); step(1 / F); if (performance.now() > DL.t) yield; rec(); }
+      len = dur;
+    } else if (w === 'bow') {
+      const dur = 1.9; u.atk = { t: dur, dur, target: foe, bow: true };
+      const N = Math.ceil(dur * F) + 1;
+      for (let k = 0; k < N; k++) { u.atk.t = Math.max(0, dur - k / F); step(1 / F); if (performance.now() > DL.t) yield; rec(); }
+      len = dur;
+    } else {
+      const kind = w === 'spear' ? 'thrust' : 'kesa', S_ = kind === 'thrust' ? [0.22, 0.5] : [0.26, 0.55];
+      const dur = S_[0] + 0.3;
+      u.swing = { kind, t: 0, dur: S_[0], at: S_[1], target: foe, done: true, res: 'hit', d: 2.6, side: 1 };
+      u.strikeT = 0.2;
+      const N = Math.ceil(dur * F) + 1;
+      for (let k = 0; k < N; k++) { u.swing.t = k / F; if (u.strikeT > 0) u.strikeT = Math.max(0, 0.2 - k / F); step(1 / F); if (performance.now() > DL.t) yield; rec(); }
+      len = dur;
+    }
+  } else if (name === 'hit') {
+    for (let k = 0; k < Math.round(0.4 * F); k++) step(1 / F); if (performance.now() > DL.t) yield;
+    const dur = 0.55;
+    u.hit = { kind: 'recoil', t: 0, dur, side: 1, amp: 1, from: 'front', part: 'torso', res: 'hit', heavy: false, wkind: 'thrust' };
+    u.recoil = 0.22;
+    const N = Math.ceil(dur * F) + 1;
+    for (let k = 0; k < N; k++) { u.hit.t = k / F; step(1 / F); if (performance.now() > DL.t) yield; rec(); }
+    u.hit = null; len = dur;
+  } else if (name === 'dieF' || name === 'dieB' || name === 'dieS' || name === 'dieK') {
+    for (let k = 0; k < Math.round(0.4 * F); k++) step(1 / F); if (performance.now() > DL.t) yield;
+    u.alive = false; u.dying = false; u.hp = 0;
+    u.death = { kind: name === 'dieF' ? 'forward' : name === 'dieB' ? 'back' : name === 'dieK' ? 'crumple' : 'side', floor: true, side: 1, t: 0, fwd: name === 'dieF', pace: 1 };
+    // 横・膝の崩れは録った倒れ（前・後ろしか無い）を使わず、作りの崩れで焼く（army_anim.js は同じ名で根元を作りの傾きにする）
+    if (K46 && (name === 'dieS' || name === 'dieK')) u.death.mc = null;
+    h.still = false;
+    const N = Math.ceil(DEATH_END * F) + 1;
+    for (let k = 0; k < N; k++) { step(1 / F); if (performance.now() > DL.t) yield; rec(); }
+    len = DEATH_END;
+    // 11/25 K622（倒れた体の浮き）：焼いた録った倒れの名を覚える。本物の兵が別の録った倒れで根元を傾けると、焼いた手足と根元の傾きが食い違い、体が宙に浮いた
+    (R.mc || (R.mc = {}))[name] = u.death.mc ?? null;
+    u.alive = true; u.death = null;
+  }
+  // 12/05 クラウド F13（K737 の残り・kaito「足が地に埋まる」）：焼いた動きは足を地に合わせる手（近い人の footGround）が無いので、鉄砲の構え・突き・弓の射・打たれた時・膝つきで
+  //   足首が地面の下 6〜25cm に沈んでいた（全戦で立つ動き 11〜17 本・vatProbe で数えた）。一コマずつ、低い方の足首が地面から 6cm より下なら、そのコマの骨を全部（得物も）同じだけ持ち上げる。
+  //   倒れ（die*）は寝た形なので触らない。?vatlift=0 で前
+  // 12/05 続き（司令塔）：倒れ（die*）も同じにできる（録った倒れで焼く最初の組＝刀の前倒れだけ、足首が地面の下 38〜52cm）。?vatdie=1 の時だけ
+  if (VAT_LIFT && RIG.q && (!/^die/.test(name) || VAT_DIE)) {
+    const Q = RIG.q, M = _M, P = new THREE.Vector3();
+    for (let row = start; row < rowsUsed; row++) {
+      let low = 9;
+      for (const k of [2, 3]) { const i = [0, 3, 12, 15][k], o = (row * TW + i * 3) * 4, d = vatData; M.set(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], d[o + 6], d[o + 7], d[o + 8], d[o + 9], d[o + 10], d[o + 11], 0, 0, 0, 1); low = Math.min(low, P.set(0, 0, 0).applyMatrix4(Q[k]).applyMatrix4(M).y); }
+      const dy = 0.06 - low;
+      if (dy > 0 && dy < 0.8) for (let b = 0; b <= WPN; b++) vatData[(row * TW + b * 3) * 4 + 7] += dy;
+    }
+  }
+  return { start, n: rowsUsed - start, loop, len };
+}
+const VAT_LIFT = !/[?&]vatlift=0(&|$)/.test(qs), VAT_DIE = /[?&]vatdie=1(&|$)/.test(qs);   // 倒れの持ち上げは写真で確かめるまで既定で切る（録った倒れの終わりは腰 0.33m・頭 0.97m の半ば起きた姿で、根元の傾きと重ねた亡骸が浮くかは未確認）
+function rigUnit(src) {
+  const u = new Unit({ type: src.type, team: src.team || 0 });
+  u.group = { morale: 100, units: [u], faction: src.group?.faction };
+  buildModel(u, { ...src.look, flag: null, standard: null, uma: null });
+  u.mesh.scale.set(1, 1, 1);
+  u.bakeRig = true; u.camD = 999; u.qualityTier = 0; u.shOn = false;
+  u.wpnKind = src.wpnKind;
+  // 12/05 F13：組の鍵は元の兵の lookWeapon（鉄砲・弓）で分けるのに、焼く作り物の人は lookWeapon が「無し」のまま焼かれ、鉄砲の膝つき・込め・狙いの手の形が出なかった。?vatwpn=0 で前
+  if (VWPN && src.lookWeapon) u.lookWeapon = src.lookWeapon;
+  return u;
+}
+// 作り物の人を一つだけ作る（小分け）。出来たら true
+function rigHuman(src, budget) {
+  if (RIG.h) return true;
+  if (!VAT.hooks.build) return false;
+  if (!RIG.build) {
+    RIG.owner = rigUnit(src);
+    RIG.build = VAT.hooks.build(RIG.owner, RIG.owner.look);
+  }
+  const t0 = performance.now();
+  let s;
+  do { s = RIG.build.next(); } while (!s.done && performance.now() - t0 < budget);
+  if (!s.done) return false;
+  RIG.build = null;
+  const h = s.value;
+  if (!h) return false;   // 人の枠が空くまで待つ（iPhone の貸し出しの枠）
+  if (!h.parts.armor || !h.parts.armor.skeleton || h.parts.armor.skeleton.bones.length < WPN) { RIG.failed = true; VAT.stat.err = 'rig ' + (h.parts.armor?.skeleton ? h.parts.armor.skeleton.bones.length + '/' + WPN : 'noskel'); try { VAT.hooks.release?.(h); } catch (e) { /* 手放せなくても使わない */ } return false; }
+  RIG.h = h;
+  if (!RIG.q) { const a = h.parts.armor, bi = a.bindMatrix.clone().invert(); RIG.q = [0, 3, 12, 15, 6, 9].map((i) => bi.clone().multiply(a.skeleton.boneInverses[i].clone().invert())); }   // 数えの口（vatProbe）だけが使う
+  if (!RIG.qh) { const a = h.parts.armor, bi = a.bindMatrix.clone().invert(); RIG.qh = ['RightHand', 'RightHandMiddle1', 'LeftHand', 'LeftHandMiddle1'].map((n) => { const i = ALLB.indexOf(n); return i < 0 || i >= WPN || !a.skeleton.boneInverses[i] ? null : [i, bi.clone().multiply(a.skeleton.boneInverses[i].clone().invert())]; }); }   // 数えの口（vatGripProbe）だけが使う
+  h.vatRig = true;   // 録った待ちの動きは焼かない（humans_mocap.js）
+  return true;
+}
+function attachRig(R) {
+  const h = RIG.h, u = R.u;
+  if (h.u === u && u.human === h) return;
+  if (h.u && h.u !== u) h.u.human = null;
+  h.u = u; u.human = h;
+  u.mesh.add(h.root);
+  h.root.visible = true;
+  h.poseReady = false; h.drove = false; h.still = false; h.acc = 0; h.spd = 0; h.last.set(0, 0, 0); h.kneelK = 0;
+  if (u.body) u.body.visible = false;
+  if (u.legL) { u.legL.visible = false; u.legR.visible = false; }
+  h.root.updateMatrixWorld(true);
+}
+// 一コマの焼きの仕事（ms の内）
+function bakeTick(army, budget) {
+  const t0 = performance.now();
+  for (const R of rigs.values()) {
+    if (R.done || R.failed) continue;
+    if (!rigHuman(R.src, budget)) {
+      // 作り物の人が骨の組を持たずに出来た時（混んだ機械で時々）、この戦の VAT が全部止まり、近い兵が部品の姿で残った（長島 10/29）。
+      //   同じ得物の別の兵を元にして三度まで作り直す
+      if (RIG.failed) {
+        RIG.failed = false; R.tries = (R.tries || 0) + 1;
+        const k = rigKey(R.src), alt = R.tries < 4 && army && army.units.find((o) => o !== R.src && !o.gone && !o.bakeRig && o.look && o.look !== R.src.look && eligible(o) && rigKey(o) === k);
+        if (alt) R.src = alt; else if (R.tries < 4) { /* 同じ兵でもう一度 */ } else R.failed = true;
+      }
+      return;
+    }
+    if (performance.now() - t0 > budget) return;
+    if (!R.u) { R.u = rigUnit(R.src); R.foe = makeFoe(R.u); R.friend = makeFoe(R.u); R.friend.team = R.u.team; R.friend.target = null; R.friend.pos.set(0, 0, 1.3); R.friend.heading = 0; R.clips = []; }
+    attachRig(R);
+    rigProp(RIG.h, !!(R.u && k6Of(R.src)));
+    DL.t = t0 + budget;
+    while (R.clips.length < CLIPS.length) {
+      if (!R.gen) { if (rowsUsed + 64 > ROWS) { R.failed = true; VAT.stat.rowFull = (VAT.stat.rowFull || 0) + 1; return; } if (rowsUsed + 64 > vatRows) growVat(vatRows * 2); R.gen = bakeClip(army, R, CLIPS[R.clips.length]); }
+      let r;
+      try { r = R.gen.next(); }
+      catch (e) { R.gen = null; R.failed = true; VAT.stat.fails++; VAT.stat.err = 'bake ' + String(e.message || e).slice(0, 80) + ' @' + String(e.stack || '').split('\n').slice(1, 4).map((l) => l.replace(/.*\/src\//, '').replace(/\)$/, '')).join('<'); return; }
+      if (!r.done) break;   // 締め切り：続きは次のコマ
+      R.gen = null; R.clips.push(r.value);
+      if (performance.now() > DL.t) break;
+    }
+    if (R.clips.length === CLIPS.length) { R.done = true; vatTex.needsUpdate = true; VAT.stat.rigs++; VAT.stat.rows = rowsUsed; }
+    VAT.stat.bakeMs += performance.now() - t0;
+    return;
+  }
+  // 全部焼けたら作り物の人を手放す
+  if (RIG.h && ![...rigs.values()].some((R) => !R.done && !R.failed)) releaseRig();
+}
+// 12/05 F13（道具だけ・VAT.measPop が真の時）：切り替えの飛び＝替わる直前に見えていた姿（out0 と out1 を outW で混ぜた骨の位置）と、混ぜ始める姿（fromRow）の
+//   骨（腰・頭・両足・両手）の位置の差の最大（m）。VAT.stat.pop＝{ n, sum, max, over5（5cm 超の数）}
+const _paQ = new THREE.Vector3(), _pbQ = new THREE.Vector3(), _pcQ = new THREE.Vector3(), _pmQ = new THREE.Matrix4();
+function jointAt(row, k, out) { const Q = RIG.q, i = [0, 3, 12, 15, 6, 9][k], o = (row * TW + i * 3) * 4, d = vatData; _pmQ.set(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], d[o + 6], d[o + 7], d[o + 8], d[o + 9], d[o + 10], d[o + 11], 0, 0, 0, 1); return out.set(0, 0, 0).applyMatrix4(Q[k]).applyMatrix4(_pmQ); }
+function popMeas(V) {
+  if (!RIG.q || RIG.q.length < 6) return;
+  let mx = 0;
+  for (let k = 0; k < 6; k++) { jointAt(V.out0, k, _paQ); jointAt(V.out1, k, _pbQ); _paQ.lerp(_pbQ, V.outW); jointAt(V.fromRow, k, _pcQ); mx = Math.max(mx, _paQ.distanceTo(_pcQ)); }
+  const P = VAT.stat.pop || (VAT.stat.pop = { n: 0, sum: 0, max: 0, over5: 0 }); P.n++; P.sum += mx; P.max = Math.max(P.max, mx); if (mx > 0.05) P.over5++;
+}
+function releaseRig() {
+  const h = RIG.h;
+  if (!h) return;
+  rigProp(h, false);   // 人の枠へ返す前に見本の比へ戻す
+  if (h.u) { h.u.human = null; h.root.parent?.remove(h.root); }
+  try { VAT.hooks.release?.(h); } catch (e) { /* 手放せなくても描きには使わない */ }
+  RIG.h = null;
+}
+
+// ---- 兵ごとの動きの番号と時刻 ----
+const fadeT = 0.18;
+function clipRow(C, t) {
+  // 戻り値：[行A, 行B, 割合]
+  if (C.loop) {
+    const f = (((t / C.len) % 1) + 1) % 1 * C.n, a = Math.floor(f) % C.n;
+    return [C.start + a, C.start + (a + 1) % C.n, f - Math.floor(f)];
+  }
+  const f = Math.min(C.n - 1, Math.max(0, t * VAT.fps)), a = Math.floor(f);
+  return [C.start + a, C.start + Math.min(C.n - 1, a + 1), f - a];
+}
+function stateOf(army, u, R, dt) {
+  const V = u.vat;
+  // 速さ（位置の動きから。骨の人と同じならし方）
+  const dx = u.pos.x - V.lx, dz = u.pos.z - V.lz; V.lx = u.pos.x; V.lz = u.pos.z;
+  // 舟・台の上の兵（perch）は足場ごと運ばれる。動いた分を歩みに数えない（長島の舟の門徒がその場で走っていた）
+  const inst = dt > 0 && !u.perch ? Math.min(12, Math.hypot(dx, dz) / dt) : 0;
+  V.sp += (inst - V.sp) * Math.min(1, dt * 6);
+  const sp = V.sp, w = u.wpnKind || u.lookWeapon;
+  const strideK = V.strideK;
+  // 歩みの割合は骨の人と同じ式で進める（近くで人へ替わる時に足がそろう）
+  const wd = R.wd, rd = R.rd;
+  const wRun = Math.max(0, Math.min(1, (sp - 2.6) / 1.6));
+  // youken A1/A7・motion_aaa「足滑り防止」12/4 クラウドし：見せる動き（下の歩き・走りのどちらか一つ）と拍子の速さを同じ式に。前は走りと歩きを
+  //   混ぜた拍子で歩きを見せ（2.6〜3.4m/秒）、遅い歩き（0.9m/秒より下）は拍子を半分より下げず、焼いた歩幅に無い人ごとの歩幅（strideK）で拍子を
+  //   変えていたので、中景の兵の足が地を滑った（姉川：滑りの中央 0.17m/秒・五人に一人が 0.3m/秒より速く滑る）。人ごとの拍子の違いは三割だけ残す。?vsl=0 で前
+  const runK = VSLIDE ? (V.clip === CLIP.run ? sp > 2.85 : sp > 3.15) : sp > 3.4;
+  if (sp > 0.05) {
+    if (VSLIDE) {
+      const kV = 1 + (strideK - 1) * 0.3;
+      V.phase = ((V.phase + dt * (runK ? Math.max(0.7, Math.min(1.6, sp / (SRC.vRun * kV))) / rd : Math.max(0.2, sp / (SRC.vWalk * kV)) / wd)) % 1 + 1) % 1;
+    } else {
+      const tsW = Math.max(0.5, sp / (SRC.vWalk * strideK)), tsR = Math.max(0.7, Math.min(1.35, sp / (SRC.vRun * strideK)));
+      const rate = (1 - wRun) * tsW / wd + wRun * tsR / rd;
+      V.phase = ((V.phase + dt * rate) % 1 + 1) % 1;
+    }
+  }
+  let clip, t;
+  // 12/05 F13（中景の動きの質・?vatq=0 で前）：向きの変わる速さ（毎秒 rad・ならし）
+  if (VQ) { const hd = u.heading || 0; if (V.lh2 !== undefined && dt > 0) { let dh = hd - V.lh2; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); V.tr = (V.tr || 0) + (Math.abs(dh) / dt - (V.tr || 0)) * Math.min(1, dt * 8); if (VYAW) { const lim = 3.14; V.yOff = Math.max(-lim, Math.min(lim, (V.yOff || 0) - dh)); } /* 倒れる途中・打たれ・構えで向きが大きく替わる時も（半回りまで）、見た目はゆっくり（箕作・伊賀） */ } V.lh2 = hd; }
+  const g = u.group;
+  const up = w === 'spear' && !!(u._lineFront?.alive || u.pressBack?.alive);
+  const hedge = w === 'spear' && g && g.formation === 'yari' && !g.marching && !g.routed && !u.fleeing && (g.order === 'yari' || g.order === 'hold')
+    && Math.floor(u.slot / Math.max(1, g._stepCols || 1)) <= 1;
+  const melee = (w === 'spear' || w === 'sword') && u.swing;
+  if (!u.alive || u.dying) { clip = u.death ? (K46 && u.death.kind === 'crumple' && R.clips[CLIP.dieK] ? CLIP.dieK : u.death.kind === 'forward' || u.death.kind === 'crumple' && u.death.fwd ? CLIP.dieF : u.death.kind === 'back' ? CLIP.dieB : CLIP.dieS) : CLIP.dieF; t = u.death ? u.death.t : u.deadT; }
+  else if (u.hit && u.hit.t < u.hit.dur) { clip = CLIP.hit; t = u.hit.t / u.hit.dur * R.clips[CLIP.hit].len; }
+  else if (melee) { clip = CLIP.atk; t = u.swing.t; }
+  else if (u.atk && (u.atk.ranged || u.atk.bow)) { clip = CLIP.atk; t = (u.atk.dur - u.atk.t) / u.atk.dur * R.clips[CLIP.atk].len; }
+  else if (u._crouch && (u.perch || u.tatake) && sp < 0.3 && R.clips[CLIP.kneel]) { clip = CLIP.kneel; t = army.time + V.seed * 9; }
+  // 11/20 K393：鉄砲は骨の入った近い者だけが膝をつき（u.idl.sit）、焼いた束の者は立ったままで、一つの列に立つ者と膝の者が混ざった。
+  //   膝をついて待つ・込める鉄砲は、狙う相手へ膝をついて構える焼いた動き（guard）で描く
+  else if (w === 'gun' && sp < 0.3 && VLOAD && u.reload && R.clips[CLIP.load]) { clip = CLIP.load; t = Math.min(0.999, u.reload.t / Math.max(0.1, u.reload.dur)) * R.clips[CLIP.load].len; }   // 込めている鉄砲は座って込める焼いた動き（込めの進みに合わせる）
+  else if (w === 'gun' && sp < 0.3 && (u.idl?.sit || 0) > 0.5 && (u.reload || u.target?.alive)) { clip = CLIP.guard; t = army.time + V.seed * 9; }
+  else if (runK) { clip = CLIP.run; t = V.phase; }
+  else if (sp > 0.3) { clip = up ? CLIP.walkUp : CLIP.walk; t = V.phase; }
+  else if ((u.target && u.target.alive && u.target.pos && Math.hypot(u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z) < 6) || u.atk || (u.contactBrace || 0) > 0.3) { clip = CLIP.guard; t = army.time + V.seed * 9; }
+  else { clip = hedge ? CLIP.idleHedge : up ? CLIP.idleUp : CLIP.idle; t = army.time + V.seed * 9; }
+  // ②（?vatq=0 で前）：止まった動きのまま速く向きを変えると、焼いた足が地を滑って回って見えた。毎秒 1.2 rad より速く向きを変える間は、その場で足を踏み替える（歩きの動きをゆっくり進める）
+  if (VQ && V.tr > 1.2 && u.alive && STILL.has(clip) && R.clips[CLIP.walk]) { clip = up ? CLIP.walkUp : CLIP.walk; V.phase = (V.phase + dt * Math.min(1.2, 0.35 + V.tr * 0.15) / wd) % 1; t = V.phase; }
+  // ①の続き（?vatyaw=0 で前）：突き・打たれ・込めなど足を踏み替えない動きの間に速く向きを変えると、焼いた足が地を滑って回った。見た目の向きだけを
+  //   毎秒 1.6 rad（足を地に着けたまま体をひねって向ける速さ）までで追わせる（歩き・駆け・踏み替えの間は毎秒 8 rad）。向きの遅れは最大 1.6 rad で、止まれば追いつく。形も描く数も増やさない
+  if (VQ && VYAW && V.yOff) { const walkish = (clip === CLIP.walk || clip === CLIP.run || clip === CLIP.walkUp) && V.fade >= 1; const st = (walkish ? 8 : 1.6) * dt; /* 混ぜの途中は止まった姿が見えるので、ゆっくり追う */ V.yOff = Math.abs(V.yOff) <= st ? 0 : V.yOff - Math.sign(V.yOff) * st; if (!u.alive) V.yOff = 0; }
+  // 突きの向きの外れ（?vatyaw=0 で前）：見た目の向きが 0.35 rad より遅れている間は、突き・斬りの焼いた動きを始めず構えのまま待つ（見た目だけ・当たりと間合いは変えない）
+  if (VQ && VYAW && clip === CLIP.atk && melee && Math.abs(V.yOff || 0) > 0.35 && R.clips[CLIP.guard]) { clip = CLIP.guard; t = army.time + V.seed * 9; }
+  // 写真の道具だけ（VAT.force＝動きの名・VAT.forceT＝その動きの中の割合）：全員を同じ動きの同じコマにして前後を撮る。ゲームは触らない
+  if (VAT.force && CLIP[VAT.force] != null && R.clips[CLIP[VAT.force]]) { clip = CLIP[VAT.force]; t = (VAT.forceT ?? 0.5) * R.clips[clip].len; V.fade = 1; }
+  // ③の続き（?vatq=0 で前）：前の切り替えの混ぜが七割まで進む前に次へ替わると、混ぜ途中の姿から飛ぶ（三方ヶ原で切り替えの三割余り）。倒れ・打たれ以外は、混ぜが進むまで今の行のまま待つ
+  const defer = VQ && clip !== V.clip && V.clip >= 0 && V.fade < 0.7 && u.alive && !u.dying && clip !== CLIP.hit && !VAT.force;
+  if (defer) clip = V.clip;
+  const [a, b, f] = defer ? [V.rowA, V.rowB, V.outW] : clipRow(R.clips[clip], t);
+  // 12/05 F13 の数え（道具が読む・軽い足し算だけ）：動きの切り替えの数と、前の切り替えの混ぜの途中で次へ切り替えた数（ぽんと飛ぶ元）・止まった動きのまま向きを速く変えた コマ（足が地を滑る元）
+  { const S = VAT.stat; if (clip !== V.clip && V.clip >= 0) { S.qSw = (S.qSw || 0) + 1; if (V.fade < 1) S.qSwMid = (S.qSwMid || 0) + 1; }
+    const hd = (u.heading || 0) + (V.yOff || 0); if (V.lh !== undefined && dt > 0 && clip !== CLIP.walk && clip !== CLIP.run && clip !== CLIP.walkUp && u.alive) { let dh = hd - V.lh; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); S.qTurnF = (S.qTurnF || 0) + 1; if (Math.abs(dh) / dt > 2) { S.qTurn = (S.qTurn || 0) + 1; const by = S.qTurnBy || (S.qTurnBy = {}); const nm = CLIPS[clip] + (V.fade < 1 ? '・混ぜ中' : ''); by[nm] = (by[nm] || 0) + 1; } } V.lh = hd; }
+  if (clip !== V.clip) {
+    // ③（?vatq=0 で前）：前の切り替えの混ぜの途中で次へ切り替えると、混ぜ途中の姿から生の行へぽんと飛んだ。途中なら、今いちばん重く見えている姿から混ぜ始める
+    if (V.clip >= 0) { V.fromRow = VQ && V.fade < 1 ? (V.outW < 0.5 ? V.out0 : V.out1) : f < 0.5 ? V.rowA : V.rowB; V.fade = 0;
+      if (VAT.measPop) popMeas(V); }
+    V.clip = clip;
+  }
+  if (V.fade < 1) {
+    V.fade = Math.min(1, V.fade + dt / fadeT);
+    V.rowA = a; V.rowB = b;
+    // 入れ替えの間は、前の姿勢から新しい姿勢へ
+    V.out0 = V.fromRow; V.out1 = f < 0.5 ? a : b; V.outW = V.fade * V.fade * (3 - 2 * V.fade);
+  } else { V.rowA = a; V.rowB = b; V.out0 = a; V.out1 = b; V.outW = f; }
+}
+
+// ---- 選ぶ（updateHumans の初めに。カメラからの遠さで、骨の人・VAT・遠い描き方を決める） ----
+let lastArmy = null, frame = 0;
+const list = [];
+// 12/05 F08：道具（f08_far.mjs）が、VAT に載らない兵の訳を見る口（描き方は変えない）
+VAT.whyNot = (u) => { const R = rigs.get(rigKey(u)); return { el: eligible(u), qk: qualityKeeper(u), L: !!u.vatL, rig: R ? (R.done ? 'done' : R.failed ? 'failed' : 'wait') : 'none', on: !!u.vatOn, want: !!u.vatWant, far: Math.round(vatFar()), imp: !!u.imp, name: !!u.name, sub: !!u.isSub, std: !!u.isStandard, perch: !!u.perch, naka: !!u.naka, climb: !!u.climb, down: !!u.downed, type: u.type }; };
+export function vatFar() { const f = EFUDA.on ? EFUDA.far - 2 : realNear(); return FLAT.on ? Math.max(f, FLAT.far + 2) : f; }   // 霧の手前は立体で描き切る（flat_rule.js）
+// F08（12/04 kaito 1.11「遠くの角ばった兵」・設楽原の大宮前の柵の写真）：竹束を抱える兵（u.tatake）は VAT に載らず、骨の人の枠（携帯十六）から外れると
+//   30m 先でも前の部品の体（箱の胴・筒の脚の人形）で描かれ、周りの新しい姿の兵に古い作りが混ざって見えた。竹束は兵の根（u.mesh）の子なので VAT でも見える。
+//   22m より先（と、骨の人の枠が埋まった近く）は VAT で描く。22m の内は今までどおり骨の人（竹束を抱える構え）。据えて屈む者は膝をついた待ち。?f08take=0 で前
+const F08TAKE = !/[?&]f08take=0(&|$)/.test(qs), TAKE_NEAR = 22;
+// F08 二つ目（司令塔 12/04「旗持ちの人形」）：旗持ち・馬印持ち（isStandard・手に幟＝standardFlag）も VAT に載らず、携帯で骨の人の枠から外れると 28m 先でも前の人形だった。
+//   幟の竿と布は得物の根（u.hand の子）、馬印は兵の根の子。VAT の間も u.hand を隠さず（焼いた得物は描かない）、体だけを新しい姿にする。22m より先と枠の埋まった近くだけ。?f08std=0 で前
+const F08STD = !/[?&]f08std=0(&|$)/.test(qs);
+const FOGVAT_FV = !/[?&]fogvatfv=0(&|$)/.test(qs);
+const FOGVAT_LITE = !/[?&]fogvatlite=0(&|$)/.test(qs);
+const FOGVAT_CAP = 160;   // 12/11 F15：霧の手前で体を描かない兵（描く遠さの外・休ませて場から外した体）を束で描く数の上限
+const K153_AID = !/[?&]k153aid=0(&|$)/.test(qs);   // K153：倒れ際に肩を貸される兵の VAT を、骨の人が出来るまで続ける
+const stdOf = (u) => F08STD && !!(u.isStandard || u.standardFlag);
+// K362（11/17）：台に据えた兵は既定で VAT に載せない（櫓の床の動き）。perchVat の兵（真田丸の武者走りの鉄砲衆）は台の高さのまま VAT で描く（骨の枠が埋まって透明にしない）
+function eligible(u, impOk = false) {
+  return !u.gone && u.mesh && u.look && !u.isPlayer && (!u.isSub || u.vatSubOk) && (!u.name || u.vatNameOk) && !u.mounted && !u.horse && (F08STD || !u.isStandard) && !u.isStruct
+    && u.type !== 'busho' && u.type !== 'cavalry' && u.type !== 'dummy' && u.type !== 'porter' && !qualityKeeper(u)
+    && !u.climb && (!u.perch || u.perchVat) && !u.naka && !u.downed && !u.dragging && (F08TAKE || !u.tatake) && !u.duelW && !u.efuda && (impOk || !u.imp)
+    && !(u.death && u.death.aid) && (F08STD || !u.standardFlag) && !u.riderModel && !u.fall2;
+}
+function setOn(u, on, keepHand = false) {
+  if (!!u.vatOn === on) return;
+  if (!on && typeof window !== 'undefined' && window.__k153dbg && u.dying) { const L = window.__k153dbg; if (L.length < 40) L.push('V' + Math.round(u.id) + ' el' + (eligible(u) ? 1 : 0) + ' pv' + (u.vatL ? 1 : 0) + ' dn' + (u.downed ? 1 : 0) + ' ai' + (u.death?.aid ? 1 : 0) + ' f2' + (u.fall2 ? 1 : 0) + ' ' + (new Error().stack || '').split('\n').slice(2, 4).map((l) => (l.match(/\/src\/([\w\/.]+:\d+)/) || [])[1] || '').join('<')); }   // K153 の測り（probe の時だけ）
+  u.vatOn = on;
+  if (on) {
+    const h = u.human;
+    if (h && humans.has(h) && h.drove) { u.vat.phase = h.gaitPhase || 0; u.vat.sp = h.spd || 0; }
+    if (h) dropHuman(u);
+    if (u.body) u.body.visible = false;
+    if (u.legL) { u.legL.visible = false; u.legR.visible = false; }
+    if (u.hand) u.hand.visible = stdOf(u);   // 旗持ちは幟（手の子）を見せたまま
+  } else {
+    if (u.hand) { u.hand.visible = true; if (u.hand.parent) u.hand.updateMatrixWorld(true); }
+    const h = u.human, live = h && humans.has(h) && h.root.visible;
+    if (!live && !keepHand) { if (u.body) u.body.visible = true; if (u.legL) { u.legL.visible = true; u.legR.visible = true; } }
+    // 軽い兵の構えを今の状態で一度置き直す（手・得物が古い所に残らない）
+    try { lastArmy?.animate(u, 0, true); } catch (e) { /* 置き直せなくても次のコマで直る */ }
+  }
+}
+// 枠を超えた近景も、中景と同じ全身の形と焼いた動きで描く。
+function prepareVat(u) {
+  const key = rigKey(u);
+  let R = rigs.get(key);
+  if (!R) { R = { key, src: u, u: null, clips: [], done: false, failed: false }; rigs.set(key, R); }
+  if (!R.done) return false;
+  if (!R.wd) { R.wd = SRC.anims.walk.duration; R.rd = SRC.anims.run.duration; }
+  const sd = stdOf(u), L = lookOf(u), W = L && !sd ? wpnOf(u) : null;
+  if (!L || L.gen > COLUP.gen || (u.wpn && !W && !sd)) return false;
+  u.vatL = L; u.vatW = W; u.vatR = R;
+  return true;
+}
+function showVat(u) {
+  // 歩みの位相は兵ごとにずらして始める（皆 0 から歩き出すと、隊の足が揃って同じ人が並んで見えた）
+  if (!u.vat) u.vat = { lx: u.pos.x, lz: u.pos.z, sp: 0, phase: ((u.id || 1) * 0.3819660) % 1, clip: -1, fade: 1, rowA: 0, rowB: 0, fromRow: 0, out0: 0, out1: 0, outW: 0, seed: ((u.id || 1) * 0.6180339) % 1, strideK: 0 };
+  if (!u.vat.strideK) { const s = ((u.id || 1) * 0.6180339) % 1; u.vat.strideK = 0.84 + ((s * 17.3) % 1) * 0.32; }
+  if (!u.vat.var) u.vat.var = vatVar(u);
+  if (!u.vatOn) { u.vat.lx = u.pos.x; u.vat.lz = u.pos.z; u.vat.clip = -1; u.vat.fade = 1; }
+  setOn(u, true);
+}
+// VAT で描ける兵か（骨の人の選びが、VAT に乗らない兵を霧の手前まで先に人にするのに使う）
+export function vatCan(u) { return VAT.on && HUM.ready && !!SRC && !isNoRender() && eligible(u) && prepareVat(u); }
+// 12/01 K564（伊賀・本能寺の実機の落ち）：遠い兵の束（u.imp・霧の境の 3m 先から）にいる兵は vatCan が偽になる。骨の人の選び（humans_runtime.js）は
+//   霧の境の 10m 先から「VAT に乗れない兵」を先に骨の人にするので、境の外 3〜10m の帯の徒の兵がみな骨の人を作り（貸し出しの枠を越えて作り捨て）、
+//   人になると束を外れて VAT に戻り、また束へ入る輪で作り直しが続いた（本能寺の実機 makeN 952・自動遊びで JS の山 380→600MB）。
+//   骨の人の選びには、遠い束にいる事を除いて VAT に乗れるかを聞く（束を出れば VAT で描ける兵＝骨の人を先に作らない）。?apx の oldimpvat で前の通り
+// 12/05 F04（1.11 現れの遅れ・設楽原の寄せの侍）：VAT に乗れる兵なのに、その姿（look）・骨組み（rig）の焼きがまだ終わっていない間。humans_runtime.js の formGuard が、
+//   この間は隠さず今の体で見せ続けるのに使う（焼けたら vatCan が真になり VAT へ替わる）
+export function vatPending(u) { return VAT.on && HUM.ready && !!SRC && !isNoRender() && eligible(u) && !prepareVat(u); }
+export function vatCanNear(u) { return VAT.on && HUM.ready && !!SRC && !isNoRender() && eligible(u, !(typeof window !== 'undefined' && window.__apx?.oldimpvat)) && prepareVat(u); }
+// 調べ用：その兵が VAT に乗らない訳（flatcheck.mjs の DBG=1）
+if (typeof window !== 'undefined') window.__vatWhy = (u) => { const key = rigKey(u), R = rigs.get(key); const why = Object.entries({ mesh: !u.mesh, look: !u.look, sub: u.isSub, name: !!u.name, mt: u.mounted || u.horse, std: u.isStandard, qk: qualityKeeper(u), cl: u.climb || u.perch || u.naka, dn: u.downed || u.dragging || u.tatake || u.duelW, ef: u.efuda, imp: u.imp, aid: u.death && u.death.aid, sf: u.standardFlag, rm: u.riderModel, f2: u.fall2, ty: ['busho','cavalry','dummy','porter'].includes(u.type) }).filter(([, v]) => v).map(([k]) => k).join('+'); return [eligible(u) ? 'el' : 'NOel:' + why, R ? (R.done ? 'rig' : R.failed ? 'rigX' : 'rig…') : 'norig', looks.has(u.look) ? (looks.get(u.look) ? 'look' : 'lookX') : 'nolook', wpnKeyOf(u) ? (wpns.has(wpnKeyOf(u)) ? (wpns.get(wpnKeyOf(u)) ? 'w' : 'wX') : 'now') : '-'].join(','); };
+export function vatOverflow(u) {
+  if (!VAT.on || !HUM.ready || !SRC || isNoRender() || !eligible(u) || !prepareVat(u)) return false;
+  // 近景へ戻る待ちの兵は、既にこのコマの描画表に入っている。
+  if (!u.vatOn) list.push(u);
+  u.vatWant = true;
+  showVat(u);
+  VAT.stat.units = list.length;
+  return true;
+}
+// 支度の間に焼き残した動きがあるか（main.js が読み込みの間に焼き切る）
+export function vatBakePending() { if (!VAT.on) return false; for (const R of rigs.values()) if (!R.done && !R.failed) return true; return false; }
+export function vatSelect(rt, dt) {
+  if (!VAT.on || !HUM.ready || !SRC || isNoRender()) return;
+  const t0 = performance.now();
+  const army = rt.army, cam = rt.camera;
+  if (!army || !cam) return;
+  if (army !== lastArmy) vatReset(army, rt.scene);
+  frame++;
+  vatMats();
+  ensureTex();
+  const near = VAT.near, far = vatFar(), h = VAT.hyst, cx = cam.position.x, cz = cam.position.z;
+  selectNear10(army, cam, frame);   // K705：カメラに近い画面の中の十人（30m 内）は VAT に載せず骨の人へ
+  const P = rt.player?.u?.alive ? rt.player.u.pos : null;
+  list.length = 0;
+  // 11/18 K365（クラウド）：支度で前もって作る姿を 24→48 に。設楽原 150秒・40m 内で姿の無いまま古い部品の体（人形）で描かれる兵 23→0。
+  //   支度の延び：この箱（ソフト描き）で 14.3→14.8 秒（+0.5 秒・二回ずつ測った平均。cloud-24 と連絡帳で分担）
+  BUILD.left = dt === 0 ? (K153_LOOK ? 160 : 48) : 1;
+  // K153：支度の間の数を 48→160（使い回しの姿は覚えで一つ 0.1ms ほどになった）。48 だと支度の内に作り切れず、始まった時に近くの足軽 60〜70 人が古い部品の体＝箱の人形で立っていた（設楽原）。
+  //   色の置き場の広さは 48 の時と同じ（設楽原 256 行）。本人の 90m 内だけ先に作る手も試したが、始めの本人の場所が違い 48 人残った
+  BUILD.t0 = dt === 0 ? 0 : t0;
+  for (const u of army.units) {
+    if (u.bakeRig) continue;
+    // 倒れる者・倒れた者も、骨の人で描かれていなければ VAT の倒れる動きで描く（部品だけの体を残さない・隠して消さない。kaito 10/28）
+    const shown = humanShown(u);
+    const ok = !skinOpponent(rt.player?.u, u) && eligible(u) && (u.alive && !u.dying || u.vatOn || !shown);
+    let want = false, hold = false;
+    if (ok) {
+      const d = Math.hypot(u.pos.x - cx, u.pos.z - cz);
+      const nr = u.tatake || stdOf(u) ? TAKE_NEAR : near, lo = u.vatOn ? nr - h : nr + h, hi = u.vatOn ? far + h : far - h;
+      want = d >= lo && d <= hi && !u.near10;
+      // 11/22 K622：本人の 8m 内も骨の人の側へ（カメラは本人の 4〜5m 後ろなので、カメラから 8m だと本人の前の兵がほぼ VAT のままだった。
+      //   姉川 90秒：本人の前 8m の足軽の骨の人は二〜三割）。骨の枠の数（携帯十六）は変えないので、枠の外の兵は今までどおり VAT で描く
+      let nearP = false; if (want && P && !K622_OLD) { const pd = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (pd < (u.vatOn ? nr - h : nr + h)) { want = false; nearP = true; } }
+      // 近くで骨の人がまだ出来ていない兵は、人が出来て描かれるまで VAT で描く（前の段の形を見せ続ける。画面で消えない・部品の姿を出さない）
+      if (!want && (d < lo || nearP || u.near10) && !shown) hold = true;   // nearP：骨の枠が埋まって人が出来ない兵も VAT のまま（部品の姿を出さない）
+    }
+    // 倒れる・倒れた・相手になった・担がれる等で VAT の外になっても、骨の人が描かれるまでは VAT のまま（部品の姿へ戻さない。no_pop）
+    if (!want && !hold && u.vatOn && !u.gone && u.mesh && !u.efuda && !u.imp && !humanShown(u) &&
+      Math.hypot(u.pos.x - cx, u.pos.z - cz) <= far + h) hold = true;
+    // 12/05 クラウド F01（K153）：倒れ際に仲間が肩を貸す兵（death.aid）は VAT の外（eligible でない）になり、姿の組（rigKey）も替わって prepareVat が通らず、
+    //   上の no_pop の hold が消されて、骨の人が出来るまで 5〜12m で倒れる途中に消えた（根来寺 3・長島 2・八王子 3 回）。既に VAT で描いている兵の hold は、今の姿のまま続ける。?k153aid=0 で前
+    if ((want || hold) && !(hold && !want && u.vatOn && K153_AID) && !prepareVat(u)) want = hold = false;
+    u.vatWant = want;
+    if (want || hold) { showVat(u); list.push(u); }
+    else if (u.vatOn) setOn(u, false);
+  }
+  // 11/20 K470（cloud-37・kaito「遠くは絵・近くで急に本物」）：戦の間も、霧の手前（far）のすぐ外から近づく兵（far〜far+40m）の姿を一コマに一つ先に作る。
+  //   霧の手前に入ってから作ると、形が出来るまで描かれず（formGuard）、出来たコマに急に現れた（携帯の戸次川 40秒の仙石の旗本 52〜56m・桶狭間 36秒の今川の物見 33m）
+  if (dt > 0 && BUILD.left > 0 && FLAT.on) {
+    const f2 = (far + 40) * (far + 40), f1 = far * far;
+    for (const u of army.units) {
+      if (BUILD.left <= 0) break;
+      if (u.vatOn || u.vatL || u.bakeRig || !u.alive || !eligible(u)) continue;
+      const dx = u.pos.x - cx, dz = u.pos.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 > f1 && d2 <= f2) prepareVat(u);
+    }
+  }
+  // 11/22 K609：見せの兵に姿を貸す本物（骨の人で描かれていて VAT の姿がまだ無い近い隊の者）の姿も、一コマ一つずつ作る
+  if (dt > 0 && BUILD.left > 0) for (const u of VAT_GHOST.want) { if (BUILD.left <= 0) break; if (!u.vatL && u.alive && !u.gone && eligible(u)) prepareVat(u); }
+  VAT_GHOST.want.length = 0;
+  // 支度の間（dt=0）に、遠くの兵の姿と骨の組も先に作る。近づいてから作ると、出来るまでの数秒だけ部品の姿（平たく見える）が出た（flat_rule.js。kaito 10/28）
+  if (dt === 0 && FLAT.on) for (const u of army.units) { if (BUILD.left <= 0) break; if (!u.vatOn && !u.bakeRig && eligible(u) && u.alive) prepareVat(u); }
+  // 支度の間（dt=0）に、この戦の兵の得物の組（遠くの兵も）の動きを先に焼く。戦の途中で焼くと一コマ 3〜5ms 重くなっていた（10/28）
+  if (dt === 0 && !window.__apx?.lazybake) for (const u of army.units) {
+    if (!u.alive || u.bakeRig || !eligible(u)) continue;
+    const key = rigKey(u);
+    if (!rigs.has(key)) rigs.set(key, { key, src: u, u: null, clips: [], done: false, failed: false });
+  }
+  // 焼く（支度の間 dt=0 は大きく、戦の間は一コマ数ミリ秒まで）。焼く・姿の形・近い形の仕事は一コマに一つだけ
+  let pending = false;
+  for (const R of rigs.values()) if (!R.done && !R.failed) { pending = true; break; }
+  if (pending) bakeTick(army, dt === 0 ? 40 : MEM_TIGHT ? 3 : 5);
+  else if (RIG.h) releaseRig();
+  if ((BUILD.left > 0 && !pending) || dt === 0) nearStep();
+  VAT.stat.units = list.length;
+  VAT.stat.selMs = performance.now() - t0;
+}
+// 人が出来て描かれたか（hold を解く）
+function humanShown(u) { const h = u.human; return !!(h && humans.has(h) && h.root.visible && h.drove); }
+
+// ---- 描く（Army.batchDraw の後。行列が新しくなった後） ----
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere(new THREE.Vector3(), 3.5);
+export function vatDraw(army, cam) {
+  if (!VAT.on || !lastArmy || army !== lastArmy) return;
+  const t0 = performance.now();
+  k622On = typeof window !== 'undefined' && window.__k622same ? 0 : 1; U_K622.value = k622On; k622T = t0 / 1000;
+  if (COLUP.dirty && frame - COLUP.at >= 15) {
+    COLUP.dirty = false; COLUP.at = frame; COLUP.gen++; colTex.needsUpdate = true;
+    for (const L of looks.values()) if (L && L.nS && L.ngen <= COLUP.gen) { L.nshape = L.nS; L.ncolBase = L.nB; L.nS = null; }
+  }
+  // 80m より先の形（far2）も毎コマ数え直して描く（前は数え直さず描かれず、数だけ毎コマ増えて入れ物が膨らんでいた。11/15 K073）
+  for (const S of shapes.values()) { S.n = 0; if (S.far) S.far.n = 0; if (S.far2) S.far2.n = 0; if (S.far3) S.far3.n = 0; if (S.gh3) S.gh3.n = 0; if (S.gh4) S.gh4.n = 0; if (S.fv) S.fv.n = 0; }
+  for (const G of topo.values()) { G.n = 0; if (G.far) G.far.n = 0; if (G.far2) G.far2.n = 0; if (G.far3) G.far3.n = 0; if (G.gh3) G.gh3.n = 0; if (G.gh4) G.gh4.n = 0; if (G.fv) G.fv.n = 0; }
+  for (const W of wpns.values()) if (W) { W.n = 0; if (W.far) W.far.n = 0; }
+  for (const B of HIDB) B.n = 0;
+  // 姿の組の絵は、新しい姿を入れても十五コマに一度だけ送る（送った後の姿から組で描く）
+  if (SHPUP.dirty && frame - SHPUP.at >= 15) { SHPUP.dirty = false; SHPUP.at = frame; SHPUP.gen++; shpTex.needsUpdate = true; }
+  if (XFAR_PC) xfarD = typeof window !== 'undefined' && window.__apx?.k732xfar0 ? Infinity : 24 * Math.max(390, (typeof innerHeight === 'number' ? innerHeight : 390)) / 390;   // __apx.k732xfar0＝前後の比べ（draw_probe ABFLAG）
+  _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+  const dt = Math.min(0.1, Math.max(0, army.time - (VAT.lastT ?? army.time))); VAT.lastT = army.time;
+  let drawn = 0;
+  let fogN = 0;   // 霧の手前で体を隠したまま束で描いた兵の数（一コマ FOGVAT_CAP 人まで＝重さの歯止め。画面の外の兵は数えるが描かない）
+  const fogVatOn = !(typeof window !== 'undefined' && window.__apx?.fogvat0);   // 同じコマの前後の比べ（draw_probe ABFLAG=fogvat0）
+  for (const u of list) {
+    if (!u.vatOn) continue;
+    if (!u.vatWant && humanShown(u)) { setOn(u, false, true); continue; }
+    stateOf(army, u, u.vatR, dt);
+    // 12/11 F15：霧の手前で「描く遠さ」の外に居るだけの兵（units.js の _fogVat）は、体を隠したまま焼いた束で描く（?fogvat=0 で前）
+    if (u.gone || !u.mesh) continue;
+    let fv = false;
+    if (!u.mesh.parent) {   // 休ませて場から外した体（idle_park.js・idle_far.js ほか）：霧の手前に居れば、止まった行列を置き場から作り直して束で描く（前は霧の手前でも描かれなかった）
+      if (!(fogVatOn && u._fogVat && u.idleSkip && u.alive)) continue;
+      u.mesh.updateMatrix(); u.mesh.matrixWorld.copy(u.mesh.matrix); fv = true;
+    } else if (u.camHidden) { if (!(fogVatOn && u._fogVat && u._fogSee === false)) continue; fv = true; }
+    const e = u.mesh.matrixWorld.elements;
+    _sph.center.set(e[12], e[13] + 1, e[14]);
+    if (!_fr.intersectsSphere(_sph)) continue;
+    if (fv) { if (fogN >= FOGVAT_CAP) continue; fogN++; }   // 上限は画面の中の兵だけで数える
+    const V = u.vat;
+    const cx = cam.position.x - e[12], cz = cam.position.z - e[14], nr = cx * cx + cz * cz < VAT.nearD * VAT.nearD;
+    // 近い形は、その姿の兵が近くに来た時に作る（遠くにしか居ない姿の分は作らない）
+    if (nr && VAT.nearShape && !u.vatL.nq && VAT.nearN < VAT.nearCap) { u.vatL.nq = true; VAT.nearN++; nearQ.push(u.vatL); }
+    const ev = leanOf(e, V);
+    // 兵ごとの褪せ・明るさ・泥は、骨の人に替わる手前（8〜20m）で薄めて消す（近い人には無いので、替わる所で色が飛ばない）
+    const d2 = cx * cx + cz * cz, fk = d2 >= 400 ? 1 : Math.max(0, (Math.sqrt(d2) - VAT.near) / (20 - VAT.near));
+    const S0 = nr ? u.vatL.nshape : u.vatL.shape, G0 = S0.grp && S0.shpGen <= SHPUP.gen && VAT.grp ? S0.grp : S0;
+    const GB = nr ? G0 : d2 > XFAR2_D * XFAR2_D && xfarD < Infinity && farOf(G0, 'far2', 0.15) || d2 > VAT.far3D * VAT.far3D && xfarD < Infinity && farOf(G0, 'far3', 0.2) || d2 > xfarD * xfarD && farOf(G0) || G0;
+    // 12/11 F15 二つ目（司令塔「三角 +45% を抑える」）：霧の手前の束だけの兵（fv・58m より先）は、見えない面（体の内・具足の下）を外した形と、面を三割にした得物で描く
+    //   （見せの兵 F23b と同じ形。体の外の形は同じ遠さの他の兵と同じ far3 のまま）。?fogvatlite=0 で前
+    const lite = fv && FOGVAT_LITE && !globalThis.window?.__apx?.fogvatlite0;
+    //   三つ目：75m より先（背丈十画素ほど・霧の色が四割より濃い）は、縁や色の継ぎ目に縛られない粗い減らしの体（fv・見せの兵 F23b の sloppy と同じ作り）。?fogvatfv=0 で前
+    const BB = lite && (FOGVAT_FV && !globalThis.window?.__apx?.fogvatfv0 && d2 > 5625 && farOf(G0, 'fv', GH_FAR3_R) || hidOf(GB)) || GB;
+    const BW = u.vatW && (lite && farOf(u.vatW, 'far', GH_WPN_R) || u.vatW);
+    put(BB, ev, V, nr ? u.vatL.ncolBase : u.vatL.colBase, fk, G0 === S0 ? 0 : S0.vbase);
+    if (BW) put(BW, ev, V, 0);
+    if (fv && globalThis.__fvDbg) { const D = globalThis.__fvDbg; D.n = (D.n || 0) + 1; D.b = (D.b || 0) + (BB.geo?.index?.count || 0) / 3; D.w = (D.w || 0) + (BW?.geo?.index?.count || 0) / 3; }   // 測りの時だけ
+    drawn++;
+  }
+  drawn += ghostDraw(army, cam, dt);
+  for (const S of shapes.values()) { fin(S); if (S.far) fin(S.far); if (S.far2) fin(S.far2); if (S.far3) fin(S.far3); if (S.gh3) fin(S.gh3); if (S.gh4) fin(S.gh4); if (S.fv) fin(S.fv); }
+  for (const G of topo.values()) { fin(G); if (G.far) fin(G.far); if (G.far2) fin(G.far2); if (G.far3) fin(G.far3); if (G.gh3) fin(G.gh3); if (G.gh4) fin(G.gh4); if (G.fv) fin(G.fv); }
+  for (const W of wpns.values()) if (W) { fin(W); if (W.far) fin(W.far); }
+  for (const B of HIDB) fin(B);
+  VAT.stat.drawn = drawn;
+  VAT.stat.fogVat = fogN;
+  VAT.stat.drawMs = performance.now() - t0;
+}
+// 11/22 K609（kaito「一つ一つの隊が少なく見える」）：オンラインの千人の隊は、本物（考えて斬り合う兵）が近くで 35〜90 人だけで、
+//   霧の手前は平たい見せかけを描かない決まり（flat_rule.js）なので、隊が数十人に見えていた。本物の後ろの列を、考えない「見せの兵」で埋める。
+//   見せの兵は同じ隊の本物の姿・得物・焼いた動き（VAT・立体）をそのまま借りて描くだけ（Unit を作らない＝考え・当たり・骨は無い）。
+//   置き場と数は online/army4k.js の ghostTick が毎コマ決める（VAT_GHOST.list）。?ghost=0 で前の見え方
+export const VAT_GHOST = { on: !/[?&]ghost=0/.test(qs), list: [], drawn: 0, want: [], drawMs: 0, tickMs: 0, drawnSum: 0 };
+const GV = { out0: 0, out1: 0, outW: 0, var: null, clip: -1 }, _ge = new Float32Array(16);
+const GH_FAR3 = !/[?&]ghfar3=0/.test(qs), GH_FAR3_D2 = (+(/[?&]ghfar3d=(\d+)/.exec(qs) || [])[1] || 30) ** 2, GH_WPN_D2 = (+(/[?&]ghwpnd=(\d+)/.exec(qs) || [])[1] || 20) ** 2;
+const GH_FAR3_R = +(/[?&]ghfar3r=([\d.]+)/.exec(qs) || [])[1] || 0.05, GH_FAR3_ERR = +(/[?&]ghfar3e=([\d.]+)/.exec(qs) || [])[1] || 2.5, GH_WPN_R = +(/[?&]ghwpnr=([\d.]+)/.exec(qs) || [])[1] || 0.3;
+function ghostDraw(army, cam, dt) {
+  const GL = VAT_GHOST.list;
+  VAT_GHOST.drawn = 0;
+  if (!VAT_GHOST.on || !GL.length) return 0;
+  const tg = performance.now();
+  let n = 0;
+  const cx0 = cam.position.x, cz0 = cam.position.z;
+  for (const g of GL) {
+    const u = g.tpl;
+    if (!u || u.gone || !u.mesh || !u.vatL || !u.vatR || !u.vatL.shape || u.vatL.gen > COLUP.gen) continue;
+    const cx = cx0 - g.x, cz = cz0 - g.z, d2 = cx * cx + cz * cz;
+    if (d2 < 36) continue;   // カメラの六 m 内は描かない（目の前を塞がない）
+    _sph.center.set(g.x, g.y + 1, g.z);
+    if (!_fr.intersectsSphere(_sph)) continue;
+    const R = u.vatR, mv = g.sp > 0.3;
+    if (mv) g.ph = ((g.ph + dt * Math.max(0.5, g.sp / SRC.vWalk) / R.wd) % 1 + 1) % 1;
+    const clip = mv ? CLIP.walk : CLIP.idle, C = R.clips[clip];
+    if (!C) continue;
+    const [a, b, f] = clipRow(C, mv ? g.ph : army.time + g.seed * 9);
+    GV.out0 = a; GV.out1 = b; GV.outW = f; GV.var = g.var; GV.clip = clip;
+    // 向き・大きさは借りる兵の物（隊の向き）、所だけ見せの兵の所へ
+    const e = u.mesh.matrixWorld.elements;
+    for (let i = 0; i < 16; i++) _ge[i] = e[i];
+    // 向きは見せの兵の向き（歩く向き・止まれば敵の方）へ回す（借りる兵の向き u.heading との差を Y で回す）
+    const dy = (g.yaw ?? u.heading) - u.heading, cs = Math.cos(dy), sn = Math.sin(dy);
+    for (let c = 0; c < 3; c++) { const x = _ge[c * 4], z = _ge[c * 4 + 2]; _ge[c * 4] = cs * x + sn * z; _ge[c * 4 + 2] = -sn * x + cs * z; }
+    // 11/22 kaito（宙に浮く兵）：借りる兵の体の高さの差（e[13] − pos.y）は、借りる兵が描かれていない間（霧の先・隠れ）は古い置き場のままで、
+    //   坂を動いた後は何 m もずれて見せの兵が宙に浮いた。足もとの差は一 m の三割までにする（普通は 0）
+    const oy = e[13] - u.pos.y;
+    _ge[12] = g.x; _ge[13] = g.y + (oy > 0.3 || oy < -0.3 ? 0 : oy); _ge[14] = g.z;
+    const ev = leanOf(_ge, GV);
+    const nr = d2 < 100 && u.vatL.nshape, fk = d2 >= 400 ? 1 : Math.max(0, (Math.sqrt(d2) - VAT.near) / (20 - VAT.near));
+    const S0 = nr ? u.vatL.nshape : u.vatL.shape, G0 = S0.grp && S0.shpGen <= SHPUP.gen && VAT.grp ? S0.grp : S0;
+    // 見せの兵は本物より早く粗い形へ（三角を増やし過ぎない）：十五 m より先は 40%・三十 m より先は 15%（軽い大軍の代わりに立つ所）。出来るまでは今の形
+    // 12/05 F23b（司令塔「見せの兵が増えた分の三角を減らして」）：見せの兵は軽い大軍の代わりに隊の奥に立つ者。体（4,024 面）は meshopt の far・far2 では
+    //   縁と色の継ぎ目に縛られて 1,774 面より減らず、得物も 728 面のままで、見せの兵 258 人で一コマ +644k 面になっていた。
+    //   三十 m より先の体は法線と骨の重みを軽く見た meshopt の形（gh3・1,774→1,405 面）、二十 m より先の得物は面の三割の形（728→約 220 面）で描く（前後の写真で見分けが付かない所）。
+    //   もっと減る粗い減らし（sloppy・633 面）は 2 倍に寄せると粒立って見えたので既定にしない（?ghf3sloppy=1 で試せる）。
+    //   本物の兵の遠い形（far・far2・F13 の far3）は変えない。?ghfar3=0 で前・?ghfar3d=<m>・?ghwpnd=<m> で遠さを替える
+    const GB = nr ? G0 : GH4 && !globalThis.__ghFar3Off && !globalThis.__gh4Off && d2 > GH4_D2 && farOf(G0, 'gh4', 0.1) || GH_FAR3 && !globalThis.__ghFar3Off && d2 > GH_FAR3_D2 && farOf(G0, 'gh3', GH_FAR3_R) || d2 > 900 && farOf(G0, 'far2', 0.15) || d2 > 225 && farOf(G0) || G0;
+    // 見えない面（体の内・具足の下）を外した形が出来ていればそれで描く（?ghhid=0 で前・globalThis.__ghHidOff で同じコマの比べ）
+    const GH = !globalThis.__ghHidOff && hidOf(GB) || GB;
+    put(GH, ev, GV, nr ? u.vatL.ncolBase : u.vatL.colBase, fk, G0 === S0 ? 0 : S0.vbase);
+    const GW = u.vatW && (GH_FAR3 && !globalThis.__ghFar3Off && d2 > GH_WPN_D2 && farOf(u.vatW, 'far', GH_WPN_R) || u.vatW);   // 得物も同じ遠さから面を減らした形（無ければ今の形）
+    if (GW) put(GW, ev, GV, 0);
+    if (globalThis.__ghDbg) { const D = globalThis.__ghDbg, k = (GB === G0 ? 'full' : GB === G0.gh4 ? 'gh4' : GB === G0.gh3 ? 'gh3' : GB === G0.far2 ? 'far2' : GB === G0.far ? 'far' : '?') + ' d' + (d2 > 2500 ? '>50' : d2 > 900 ? '30-50' : '<30'); D[k] = (D[k] || 0) + 1; const t = (GH.geo?.index?.count ?? GB.mesh?.geometry?.index?.count ?? -1) / 3; D.tri = (D.tri || 0) + t; D.w = (D.w || 0) + ((GW?.geo?.index?.count ?? 0) / 3); D.n = (D.n || 0) + 1; }
+    n++;
+  }
+  VAT_GHOST.drawn = n;
+  VAT_GHOST.drawMs += performance.now() - tg;   // 確かめ用の積み（測る側が 0 に戻す）
+  return n;
+}
+// 見せの兵に貸す本物の兵（VAT の姿と動きが出来ている者）か
+export function vatGhostTpl(u) { return !!u && u.alive && !u.gone && vatCan(u) && !!u.vatL?.shape; }
+export function vatGhostVar(seed) { return vatVar({ id: seed }); }
+function put(B, e, V, w, fk = 1, shp = 0) {
+  if (B.n >= B.cap) growBatch(B, B.n + 1);
+  const i = B.n++;
+  const M = B.mesh.instanceMatrix.array, o = i * 16;
+  M.set(e, o);
+  M[o] = -M[o]; M[o + 4] = -M[o + 4]; M[o + 8] = -M[o + 8]; M[o + 12] = -M[o + 12];   // 束の左右の映し（growBatch）を打ち消す
+  const a = B.vat.array;
+  // 上半身のひねり（?vattwist=0 で前）：見た目の向きの遅れ（V.yOff）の八割を、上半身だけ本当の向きへ先に戻す（足は遅れて踏み替えで追う）
+  const tw = VTWIST && VAT.yawShow !== false && VAT.twistShow !== false && V.yOff ? -V.yOff * 0.8 : 0;
+  a[i * 4] = V.out0; a[i * 4 + 1] = V.out1; a[i * 4 + 2] = Math.min(1, Math.max(0, V.outW)) * 0.998 + 2 * Math.round((Math.max(-1.5, Math.min(1.5, tw)) + 1.5) * 40); a[i * 4 + 3] = w;
+  const q = V.var || VAR0, c = B.var.array; c[i * 3] = q[0] * fk; c[i * 3 + 1] = 1 + (q[1] - 1) * fk; c[i * 3 + 2] = B.mat === MAT_WPN && typeof window !== 'undefined' && window.__k622same ? 0 : q[2] * fk;   // __k622same：得物の角度のずらしを切る（同じコマで前後を撮る時だけ）
+  if (B.sh) B.sh.array[i] = shp;
+}
+// 兵ごとの揺らぎ（一度だけ決める）：褪せ・明るさ・泥（色）と、構えの傾き・向き（姿）。形と絵は使い回し、instance の値だけを替える
+const VAR0 = [0, 1, 0, 0, 0];
+const hash = (id, k) => { const x = Math.sin((id || 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+function vatVar(u) {
+  const id = u.id || 1, f = hash(id, 1);
+  return [f * f * 0.34, 0.86 + hash(id, 2) * 0.24, hash(id, 3), (hash(id, 4) - 0.5) * 0.09, (hash(id, 5) - 0.4) * 0.07];
+}
+// 止まった構え（待ち・構え・槍衾）は向きを少しずらし、上体の傾き（前屈み）は歩く間も残す。足もとを軸に回す
+const STILL = new Set([CLIP.idle, CLIP.guard, CLIP.idleUp, CLIP.idleHedge]);
+const _lm = new THREE.Matrix4(), _lr = new THREE.Matrix4(), _lx = new THREE.Matrix4();
+function leanOf(e, V) {
+  const yo = VAT.yawShow === false ? 0 : V.yOff || 0;   // 写真の道具は VAT.yawShow を false にして同じコマの前（抑え無し）を撮る
+  const q = V.var; if ((!q || !q[4] && !q[3]) && !yo) return e;
+  // K622 三回目（kaito「同じ立ち方で棒立ち」）：止まって待つ間だけ、兵ごとの間合いで、時々あたりを見回し（±0.3）・重心を左右へ移す（±2.3°）
+  let yw = (q && STILL.has(V.clip) ? q[3] : 0) + yo, sd = 0;
+  if (q && k622On && STILL.has(V.clip)) {
+    const ph = q[2] * 40 + q[0] * 13, lk = Math.sin(k622T * 0.21 + ph);
+    yw += Math.sign(lk) * Math.max(0, Math.abs(lk) - 0.55) / 0.45 * 0.3 * (q[2] > 0.5 ? 1 : -1);
+    sd = Math.sin(k622T * 0.33 + ph * 1.7) * 0.04;
+  }
+  _lr.makeRotationY(yw); _lx.makeRotationX(q ? q[4] : 0); _lr.multiply(_lx);
+  if (sd) { _lx.makeRotationZ(sd); _lr.multiply(_lx); }
+  return _lm.fromArray(e).multiply(_lr).elements;
+}
+function fin(B) {
+  if (!B.mesh) return;
+  B.mesh.count = B.n; B.mesh.visible = B.n > 0;
+  if (B.n) { B.mesh.instanceMatrix.needsUpdate = true; B.vat.needsUpdate = true; B.var.needsUpdate = true; if (B.sh) B.sh.needsUpdate = true; }
+  if (B.mesh.parent !== scene && scene) scene.add(B.mesh);
+}
+export function vatReset(army, sc) {
+  VAT_GHOST.list.length = 0;
+  // 11/27 クラウド kaito2（オンラインの一戦目 +93MB）：見せの兵に姿を貸す本物の待ち（want）は vatSelect の中でしか空けず、描かない時や戦の終わりのコマに残った兵から、前の戦の World と Scene が丸ごとたどれた
+  VAT_GHOST.want.length = 0;
+  for (const u of list) if (u.vatOn) setOn(u, false);
+  list.length = 0;
+  for (const S of shapes.values()) for (const B of [S, S.far, S.far2, S.far3, S.gh3, S.gh4, S.fv]) if (B && B.mesh) { B.mesh.parent?.remove(B.mesh); B.mesh.dispose(); B.mesh = null; B.cap = 0; }
+  for (const G of topo.values()) for (const B of [G, G.far, G.far2, G.far3, G.gh3, G.gh4, G.fv]) if (B && B.mesh) { B.mesh.parent?.remove(B.mesh); B.mesh.dispose(); B.mesh = null; B.cap = 0; }
+  for (const W0 of wpns.values()) for (const W of [W0, W0?.far]) if (W?.mesh) { W.mesh.parent?.remove(W.mesh); W.mesh.dispose(); W.mesh = null; W.cap = 0; }
+  for (const B of HIDB) if (B.mesh) { B.mesh.parent?.remove(B.mesh); B.mesh.dispose(); B.mesh = null; B.cap = 0; }
+  looks.clear(); looksC.clear(); colSeen.clear(); colUsed = 0; colEpoch++; nearQ.length = 0; VAT.nearN = 0; COLUP.dirty = false; COLUP.gen = 0; COLUP.at = -99;
+  // 焼き終えた組は元にした兵を要らない。持ったままだと前の戦の兵から戦がまるごとたどれた（11/8 docs/crash_1108.md）
+  for (const R of rigs.values()) if (R.done || R.failed) R.src = R.u = R.foe = R.friend = R.gen = null;
+  // 11/22 クラウド b_osaka 持ち主（K564）：焼き途中で戦を止めた組は src（前の戦の兵）を握ったまま残り、真田丸が丸ごと残っていた。戦を出る時は捨て、次の戦で作り直す
+  if (!army) for (const [k, R] of rigs) if (!R.done && !R.failed) rigs.delete(k);
+  lastArmy = army; scene = sc || null;
+  // 絵の仕組み（シェーダ）を戦の初めに並べて作り始める（初めて描くコマで固まらない）
+  if (sc && VAT.on && !isNoRender()) {
+    vatMats();
+    ensureTex();
+    try {
+      const warm = new THREE.Group(), box = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+      // 火の照りを使う戦は、照りを足してから温める（照り無しで組んだ二つが無駄になっていた。本能寺 11/19 K374）
+      for (const m of [MAT_BODY, MAT_WPN, MAT_SHP]) { try { army?.world?.prepareFireMaterial?.({ material: m }); } catch (e) { /* 照りが無ければそのまま */ } const im = new THREE.InstancedMesh(box, m, 1); im.frustumCulled = false; warm.add(im); }
+      COMPILE_ASYNC?.(warm, sc)?.catch?.(() => {});
+    } catch (e) { /* 作り始められなくても、描く時に作る */ }
+  }
+  if (army) army.vatDraw = (cam) => vatDraw(army, cam);
+}
+// 戦の支度（battle_programs.js）で、火の照りを足した後の描き方も作るための見本（11/17 K365 本能寺：照り無しで温めた描き方が開戦で照り付きに組み直されていた）
+let SAMPLE_BOX = null;
+export function vatProgramSamples() {
+  if (!VAT.on || isNoRender()) return [];
+  vatMats();
+  ensureTex();
+  // 見本の小箱は一つを使い回す（戦の出入りごとに作って返さず、描く側に一つずつ溜まっていた。11/21 木津川口の持ち主）
+  const box = SAMPLE_BOX ||= new THREE.BoxGeometry(0.01, 0.01, 0.01);
+  return [MAT_BODY, MAT_WPN, MAT_SHP].map((m) => { const im = new THREE.InstancedMesh(box, m, 1); im.frustumCulled = false; im.receiveShadow = true; return im; });
+}
+// 試し用：中の数
+if (typeof window !== 'undefined') { window.__vat = VAT; VAT._shapes = shapes; VAT._tex = () => ({ data: vatData, rows: rowsUsed, TW, WPN }); }
+// 12/05 クラウド F13（K737 の数え・道具だけが呼ぶ）：焼いた動きの組ごと・動きごとに、足の一番低い高さ（兵の根から m）と胴の一番大きな傾き（腰→頭の縦からの度）を出す。
+//   倒れる動き（die*）は傾いて当たり前なので分けて返す。ゲームの動きは変えない
+// 12/05 F12（1.11「槍が手から浮く」中景）：焼いた動きの一コマずつ、握る手（弓は左手）の手のひらと得物の芯（槍・鉄砲・弓・薙刀は柄の線、刀は束の点）の間を数える（数えの口だけ・描きには使わない）
+export function vatGripProbe(th = 0.1) {
+  const Q = RIG.qh; if (!Q || !vatData) return null;
+  const M = new THREE.Matrix4(), P = new THREE.Vector3(), A = new THREE.Vector3(), D = new THREE.Vector3(), out = [];
+  const rowM = (row, i) => { const o = (row * TW + i * 3) * 4, d = vatData; return M.set(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], d[o + 6], d[o + 7], d[o + 8], d[o + 9], d[o + 10], d[o + 11], 0, 0, 0, 1); };
+  const bone = (row, k) => { const q = Q[k]; if (!q) return null; return P.set(0, 0, 0).applyMatrix4(q[1]).applyMatrix4(rowM(row, q[0])).clone(); };
+  for (const [key, R] of rigs) {
+    if (!R || !R.done || !R.clips) continue;
+    const w = String(key).split('|')[0]; if (w === 'none') continue;
+    const L = w === 'bow' ? 2 : 0, line = w !== 'sword', clips = {};
+    R.clips.forEach((c, ci) => { if (!c || !c.n || /^die/.test(CLIPS[ci])) return; let mx = 0, bad = 0, s0 = null, hid = 0;
+      for (let r = c.start; r < c.start + c.n; r++) {
+        const h = bone(r, L), m = bone(r, L + 1); if (!h) continue; if (m) h.lerp(m, 0.8);
+        rowM(r, WPN); const e = M.elements; A.set(e[12], e[13], e[14]); D.set(e[8], e[9], e[10]); if (D.lengthSq() < 1e-8) { hid++; continue; } D.normalize();
+        if (!s0) { const hp = bone(r, L), hip = bone(r, 0 + 0); s0 = { h: hp && hp.toArray().map((v) => +v.toFixed(2)), a: A.toArray().map((v) => +v.toFixed(2)) }; }
+        const hh = h.toArray(); h.sub(A); if (line) h.addScaledVector(D, -h.dot(D)); const g = h.length(); if (g > mx) { mx = g; s0 = { ...s0, at: r - c.start, wh: hh.map((v) => +v.toFixed(2)), wa: A.toArray().map((v) => +v.toFixed(2)), wd: D.toArray().map((v) => +v.toFixed(2)) }; } if (g > th) bad++; }
+      clips[CLIPS[ci]] = { n: c.n, bad, max: +mx.toFixed(3), s0, hid }; });
+    out.push({ key, clips });
+  }
+  return out;
+}
+export function vatProbe() {
+  const Q = RIG.q; if (!Q) return null;
+  const M = new THREE.Matrix4(), P = new THREE.Vector3(), out = [];
+  const at = (row, k) => { const i = [0, 3, 12, 15, 6, 9][k], o = (row * TW + i * 3) * 4, d = vatData; M.set(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], d[o + 6], d[o + 7], d[o + 8], d[o + 9], d[o + 10], d[o + 11], 0, 0, 0, 1); return P.set(0, 0, 0).applyMatrix4(Q[k]).applyMatrix4(M).clone(); };
+  for (const R of rigs.values()) {
+    if (!R.done || !R.clips) continue;
+    const clips = {};
+    R.clips.forEach((c, ci) => { if (!c || !c.n) return; let foot = 9, tilt = 0, end = null, hipLo = 9, hipHi = -9;
+      for (let r = c.start; r < c.start + c.n; r++) { const hp = at(r, 0), hd = at(r, 1), lf = at(r, 2), rf = at(r, 3); foot = Math.min(foot, lf.y, rf.y); hipLo = Math.min(hipLo, hp.y); hipHi = Math.max(hipHi, hp.y); if (r === c.start + c.n - 1) end = [hp.y, hd.y, lf.y, rf.y].map((v) => +v.toFixed(2)); const v = hd.sub(hp); tilt = Math.max(tilt, Math.acos(Math.min(1, v.y / Math.max(v.length(), 1e-6))) * 57.3); }
+      const mr = c.start + (c.n >> 1), lh = at(mr, 4), rh = at(mr, 5), o = (mr * TW + WPN * 3) * 4, wp = new THREE.Vector3(vatData[o + 3], vatData[o + 7], vatData[o + 11]);   // 得物の根と近い手の間（動きの半ばのコマ）
+      clips[CLIPS[ci]] = { foot: +foot.toFixed(3), tilt: Math.round(tilt), end, hip: [+hipLo.toFixed(2), +hipHi.toFixed(2)], wh: +Math.min(wp.distanceTo(lh), wp.distanceTo(rh)).toFixed(2) }; });
+    out.push({ key: R.key || '', clips });
+  }
+  return out;
+}
