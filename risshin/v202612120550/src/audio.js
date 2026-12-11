@@ -322,6 +322,8 @@ export function stopMusic(fade = 2) { musicWant = null; stopWarMusic(fade); if (
 // 戦の曲の段（天王寺の BGM 五段階など）と、戦ごとの曲の形。tuneKey は戦の名
 export function setWarStage(n) { if (warEng) warEng.setStage(n); }
 // bid：戦の id。その戦だけの節（bgm_real.js の setBattle・K299）を重ねる
+// K564 二本目（F44 12/11）：戦を組む前（支度の札の間）に、これからの戦の曲の性格と節を先に決める。戦が組めた後の setWarTune（battle.js）と同じ鍵なら読み直しは起きない
+export function preWarTune(id) { if (K564A && id) setWarTune(id, id); }
 export function setWarTune(key, bid = key) { warMusic.hotSum = 0; warMusic.hotT = 0; tuneWant = key; bidWant = bid; if (warEng) warEng.setTune(tuneOf(key)); if (real) { real.setBattle(bid); real.setTune(tuneOf(key)); } }
 let tuneWant = null;
 export function setMusicIntensity(x) { if (music) music.setIntensity(x); if (warEng) warEng.setIntensity(x); }
@@ -450,7 +452,7 @@ function warMusicMood(dt, o) {
   else if (name === 'battle' && (heat > 0.12 || rush > 0.1)) target = 'battle';
   else target = 'prebattle';
   if (target === name) { warMusic.change = null; warMusic.hold = 0; return; }
-  if (warMusic.change !== target) { warMusic.change = target; warMusic.hold = 0; }
+  if (warMusic.change !== target) { warMusic.change = target; warMusic.hold = 0; if (K564A && target === 'prebattle' && warMusic.real && real) real.preload('prebattle'); }   // K564 二本目：静かに戻る溜めの頭で、手放していた静かな曲を読み直しておく
   warMusic.hold += dt;
   const rising = target === 'climax' || name === 'tension' || (target === 'battle' && name === 'prebattle');
   if (warMusic.hold >= (rising ? 2 : 7)) playMusic(target);
@@ -616,7 +618,7 @@ export function audioMemStats() {
   for (const k in REAL_B64) for (const s of REAL_B64[k] || []) b64 += (s.length || 0) * 2;
   const top = []; for (const k in BANK) { let n = 0; for (const b of BANK[k] || []) n += sz(b); top.push(['bank:' + k, n]); } for (const k in REAL) { let n = 0; for (const b of REAL[k] || []) n += sz(b); top.push(['real:' + k, n]); }
   top.sort((a, b) => b[1] - a[1]);
-  return { bank, bankN, real: realB, realN, b64, bgm: real?.memBytes?.() || null, noise: sz(noiseBuf), ir: sz(irBuf), sr: ctx ? ctx.sampleRate : 0, top: top.slice(0, 12) };
+  return { bank, bankN, real: realB, realN, b64, bgm: real?.memBytes?.() || null, noise: sz(noiseBuf), ir: sz(irBuf), sr: ctx ? ctx.sampleRate : 0, top: top.slice(0, 12), all: top.map(([k, n]) => k + ' ' + Math.round(n / 1024)) };
 }
 export function audioStats() { return { live: ctx ? live() : 0, peak, sourceLive: ends.length, sourcePeak, dropped, cap: CAP, hard: HARD, sourceCap: MIX.sources, eventCap: MIX.events, ambient: ambLive(), ambientCap: AMB_CAP, positions: positionStats(), baked: Object.keys(BANK).length + '/' + RECIPES.length, music: music ? music.stats() : null, real: real ? real.stats() : null, pool: { ...poolStat }, k749: { toki: { ...k749Stat.toki }, far: { ...k749Stat.far }, rankDrop: k749Stat.rankDrop } }; }
 // 鳴らさなかった時に返す空の入れ物（呼んだ側が周波数を動かしても困らないように）

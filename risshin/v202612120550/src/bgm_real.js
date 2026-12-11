@@ -35,6 +35,8 @@ const SCENES = {
 // [節の重み, ほかの層に掛ける数]。節を足しても全体の大きさが変わらないように測って決めた（5戦の平均で ±0.1dB・docs/evidence_cloud_1118/K299/loudness.md）
 const BATTLE_MIX = { battle: [0.75, 0.86], climax: [0.55, 0.92], tension: [0.5, 0.92] };
 export const REAL_WAR = new Set(['prebattle', 'battle', 'climax', 'tension']);
+// K564 二本目（F44 12/11）：?k564am=0 で前（場面の替わりで使わない曲をその場で手放さない・戦ごとの節を戦の曲の前でも先に読む）
+const K564A = typeof location === 'undefined' || !/[?&]k564am=0(&|$)/.test(location.search);
 // 入りの強さ（11/19 司令塔「突撃・勝ち・負けの入りを一段」）：勝ちは前の戦の曲を早く引いて0.9秒で立ち上げ、負けは1.8秒で沈むように入る（前は全部2.5秒で、頭の一打が埋もれていた）
 //   出世（11/19）は頭の一打（-19dB）を、稽古場は頭の太鼓（-15.6dB、次の0.5秒は -21.6dB）を埋めないよう素早く入る。本陣は頭から満ちた曲なので少し早める。題と山河（地図）は静かに始まる曲なので今のまま2.5秒
 const ENTRY = { victory: [0.9, 1.2], defeat: [1.8, 1.6], promote: [2, 2], dojo: [2, 2], honjin: [2, 2], title: [2, 2], map: [2, 2], prebattle: [2, 2] };   // K710：戦の出入り・戦以外の場面の替わりは約2秒で重ねる   // [入り, 前の曲の引き]
@@ -44,6 +46,10 @@ export function createRealBgm(ctx, dest, onFail = null) {
   const out = ctx.createGain(); out.connect(dest);
   const base = (f) => new URL('../assets/bgm/' + f, import.meta.url).href;
   const bufs = {}, loading = {}, failed = new Set(), live = {};
+  // K564 二本目（F44 12/11）：斬り合いの間（押し合い・山場）は静かな曲（pre・解いて 11〜16.5MB）が鳴っていない。引いてから 45秒たったら手放し、
+  //   静かに戻る七秒の溜めの頭（audio.js の preload）で読み直す。鳴る曲・混ぜ方・替わりの時刻は同じ
+  const PRE_IDLE = 45000; let preOffAt = 0, preWantUntil = 0;
+  const fading = new Set();   // 引いている最中の曲（K564 の数え用：bufs から外れても、止まるまでは解いた入れ物を握っている）
   let cur = null, token = 0, tune = 0, bkey = null;
   // 戦の場面の混ぜ方を、今の戦の性格の曲に読み替える（pre → pre2 など）。押し合い・山場には戦ごとの節を足す
   const mixOf = (name) => {
@@ -82,15 +88,17 @@ export function createRealBgm(ctx, dest, onFail = null) {
   }
   function drop(k, fade) {
     const l = live[k]; if (!l) return;
-    delete live[k];
+    delete live[k]; fading.add(l);
+    if (K564A && /^pre\d?$/.test(k)) { preOffAt = performance.now(); setTimeout(trim, PRE_IDLE + 500); }
     ramp(l.g, 0, fade / 3);
-    setTimeout(() => { try { l.src.stop(); l.src.disconnect(); l.g.disconnect(); } catch (e) { /* 止まり済み */ } trim(); }, fade * 1000 + 400);
+    setTimeout(() => { try { l.src.stop(); l.src.disconnect(); l.g.disconnect(); } catch (e) { /* 止まり済み */ } fading.delete(l); trim(); }, fade * 1000 + 400);
   }
   // 読んだ曲を持ちすぎない（K374 11/18：一曲を戻すと 35〜80秒×2ch×4バイト＝12〜28MB。戦ごとの節と性格の曲を全部持つと
   //   長く遊ぶほど数百MBになり、携帯で落ちる元になる）。鳴っている曲と、今の戦の三曲（静か・押し合い・山場）と節だけ残す。外した曲は要る時に読み直す（ファイルは手元の HTTP の控えから）
   function trim() {
     const keep = new Set([...Object.keys(live), ...Object.keys(mixOf(cur) || {})]);   // 読み込み中の場面の曲も外さない
-    if (cur && REAL_WAR.has(cur)) for (const b of ['pre', 'warLow', 'warHigh']) keep.add(tune ? b + tune : b);   // 戦の曲でない時（戦を出た後）は戦の三曲を持たない（K643 音）
+    const now = performance.now(), preIdle = K564A && cur !== 'prebattle' && now - preOffAt > PRE_IDLE && now > preWantUntil;
+    if (cur && REAL_WAR.has(cur)) for (const b of ['pre', 'warLow', 'warHigh']) if (b !== 'pre' || !preIdle) keep.add(tune ? b + tune : b);   // 戦の曲でない時（戦を出た後）は戦の三曲を持たない（K643 音）
     if (bkey && (!cur || REAL_WAR.has(cur) || window.__apx?.oldbgmwin)) keep.add(bkey);   // 勝ち・負けの曲に替わった後は戦ごとの節も持たない（K564 12/2・要れば読み直す）
     for (const k of Object.keys(bufs)) if (!keep.has(k) && !loading[k]) delete bufs[k];
   }
@@ -108,6 +116,7 @@ export function createRealBgm(ctx, dest, onFail = null) {
         if (my !== token) return;
         for (const k of Object.keys(live)) if (!(k in mix)) drop(k, o.fadeOut ?? ENTRY[name]?.[1] ?? 2.5);
         for (const k of Object.keys(mix)) { const l = start(k); ramp(l.g, mix[k] * NORM[k], fade / 3); }
+        if (K564A) trim();   // 鳴っていない前の場面の曲と鳴らし終えた法螺貝（解いて 24MB＋6MB）を、次の曲が入ったその場で手放す（前は戦の曲の性格が替わる時にたまたま手放していた）
       };
       const need = keys.filter((k) => !bufs[k]);
       // 別の戦の曲（性格や節が替わった）が読み込みの間も鳴り続けないよう、戦の曲どうしの替わりで新しい曲を待つ時は、今の戦の曲に無い層を先に引く（11/18：新しい戦の始めに前の戦の静かな曲が1.5秒ほど鳴っていた）
@@ -146,10 +155,12 @@ export function createRealBgm(ctx, dest, onFail = null) {
     // 戦ごとの節（K299）。戦の id を渡す。次の play から重なる（setTune の後に呼ぶと同じ時に替わる）
     setBattle(id) {
       const k = id && /^[a-z0-9_]+$/.test(id) ? 'b_' + id : null;
-      if (k === bkey) return;
+      // K564 二本目：支度の間（戦の曲が鳴る前）に先に決めた時は節を読まず、戦が組めた時の同じ呼び出しで読む（前の場面の曲と重ねて解かない）
+      const early = K564A && !(cur && REAL_WAR.has(cur));
+      if (k === bkey) { if (k && !early && !bufs[k] && !loading[k] && !failed.has(k)) load(k).catch(() => {}); return; }
       if (k && !URLS[k]) { URLS[k] = `taiga_b_${id}.m4a`; NORM[k] = 1.3; }
       bkey = k;
-      if (k) load(k).catch(() => {});   // 戦の前（静かな曲の間）に読んでおき、押し合いの頭で待たせない
+      if (k && !early) load(k).catch(() => {});   // 戦の前（静かな曲の間）に読んでおき、押し合いの頭で待たせない
       if (cur && REAL_WAR.has(cur)) this.play(cur, { fadeIn: 2 });
       trim();
     },
@@ -158,7 +169,7 @@ export function createRealBgm(ctx, dest, onFail = null) {
     tracks: () => Object.entries(mixOf(cur) || {}).map(([k, v]) => URLS[k] + (v === 1 ? '' : '×' + +v.toFixed(2))),
     stats: () => ({ now: cur, tune, live: Object.keys(live), loaded: Object.keys(bufs), failed: [...failed] }),
     // K564 確かめ用：解いて持っている曲の大きさ（バイト）と秒
-    memBytes: () => { let n = 0, s = 0; for (const b of Object.values(bufs)) if (b) { n += b.length * b.numberOfChannels * 4; s += b.duration; } return { bytes: n, sec: Math.round(s), count: Object.keys(bufs).length }; },
+    memBytes: () => { const all = new Set(Object.values(bufs)); for (const l of Object.values(live)) all.add(l.src.buffer); for (const l of fading) all.add(l.src.buffer); let n = 0, s = 0; for (const b of all) if (b) { n += b.length * b.numberOfChannels * 4; s += b.duration; } return { bytes: n, sec: Math.round(s), count: all.size, loading: Object.keys(loading).length, keys: Object.keys(bufs).join(',') + '|' + Object.keys(live).join(',') + '|' + fading.size }; },
     // 法螺貝：戦の始まり。一度鳴らせば二十秒は鳴らさない
     horn(vol = 0.7, delay = 0.4) {
       const now = performance.now();
@@ -177,6 +188,6 @@ export function createRealBgm(ctx, dest, onFail = null) {
       out.gain.setTargetAtTime(k, t + delay, delay ? 0.2 : 0.08); out.gain.setTargetAtTime(1, t + delay + sec, 1.2);
     },
     // 曲が鳴る前に取っておく（本陣へ入る時などに）
-    preload(name) { for (const k of Object.keys(mixOf(name) || {})) load(k).catch(() => {}); },
+    preload(name) { if (name === 'prebattle') { preWantUntil = performance.now() + 20000; setTimeout(trim, 20500); } for (const k of Object.keys(mixOf(name) || {})) load(k).catch(() => {}); },
   };
 }

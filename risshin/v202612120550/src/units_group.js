@@ -284,7 +284,11 @@ export class Group {
 }
 
 // K582 CPU①：?k582shape=0 で前（兵の字を先に置かない）
-const K582SHAPE = typeof location === 'undefined' || !/[?&]k582shape=0(&|$)/.test(location.search);
+// 12/11 クラウド F10（重さ d14 の戻り 39→64ms の元）：字を 458 個先に置いても、残りのまれな字（d14 の 60秒で 260 種）が兵ごとに違う順で足され、
+//   兵の形が 278 人で 244 通りに割れていた（V8 %HaveSameMap）。字を読む所がどこも「形が多すぎる」遅い道へ落ち、兵一人あたりの更新が全部ほぼ倍
+//   （d14 60秒の更新の中央 46.2・40.4ms → 置かないと 24.4・30.4ms。12/05 は全員が辞書の形一つで 25ms）。
+//   既定を「置かない」（12/05 までと同じ辞書の形）へ戻す。見た目・兵の数・動きは変えない。?k582shape=1 で 12/06〜12/11 の先に置く形。記録 docs/status/f10_d14_katachi_1211.md
+const K582SHAPE = typeof location !== 'undefined' && /[?&]k582shape=1(&|$)/.test(location.search);
 export class Unit extends (K582SHAPE ? UnitShape : UnitPlain) {
   constructor(o) {
     super();

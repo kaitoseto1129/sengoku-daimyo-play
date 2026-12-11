@@ -4209,6 +4209,15 @@ takato_siege.k780Resume = (rt) => { rt.setPhase('end'); return false; };
     // 本丸より東（二の丸・三の丸・土橋）の組は本丸の門の道を通す。本人が本丸の外（搦手の西・北）なら搦手の道から出す
     if (c.x > -45 && !inHon(c.x, c.z) && P.x < -40) pts.push([GATE_HON.x, GATE_HON.z], [-45, -8], [-43.6, -4], [-45, 0]);
     if (P.x < -60 && !inHon(P.x, P.z) && c.x > -76) pts.push(...HON_OUT.filter(([x]) => x <= Math.min(c.x, -52)));
+    // 12/11 クラウドさ（十）：⑥の逆寄せの終わり（585〜660秒）に本人が本丸の搦手の口 (-53,0) で二十五m 内の味方 0 のまま。
+    //   描かずの探りで、寄せに選ばれた『信忠の搦手の後ろ』（四十四人・(-170,25)）が行き先へまっすぐ歩き、搦手の西の切岸の帯（x −135〜−95・z −10〜−5／5）に詰まって百秒着かなかった
+    //   → 搦手より西（x < −90）の組は搦手の道（[-146,0]〜ROAD_KARAMETE）を本人に一番近い道の点まで通す（?k1211tk10=0 で前）
+    if (c.x < -90 && !/[?&]k1211tk10=0(&|$)/.test(globalThis.location?.search || '')) {
+      const road = [[-146, 0], ...ROAD_KARAMETE];
+      let k = 0, kd = 1e9; road.forEach(([x, z], j) => { const dd = Math.hypot(x - P.x, z - P.z); if (dd < kd) { kd = dd; k = j; } });
+      const i0 = road.findIndex(([x]) => x > c.x + 4);
+      if (i0 >= 0 && i0 <= k && kd < 40) pts.push(...road.slice(i0, k + 1));
+    }
     const back = Math.atan2(c.x - P.x, c.z - P.z);
     let to = null;
     for (const rr of [8, 12, 16, 22]) { for (const da of [0, 0.6, -0.6, 1.2, -1.2]) { const x = P.x + Math.sin(back + da) * rr, z = P.z + Math.cos(back + da) * rr; if (rt.world.walkable?.(x, z) !== false && Math.abs(rt.world.heightAt(x, z) - P.y) < 4) { to = { x, z }; break; } } if (to) break; }

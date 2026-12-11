@@ -56,7 +56,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { AdaptPass, FinishPass, clearEdgeDark } from './post.js';
-import { initAudio, silence, sfx, setVolume, duck, townMusic, playMusic, stopMusic, releaseBattleAudio } from './audio.js';
+import { initAudio, silence, sfx, setVolume, duck, townMusic, playMusic, stopMusic, releaseBattleAudio, preWarTune } from './audio.js';
 import { kubijikken } from './kubijikken.js';
 import { titleScreen, storyCard, loadingStory, inkBand, evalScreen, spoilHorseInfo, aijirushiScreen, baseScreen, finalScreen, hideScreen, helpOverlay, settingsScreen, pauseMenu, notice, deathScreen, promoScreen, recordsScreen, dojoResult, epilogueScreen, ladderScreen } from './screens.js';
 import { icloudInit } from './native_bridge.js';
@@ -400,6 +400,7 @@ const townLoad = () => import('./town3d.js').then((m) => (townModule = m));
 import { initTouch, touchFrame, isTouch, usesTouchControls } from './touch.js';
 import { setupSideButtons } from './hud_side_buttons.js';
 import { staticBatchPrepare } from './static_batch.js';   // 12/11 改修14
+import { proWarm } from './f20_prowarm.js';   // 12/11 K727 F20：進軍の序の後の持ち場を支度の内に下稽古
 import { fallenPrebake } from './army_ground.js';   // 12/11 改修13
 import { HSTAT, humanBuilding, loadHumans, loadHorse, primeHorses, preparationFrame, loadDomaru, loadKabuto, primeHumans, warmBattleFaces, prefetchHumanShapes, prebuildKeyMen, updateHumans, setHumanCompiler, humanShadowLod, horseShadowLod, vatBakePending, DOMARU as DOMd, HUM as HUMd } from './humans.js';
 import { loadCgt, cgtOn } from './cgt.js';   // 買った素材（城の部品）。低・描かない時は読まない
@@ -826,7 +827,7 @@ if (MEM_TIGHT) {
       //   読み戻しの要る形は、GPU が空いたコマ（STAT.may）まで返すのを待たせ、空いたコマの頭で六つずつ返す（一秒半たてば空かなくても返す）。待つ間 GPU の分が残るだけで、
       //   返した後の中身（CPU の配列）は前と同じ。戦を出る時の大きな片付けは四十八個を超えた分を今までどおりその場で返す。?apx の nodeferdisp で前の通り
       const defQ = []; let flushing = false;
-      const needsRestore = (g) => { for (const k in g.attributes) { const a = g.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && !a._f02ref) return true; } return !!(g.index && g.index._gpuRef && !g.index.gpuOnly); };
+      const needsRestore = (g) => { for (const k in g.attributes) { const a = g.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && !a._f02ref && a._borrowN === undefined) return true; } return !!(g.index && g.index._gpuRef && !g.index.gpuOnly); };
       STAT.deferred = 0;
       STAT.flushDispose = (all) => {
         if (!defQ.length || flushing) return;
@@ -850,7 +851,7 @@ if (MEM_TIGHT) {
         if (this._dispDefer && !flushing) return;   // 待たせてある形（二度目の dispose）
         if (!flushing && defQ.length < 48 && STAT.frame > 0 && !STAT.may() && !window.__apx?.nodeferdisp && needsRestore(this)) { this._dispDefer = STAT.frame; defQ.push(this); STAT.deferred++; return; }
         // 12/05 F02：GPU の中で写した形は、入れ物の場所がまだその形の物なら読み戻さず預けへ戻す（units.js の __soloRevert）
-        for (const k in this.attributes) { const a = this.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && !(a._f02ref && window.__soloRevert?.(a))) void a.array; }
+        for (const k in this.attributes) { const a = this.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && a._borrowN === undefined && !(a._f02ref && window.__soloRevert?.(a))) void a.array; }   // 倒れた体が借りた属性（army_ground.js の _borrowN）は buffer を残すので読み戻さない
         if (this.index && this.index._gpuRef && !this.index.gpuOnly) void this.index.array;
         return gd.call(this);
       };
@@ -2791,6 +2792,8 @@ const game = {
     this.freeTitle();
     this.inTown = false;
     townMusic(false);
+    // K564 二本目（F44 12/11）：支度の間の曲を鳴らす前に、これからの戦の性格の曲を先に決める（前は野の合戦の曲 48秒＝16.5MB を一度解いて、戦が組めたら別の性格の曲へ替えていた）。?k564am=0 で前
+    preWarTune(BATTLES[i]?.id);
     playMusic('prebattle');
     // 組の名簿を身分の人数に合わせる
     const n = RANKS[this.G.rank].squad;
@@ -3104,6 +3107,8 @@ const game = {
         // 11/22 K626：下稽古では一コマに作る人を一人に絞り、作り残しがある間は下稽古を続ける（三十コマまで）。最初の一枚の止まりを 0.3 秒の内に
         const k626Slice = !/[?&]k626old/.test(location.search);
         if (k626Slice) HSTAT.formForce = 1;
+        // 12/11 K727 F20：進軍の序のある戦は、序の後に立つ配置の所の見え方も先に下稽古する（束の入れ物・絵・描き方を開戦の一瞬に重ねない。?f20pw=0 で前）。この後の下稽古が出発の所の絵に戻す
+        try { LT.proWarm = await proWarm(b, camera, () => draw(this.battle.scene), k626Gap, HSTAT); } catch (e) { LT.proWarmErr = String(e?.message || e); }
         for (let rk = 0; rk < rehearseN || (k626Slice && HSTAT.formWant > 0 && rk < 30); rk++) {
           if (!await k626Gap()) break;
           let tR = performance.now(), tW = 0;

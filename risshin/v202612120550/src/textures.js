@@ -30,6 +30,8 @@ const FLAG_KEEP = 48;
 //   ほかの戦が生きていない時（戦を出た時）だけ、布を GPU から返して表ごと手放す。次の戦は初めの戦と同じく描き直す
 //   （iPhone・iPad・Mac は戦の間で頁を読み直すので、毎戦描き直すのは今と同じ）。
 export function dropFlagCache() {
+  // 12/11 改修02（受入：戦の後のタイマー0）：手放す布の「後で canvas を放す」待ち（flagFreeSoon の二十秒）も止める。布ごと捨てるので放す物は無い
+  for (const t of cache.values()) { const I = t && flagInfo.get(t); if (I && I.timer) { clearTimeout(I.timer); I.timer = 0; } }
   for (const t of cache.values()) if (t && t.isTexture) t.dispose();
   cache.clear();
 }

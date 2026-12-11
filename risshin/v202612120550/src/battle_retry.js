@@ -6,6 +6,7 @@ import { musicNow, playMusic } from './audio.js';
 import { Unit } from './units_group.js';
 import { CONTINUE_KOBAN, canContinue, payContinue, refundContinue } from './continue_koban.js';
 import { addEn } from './i18n.js';
+const K399R = !/[?&]k399r=0\b/.test(typeof location !== 'undefined' ? location.search : '');   // 写しの枠を平らに（下の retryTick）。?k399r=0 で前
 const K1211_14 = !/[?&]k1211_14=0/.test(typeof location !== 'undefined' ? location.search : '');
 // K648：続けるのは小判のコンティニューだけ（無料の『直前から再開』『戦の最初から』『援護を強くする』『この局面を易しくする』は無くした）
 addEn([[/^コンティニュー　小判(\d+)枚$/, (m) => `Continue (${m[1]} koban)`], [/^小判(\d+)枚を使って、倒れた所から続けます。$/, (m) => `Spend ${m[1]} koban to continue from where you fell.`],
@@ -20,7 +21,7 @@ let payTag = 0;
 // - 二度目の負けで手がかり一行、三度目で「援護を強くする」「このまま戦う」、四度目から「この局面を易しくする」も（battle_assist.js。その戦だけ）
 const LOSSES = new WeakMap();   // その戦で負けた数（写しに入らない）
 const memories = new WeakMap();
-export const RETRY_STAT = { n: 0, records: 0, fresh: 0 };   // 確かめ用：最後の写しの記録の数と、新しく作った記録の数
+export const RETRY_STAT = { n: 0, records: 0, fresh: 0, jobMs: 0, jobSec: 0, maxStep: 0, acc: 0 };   // 確かめ用：最後の写しの記録の数と、新しく作った記録の数
 const HUMAN_KEYS = new Set(['human', '_humanBuild', '_humanBuildLook', '_hq', 'humanPending']);
 // 11/25 K643 Sanae：replay3d（勝った後の 3D の見返しの記録の輪・replay_3d.js）は写さない。輪の nodes・par（1300 の配列×60）を
 //   十二秒ごとに鍵と値の組で写し、一回の写しの記録の四割（41万の枠と添え字の字 15万）がこれだった。WebKit（iPhone）では
@@ -394,15 +395,22 @@ export function retryTick(rt, input, extra, dt) {
     // 12/02 K313 kaito2 毎時二：重い戦（設楽原 記録10万）は重いコマの 0.4ms ずつだと一つの写しに戦の時で十五秒（速回しの道具で四十〜八十秒）かかり、
     //   直前から再開の戻り先が一分以上前になり、写しも長い間の違う時刻の物が混じっていた。写し始めて三秒を過ぎたら一コマの枠を三秒ごとに 1ms ずつ広げる（4ms まで）
     const age = rt.t - (m.jobT ?? rt.t);
-    const done = m.job.step(age < 3 ? slice : Math.min(4, 1 + Math.floor((age - 3) / 3)));   // 一ミリ秒ずつ（重いコマは半分）。終わるまで前の写しを残す
+    const st0 = performance.now();
+    // 12/11 K399 kaito2 毎時：設楽原（兵340・記録5.7万）の写し一つは合わせて約170ms。始め三秒 0.4ms・次の三秒 1ms・その後 2ms と後ろへ寄るので、
+    //   重い戦ほど終わりの二秒に一コマ 2〜3.7ms が続いていた（p95 の跳ね）。前の写しにかかった ms（m.cost）を六秒に平らに割り、一コマの枠を 0.3〜2ms の同じ値にする。
+    //   写す総量・戻る先は同じ。九秒を過ぎても終わらない時は前の広げ方（4ms まで）に戻る
+    const flat = K399R && m.cost > 0 && age < 9 ? Math.max(0.3, Math.min(2, m.cost * Math.min(dt || 0.033, 0.05) / 6)) : 0;
+    const done = m.job.step(flat || (age < 3 ? slice : Math.min(4, 1 + Math.floor((age - 3) / 3))));   // 一ミリ秒ずつ（重いコマは半分）。終わるまで前の写しを残す
+    const st = performance.now() - st0; RETRY_STAT.acc += st; if (st > RETRY_STAT.maxStep) RETRY_STAT.maxStep = st;   // 確かめ用（K399）：一つの写しの合わせた ms・一コマの一番長い ms・戦の時で何秒かかったか
     if (done) {
+      RETRY_STAT.jobMs = RETRY_STAT.acc; RETRY_STAT.jobSec = age; RETRY_STAT.acc = 0; m.cost = RETRY_STAT.jobMs;
       // 新しい写しが出来たら古い写しは捨てる（持つのは一つだけ。K643・K648）。同じ値の記録は新しい写しが使い回すので、捨てるのは変わった物の分だけ
       if (m.recent) m.recent.byObject = null;
       m.start = m.previous = null; m.recent = done; m.next = rt.t + 12; m.job = null;
     }
   } else if (!rt.over && rt.player.u.alive && rt.player.u.hp >= rt.player.u.maxHp * 0.3 && rt.t >= m.next) {   // 1.7.1 と揃える：深手の続く戦でも写しを取り続ける
     // 写す間は、十二秒以上前の recent が倒れた時の戻り先（写し終わるまで残す）
-    m.job = startRemember(rt, extra, m.recent); m.jobT = rt.t;
+    m.job = startRemember(rt, extra, m.recent); m.jobT = rt.t; RETRY_STAT.acc = 0;
   }
   return false;
 }

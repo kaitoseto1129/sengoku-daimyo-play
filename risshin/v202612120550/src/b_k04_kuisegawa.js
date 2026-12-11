@@ -1082,6 +1082,7 @@ const k04_kuisegawa = {
     //   本人の二十歩内の組を一つ本人へ向ける（史実：左近の兵は中村の先手へ打ってかかってから退いた）。数と強さは変えない
     { const g = F.arimaCamp; if (g && g.count && g.order !== 'hold' && F.arimaCampAt) { g.order = 'hold'; g.dest = null; g.onArrive = null; g.focus = null; g.anchor.x = F.arimaCampAt.x; g.anchor.z = F.arimaCampAt.z; } }
     if (F.step === 3 || F.step === 1 && F.stood && !F.feigned) huntPlayer(rt, F, dt); else if (F._hunter) huntPlayer(rt, F, dt, true);
+    kqRelief(rt, F, dt);
     // 11/18 クラウド持ち主（act bot 127秒：共通の ally_goal が本人に付けて動かした「遠くの備」が move のまま隊速0で20秒立つ・二回に一回）：
     //   要が行き先に着いても一人が持ち場へ届かず「着いた」にならないと、隊は move のまま止まる。共通の手で動かした味方の備が
     //   八秒進まなければ、その場で構えて近くの敵へかかる（兵の数・強さは変えない）
@@ -1514,6 +1515,41 @@ export { k04_kuisegawa };
 export default k04_kuisegawa;
 
 // 本人の命が六割半を切ったら・組が崩れたら・段が替わったら（off）放す
+// 12/11 クラウドか 二（kaito_play_1211 の30「味方が少ない」・天王寺の関所の残り「③で本人の百m 内の味方 30〜40・斬り合い 8〜10」）：
+//   描かずの探り _k1211kq_probe.mjs で③（頼母の旗の横の伏兵）の間、本物の東軍の後ろの備（有馬・中村 各三塊）は赤坂の側の岸で立つだけ・本人から百二十〜百六十m。
+//   布陣図（docs/fujin/k04_kuisegawa.md）の「有馬豊氏が援けに出た」どおり、③の間は有馬の後ろの備（無ければ中村勢の後ろの備）を三塊まで本人の十二m 後ろ（渡る所の側）へ寄せ、
+//   四秒ごとに付け直す。遠い間（三十五m 超）は道中の敵に寄り道させず歩かせる。④から先は岸の持ち場へ引き返させる（退きの殿を兼ねる）。兵の数と強さは同じ。?k1211kq3=0 で前
+const KQ_RELIEF_OFF = typeof location !== 'undefined' && /[?&]k1211kq3=0\b/.test(location.search);
+const KQ_RELIEF = /^(有馬の後ろの備|中村勢の後ろの備)/;
+function kqRelief(rt, F, dt) {
+  if (KQ_RELIEF_OFF || !rt.army) return;
+  const P = rt.player?.u; if (!P?.alive) return;
+  if ((F._kqRelT = (F._kqRelT || 0) - dt) > 0) return;
+  F._kqRelT = 4;
+  if (F.step !== 3 || F.ending || rt.over) {
+    if (!F._kqRel || F._kqRelBack) return;
+    F._kqRelBack = true;
+    for (const g of F._kqRel) { const r = g?._fjR; if (!g || g.routed || !(g.count > 0) || !r) continue; g.order = 'move'; g.dest = { x: r.x, z: r.z }; g.anchor = { x: r.x, z: r.z }; g._fjMoving = true; g.onArrive = (q) => { q.order = 'hold'; q.dest = null; q._fjMoving = false; }; g.speed = Math.max(g.speed || 0, 4.2); g.focus = null; }
+    return;
+  }
+  const sent = (F._kqRel ||= []).filter((g) => g && !g.routed && g.count >= 2);
+  if (sent.length < 3) {
+    const cand = rt.army.groups.filter((g) => g && g.team === P.team && !g.routed && !sent.includes(g) && (g.count || 0) >= 8 && g.center?.() && KQ_RELIEF.test(g.name || ''))
+      .map((g) => [/^有馬/.test(g.name) ? 0 : 1, dist(g.center(), P.pos), g]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (const [, , g] of cand.slice(0, 3 - sent.length)) sent.push(g);
+  }
+  F._kqRel = sent;
+  const fx = FORD.x - P.pos.x, fz = FORD.z - P.pos.z, fd = Math.max(1, Math.hypot(fx, fz)), ux = fx / fd, uz = fz / fd;
+  sent.forEach((g, i) => {
+    const c = g.center(), d = dist(c, P.pos), side = (i - 1) * 9;
+    const to = { x: P.pos.x + ux * 12 - uz * side, z: P.pos.z + uz * 12 + ux * side };
+    // 持ち場の綱（fujin_leash.js leashFar）が三十五m で岸へ留め戻さないよう、筋書きで動かす組の印（_fjMoving）を付ける
+    g._fjGo = true; g._fjMoving = true; g._lsh = null; g.depthFree = true; g.stay = false; g.fixed = false; g.noAI = false; g._far = false; g.onArrive = null; g.path = null; g.focus = null;
+    g.speed = Math.max(g.speed || 0, 4.6); g.seekRange = Math.max(g.seekRange || 0, 26); g.aggro = Math.max(g.aggro || 0, 14);
+    if (d > 35) { g.order = 'move'; g.dest = to; g.anchor = to; g.speed = Math.max(g.speed, 5.4); g.marching = false; }
+    else { g.order = 'attack'; g.dest = null; g.anchor = to; }
+  });
+}
 function huntPlayer(rt, F, dt, off = false) {
   if (!off && (F._huntT = (F._huntT || 0) - dt) > 0) return;
   F._huntT = 0.5;

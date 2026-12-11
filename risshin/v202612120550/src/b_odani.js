@@ -3349,12 +3349,16 @@ function odaniClimbCleared(rt, distance, guardsGone) {
   if (distance < 16) F.belowEntered = true;
   // 11/17 クラウド kaito2 K365：退けの下知の後も番兵の残り一人ずつ（1/56・1/14・1/19）が消えず、登り口 (-51,-75) で谷登りの段が千秒続いた（act 時切れ）。
   //   段から三百秒、本人が登り口へ来ていれば攻め上る
-  if (F.belowEntered && rt.t - (F.stepT || 0) > 300 || rt.t - (F.stepT || 0) > 360 && rt.player.u.alive) return true;   // 登り口の十一歩手前 (-50,-73) でも belowEntered が立たず千秒止まった回があった
+  // 12/11 クラウドわ kaito_play_1211 の17：描かずの act で本人が谷道の中ほど (-70,0) に留まり登り口の五十m 手前で斬り合う間も、
+  //   段から二百四十秒で番兵が退き・三百六十秒と四百二十秒の刻限で②へ進み、本人の居ない京極丸の段が始まっていた。
+  //   刻限で進むのは本人が登り口へ来たか、その三十m 内に居る時だけ（?k1211od=0 で前）
+  const near = !K1211_OD || F.belowEntered || distance < 30;
+  if (F.belowEntered && rt.t - (F.stepT || 0) > 300 || rt.t - (F.stepT || 0) > 360 && rt.player.u.alive && near) return true;   // 登り口の十一歩手前 (-50,-73) でも belowEntered が立たず千秒止まった回があった
   // 11/17 owner-4：番兵を退かせる下知を毎回出し直すだけで①が済まず、清水谷で千八十秒止まった（act bot 0345：番兵の数え・波の数が揃わない）。段の始めから七分たてば登り口へ来ていなくても攻め上る
-  if (rt.t - (F.stepT || 0) > 420) return true;
+  if (rt.t - (F.stepT || 0) > 420 && near) return true;
   // 11/10 クラウド：番兵の組が登り口の外で残り続け、谷登りの段が九分止まった（act bot 8→541秒）。
   //   詰まらない決まり（全滅を条件にしない）：段の始めから二百四十秒、登り口へ来ていれば残る番兵は退き、攻め上る。
-  if (!guardsGone && (F.belowEntered && rt.t - (F.stepT || 0) > 150 || rt.t - (F.stepT || 0) > 240)) {   // 11/17 K365：240・360→150・240（一戦を四〜七分へ）
+  if (!guardsGone && (F.belowEntered && rt.t - (F.stepT || 0) > 150 || rt.t - (F.stepT || 0) > 240 && near)) {   // 11/17 K365：240・360→150・240（一戦を四〜七分へ）
     for (const id of AMBUSH_IDS) {
       const g = F[id]; if (!g?.units) continue;
       g.noRout = false; g.morale = 0; g.order = 'retreat'; g.focus = null;

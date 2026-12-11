@@ -108,6 +108,7 @@ const NGR = NG_ROT;
 const GAP1208 = !/[?&]gap1208=0\b/.test(globalThis.location?.search || '');   // 12/08 杭瀬川の後ろの備を岸に留める
 const kqT = (x, z) => { const a = x - 70, b = z + 20; return { x: -0.81395 * a + 0.58093 * b, z: -0.58093 * a - 0.81395 * b }; };
 const kqY = (a) => { const v = kqT(70 + Math.sin(a), -20 + Math.cos(a)), o = kqT(70, -20); return Math.atan2(v.x - o.x, v.z - o.z); };
+const KQ1211 = !/[?&]k1211kq=0\b/.test(globalThis.location?.search || ''), KQ_RING = kqT(-18, 2), KQ_BANK = (r) => (r.key === 'kuE1' || r.key === 'kuE2') && !/[?&]k1211kq2=0\b/.test(globalThis.location?.search || '');   // 12/11 クラウドか：杭瀬川の包みの所（b_k04_kuisegawa.js の RING と同じ局所）
 const kq = (key, name, side, lx, lz, nb, lf, flag, row, o = {}) => { const p = kqT(lx, lz); return blk(key, name, side, Math.round(p.x), Math.round(p.z), nb, kqY(lf), flag, row, o); };
 // 11/20 クラウド：稲生・金ヶ崎（kaito「天王寺レベルの軍勢」）。座標の列 xs と段 zs の格子に blk を並べる（skip は置かない場所の判定）
 const grid = (pre, name, side, xs, zs, nb, facing, flag, row, o = {}, skip = () => false) => { const r = []; let n = 0; for (const z of zs) for (const x of xs) { if (skip(x, z)) continue; n++; r.push(blk(pre + n, `${name} ${n}`, side, x, z, nb, facing, flag, row, o)); } return r; };
@@ -400,7 +401,13 @@ export const FUJIN = {   // 置き場の行（本物の備を並べる）。docs
   //   川の向きに回した座標（kq＝局所 x が赤坂の側）。東軍は渡る所・刈田・有馬の陣・福島と池田の軽い備（132,10・170,−50・165,100）の脇に、西軍は葦の原（−74〜−18, 22〜72）・左近の林（−60,−52）・包みの所（−18,2）から外れた西の奥に塊。
   //   局所の z −15〜15（x 0〜130）の刈田の道は空ける。持ち場で待つだけ・勝ち負けの組に入らない
   // 12/05 13:20 クラウド 杭瀬川の持ち主（K564：mem_budget --mobile の始まりの5〜15秒に 251〜256＝池田輝政の手の前 二が本人の近くで立って上限越え）：携帯は上限を越える近い行を立てずに待つ（tHard・三木・八尾若江と同じ）
-  k04_kuisegawa: { gap: 1.5, pcCap: 2100, withEmpty: true, deep: true, lazy: true, keep: true, idleFar: true, noboriAll: true, nbTouch: [4, 2], tHard: true, rows: [
+  // 12/11 クラウドか（kaito_play_1211 30・天王寺の関所 12/08 点91→12/11 点25〜32）：12/09 K834 で表ごと 1.6倍に広げ、西軍の石田・宇喜多の備（局所 x −105〜−215）が
+  //   伏兵の包み（RING＝局所 −18,2）から二百m の外へ遠のき、③の伏兵の間に本人の百m 内の敵 211→46・二百m 内 535→165 に痩せた（描かずの数え・?k824=k04_kuisegawa と比べ）。
+  //   広げた野はそのまま、西軍の行だけは包みからの間を広げる前のまま（包みの所を倍に動かし、その周りに前と同じ間で置く）。東軍は共通の倍のまま。?k1211kq=0 で前
+  // 12/11 クラウドか 二（上の残り「③で本人の百m 内の味方 37・斬り合い 4〜5」）：描かずの探り _k1211kq_probe.mjs で、③の間に本物の東軍は百m 内 32〜57・全部で 71〜95。
+  //   岸に留める中村・有馬の後ろの備（kuE1・kuE2）は 1.6倍で包みから二百二十m・川から百m 東へ遠のき、本人が渡ると片付けられ（releaseFar）③に一人も居なかった
+  //   →この二つも包みからの間を広げる前のまま（川の赤坂の側の岸・川から二十m 東。stayPut のまま刈田へは寄らない）。?k1211kq2=0 で前
+  k04_kuisegawa: { ...(KQ1211 ? { wideMap: (r, k) => (r.side === 1 || KQ_BANK(r) ? { x: KQ_RING.x * k + (r.x - KQ_RING.x), z: KQ_RING.z * k + (r.z - KQ_RING.z) } : { x: r.x * k, z: r.z * k }) } : {}), gap: 1.5, pcCap: 2100, withEmpty: true, deep: true, lazy: true, keep: true, idleFar: true, noboriAll: true, nbTouch: [4, 2], tHard: true, rows: [
     // 12/08 kaito「ギチギチしすぎ・もっと開かせていい・兵も少なくなる」：①の刈田で中村・有馬の後ろの備まで囮の十五人へ寄り、本人の二十m 内に味方五十八人がすし詰めになった。
     //   布陣図（docs/fujin/k04_kuisegawa.md）どおり後ろの備は赤坂の側の岸に留める（福島・池田と同じ stayPut）。?gap1208=0 で前
     kq('kuE1', '中村勢の後ろの備', 0, 108, -52, 3, -S / 2, 'toyotomi', '東軍 赤坂の側', GAP1208 ? { fixedPos: true, stay: true, stayPut: true } : {}),

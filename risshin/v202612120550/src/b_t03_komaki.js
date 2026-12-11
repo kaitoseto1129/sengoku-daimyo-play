@@ -275,6 +275,7 @@ function height(x, z) {
 }
 
 // 15分の七段（kaito 11/8 夜 docs/toyo15_plan_1108.md）：①陣の厚み ②柵越しの小競り合い ③堀の前の鉄砲組 ④軍議 ⑤中入りの支度 ⑥夜の出陣と斥候戦 ⑦夜明けの知らせ
+const K1211KM = !(typeof location !== 'undefined' && /[?&]k1211km=0(&|$)/.test(location.search));   // 12/11 クラウドわ：木戸の守りは本人が戦ってから引かせる
 const STAGE_TEXT = ['',
   '楽田の本陣から二重堀の砦の物見櫓へ下る',
   '二重堀の砦の柵の切れ目を守る',
@@ -1041,6 +1042,12 @@ const t03_komaki = {
       }
       const atGate = dist(P.pos, GATE) < 18;
       if (atGate) F.gateHeldT = (F.gateHeldT || 0) + dt;
+      // 12/11 クラウドわ（kaito_play_1211 の16・17「何もしないのに任務が済む」）：木戸に立つだけで七十五・九十五秒の時の切りで引いていた
+      //   （描かずの mission_match 117→192秒・本人の討ちを見ず）→時の切りで引かせるのは、本人がこの段で二人討った後か、
+      //   木戸の二十五 m 内に寄る敵が八秒いない時だけ（寄せの四組を守り切った時の締めは前のまま・?k1211km=0 で前）
+      if (F.k1211km0 == null) F.k1211km0 = rt.stats?.kills || 0;
+      F.kmQuiet = !rt.army.nearestEnemy(rt.player.u, 25, (o) => !o.isStruct && !o.fleeing && !o.woundOut) ? (F.kmQuiet || 0) + dt : 0;
+      const gateMine = !K1211KM || (rt.stats?.kills || 0) - F.k1211km0 >= 2 || F.kmQuiet > 8;
       const left = F.gateWaves.reduce((s, g) => s + resistingN(g), 0);
       // 木戸を守った後に追手へ押し出されても、夜討ちの刻限は延びない。
       // 本人が守りに来なかった場合は、時刻だけで敵を退かせない。
@@ -1051,10 +1058,10 @@ const t03_komaki = {
       //   10:15 同（act bot 451〜533秒で段2 が90秒＝毎回 九十秒の刻限で引く）：引かせる刻限を六十・九十・百十五→五十五・七十五・九十五秒に（四組は同じ）
       if (!F.gateWithdrawn && el > 55 &&
           ((atGate && F.gateWaves.length >= 4 && left <= 4) ||
-           (el > 75 && (atGate || F.gateHeldT >= 32)) ||
+           (el > 75 && gateMine && (atGate || F.gateHeldT >= 32)) ||
            // 11/18 20:20 クラウド 小牧の持ち主：act bot が木戸の外（十八 m より先）で斬り合い続け、守った秒が四十に届かず段2が232秒・討ち取り45に延びた（3回に1回）。
            //   百六十秒を過ぎて本人が木戸の四十五 m 内で戦っていれば引かせる（守りに来なかった時は今までどおり引かせない）
-           (el > 95 && dist(P.pos, GATE) < 45))) {
+           (el > 95 && gateMine && dist(P.pos, GATE) < 45))) {
         F.gateWithdrawn = true; F.gateWdT = el;
         for (const g of F.gateWaves) withdrawGateWave(g);
         rt.say('物見', '徳川勢、小牧山へ引いていく', 2.4);

@@ -129,6 +129,7 @@ const _pq = new THREE.Quaternion();
 const MLOOK = typeof location === 'undefined' || !/[?&]mlook=0/.test(location.search);
 const _ax = new THREE.Vector3();
 const _dgP = new THREE.Vector3(), _dgM = new THREE.Vector3();
+const MTHUD = typeof location === 'undefined' || !/[?&]mthud=0/.test(location.search), _thP = new THREE.Vector3();
 const DEATH_GRIP = typeof location === 'undefined' || !/[?&]deathgrip=0/.test(location.search);
 // K831（kaito 12/07「人の動きをもっと自然に」）：動きのつなぎの跳ね消し（全戦共通）。止まり→歩き・歩き→走り・走り→止まり・構え・振り・倒れの入りで、
 //   骨の形が一コマで大きく飛ぶ所（数え：歩き出しの一コマに前腕・上腕が 0.8〜2.4 rad 飛ぶ。docs/status/k831/）を、飛ぶ前の形から 0.2 秒ほどで
@@ -691,6 +692,22 @@ function driveHuman0(h, dt, fine = true, arms = true) {
   }
   // 倒れる途中の体（units.js の u.death.kind。根元の倒れは units.js が回す。ここは骨の形）
   if (fallen && u.death && !u.mounted && HUM.fx && !h.far && !mcDie) deathBody(h, B, u.death);
+  // 12/11 人の動き（倒れのばね・部分のラグドールの代わり）：地に着いた瞬間、力の抜けた腕・首・脚が一度跳ねて落ち着く。
+  //   腰の高さの落ちる速さが急に止まった時を「着いた」とし、減っていく揺れを骨へ足す（新しい骨・材質は作らない・近い兵だけ）。?mthud=0 で前
+  if (MTHUD && fallen && !u.mounted && !h.far && B.Hips) {
+    const y = B.Hips.getWorldPosition(_thP).y, vy = dt > 0 && h.thY !== undefined ? (y - h.thY) / dt : 0;
+    h.thY = y;
+    if (h.thT === undefined && (h.thV || 0) < -1.1 && vy > -0.3) { h.thT = 0; h.thA = Math.min(1, -h.thV / 3); globalThis.__thudN = (globalThis.__thudN || 0) + 1; }
+    h.thV = vy;
+    if (h.thT !== undefined && h.thT < 1.2) {
+      h.thT += dt;
+      const t = h.thT, a = h.thA * Math.exp(-t * 5.5) * Math.sin(t * 19), s = h.seed - 0.5;
+      rotWorld(B.LeftArm, _fwd, -0.35 * a); rotWorld(B.RightArm, _fwd, 0.3 * a);
+      rotWorld(B.LeftForeArm, _right, -0.4 * a); rotWorld(B.RightForeArm, _right, -0.3 * a);
+      rotWorld(B.Neck, _right, 0.3 * a); rotWorld(B.Head, _fwd, s * 0.4 * a);
+      rotWorld(B.LeftLeg, _right, 0.25 * a); rotWorld(B.RightLeg, _right, 0.2 * a * (0.5 + h.seed));
+    }
+  } else if (!fallen && h.thT !== undefined) { h.thT = undefined; h.thY = undefined; h.thV = 0; }
   // 這う兵と、傷ついた仲間を担いで退く者。新しい骨や材質は作らず、今の骨を動かす。
   if (fallen && u.death?.crawl > 0) {
     const D = u.death, c = D.crawl, a = Math.sin(D.aidT * 4.8 + u.id);
