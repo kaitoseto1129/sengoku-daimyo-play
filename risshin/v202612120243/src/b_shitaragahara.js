@@ -41,7 +41,10 @@ const K743_OLD = typeof location !== 'undefined' && /[?&]k743old\b/.test(locatio
 const SH_MEMK = isTouch ? 2 : 1;
 // 12/08 kaito 12/04「柵の内にびっしり整列」：本人が歩く大宮前〜柳田前（z -300〜40）は携帯もパソコンと同じ詰め（二・四m 間）。遠い所は休む（army.parked）ので重さは本人の四十五m だけ。?k808=0 で前
 const shWalkZ = (z) => z > -300 && z < 40;
-const shMemK = (z) => (isTouch && shWalkZ(z) && !(typeof location !== 'undefined' && /[?&]k808=0/.test(location.search)) ? 1 : SH_MEMK);
+// 12/11 JPjoy（kaito「長篠、敵がいなかった」「もうちょい自軍減らそう、長篠」）：携帯は柵の切れ目ない鉄砲の列だけで味方の本物が約190人になり、上限250を食って
+//   武田の寄せが湧けず、本人の回りの敵が10〜40人だった。見せ場の列の間を二・四m→三・六m に（並び・三段・持ち場は同じ。数は三分の二）。?k1211nk=0 で前
+const K1211NK = !(typeof location !== 'undefined' && /[?&]k1211nk=0(&|$)/.test(location.search));
+const shMemK = (z) => (isTouch && shWalkZ(z) && !(typeof location !== 'undefined' && /[?&]k808=0/.test(location.search)) ? (K1211NK ? 1.5 : 1) : SH_MEMK);
 import { nagashinojo } from './b_nagashinojo.js';
 import { nagashinoFar, nagashinoNear } from './shitaragahara/nagashino_far.js';
 import { lordGrace, shKillLord } from './shitaragahara/saigo.js';
@@ -4690,6 +4693,9 @@ const shitaragahara = {
     // 近接する寄せ手と殿は開戦前からそれぞれの備に置く。
     F.waveGroups = this.WAVES.map((w) => this.makeWave(rt, w));
     F.south = this.makeWave(rt, { name: '山県昌景', general: '赤備えの侍大将', hq: 'shitara_yamagata', fac: 'akazonae', z: MOUTHS[2].z, home: { x: 60, z: MOUTHS[2].z + 4.5 }, cav: 12, ash: 8, bamboo: true });   // K334：柵の端を回る赤備えが一騎では見えないので三→六→十（11/18 寄りの写真で三騎だけ写り『隊』に見えなかった・足すのは騎馬だけ）
+    // 12/11 JPjoy（kaito「長篠、敵がいなかった」）：始めに遠い真田の先手（三十三）と山県の赤備えが共通の眠らせ（real_focus.js sleepFarFor）で三〜六人まで減らされ、
+    //   寄せの段でもその数のまま柵へ来なかった（描かずの数え：本人から一番近い敵が三百秒ずっと百五十五m・六十m 内の敵0）。寄せる備（真田・内藤・山県）は眠らせない。?k1211nf=0 で前
+    if (!/[?&]k1211nf=0(&|$)/.test(typeof location !== 'undefined' ? location.search : '')) for (const w of [...F.waveGroups, F.south]) for (const q of [w, w?.cavalry, w?.missiles, ...(w?.k467 || [])]) if (q) q.noSleepFar = true;
     // 退路の旗と馬は軽い備の討死の跡。元の馬の形・材質を共用する。
     const fallenModel = F.south.cavalry.units.find((u) => u.horse)?.horse;
     // 10/31 iPhone の記憶：three の clone は userData を JSON で写し直す。乗った馬の userData から辿れる物まで

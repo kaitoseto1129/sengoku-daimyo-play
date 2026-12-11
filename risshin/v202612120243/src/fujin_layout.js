@@ -1942,6 +1942,9 @@ if (typeof location === 'undefined' || !/[?&]k781if11=0(&|$)/.test(location.sear
 //   設楽原の表をそのまま写す（側も同じ＝織田・徳川の味方）。上限 realCap は元の戦の物を写していて、表の分 fujinRealN が始めから足してある。
 //   狼煙で徳川の旗の備（榊原・家康旗本・本多の後備えと脇備え）も旗を返し、柵の内の南で隣の水野・塙・池田の備と打ち合う（b_if01_nagashino.js ifTokuRows）。?k781if01=0 で前
 if (typeof location === 'undefined' || !/[?&]k781if01=0(&|$)/.test(location.search)) FUJIN.if01_nagashino = { ...FUJIN.shitaragahara };
+// 12/11 JPjoy（kaito「もうちょい自軍減らそう、長篠」）：パソコンの設楽原は味方の本物が約千三百五十・武田が約三百二十（四倍強）。布陣図の後備え・脇備えの塊（一塊 44 人）を
+//   一塊 26 人に（塊の数・置き場・向き・幟は同じ。史実の約三万八千：一万二千＝三・二倍に寄せる）。武田編 d11・もしも編 if01 は前の表のまま。?k1211nk=0 で前
+if (typeof location === 'undefined' || !/[?&]k1211nk=0(&|$)/.test(location.search)) FUJIN.shitaragahara = { ...FUJIN.shitaragahara, rows: FUJIN.shitaragahara.rows.map((r) => ({ ...r, blockMax: 26 })) };
 // 12/07 クラウドわ（K781 上杉編 u12 手取川）：u12 は織田編の手取川の戦場と両軍（TEDO_ARMY）を側を入れ替えて丸ごと建てるのに、
 //   この表は def.key で引くので織田編の本物の後備え（北岸の織田八備・奥の上杉六備）が一つも立たず、前田・丹羽の手の左右と奥が空だった。
 //   d11 と同じく行の side を入れ替えて同じ備を立てる（織田の八備は敵・上杉の奥の六備は味方の後詰）。渡る段で織田の備も浅瀬へ退く（b_u12_tedorigawa.js）。?k781u12=0 で前

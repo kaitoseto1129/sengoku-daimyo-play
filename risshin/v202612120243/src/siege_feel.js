@@ -387,7 +387,8 @@ export function siegeFeelTick(rt, dt) {
       // 11/18 クラウド（鳶ヶ巣山）：組の受け（defMult）は斬り合いだけに効き、門の上の石と矢では割られず、守兵十人が木戸へ寄る槍組四十人を十秒で倒していた
       // 11/28 クラウド一宮：落とす者の組の倍（dmgMult・本人へは dmgMultPlayer）も掛ける。弱めた守り（一宮の取り返しの 0.05）の石が素の 18 で本人に入っていた。強める方には掛けない（ほかの戦の重さを変えない）
       const sg = p.source && p.source.group, sm = sg ? Math.min(1, (u.isPlayer && sg.dmgMultPlayer != null ? sg.dmgMultPlayer : sg.dmgMult) ?? 1) : 1;
-      A.damage(u, (p.arrow ? 9 : 18) * sm * (covered ? 0.3 : 1) / ((u.group && u.group.defMult) || 1), p.source, { kind: p.arrow ? 'arrow' : 'slam' });
+      // 12/11 クラウドさ：戦が組に g.dropGuard（数）を立てた時だけ、門の上の石と矢の傷をさらに割る（高遠の②で竹束の後ろから寄せる大手の三組・既定は無し）
+      A.damage(u, (p.arrow ? 9 : 18) * sm * (covered ? 0.3 : 1) / ((u.group && u.group.defMult) || 1) / ((u.group && u.group.dropGuard) || 1), p.source, { kind: p.arrow ? 'arrow' : 'slam' });
     });
     if (!p.arrow) A.play('knock', p.mesh.position, 0.7);
   }

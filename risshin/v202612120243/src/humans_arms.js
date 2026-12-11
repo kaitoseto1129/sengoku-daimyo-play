@@ -9,6 +9,7 @@ import { RIDE } from './units.js';
 
 
 // 腕：右手は武器の握り、左手は柄の先。鉄砲の込め直し（槊杖で突き固める）、弓を引く、槍を持ち替える
+const MZAN = typeof location === 'undefined' || !/[?&]mzan=0/.test(location.search);
 const REACH_ALL = typeof location === 'undefined' || !/[?&]reachall=0/.test(location.search);
 const MOUNT_GRIP = typeof location === 'undefined' || !/[?&]mountgrip=0/.test(location.search);
 const GUN_PRIME = typeof location === 'undefined' || !/[?&]gunprime=0/.test(location.search);
@@ -149,8 +150,11 @@ function armsPose(h, B, dt, time, w) {
       if (h.fpOff && (u.bowPh === 'nock' || u.bowPh === 'draw' || u.bowPh === 'kai' || u.bowPh === 'raise')) { _tgt2.x += h.fpOff.dx; _tgt2.y += h.fpOff.dy; _tgt2.z += h.fpOff.dz; }
       _tgt2.applyMatrix4(hd.parent.matrixWorld);
       const drawn = u.bowPh === 'draw' || u.bowPh === 'kai' || u.bowPh === 'raise';
+      // 離れ・残心（12/11 JPjoy・人の動き・弓道の射法八節）：弦を放した右手は引いた線のまま後ろ外へ弾けて開き（大離れ）、両腕が一文字に開いたまま一拍残してから下ろす。?mzan=0 で前
+      const zs = MZAN && u.bowPh === 'zanshin' && !u.mounted && !u.isPlayer ? Math.min(1, (u.relT || 0) / 0.55 * 1.7) : 0;
+      if (zs > 0) _tgt2.addScaledVector(_fwd, -0.3 * zs).addScaledVector(_right, 0.28 * zs).addScaledVector(_up, 0.04 * zs);
       // 引く腕は肘を肩の高さで後ろへ張る
-      ik2(B.RightArm, B.RightForeArm, B.RightHand, _tgt2, drawn ? _pole.copy(_right).multiplyScalar(0.8).addScaledVector(_up, 0.9).addScaledVector(_fwd, -0.9) : RIGHT_POLE);
+      ik2(B.RightArm, B.RightForeArm, B.RightHand, _tgt2, drawn || zs > 0.2 ? _pole.copy(_right).multiplyScalar(0.8).addScaledVector(_up, 0.9).addScaledVector(_fwd, -0.9) : RIGHT_POLE);
       // 弦を引く手は指を矢の向き（弓の手の方）へ（指が上を向いて手を振るように見えない）
       if (drawn) straightWrist(B.RightForeArm, B.RightHand, B.RightHandMiddle1, _tgt);
       if (u.bowPh === 'draw' || u.bowPh === 'kai') { rotWorld(B.Neck, _up, -0.3); rotWorld(B.Head, _up, -0.25); }

@@ -126,8 +126,10 @@ function ragdoll47(h, B, u, dt, m) {
 // ---------------- 動かす ----------------
 // 骨を世界の軸のまわりに回す（動きの後から足す）
 const _pq = new THREE.Quaternion();
+const MLOOK = typeof location === 'undefined' || !/[?&]mlook=0/.test(location.search);
 const _ax = new THREE.Vector3();
 const _dgP = new THREE.Vector3(), _dgM = new THREE.Vector3();
+const MTHUD = typeof location === 'undefined' || !/[?&]mthud=0/.test(location.search), _thP = new THREE.Vector3();
 const DEATH_GRIP = typeof location === 'undefined' || !/[?&]deathgrip=0/.test(location.search);
 // K831（kaito 12/07「人の動きをもっと自然に」）：動きのつなぎの跳ね消し（全戦共通）。止まり→歩き・歩き→走り・走り→止まり・構え・振り・倒れの入りで、
 //   骨の形が一コマで大きく飛ぶ所（数え：歩き出しの一コマに前腕・上腕が 0.8〜2.4 rad 飛ぶ。docs/status/k831/）を、飛ぶ前の形から 0.2 秒ほどで
@@ -512,6 +514,14 @@ function driveHuman0(h, dt, fine = true, arms = true) {
     // 向きを変える時は、体が一瞬では回らない：顔と胸が先に向き、腰と脚は遅れて付いて行く（兵の向きは units.js が一度に変える）
     h.turnLag = Math.max(-1.2, Math.min(1.2, ((h.turnLag || 0) - dh) * Math.exp(-dt * (5 + sp))));
     if (HUM.fx && Math.abs(h.turnLag) > 0.01) { rotWorld(B.Hips, _up, h.turnLag); rotWorld(B.Spine1, _up, -h.turnLag * 0.35); rotWorld(B.Neck, _up, -h.turnLag * 0.4); }
+    // 逃げる兵の振り返り（12/11 JPjoy・人の動き）：本物の敗走は数秒ごとに肩越しに追っ手を見る。胸を少し・首を大きく後ろへ捻る。?mlook=0 で前
+    if (MLOOK && HUM.fx && u.fleeing && !h.far && sp > 1.5 && B.Neck) {
+      const ph = ((performance.now() * 0.001 + (h.seed || 0) * 9) % 3.4) / 3.4, k = ph < 0.22 ? Math.sin(ph / 0.22 * Math.PI) : 0;
+      if (k > 0.01) { const sd = (h.seed || 0) < 0.5 ? 1 : -1; rotWorld(B.Spine2, _up, sd * 0.35 * k); rotWorld(B.Neck, _up, sd * 0.75 * k); rotWorld(B.Spine2, _right, -0.12 * k); }
+      // つまずき：敗走の兵は凸凹で時々足を取られ、上体が前へ泳いで腕を張り、すぐ立て直す（7.3秒に一度・0.45秒）
+      const pt = ((performance.now() * 0.001 + (h.seed || 0) * 23) % 7.3) / 7.3, kt = pt < 0.062 ? Math.sin(pt / 0.062 * Math.PI) : 0;
+      if (kt > 0.01) { rotWorld(B.Spine1, _right, 0.32 * kt); rotWorld(B.Neck, _right, -0.22 * kt); if (B.LeftArm) rotWorld(B.LeftArm, _fwd, 0.5 * kt); if (B.RightArm) rotWorld(B.RightArm, _fwd, -0.5 * kt); }
+    }
     // 坂や凸凹の地面：足の裏を、その足の下の地面に合わせる（低い方の足に合わせて腰を落とし、高い方の足は膝を曲げる）
     // 足の補正は構え・被弾・踏み込みを重ねた後に一度だけ行う。
   }
@@ -682,6 +692,22 @@ function driveHuman0(h, dt, fine = true, arms = true) {
   }
   // 倒れる途中の体（units.js の u.death.kind。根元の倒れは units.js が回す。ここは骨の形）
   if (fallen && u.death && !u.mounted && HUM.fx && !h.far && !mcDie) deathBody(h, B, u.death);
+  // 12/11 人の動き（倒れのばね・部分のラグドールの代わり）：地に着いた瞬間、力の抜けた腕・首・脚が一度跳ねて落ち着く。
+  //   腰の高さの落ちる速さが急に止まった時を「着いた」とし、減っていく揺れを骨へ足す（新しい骨・材質は作らない・近い兵だけ）。?mthud=0 で前
+  if (MTHUD && fallen && !u.mounted && !h.far && B.Hips) {
+    const y = B.Hips.getWorldPosition(_thP).y, vy = dt > 0 && h.thY !== undefined ? (y - h.thY) / dt : 0;
+    h.thY = y;
+    if (h.thT === undefined && (h.thV || 0) < -1.1 && vy > -0.3) { h.thT = 0; h.thA = Math.min(1, -h.thV / 3); globalThis.__thudN = (globalThis.__thudN || 0) + 1; }
+    h.thV = vy;
+    if (h.thT !== undefined && h.thT < 1.2) {
+      h.thT += dt;
+      const t = h.thT, a = h.thA * Math.exp(-t * 5.5) * Math.sin(t * 19), s = h.seed - 0.5;
+      rotWorld(B.LeftArm, _fwd, -0.35 * a); rotWorld(B.RightArm, _fwd, 0.3 * a);
+      rotWorld(B.LeftForeArm, _right, -0.4 * a); rotWorld(B.RightForeArm, _right, -0.3 * a);
+      rotWorld(B.Neck, _right, 0.3 * a); rotWorld(B.Head, _fwd, s * 0.4 * a);
+      rotWorld(B.LeftLeg, _right, 0.25 * a); rotWorld(B.RightLeg, _right, 0.2 * a * (0.5 + h.seed));
+    }
+  } else if (!fallen && h.thT !== undefined) { h.thT = undefined; h.thY = undefined; h.thV = 0; }
   // 這う兵と、傷ついた仲間を担いで退く者。新しい骨や材質は作らず、今の骨を動かす。
   if (fallen && u.death?.crawl > 0) {
     const D = u.death, c = D.crawl, a = Math.sin(D.aidT * 4.8 + u.id);
