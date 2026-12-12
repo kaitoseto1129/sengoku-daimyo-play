@@ -959,7 +959,7 @@ function cover(b, inp) {
     s = b.botShooter;
     if (!s?.alive || !(b.t - (b.botShotT ?? -99) < 2.5)) return false;
     if (s.type === 'gun' && (b.army.shotBlocked(s, u.pos) || b.army.hiddenBehind(s, u))) return false;
-    if (b.army.nearestEnemy(u, 4, (o) => o.type !== 'bow' && o.type !== 'gun' &&
+    if (b.army.nearestEnemy(u, 4, (o) => (o.sidearm || o.type !== 'bow' && o.type !== 'gun') &&
         !o.fleeing && !o.noTarget && Math.abs(o.pos.y - u.pos.y) < 3 &&
         !b.army.wallBetween(u.pos, u.team, o.pos, false))) return false;
     // 被弾後の避け足は三秒だけ。飛来中の矢や鉄砲の狙いには待ち時間を設けない。
@@ -982,9 +982,11 @@ function cover(b, inp) {
   // 狙われている間じゅう斬り合いを止めると、町屋の鉄砲が交互に狙うだけで
   // 一度も反撃できない。発射まで間があれば、届く敵との打ち合いを続ける。
   const melee = b.army.nearestEnemy(u, 3, (o) => !o.fleeing && !o.woundOut && !o.noTarget &&
-    !o.isStruct && o.type !== 'gun' && o.type !== 'bow' &&
+    !o.isStruct && (o.sidearm || o.type !== 'gun' && o.type !== 'bow') &&
     Math.abs(o.pos.y - u.pos.y) < 3 && !b.army.wallBetween(u.pos, -1, o.pos));
   if (melee && s.type === 'gun' && s.atk?.target === u && s.atk.t > 0.5) return false;
+  // 弓の矢を避ける間に、本人を狙って三m 内で斬りかかる者がいれば、斬り合いを先にする（避け足で背を向けて斬られない）
+  if (melee && s.type === 'bow' && (melee.target === u || melee.atk?.target === u)) return false;
   // 普通の横歩きだけでなく、回避一回分（三歩）の先まで通れる側を選ぶ。
   // 二歩だけ調べてから回避すると、その先の炎や切岸へ踏み込んでしまう。
   const step = b._botCoverPoint || (b._botCoverPoint = { x: 0, y: 0, z: 0 });
@@ -998,7 +1000,8 @@ function cover(b, inp) {
   }
   let face = s, ad = 6;
   for (const o of b.army.threats || []) {
-    if (!o.alive || o.fleeing || o.woundOut || o.noTarget || o.type === 'gun' || o.type === 'bow' ||
+    // 12/12 クラウド kinome 持ち主：脇差を抜いた弓衆・鉄砲衆も斬り合いの相手（避け足の間に背を向けて斬られていた・act bot 0413 副郭 351秒）
+    if (!o.alive || o.fleeing || o.woundOut || o.noTarget || !o.sidearm && (o.type === 'gun' || o.type === 'bow') ||
         Math.abs(o.pos.y - u.pos.y) >= 3 || b.army.wallBetween(u.pos, -1, o.pos)) continue;
     const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
     if (d < ad) { face = o; ad = d; }
