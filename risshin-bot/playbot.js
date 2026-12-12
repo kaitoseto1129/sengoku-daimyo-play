@@ -521,6 +521,7 @@ function leash(b, inp) {
   return true;
 }
 
+const F24_JO_OFF = typeof location !== 'undefined' && /[?&]f24jo=0(&|$)/.test(location.search);
 export function brain(b, inp) {
   // 11/26 クラウドか（K674 本能寺 act bot 1503）：K667 の「移るボタン」（b_opening.js askThen）を bot が押さず、二条御所へ移らないまま
   //   寺の北の通り (-135,58) で守りの段が四百秒進まず時間切れになった。人と同じく、出て一秒半読んでから押す
@@ -538,6 +539,20 @@ export function brain(b, inp) {
   const p = b.player, u = p.u;
   // 前の退路の棒は次の判断へ持ち越さない。判断を休むコマでは保つ。
   inp.axis = null;
+  // 12/12 F24（量りの道具）：window.__botStraight＝金の▼（hud.goalSignPoint）へ真っ直ぐ歩くだけの人の真似（回り込まない・戦わない）。▼の先が柵や堀で、人が詰まる所を全戦で探す
+  if (typeof window !== 'undefined' && window.__botStraight && u.alive) {
+    const g = b.hud?.goalSignVisible ? b.hud.goalSignPoint : null;   // ▼が画面に出ている時だけ歩く（隠れた▼の点へは歩かない）
+    inp.leftPressed = false; inp.runHeld = false; inp.chargeHold = false; inp.quickCmd = null;
+    if (g && Math.hypot(g.x - u.pos.x, g.z - u.pos.z) > 1.5) { p.yaw = Math.atan2(g.x - u.pos.x, g.z - u.pos.z); inp.k.add('KeyW'); } else inp.k.delete('KeyW');
+    return;
+  }
+  // 12/11 F24（関所の「有岡の止まり 1」）：進軍の序の間（戦の時計が止まっている間）は、任務の行き先でなく序の着く所（金の▼と同じ点・goal_sign.js）へ歩く。
+  //   前は序の間も任務の行き先へ真っ直ぐ歩き、着く所を外して柵の前で序の時間切れまで立っていた（回り込みは戦の時計で計るので序の間は働かない）。?f24jo=0 で前の通り
+  if (!F24_JO_OFF && b._prologue && !b._prologue.done && b._prologue.to && u.alive && !b.withdrawal) {
+    inp.leftPressed = false; inp.runHeld = false; inp.chargeHold = false; inp.quickCmd = null;
+    goTo(p, inp, b._prologue.to.x, b._prologue.to.z, 2);
+    return;
+  }
   // 倒れた時の読み直しのため、三秒ごとの足跡（時・段・位置・体力・最後の傷・上様の位置）を十四だけ残す。
   if (!(b._trT > b.t)) { const u = b.player.u, lh = b.player.lastHit; b._trT = b.t + 3; (b._trace || (b._trace = [])).push(`${Math.round(b.t)}:${b.flags.hp ?? b.flags.step ?? ''}:${u.pos.x.toFixed(0)},${u.pos.z.toFixed(0)},${u.pos.y.toFixed(0)}:${Math.round(u.hp)}:${lh?.kind || ''}${b.flags.nb ? `|N${b.flags.nb.pos.x.toFixed(0)},${b.flags.nb.pos.z.toFixed(0)}${b.flags.nb.target ? 't' : ''}${b.flags.nbSt || ''}${b.flags.mv || ''}` : ''}${b.def.botDbg ? '|' + b.def.botDbg(b) : ''}`); if (b._trace.length > 14) b._trace.shift(); }
   b.botCovering = false;
