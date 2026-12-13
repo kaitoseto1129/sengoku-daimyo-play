@@ -222,6 +222,8 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
     }
     // K388・K475：戦の前の話は『出陣する』を押すまで待つ。道具（bot・写真・見張り）は押さずに進める（MANUAL_DEPART=1 で人と同じく待つ）
     if (process.env.MANUAL_DEPART !== '1') await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__autoDepart = 1;' });
+    // 12/12 F18：箱の遅いコマ（実時間 0.5 秒超）で touch.js の詰まり直しが毎コマ本人の構え・攻めを放さないよう、道具の頁には印を置く（TOUCH_STALL=1 で前の通り走らせる）
+    if (process.env.TOUCH_STALL !== '1') await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__toolNoStall = 1;' });
     // TOUCH=1：iPad の真似（指の当たり・iPad の UA）。画面の決まりを iPad の大きさで照らす時だけ（11/18 クラウド11・K374）
     if (process.env.TOUCH === '1') {
       await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });

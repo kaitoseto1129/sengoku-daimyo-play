@@ -605,7 +605,7 @@ function farPoints(world) {
       // 道を譲って隠した兵（yieldArmies）・本物に替えた兵（take）は大きさ 0。見えないので数えない
       const e = _m4.elements;
       if (!(e[0] * e[0] + e[1] * e[1] + e[2] * e[2] >= 1e-4)) continue;
-      _v.setFromMatrixPosition(_m4).applyMatrix4(body.matrixWorld);
+      _v.setFromMatrixPosition(_m4); if (a.off) { _v.x += a.off.x || 0; _v.z += a.off.z || 0; } _v.applyMatrix4(body.matrixWorld);   // 12/12：動いた分（A.off）も足す（描く側・take と同じ所で見る）
       // 描画側も、替えられない大軍は戦場とその周囲40mに出さない（world.js の armyShader）。
       // 行列に残っているだけの、見えない兵を重なりに数えない。
       if (a.unavailable && Math.max(Math.abs(_v.x), Math.abs(_v.z)) < (world.def.moveLim || 176) + 40) continue;
