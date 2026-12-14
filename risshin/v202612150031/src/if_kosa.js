@@ -16,6 +16,7 @@ import { uS, uA, dress } from './b_k_help.js';
 import { allyGroup } from './bhelp.js';
 import { isTouch } from './touch.js';
 import { lightBattle } from './light_battle.js';
+import { FUJIN } from './fujin_layout.js';
 
 const OFF = typeof location !== 'undefined' && /[?&]ifkosa=0\b/.test(location.search);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -30,6 +31,7 @@ export function ifKosa(S, o = {}) {
   const am = o.allyMul ?? 1.6;
   if (am !== 1) S.allies = (S.allies || []).map((a) => ({ ...a, list: thickList(a.list || [], am) }));
   if (o.escort !== false) escort(S, o.escort || {});
+  if (!SEED_OFF) seedTpl(S);
   const foeName = S.sides?.b?.name || '敵';
   const names = o.road || [`${foeName}の横槍`, `${foeName}の物見の手`, `${foeName}の遊軍`];
   let prev = S.spawn, k = 0;
@@ -55,7 +57,44 @@ export function ifKosa(S, o = {}) {
   return S;
 }
 // 軽い型の戦の口：もしも編の各戦は lightBattle の代わりにこれを呼ぶ（import { ifLight as lightBattle } from './if_kosa.js'）
-export const ifLight = (S, o) => lightBattle(ifKosa(S, o));
+export const ifLight = (S, o) => { const def = lightBattle(ifKosa(S, o)); if (!OFF && !SEED_OFF) introFromFujin(def); return def; };
+
+// 12/14 kaito（山崎「敵が増えるはずの戦なのに、出陣前の布陣図で小さな備が十ほどしかない」）：
+//   ① 布陣の表（FUJIN[id]）の備は、兵の装束の手本（rt._tpl.E・A）を覚えてから立つ（fujin_place.js）。軽い型は開戦の時に敵の組が居ないので、
+//      手本が覚えられる二十秒後まで表の備が一つも立たず、途中から湧いて見えた。手本を始めに置いて、開戦から表の備（近くは本物・遠くは軽い描き）を並べる
+//   ② 出陣前の布陣図（intro_map.js）は戦場に居る組しか描かず、表の備が載らなかった。表の全部の行を名と旗の側で載せる（def.introFujin）。
+//      人数は戦の総勢（force）を側ごとの行の数で割った分。段の組（本人の組・味方の組）も載せる。?ifseed=0 で前
+const SEED_OFF = typeof location !== 'undefined' && /[?&]ifseed=0\b/.test(location.search);
+function seedTpl(S) {
+  const s0 = S.setup;
+  S.setup = function (rt) {
+    const T = rt._tpl || (rt._tpl = {}), fb = S.sides?.b?.faction || 'enemy', fa = S.sides?.a?.faction || 'oda';
+    const L = [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 10 }, { type: 'gun', n: 2 }];
+    if (!T.E) T.E = { o: { team: 1, faction: fb }, list: dress(L, S.foeLook || {}) };
+    if (!T.A) T.A = { o: { team: 0, faction: fa }, list: dress(L, S.allyLook || {}) };
+    return s0?.call(this, rt);
+  };
+}
+function introFromFujin(def) {
+  def.introFujin = (rt) => {
+    const T = FUJIN[def.key || def.id]; if (!T?.rows?.length) return null;
+    let f = null; try { f = def.force?.(rt); } catch (e) { f = null; }
+    const out = [], nSide = [0, 0];
+    for (const r of T.rows) nSide[r.side ? 1 : 0]++;
+    const men = [f?.a0 || f?.a || 0, f?.b0 || f?.b || 0];
+    for (const r of T.rows) {
+      const sd = r.side ? 1 : 0;
+      out.push({ team: sd, name: String(r.name || '').replace(/ [一二三四五六七八九十]+$/, ''), x: r.x, z: r.z, men: men[sd] ? Math.round(men[sd] * 0.85 / Math.max(1, nSide[sd])) : r.count || 600 });
+    }
+    for (const g of rt.army?.groups || []) {
+      if (!g || g.isRunner || g.hidden || g.team > 1) continue;
+      const us = (g.units || []).filter((u) => u.alive && !u.isPlayer); if (!us.length) continue;
+      let x = 0, z = 0; for (const u of us) { x += u.pos.x; z += u.pos.z; } x /= us.length; z /= us.length;
+      out.push({ team: g.team, name: null, x, z, men: us.length * 25 });
+    }
+    return out;
+  };
+}
 
 // 横槍の出所が歩けて、行き先と高さが離れていない時だけ出す（12/14 act bot 小田原：石垣山の坂で、崖の上の横槍に斬りかかったまま行き先へ着かず刻限で負けた）
 function roadOk(rt, a, b) {

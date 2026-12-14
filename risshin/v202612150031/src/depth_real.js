@@ -66,7 +66,9 @@ export function depthRealTick(rt, enemyGroup, allyGroup) {
     // 11/20 K470（spawn_sight.js）：戦の途中（20秒より後）は、見えている所に急に立てず、画面の外（横・奥）に立てて持ち場へ歩かせる。置けなければ次の秒に
     // 12/12 クラウド今福の持ち主：def.depthRealSpotOk(p, team)＝画面の外に立てる所を戦ごとに絞る（今福：堤の上だけ。川向こう z44 に立った味方の備が渡れず一戦じゅう止まった）
     let px = x, pz = z;
-    if ((rt.t || 0) > 20) {
+    // 12/14 kaito「見えない所で湧かせて隠すのはやめ」：陣立ての備は軽い描きの立つ所でそのまま本物に入れ替える（?k1214edge=0 で前の隠す形）
+    const inPlace = !(typeof location !== 'undefined' && /[?&]k1214edge=0\b/.test(location.search));
+    if ((rt.t || 0) > 20 && !inPlace) {
       const q = hiddenSpot(rt, { x, z }, (p) => Math.abs(p.x) <= lim && Math.abs(p.z) <= lim && W.walkable?.(p.x, p.z) !== false && (!rt.def.depthRealSpotOk || rt.def.depthRealSpotOk(p, team)), team !== rt.player?.u?.team);   // K712：敵の備は本人の60m内に立てず120m先から歩かせる
       if (!q) return false;
       px = q.x; pz = q.z;
@@ -83,7 +85,7 @@ export function depthRealTick(rt, enemyGroup, allyGroup) {
       const n = realFromLight(rt, { ...(dq ? { queue: lookOf } : {}), x: px, z: pz, w: Math.max(10, Math.min(30, Math.sqrt(men) * 1.2)), count: men, facing, team,
         look: { flag, armor }, min: isTouch ? 5 : 8, noGuard: !!rt.def.depthRealNoGuard }, enemyGroup, allyGroup, isTouch ? (TT?.rate ?? 0.02) : 0.12, isTouch ? (TT?.max ?? 9) : 36, name, null);
       if (!n) { S.m.set(key, null); return true; }
-      n._fjN = name; S.m.set(key, n); live += n.count || n._qN || 0; made++;
+      n._fjN = name; S.m.set(key, n); if (inPlace && px === x && pz === z) n._swapIn = true; live += n.count || n._qN || 0; made++;
       if (px !== x || pz !== z) { n.order = 'move'; n.dest = { x, z }; n.onArrive = (q) => { q.order = 'hold'; if (q.anchor) { q.anchor.x = x; q.anchor.z = z; } q.dest = null; q.onArrive = null; }; }   // K470：画面の外から持ち場へ
       if (team === 1 && rt.def.depthRealDmgMult != null) n.dmgMult = rt.def.depthRealDmgMult;   // 11/17 K358 iMac n-kiba：戦ごとに本物にした遠くの敵の備の打ち込みを、共通の待つ備（新手 0.45〜0.5）と揃えられる
       // 11/17 n-atsumi（台帳 K358・物差し3「太い塊と幟の林・大軍対大軍」）：天王寺・岡山の布陣の表の備と同じ見た目＝段の深い密な塊と、塊の後ろに家の幟の林。

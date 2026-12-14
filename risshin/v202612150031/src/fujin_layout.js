@@ -1991,6 +1991,18 @@ if (typeof location === 'undefined' || !/[?&]k781if14=0(&|$)/.test(location.sear
     .filter((r) => r.key !== 'skW9')   // 12/09 クラウドし：k06 だけの織田信高の備（側を入れ替えるもしもには要らない）
     .map((r) => ({ ...r, side: r.flag === 'kobayakawa' ? 1 : 1 - (r.side || 0) })) };
 }
+// 12/14 kaito（「if のこういうのも、ちゃんと複製でやってるよね」）：if13 寝返らぬ秀秋も k06 の戦場・陣立てを写す形にした（b_if13_sekigahara.js）。
+//   布陣の表も k06 の表を側を入れ替えずに写し（東軍＝side 0）、小早川の備だけ西軍（side 1）のままにし、南宮山の吉川・毛利・長宗我部（動き出す西軍）を遠くに足す。?k1214if13=0 で外す
+if (typeof location === 'undefined' || !/[?&]k1214if13=0(&|$)/.test(location.search)) {
+  const far13 = { far: true, tLazy: true };
+  FUJIN.if13_sekigahara = { ...FUJIN.k06_sekigahara, attachFam: false, noAttach: [0, 1], rows: FUJIN.k06_sekigahara.rows
+    .map((r) => (r.flag === 'kobayakawa' ? { ...r, side: 1 } : r))
+    .concat([
+      blk('i13M1', '吉川広家の手（南宮山）', 1, 700, 520, 3, -Math.PI * 0.75, 'mori', '西軍 南宮山', far13),
+      blk('i13M2', '毛利秀元の本陣（南宮山）', 1, 800, 560, 3, -Math.PI * 0.75, 'mori', '西軍 南宮山', far13),
+      blk('i13M3', '長宗我部盛親の手（栗原山）', 1, 880, 520, 2, -Math.PI * 0.75, 'chosokabe', '西軍 南宮山の南', far13),
+    ]) };
+}
 // 12/09 クラウドせ（Opus・K781 もしも編 if11 小牧、和睦なき決戦「左右と奥にも布陣図どおりの軍勢」）：if11 は豊臣編 t03 の地面と陣立て（側を入れ替え）を使うのに、
 //   この表は def.key で引くので t03 の布陣の表（楽田の前の羽柴の後備え十・小牧山の東の徳川・信雄の備十二）が一つも立たず、左右は既定で切った翼（sayu）頼みで静かだった。
 //   t03 の表を側を入れ替えて写す（本人は徳川＝side 0・羽柴は side 1）。t03 は WIDE_IDS で上の wideFujin() が倍を掛け済み（if11 の持ち場も同じ倍）。
@@ -4022,3 +4034,129 @@ if (typeof location === 'undefined' || !/[?&](k1214iffj|ifkosa)=0(&|$)/.test(loc
   }
 }
 wideFujin();   // if02 の表に倍を掛ける（倍済みの表は飛ばす）
+// 12/14 もしも編の布陣図（kaito 12/14「布陣図、if のやつはちゃんと出来てる？」・docs/fujin/if01〜if15）：紙の備と戦の中の備を揃える。
+//   名の無い備（「明智の備 3」など）に、その戦の布陣図の将の名を前から順に付け（敵の重心に近い備から先手・次に二の手…）、紙にあってまだ無い将の備（信長の本軍・立花・伊達ほか）を足す。
+//   足す備は遠く（far・tLazy）で待たせ、段の場と敵の出る所から六十m 以上離した。座標は倍を掛けた後の物。どの将がどこかは推。?k1214ifnm=0 で前
+if (typeof location === 'undefined' || !/[?&](k1214ifnm|ifkosa)=0(&|$)/.test(location.search)) {
+  const faceTo = (r, rows) => { const E = rows.filter((q) => q.side !== r.side); if (!E.length) return r.facing; const cx = E.reduce((t, q) => t + q.x, 0) / E.length, cz = E.reduce((t, q) => t + q.z, 0) / E.length; return Math.atan2(cx - r.x, cz - r.z); };
+  const reName = (r, name) => ({ ...r, name, blocks: (r.blocks || []).map((b, i) => ({ ...b, name: `${name} ${NUM[i] || i + 1}` })) });
+  // 片方の側の名の無い備に、前（敵に近い方）から names を付ける。pick(r) で並べ替えの鍵を変えられる
+  const nameSide = (T, side, names, key) => {
+    const E = T.rows.filter((q) => q.side !== side), cx = E.reduce((t, q) => t + q.x, 0) / Math.max(1, E.length), cz = E.reduce((t, q) => t + q.z, 0) / Math.max(1, E.length);
+    const idx = T.rows.map((r, i) => i).filter((i) => T.rows[i].side === side).sort((i, j) => (key ? key(T.rows[i]) - key(T.rows[j]) : Math.hypot(T.rows[i].x - cx, T.rows[i].z - cz) - Math.hypot(T.rows[j].x - cx, T.rows[j].z - cz)));
+    const rows = T.rows.slice(); idx.forEach((i, k) => { if (names[k]) rows[i] = reName(rows[i], names[k]); });
+    return rows;
+  };
+  const far = { far: true, tLazy: true };
+  const addRows = (id, list) => { const T = FUJIN[id]; if (!T) return; const rows = T.rows.concat(list); FUJIN[id] = { ...T, rows: rows.map((r) => (list.includes(r) ? { ...r, facing: faceTo(r, rows) } : r)) }; };
+  // ⑨ 山崎：明智方に細川・筒井が加わる（天王山の側＝西・x の小さい方に細川、淀川の側＝東に筒井）。羽柴方は宝積寺の本陣から高山・中川の先手まで
+  if (FUJIN.if09_yamazaki) {
+    let T = { ...FUJIN.if09_yamazaki };
+    // 12/14 kaito（「敵が増えるはずの戦なのに、ほとんどいない」）：北の十八列は明智の本手の名。細川・筒井は要件書（M5・M7「南の街道から押される」）どおり
+    //   南の街道の両脇に、それぞれの旗（細川の九曜・筒井の梅鉢）で開戦から布陣させる（段の敵 細川忠興の手・島左近の手はここから出る）
+    T.rows = nameSide(T, 1, ['斎藤利三の先手', '伊勢貞興の手', '松田政近の手', '並河易家の手', '阿閉貞征の手', '柴田勝定の手', '御牧兼顕の手', '溝尾茂朝の手', '藤田伝五の手', '諏訪盛直の手', '津田信春の手', '明智光秀の本陣（御坊塚）', '三沢秀次の手', '比田帯刀の手', '奥田宮内の手', '進士貞連の手', '妻木範賢の手', '布施左京の手']);
+    T.rows = nameSide(T, 0, ['高山右近の手', '中川清秀の手', '池田恒興の手', '加藤光泰の手', '木村隼人の手', '中村一氏の手', '堀秀政の手', '羽柴秀長の手', '黒田孝高の手', '神子田正治の手', '蜂須賀正勝の手', '織田信孝の手', '丹羽長秀の手', '羽柴秀吉の本陣（宝積寺）']);
+    const w = { noEngage: true, far: true, tLazy: true };
+    T.rows = T.rows.concat([
+      blk('i9K1', '細川藤孝の手', 1, -215, 150, 3, Math.PI * 0.75, 'kuyo', '細川 南の街道の西（丹後から）', w),
+      blk('i9K2', '細川忠興の手', 1, -215, 200, 3, Math.PI * 0.75, 'kuyo', '細川 南の街道の西（丹後から）', w),
+      blk('i9K3', '細川の後備え', 1, -175, 235, 2, Math.PI * 0.85, 'kuyo', '細川 南の街道の西', w),
+      blk('i9T1', '筒井順慶の手', 1, 118, 150, 3, -Math.PI * 0.75, 'umebachi', '筒井 洞ヶ峠から南の街道の東', w),
+      blk('i9T2', '島左近の手', 1, 118, 200, 3, -Math.PI * 0.75, 'umebachi', '筒井 洞ヶ峠から南の街道の東', w),
+      blk('i9T3', '松倉重信の手', 1, 75, 235, 2, -Math.PI * 0.85, 'umebachi', '筒井 南の街道の東', w),
+    ]);
+    FUJIN.if09_yamazaki = T;
+  }
+  // ⑪ 小牧：徳川・信雄の備に名を、秀吉方の備に名を（長久手で討たれた池田恒興・森長可は除く）
+  if (FUJIN.if11_komaki) {
+    const T = { ...FUJIN.if11_komaki };
+    T.rows = nameSide(T, 1, ['羽柴秀次の手', '堀秀政の手', '丹羽長重の手', '蒲生氏郷の手', '細川忠興の手', '長谷川秀一の手', '日根野弘就の手', '加藤光泰の手', '羽柴秀長の手', '羽柴秀吉の本陣（楽田）']);
+    T.rows = nameSide(T, 0, ['井伊直政の赤備え', '本多忠勝の手', '榊原康政の手', '酒井忠次の手', '大須賀康高の手', '石川数正の手', '奥平信昌の手', '松平家忠の手', '織田信雄の備', '信雄の旗本', '徳川の後備え', '徳川家康の旗本（小牧山）']);
+    FUJIN.if11_komaki = T;
+  }
+  // ② 信玄上洛：12/14 kaito「複製で」：戦場を同じ木曽川の渡しの徳川編 k02（河田）の写しにしたので、表も k02 の物差し（北＝岐阜の織田・南＝渡って来る武田）で置き直す。
+  //   渡しの下手（米野の南）と上手（東の浅瀬）で川を挟んで向き合う備（blkF）と、奥で待つ本陣・後詰（far）。段の場（北岸の柵 −60,−30・町口 −112,−112・山の手 36,−140・城下 −84,−168）から六十m 以上離す
+  {
+    const k = wideOf('k02_kawada'), q = (x) => Math.round(x * k), N = 0, S = Math.PI;
+    FUJIN.if02_shingen = { tRoom: -20, tRoomPC: 0, noAttach: [0, 1], withEmpty: true, deep: true, lazy: true, keep: true, idleFar: true, noboriAll: true, nbTouch: [4, 2], __wide: true, rows: [
+      blkF('s2O1', '池田恒興の手', 0, q(-170), q(-40), 2, N, 'oda', '織田 渡しの下手（米野の南の岸）'),
+      blkF('s2T1', '穴山・小山田の手', 1, q(-170), q(44), 2, S, 'takeda', '武田 渡しの下手を押し渡る'),
+      blkF('s2O2', '河尻秀隆の手', 0, q(80), q(-40), 2, N, 'oda', '織田 東の浅瀬'),
+      blkF('s2T2', '山県昌景の先手', 1, q(80), q(44), 2, S, 'takeda', '武田 東の浅瀬を押し渡る'),
+      blk('s2T3', '武田勝頼の手', 1, q(-10), q(120), 2, S, 'takeda', '武田 南の野の二の手', { far: true, tLazy: true }),
+      blk('s2T4', '武田信玄の本陣', 1, q(-40), q(175), 3, S, 'takeda', '武田 南の野の本陣（諏訪法性の旗）', { far: true, tLazy: true }),
+      blk('s2T5', '秋山虎繁の手', 1, q(170), q(-150), 2, -Math.PI / 2, 'takeda', '武田 岩村から東の尾根の向こう', { far: true, tLazy: true }),
+      blk('s2O3', '稲葉・氏家の手', 0, q(100), q(-180), 2, Math.PI / 2, 'oda', '織田 山の手の尾根', { far: true, tLazy: true }),
+      blk('s2O4', '織田信長の旗本', 0, q(-84), q(-225), 3, N, 'oda', '織田 岐阜城の麓（本陣）', { far: true, tLazy: true }),
+      blk('s2O5', '柴田勝家の手', 0, q(-180), q(-170), 2, N, 'oda', '織田 岐阜の城下の西', { far: true, tLazy: true }),
+    ] };
+  }
+  // ③ 金ヶ崎：朽木谷を閉ざす朽木元綱と、尾根の浅井の伏兵・退く信長の本隊
+  addRows('if03_kanegasaki', [
+    blk('i3B1', '朽木元綱の関（朽木谷の口）', 1, -140, 196, 2, 0, 'kutsuki', '朽木 谷を閉ざす', far),
+    blk('i3B2', '浅井長政の手', 1, -160, 100, 2, 0, 'azai', '浅井 尾根の伏兵の後ろ', far),
+    blk('i3A1', '織田信長の本隊', 0, 40, 196, 3, 0, 'oda', '織田 朽木へ退く本隊', far),
+  ]);
+  // ④ 桶狭間：12/14 kaito「複製で」：戦場を織田家編の桶狭間（b_okehazama.js）の写しにしたので、表も FUJIN.okehazama をそのまま写す（側も同じ・織田 0／今川 1）
+  if (FUJIN.okehazama) FUJIN.if04_okehazama = { ...FUJIN.okehazama, noAttach: [0, 1] };
+  // ⑤ 謙信上洛：毘の旗の謙信の本陣と柿崎、織田の後詰（滝川・丹羽）
+  addRows('if05_kenshin', [
+    blk('i5B1', '上杉謙信の本陣（毘の旗）', 1, 10, -210, 3, 0, 'uesugi', '上杉 本陣', far),
+    blk('i5B2', '柿崎景家の手', 1, 190, -100, 2, 0, 'uesugi', '上杉 先手の二', far),
+    blk('i5A1', '滝川一益の手', 0, 70, 205, 2, 0, 'oda', '織田 後詰', far),
+    blk('i5A2', '丹羽長秀の手', 0, 170, 190, 2, 0, 'oda', '織田 後詰', far),
+  ]);
+  // ⑦ 備中高松：着いた信長の本軍（信長・信忠・明智）
+  addRows('if07_takamatsu', [
+    blk('i7A1', '織田信長の本陣', 0, 0, 290, 3, 0, 'oda', '織田 信長の本軍', far),
+    blk('i7A2', '織田信忠の手', 0, -95, 290, 3, 0, 'oda', '織田 信長の本軍', far),
+    blk('i7A3', '明智光秀の手', 0, 95, 290, 2, 0, 'akechi', '織田 信長の本軍', far),
+  ]);
+  // ⑧ 川中島：信玄の本陣（八幡原）・妻女山の別働隊・謙信の旗本
+  addRows('if08_kawanakajima', [
+    blk('i8A1', '武田信玄の本陣（八幡原）', 0, 95, 150, 3, 0, 'takeda', '武田 本陣', far),
+    blk('i8A2', '高坂昌信・馬場信春の別働隊（妻女山）', 0, -200, -250, 3, 0, 'takeda', '武田 別働隊', far),
+    blk('i8B1', '上杉政虎の旗本', 1, 130, -60, 3, 0, 'uesugi', '上杉 旗本', far),
+  ]);
+  // ⑫ 小田原：箱根の側から寄せる伊達
+  addRows('if12_odawara', [
+    blk('i12B1', '伊達政宗の本隊', 1, -170, -5, 3, 0, 'date', '伊達 北から寄せる本隊', far),
+    blk('i12B2', '片倉景綱・伊達成実の手', 1, -170, 75, 2, 0, 'date', '伊達 先手', far),
+    // 12/14 kaito「もしもで増えた側が本当に増えて見えるか」：奥州から下った伊達の手を厚く
+    blk('i12B3', '留守政景の手', 1, -205, 35, 2, 0, 'date', '伊達 二の手', far),
+    blk('i12B4', '白石宗実の手', 1, -210, 115, 2, 0, 'date', '伊達 二の手', far),
+    blk('i12B5', '伊達の鉄砲衆', 1, -140, 120, 2, 0, 'date', '伊達 先手の鉄砲', far),
+  ]);
+  // 12/14 kaito（山崎「明智の備 1・2・6・12 だけが開戦の所で自分の真横に固まっている」）：もしもの戦は段の敵が本人と斬り合い、表の備は布陣図の持ち場に
+  //   並んで見せる物。元の戦（山崎 t01 の noEngage を外した十備）の共通の寄せ（fujinAdvance）で表の備が開戦から本人へ歩き、持ち場が空になっていた。
+  //   もしもの十五戦の表は寄せを止め（noAdvance）、持ち場に構えたまま近づく敵とだけ打ち合う。?k1214ifadv=0 で前
+  if (typeof location === 'undefined' || !/[?&]k1214ifadv=0(&|$)/.test(location.search)) {
+    for (const id of Object.keys(FUJIN)) if (/^if\d\d_/.test(id) && FUJIN[id]) FUJIN[id] = { ...FUJIN[id], noAdvance: true };
+  }
+  // 12/14 同じ見方：⑩ 賤ヶ岳は利家が退かず柴田方が増える・⑪ 小牧は秀吉方九万・② 信玄上洛は武田三万。増えた側の名のある備を奥に足す
+  addRows('if10_shizugatake', [
+    blk('i10B1', '前田利家の本隊', 1, -380, -20, 3, 0, 'maeda', '前田 茂山から退かず', far),
+    blk('i10B2', '前田利長の手', 1, -400, 60, 2, 0, 'maeda', '前田 二の手', far),
+    blk('i10B3', '佐久間盛政の本隊', 1, -40, -330, 3, 0, 'sakuma', '佐久間 大岩山から', far),
+    blk('i10B4', '柴田勝政の手', 1, 30, -300, 2, 0, 'kari', '柴田 賤ヶ岳の北', far),
+    blk('i10B5', '柴田勝家の旗本', 1, -240, -420, 3, 0, 'kari', '柴田 狐塚の本陣', far),
+  ]);
+  addRows('if11_komaki', [
+    blk('i11B1', '稲葉一鉄の手', 1, -265, -160, 2, 0, 'toyotomi', '羽柴 楽田の西', far),
+    blk('i11B2', '筒井順慶の手', 1, -265, -64, 2, 0, 'umebachi', '羽柴 楽田の西', far),
+    blk('i11B3', '蜂須賀家政の手', 1, 222, -160, 2, 0, 'toyotomi', '羽柴 東の陣', far),
+    blk('i11B4', '黒田孝高の手', 1, 222, -112, 2, 0, 'toyotomi', '羽柴 東の陣', far),
+    blk('i11B5', '羽柴の後備え', 1, 222, -64, 3, 0, 'toyotomi', '羽柴 東の陣', far),
+  ]);
+  addRows('if02_shingen', [
+    blk('i2B1', '馬場信春の手', 1, 220, 150, 2, 0, 'takeda', '武田 東の浅瀬の南', far),
+    blk('i2B2', '内藤昌豊の手', 1, -200, 170, 2, 0, 'takeda', '武田 渡しの下手の南', far),
+    blk('i2B3', '武田信豊の手', 1, 60, 230, 2, 0, 'takeda', '武田 南の野', far),
+    blk('i2B4', '小山田信茂の手', 1, -150, 260, 2, 0, 'takeda', '武田 南の野', far),
+  ]);
+  // ⑭ 関ヶ原：大谷の陣の脇に控える立花宗茂
+  if (FUJIN.if14_sekigahara) {
+    const o = FUJIN.if14_sekigahara.rows.find((r) => /大谷吉治/.test(r.name)) || { x: -608, z: 115 };
+    addRows('if14_sekigahara', [blk('i14A1', '立花宗茂の備', 0, o.x + 20, o.z - 55, 2, 0, 'otomo', '西軍 大谷の脇の控え', far)]);
+  }
+}

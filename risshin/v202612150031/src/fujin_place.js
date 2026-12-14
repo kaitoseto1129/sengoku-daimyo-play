@@ -198,7 +198,9 @@ function placeRows(rt, T, rows, list, enemyGroup, allyGroup) {
     if (r.standIn && rt.army.units.some((u) => u.alive && !u._standIn && u.name === r.standIn)) r = { ...r, leaders: null, standIn: null };
     // 11/20 K470（spawn_sight.js）：戦の途中（20秒より後）に立つ備は、見えている所なら画面の外（横・奥）に立てて持ち場へ歩かせる。置けなければ次の見直しまで待つ
     let hid = null;
-    if ((rt.t || 0) > 20 && !r.fixedPos && !T.stayPut && !r.stayPut && !litDirect) {   // 柵の内・付城・出丸の持ち場（stayPut）の戦は横へ回すと柵に掛かるので今まで通り
+    // 12/14 kaito「見えない所で湧かせて隠すのはやめ」：画面の外に立てる手（K470・K153）は止め、軽い描きの無い行は spawn_hide.js が端の後詰の群れから歩かせる（?k1214edge=0 で前）
+    const K1214IN = !(typeof location !== 'undefined' && /[?&]k1214edge=0\b/.test(location.search));
+    if ((rt.t || 0) > 20 && !r.fixedPos && !T.stayPut && !r.stayPut && !litDirect && !K1214IN) {   // 柵の内・付城・出丸の持ち場（stayPut）の戦は横へ回すと柵に掛かるので今まで通り
       const lim = (rt.world?.def?.moveLim || rt.def?.moveLim || 176) - 24;
       // 11/28 K564 クラウド小牧（act bot 615秒：徳川の旗本の後備えが壁 z=120 の外 z=150 に立ち、一息で壁へ三十m 飛んだ）：戦の定義の戦う者の範囲（def.reserveBox）の内だけ（spawn_sight の farSpot と同じ）
       const B = rt.def?.reserveBox;
@@ -210,7 +212,7 @@ function placeRows(rt, T, rows, list, enemyGroup, allyGroup) {
     // K153・K615①・K627①（12/04 クラウド F01）：柵の内・付城の持ち場（stayPut・fixedPos）の戦は上の「見えない所に立てる」を通らず、見ている野に備が急に立った
     //   （設楽原 bot 766秒：柴田の先手・佐々の後備えなど味方 58 人が画面の中 40〜80m に新しく現れた）。横へは回さず（柵に掛かる）、体を描く遠さの内で画面に見えている時だけ、
     //   その備の真後ろ（自陣の奥）40〜100m の見えない・歩ける・間に柵や塀の無い所に立てて持ち場へ歩かせる。そういう所が無ければ今まで通り持ち場に立てる。?k153w=0 で前
-    else if (K153_REAR && !litDirect && (rt.t || 0) > 20 && rt.player?.u) {
+    else if (K153_REAR && !K1214IN && !litDirect && (rt.t || 0) > 20 && rt.player?.u) {
       const P = rt.player.u.pos, W = rt.world, vis = Math.max(Math.min(W?.vis ?? 150, W?.scene?.fog?.far ?? 150), W?.def?.bodySight || 0) * 1.12 + 18;
       if (Math.hypot(r.x - P.x, r.z - P.z) < vis && seenSpot(rt, r.x, r.z)) {
         const lim = (W?.def?.moveLim || rt.def?.moveLim || 176) - 24, B = rt.def?.reserveBox, f = r.facing || 0, bx = -Math.sin(f), bz = -Math.cos(f);
