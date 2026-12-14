@@ -105,6 +105,8 @@ export function realFocus(rt, o = {}) {
     if (!B.n) g._rfBank = null;
   }
   // ③ 詰める：本人の近くの組を厚くする
+  // 12/14 kaito「突然敵が生まれるのはやめて、ちゃんと布陣図通りに布陣」：戦の途中で組に兵を足して厚くする補充は止める（眠らせた兵を起こす②は入れ替えなので残す）。?k1214edge=0 で前
+  if (!/[?&]k1214edge=0/.test(typeof location !== 'undefined' ? location.search : '')) return;
   let room = cap - real;
   if (room < 4) return;
   const near = [], FF = frontOf(rt);

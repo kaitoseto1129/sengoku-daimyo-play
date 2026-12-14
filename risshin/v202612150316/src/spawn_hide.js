@@ -53,7 +53,16 @@ function edgeSpot(rt, team) {
   if (H[team] !== undefined) return H[team];
   let ox = 0, oz = 0, on = 0, ex = 0, ez = 0, en = 0;
   for (const u of rt.army.units) { if (!u.alive || u.isStruct || u.civ) continue; if (u.team === team) { ox += u.pos.x; oz += u.pos.z; on++; } else { ex += u.pos.x; ez += u.pos.z; en++; } }
-  if (!on || !en) return (H[team] = null);
+  if (!on && !en) return (H[team] = null);
+  // 12/15：開戦の時に片方の側がまだ一人も居ない戦（段の寄せで敵が後から組まれる武田・上杉編など）は、居る側の備の向きの先 250m を居ない側の真ん中とみる
+  //   （前は群れを置けず、後から組まれた敵は持ち場にそのまま生まれていた：天目山・御館で開戦の後に百人）
+  if (!on || !en) {
+    const has = on ? team : 1 - team; let fx = 0, fz = 0;
+    for (const g of rt.army.groups) if (g.team === has && Number.isFinite(g.facing) && g.count) { fx += Math.sin(g.facing); fz += Math.cos(g.facing); }
+    const fl = Math.hypot(fx, fz); if (!fl) return (H[team] = null);
+    const cx = on ? ox / on : ex / en, cz = on ? oz / on : ez / en, px = cx + fx / fl * 250, pz = cz + fz / fl * 250;
+    if (on) { ex = px; ez = pz; en = 1; ox = cx * 1; oz = cz * 1; on = 1; } else { ox = px; oz = pz; on = 1; ex = cx; ez = cz; en = 1; }
+  }
   ox /= on; oz /= on; ex /= en; ez /= en;
   let dx = ox - ex, dz = oz - ez; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
   const W = rt.world, lim = Math.min(rt.def?.moveLim || 1e9, (W?.half || 400) - 4) - 30;
@@ -74,6 +83,36 @@ function edgeSpot(rt, team) {
     const L2 = W?.addDistantArmy?.({ x: best.x, z: best.z, w: 44, d: 18, count: tight ? 36 : 80, facing: best.facing, kind: 'mixed', flag: mon, mon, flagRate: 0.6, seed: 7700 + team * 31, host: false, near: false, team, farFill: true, sayu: true });
     if (L2) { L2.noWake = true; if (L2.army) L2.army.noWake = true; best.light = L2; }
   } catch (e) { /* 群れが描けなくても、援軍の出所はここ */ }
+  return best;
+}
+
+// 塀の内の後詰の群れ：持ち場 c から、本人の側の真ん中と逆の向きへ、c から塀を越えずに行ける一番奥（40〜160m）の歩ける所。
+//   同じ側に二つまで（先に立てた群れが塀を越えずに c へ行ければ使い回す）。群れは軽い作りで、立てた時からそこに居る
+function innerHost(rt, A, team, c) {
+  const L = rt._innerHost || (rt._innerHost = { 0: [], 1: [] }), have = L[team];
+  for (const h of have) { if (Math.hypot(h.x - c.x, h.z - c.z) < 40) continue; let w = true; try { w = !!A.wallBetween?.(h, -1, c); } catch (e) { w = true; } if (!w) return h; }
+  if (have.length >= 2) return null;
+  const P = rt.player?.u?.pos; if (!P) return null;
+  let dx = c.x - P.x, dz = c.z - P.z; const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
+  const W = rt.world, lim = Math.min(rt.def?.moveLim || 1e9, (W?.half || 400) - 4) - 20;
+  let best = null;
+  for (let k = 40; k <= 160; k += 8) {
+    const q = { x: c.x + dx * k, z: c.z + dz * k };
+    if (Math.abs(q.x) > lim || Math.abs(q.z) > lim) break;
+    let w = true; try { w = !!A.wallBetween?.(q, -1, c); } catch (e) { w = true; }
+    if (w) break;
+    if (W?.walkable?.(q.x, q.z) === false || W?.waterDepthAt?.(q.x, q.z) > 0.25) continue;
+    best = q;
+  }
+  if (!best) return null;
+  best.facing = Math.atan2(-dx, -dz);
+  have.push(best);
+  try {
+    const mon = team === (rt.player?.u?.team ?? 0) ? rt.def?.sides?.a?.mon : rt.def?.sides?.b?.mon;
+    const tight = typeof navigator !== 'undefined' && /iPhone|iPad|Android/.test(navigator.userAgent || '');
+    const L2 = W?.addDistantArmy?.({ x: best.x, z: best.z, w: 24, d: 12, count: tight ? 20 : 40, facing: best.facing, kind: 'mixed', flag: mon, mon, flagRate: 0.6, seed: 7800 + team * 31 + have.length, host: false, near: false, team, farFill: true, sayu: true });
+    if (L2) { L2.noWake = true; if (L2.army) L2.army.noWake = true; best.light = L2; }
+  } catch (e) { /* 群れが描けなくても出所はここ */ }
   return best;
 }
 
@@ -110,8 +149,11 @@ export function spawnHide(rt) {
     if (!EDGE_OFF) {
       const E = rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team);
       if (!E || Math.hypot(E.x - c.x, E.z - c.z) < 60) continue;
-      try { if (A.wallBetween?.(E, -1, c)) continue; } catch (e) { continue; }
-      q = { x: E.x, z: E.z };
+      let blocked = true; try { blocked = !!A.wallBetween?.(E, -1, c); } catch (e) { blocked = true; }
+      // 12/15：城の内（塀の向こう）の持ち場へ組まれる備は、城の奥の後詰の群れ（塀の内・本人の側と逆の奥）から出る（天目山・本庄・七尾・八王子などの城の新手）
+      const I = blocked ? innerHost(rt, A, u.team, c) : null;
+      if (blocked && !I) continue;
+      q = blocked ? { x: I.x, z: I.z } : { x: E.x, z: E.z };
     } else {
       const ok = (p) => rt.world?.walkable?.(p.x, p.z) !== false && !(rt.world?.waterDepthAt?.(p.x, p.z) > 0.25);
       try { q = hiddenSpot(rt, c, ok, true); if (!q || q === c) q = hiddenSpot(rt, c, ok, false); } catch (e) { q = null; }
