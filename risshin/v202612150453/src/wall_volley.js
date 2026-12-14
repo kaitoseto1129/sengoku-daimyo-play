@@ -263,6 +263,8 @@ function returnFire(rt, walls) {
 //   本人が城へ寄るにつれて近い塀へ移る。撃つのは②の一斉射と兵の撃ち方のまま（撃ち手のいない所から弾・煙は出ない・K745）。
 //   戦が自分で塀の撃ち手を本人の近くに据えている間（真田丸・本能寺・佐和山の枡形など）は足さない。def.noAutoWallGuns の戦も足さない。?k826=0 で前
 const K1211WV_OFF = typeof location !== 'undefined' && /[?&]k1211wv=0\b/.test(location.search);
+// 12/14 kaito「突然敵が生まれるのはやめて、ちゃんと布陣図通りに布陣」：城方の塀の裏の撃ち手は開戦の時から塀の全周に据えて動かさない（本人の近くへの据え直し＝消して出し直す・撃たれた後の継ぎ足し・据え直しの三度はしない）。?k1214edge=0 で前
+const K1214WV = !(typeof location !== 'undefined' && /[?&]k1214edge=0\b/.test(location.search));
 export const K826_OFF = typeof location !== 'undefined' && /[?&]k826=0\b/.test(location.search);
 // 12/12 クラウド 越前一向の持ち主（重さ・_f19_hikkakari 越前一向 20.3秒＝『塀の裏の城方の鉄砲衆』九人を一コマで作り A.addUnit 21ms・コマ 46ms）：
 //   十二人を四人ずつ三コマに分けて据える（二つ目からは前の組の撃ち手の二・五m 内を避ける＝重ならない）。人数・鉄砲と弓の割り・据え直しの回数は同じ。?k826chunk=0 で前
@@ -294,10 +296,10 @@ export function autoWallGuns(rt, dt, team0, gates = []) {
   if (segs.length < 3) return;
   // 据えた組（①の follow で寄せ直すと新しい組になる）が一人でも生きていれば足さない
   if (A.groups.some((g) => g.k826 && g.units.some((u) => u.alive))) return;
-  if (st.made >= 3) return;   // 撃ち倒されたら据え直す（三度まで）
+  if (st.made >= (K1214WV ? 1 : 3)) return;   // 撃ち倒されたら据え直す（三度まで・K1214 は一度だけ）
   let near = 1e9;
   for (const s of segs) near = Math.min(near, segDist(P.pos.x, P.pos.z, s.seg));
-  if (near > 75) return;
+  if (near > 75 && !(K1214WV && (rt.t || 0) < 15)) return;   // K1214：開戦の前（始めの十五秒）は本人が遠くても据える
   // 戦が自分で据えた城方の撃ち手（u.perch・u.tower）が本人の五十m 内に六人いれば足さない
   let own = 0;
   for (const u of A.units) if (u.alive && u.team === team && shooter(u) && (u.perch || u.tower) && !(u.group && u.group.k826) && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 50) own++;
@@ -365,8 +367,8 @@ export function autoWallGuns(rt, dt, team0, gates = []) {
     face: (x, z) => { const q = near0(x, z); return f41out ? Math.atan2(q.nx, q.nz) : Math.atan2(-q.nx, -q.nz); },
     skip: (x, z) => gateAt.some((p) => Math.hypot(x - p.x, z - p.z) < 6) || seenAt(rt, x, z) || takenBy(x, z) || (f41out && rt.world.walkable && !rt.world.walkable(x, z, rt.world.heightAt(x, z))),
     // 12/11 クラウドせ：深手（命四割未満）の本人が退いても撃ち手が塀を移って背から撃ち続けた（岩石城 段4・act bot 303秒）→深手の間は塀を移らない（据えた所から撃つだけ・退けば届きの外へ出られる）。?k1211wv=0 で前
-    follow: () => { const u = rt.player.u; if (!u || !u.alive) return null; if (!K1211WV_OFF && u.maxHp > 0 && u.hp / u.maxHp < 0.4) return null; return u.pos; },
-    refill: 2,
+    follow: K1214WV ? null : () => { const u = rt.player.u; if (!u || !u.alive) return null; if (!K1211WV_OFF && u.maxHp > 0 && u.hp / u.maxHp < 0.4) return null; return u.pos; },
+    refill: K1214WV ? 0 : 2,
     until: () => rt.over || !segs.some((s) => s.alive),
   };
   const g = wallShooters(rt, o826);

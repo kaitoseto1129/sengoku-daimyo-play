@@ -144,6 +144,8 @@ export function reserveLater(rt) {
 //   姿の形（buildModel・一人 10〜20ms）と馬の形（buildHorse・30ms）を組み、一歩が 100〜300ms に跳ねていた。
 //   支度の内に、いる隊の「家×兵の型」ごとに見えない兵を六人ずつ作って形の置き場を温め、すぐ捨てる（場・兵の一覧・顔の支度には残さない）。
 //   兵の番号は作る前の値へ戻す＝後から出る兵の番号と姿の割り当ては前と同じ。?apx の f41waveres の時だけ
+const K1214WO_OFF = typeof location !== 'undefined' && /[?&]k1214wo=0(&|$)/.test(location.search);
+const K1214WE_OFF = typeof location !== 'undefined' && /[?&]k1214we=0(&|$)/.test(location.search);
 export function warmWaveLooks(rt) {
   const A = rt.army, def = rt.def;
   if (!A || def.dojo || def.town) return null;
@@ -153,9 +155,19 @@ export function warmWaveLooks(rt) {
   const LK = (typeof window !== 'undefined' && window.__apx?.k1212wk0) ? [] : ['flag', 'armor', 'lace', 'hatColor', 'helm', 'flagScale', 'mon'];
   for (const u of A.units) {
     if (!u.group || u.isPlayer || u.name || u.type === 'dummy' || u.type === 'porter' || u.type === 'busho') continue;
-    const o = {}; for (const f of LK) if (u[f] !== undefined) o[f] = u[f];
+    const o = {}; for (const f of LK) if (u[f] !== undefined && (u[f] === null || typeof u[f] !== 'object' || K1214WO_OFF)) o[f] = u[f];   // 12/14 17 UTC クラウドか：u.flag は旗の形（Object3D）の時がある→見本の指定に写すと drawMon が落ち、見本の九割が作れていなかった（もしも編 if07 32組で18人）。字・数だけ写す。?k1214wo=0 で前
     const k = u.team + '|' + u.group.faction + '|' + u.type + (LK.length ? '|' + JSON.stringify(o) : '');
     if (!combos.has(k) && combos.size < 32) combos.set(k, { team: u.team, faction: u.group.faction, type: u.type, o });   // 支度の長さの上限（32組＝約190人）
+  }
+  // 12/14 18 UTC クラウドか（重さ・もしも編 if07 高松 15.1秒 道の横槍の初めての侍 26ms・騎馬 10ms・足軽 11ms）：軽い型の戦は支度の時に敵の組が一つも居ず、
+  //   見本は味方の家だけで敵の姿が一つも温まらなかった→その側の組が居ない時は、装束の手本（rt._tpl の E・A＝表の備と横槍の兵の装束）の型ごとに見本を足す（侍は騎馬も）。?k1214we=0 で前
+  if (!K1214WE_OFF && rt._tpl) for (const [tm, T] of [[1, rt._tpl.E], [0, rt._tpl.A]]) {
+    if (!T || [...combos.values()].some((c) => c.team === tm)) continue;
+    for (const e of T.list || []) {
+      const o = { ...(e.o || {}) }; delete o.horse;
+      const types = e.type === 'samurai' && !def.noHorse ? ['samurai', 'cavalry'] : [e.type];
+      for (const type of types) { const k = 'tplS|' + tm + '|' + type + '|' + JSON.stringify(o); if (!combos.has(k) && combos.size < 40) combos.set(k, { team: tm, faction: T.o?.faction, type, o }); }
+    }
   }
   // 12/12 22:50 UTC クラウド k15持ち主（_f19 ADDLOG：天王寺・岡山 90.9秒『藤堂高虎（岡山口・脇）』の初めての侍 20ms＝支度の時にいない家の旗の備）：
   //   戦の定義 def.waveWarmTpl（[{ team, flag, armor }]）の旗・具足の色で、布陣の表の備（depth_reserve.js realFromLight）と同じ装束の手本（rt._tpl）から見本を足す。無い戦は前の通り
