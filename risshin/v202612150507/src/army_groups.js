@@ -741,7 +741,7 @@ export const ArmyGroups = {
   //   隊列がばらけた（関ヶ原の寺沢・旗本の前の備が8〜14m ばらけて歩いた）。一度に4mより飛んだ要は元へ戻し、隊列のまま駆け足で運ぶ。
   //   兵ごと移された（兵の真ん中が新しい要のそば）時は運ばない。g.noGlide で止められる
   glideHold(g, dt) {
-    const hold = (g.order === 'hold' || g.order === 'yari' || g.order === 'attack' && !g._foeNear) && !g.isPlayerSquad && !g.routed && !g.stay && !g.noGlide && g.formation !== 'ring';
+    const hold = (g.order === 'hold' || g.order === 'yari' || g.order === 'attack' && !g._foeNear) && !g.isPlayerSquad && !g.routed && !g.noGlide && g.formation !== 'ring' && !(g.stay && g._hasCrouch);
     if (!g._glideTo) this.regroup(g);
     if (hold) {
       const jd = Math.hypot(g.anchor.x - g._ax, g.anchor.z - g._az);
@@ -771,12 +771,13 @@ export const ArmyGroups = {
     g._rgT = this.time + 1 + (g.id % 10) * 0.05;
     if (g.isPlayerSquad || g.isTomo || g.routed || g.noGlide || g.formation === 'ring' || g._foeNear || (g.count ?? 0) < 4) return;
     const o = g.order;
-    if (!(o === 'move' && g.dest || o === 'hold' && !g.stay || o === 'yari' && !g.stay || o === 'attack' && !g.stay)) return;
+    if (!(o === 'move' && g.dest || o === 'hold' || o === 'yari' || o === 'attack' && !g.stay)) return;
     const p = g._slotProbe || (g._slotProbe = { x: 0, z: 0 });
     let s = 0, n = 0, cx = 0, cz = 0;
     for (const u of g.units) {
       if (!u.alive || u.isPlayer || u.fleeing || u.woundOut || u.downed || u.wkClash) continue;
-      if (u.target || u.atk || u._crouch) return;
+      if (u._crouch) { g._hasCrouch = true; return; }
+      if (u.target || u.atk) return;
       g.slotPos(u.slot, g.initial, p); s += Math.hypot(p.x - u.pos.x, p.z - u.pos.z); cx += u.pos.x; cz += u.pos.z; n++;
     }
     if (n < 4 || s / n < 8) return;
@@ -843,10 +844,10 @@ export const ArmyGroups = {
     // 徒の混じる組は、徒が走り続けられる速さ（3.6）より先へ要を出さない（馬の速さで駆けて徒を置き去りにしない）
     if (g._mvFoot) sp = Math.min(sp, 3.6);
     const lag = g._mvLag || 0;
-    g._mvWait = lag > 9 ? (g._mvWait || 0) + dt : 0;
-    if (lag > 9 && g._mvWait < 12) return 0;
+    g._mvWait = lag > 6.5 ? (g._mvWait || 0) + dt : 0;   // 12/14 隊列 四：崩れ（平均6m 越え）の手前で待つ
+    if (lag > 6.5 && g._mvWait < 12) return 0;
     // 遅れたら、兵が実際に歩めている速さ（疲れ・馬の将の待ちを含む）の八割へ落として追い付かせる（駆け足のまま・歩きより遅くはしない）
-    if (lag > 4.5) return Math.min(sp, g._mvFoot ? 3.0 : 3.6, Math.max(2.2, (g._mvV || 0) * 0.8));   // 12/14 kaito「ノシノシゆっくり進むのもおかしい」：待つ間も駆け足（遅れた兵は走って追い付く）   // 歩き（遅れた兵は駆けて追い付ける）
+    if (lag > 3.5) return Math.min(sp, g._mvFoot ? 3.0 : 3.6, Math.max(1.6, (g._mvV || 0) * 0.65));   // 12/14 kaito「ノシノシゆっくり進むのもおかしい」：待つ間も駆け足（遅れた兵は走って追い付く）   // 歩き（遅れた兵は駆けて追い付ける）
     return sp;
   },
 

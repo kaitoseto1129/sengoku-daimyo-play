@@ -312,6 +312,7 @@ function recycleSource(rt, g, u) {
   }
   return !!u.wkFrom;
 }
+const K1214WK = typeof location === 'undefined' || !/[?&]k1214wk=0(&|$)/.test(location.search);
 function wakeGroup(rt, A, team, pts, who) {
   let x = 0, z = 0;
   for (const p of pts) { x += p.x; z += p.z; }
@@ -370,6 +371,17 @@ function wakeGroup(rt, A, team, pts, who) {
   };
   const wq = K1212WQ && list.length > 3 && rt.army.queueSpawn && !pts.some((p) => p.lord || p.general);
   if (wq) { g._wq = true; g._wn = list.length; rt.army.queueSpawn(g, list, after); } else rt.army.spawn(g, list);
+  if (!A.yose && K1214WK) {
+    // 12/14 kaito「隊列を組んでない組は一切なくして」：軽い兵から替えた備は、軽い兵の並び（もう塊になっている）を持ち場にする。
+    //   新しい横陣の持ち場へ一人ずつ歩き直して、替えた所で隊列がばらけていた（関ヶ原の「備の兵」）。構える間だけ。?k1214wk=0 で前
+    const slots = pts.map((p) => ({ dx: p.x - x, dz: p.z - z, x: p.x, z: p.z })), slotPos = g.slotPos;
+    g._gunFwd = true;   // 鉄砲を前へ入れ替えない（持ち場の番号を並びのまま）
+    g.slotPos = function (i, n, out) {
+      const p = slots[i];
+      if (!p || (this.order !== 'hold' && this.order !== 'yari')) return slotPos.call(this, i, n, out);
+      out = out || p; out.x = this.anchor.x + p.dx; out.z = this.anchor.z + p.dz; return out;
+    };
+  }
   if (A.yose) {
     // 本物へ替えても元の横列・旗持ちの間隔を保つ。間合いに入れば通常の打ち合いへ。
     const slots = pts.map((p) => ({ dx: p.x - x, dz: p.z - z, x: p.x, z: p.z })), slotPos = g.slotPos;

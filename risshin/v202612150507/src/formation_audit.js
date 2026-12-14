@@ -21,7 +21,10 @@ export function formAuditTick(b, dt) {
       const p = g.slotPos(u.slot, g.initial, probe); s += Math.hypot(p.x - u.pos.x, p.z - u.pos.z); c++;
     }
     const key = `t${g.team} ${g.name}`;
-    if (!fight && c && s / c > 6) S.unformed[key] = (S.unformed[key] || 0) + 1;
+    if (!fight && c && s / c > 6) {
+      S.unformed[key] = (S.unformed[key] || 0) + 1;
+      if (globalThis.__faWhy) { const w = S.why || (S.why = {}), u0 = g.units.find((u) => u.alive), k = `${key}|${g.order}|${g.formation}${g.marching ? '/M' : ''}|${u0?.wkFrom ? 'wk' : ''}${g.stay ? 's' : ''}${g._glideTo ? 'gl' : ''}|L${Math.round(s / c / 4) * 4}|c${Math.min(200, Math.round((u0?.camD || 0) / 50) * 50)}|as${(g.anchorSpeed || 0).toFixed(0)}`; w[k] = (w[k] || 0) + 1; }
+    }
     const moving = g.anchorSpeed > 0.3, m = S.mv.get(g) || 0;
     S.mv.set(g, moving ? m + 1 : 0);
     if (m + 1 > 30 && moving && !g.dest && !g.path && !g.focus && !g._glideTo) S.aimless[key] = 1;
@@ -46,5 +49,5 @@ export function formAuditReport(b) {
   const top = (o) => Object.entries(o).sort((a, z) => z[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v}`).join('・');
   const sum = (o) => Object.values(o).reduce((a, v) => a + v, 0);
   return { unformed: sum(S.unformed), unformedTop: top(S.unformed), aimless: Object.keys(S.aimless).length, aimlessTop: Object.keys(S.aimless).slice(0, 3).join('・'),
-    back: S.back, backAt: S.backAt, faceAway: sum(S.faceAway), faceAwayTop: top(S.faceAway) };
+    back: S.back, backAt: S.backAt, faceAway: sum(S.faceAway), faceAwayTop: top(S.faceAway), ...(S.why ? { why: Object.entries(S.why).sort((a, z) => z[1] - a[1]).slice(0, 30) } : {}) };
 }

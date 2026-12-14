@@ -6,7 +6,7 @@
 import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
 import { tedoMemCap } from './tedorigawa/yasumi.js';   // 12/01 stall_kick 係 iMac（K659）：携帯の本物の兵の間引き（共通・上限を越える時だけ）
 import { realCapOf } from './device_tier.js';
-import { odawaraField, ODAWARA_FIELD, ODAWARA_WORLD, ODAWARA_AT, ODAWARA_ARMY, ODAWARA_DEPTH, odawaraSide, t12_odawara } from './b_t12_odawara.js';   // K651：豊臣編の小田原の陣の戦場をそのまま使う（素材は写さない）
+import { odawaraField, ODAWARA_FIELD, ODAWARA_WORLD, ODAWARA_AT, ODAWARA_ARMY, ODAWARA_DEPTH, odawaraSide, t12_odawara, odawaraSeatCap } from './b_t12_odawara.js';   // K651：豊臣編の小田原の陣の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：前の別の戦場（手書きの丘と 1561 年の城の絵）をやめ、
 //   豊臣編 t12 の小田原（総構えの土塁と堀・早川口の枡形・城下町・早川・海の船・石垣山の一夜城・囲みの陣の帯）を odawaraField で建てる。
@@ -153,10 +153,12 @@ h10_odawara_h.lateUpdate = t12_odawara.lateUpdate;
   s0.call(this, rt);
 }; }
 // 夜討ちの段は夜、戻ったら朝。石垣山の段で一夜城が林の陰から現れる（豊臣編と同じ一夜城・遠い眺めの写し）
+const K1214OSC0 = typeof location !== 'undefined' && /[?&]k1214osc=0\b/.test(location.search);
 { const u0 = h10_odawara_h.update; h10_odawara_h.update = function (rt, dt) {
   u0?.call(this, rt, dt);
   // 12/01 stall_kick 係 iMac（K659）：豊臣編の両軍の布陣（ODAWARA_ARMY）を写したので携帯の本物の兵の山 275。豊臣編 t12 と同じく見えない所で待つ名の無い兵だけ外す（携帯だけ）
   tedoMemCap(rt, dt, realCapOf(rt.def));
+  if (!K1214OSC0) odawaraSeatCap(rt, dt);   // 12/14 クラウドわ：討てない飾りの北条の本丸・家康の旗本を豊臣編と同じく間引く（携帯で上限を越える時だけ・?k1214osc=0 で前）
   const F = rt.flags, n = F.step || 0;
   if (!F.h10Night && n >= 1) { F.h10Night = true; rt.world.setTime('night'); }
   // 早川口へ戻ったら、総構えの外に残った蒲生の兵は追って来ない（夜討ちの後の陣に残る）
