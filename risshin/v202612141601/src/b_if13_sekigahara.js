@@ -47,6 +47,7 @@ const ifClash = (rt, o, A, B) => {
       A: { team: 0, faction: 'tokugawa', armor: 0x22201e, ...A }, B: { team: 1, armor: 0x2a2622, ...B, faction: B.flag } });
   } catch (e) { console.warn('if13 clash', e); return null; }
 };
+const IFK = typeof location === 'undefined' || !/[?&]ifkosa=0\b/.test(location.search);   // 12/14 もしも編の濃さ（?ifkosa=0 で前）
 const S = 6;   // この戦の段の番（元の update の段1〜4 の処理に当たらない数）
 
 const OBJ = [
@@ -185,9 +186,14 @@ export const if13_sekigahara = Object.assign(D, {
   ifGo(rt, n) {
     const F = rt.flags; if (F.ifEnd || (F.ifS ?? -1) >= n) return;
     F.ifS = n; F.ifAt = rt.t; F.ifK0 = rt.stats?.kills ?? 0;
-    if (n >= 4) for (const g of [F.ifKoba]) this.ifBack(rt, g);
+    if (n >= 4) for (const g of [F.ifKoba, F.ifKoba2]) this.ifBack(rt, g);
     this.ifObj(rt, OBJ[n]);
-    if (n === 3) this.ifSpawn(rt, 'ifKoba', '小早川の先手', KOBA_IN, KOBA, [{ type: 'samurai', n: 1, o: { name: '松野主馬', horse: true } }, { type: 'samurai', n: 2 }, { type: 'ashigaru', n: 10 }]);
+    // 12/14 もしも編の濃さ（kaito 12/14「if 含めて濃い戦に」）：小早川の先手十三人だけで横を突く一万五千に見えなかった（天王寺の関所の敵の数）。
+    //   先手を三十余りにし、二十秒後に稲葉正成の二の手を足す（大軍で一度に押し寄せる・ikusa_rules 一）。携帯は少し減らす。?ifkosa=0 で前
+    if (n === 3 && IFK) {
+      this.ifSpawn(rt, 'ifKoba', '小早川の先手', KOBA_IN, KOBA, [{ type: 'samurai', n: 1, o: { name: '松野主馬', horse: true } }, { type: 'samurai', n: IF_TOUCH ? 4 : 6 }, { type: 'ashigaru', n: IF_TOUCH ? 20 : 28 }, { type: 'gun', n: 4 }]);
+      rt.after(20, () => { if ((F.ifS ?? -1) === 3 && !F.ifEnd) { this.ifSpawn(rt, 'ifKoba2', '稲葉正成の二の手', { x: KOBA_IN.x + 14, z: KOBA_IN.z + 8 }, KOBA, [{ type: 'samurai', n: 1, o: { name: '稲葉正成', horse: true } }, { type: 'samurai', n: 3 }, { type: 'ashigaru', n: IF_TOUCH ? 14 : 22 }]); this.ifSay(rt, 0.3, '藤堂の侍', '二の手じゃ！　稲葉の旗も下りて来る！', 3); } });
+    } else if (n === 3) this.ifSpawn(rt, 'ifKoba', '小早川の先手', KOBA_IN, KOBA, [{ type: 'samurai', n: 1, o: { name: '松野主馬', horse: true } }, { type: 'samurai', n: 2 }, { type: 'ashigaru', n: 10 }]);
     else if (n === 4) {
       this.ifBanner(rt, '南宮山の毛利、動く', '東軍は前と後ろから押される');
       this.ifSay(rt, 0.5, '伝令', '南宮山の毛利勢が山を下った由！　内府様の背が危のうござる！', 3.6);
@@ -246,12 +252,13 @@ export const if13_sekigahara = Object.assign(D, {
     if (s < 2) return;
     if (s === 2) { if (since > 40) this.ifGo(rt, 3); }
     else if (s === 3) {
-      if (!alive(F.ifKoba) || F.ifKoba.count <= 4 || kills >= 7 || since > 100) this.ifGo(rt, 4);
+      if ((!alive(F.ifKoba) || F.ifKoba.count <= 4) && (!IFK || since > 30) || kills >= (IFK ? 14 : 7) || since > 100) this.ifGo(rt, 4);
     } else if (s === 4) {
       if (!F.ifHata) {
         try {
           F.ifHata = allyGroup(rt, { faction: 'tokugawa', name: '家康の旗本', fixed: true, fullStrength: true, noRetinue: true, noRout: true, anchor: { ...HQ }, facing: Math.PI / 2, width: 8, aggro: 8 },
-            [{ type: 'samurai', n: 6, o: { ...TOKU } }, { type: 'ashigaru', n: 6, o: { ...TOKU } }]);
+            IFK ? [{ type: 'samurai', n: 12, o: { ...TOKU } }, { type: 'ashigaru', n: IF_TOUCH ? 14 : 22, o: { ...TOKU } }, { type: 'gun', n: 6, o: { ...TOKU } }]   // 12/14：総大将の本陣を馬印と旗本の大軍で厚く
+              : [{ type: 'samurai', n: 6, o: { ...TOKU } }, { type: 'ashigaru', n: 6, o: { ...TOKU } }]);
           if (F.ifHata) F.ifHata.defMult = 3;
         } catch (e) { console.warn('if13 旗本', e); }
       }
@@ -259,11 +266,12 @@ export const if13_sekigahara = Object.assign(D, {
     } else if (s === 5) {
       if (!F.ifHqAt) {
         F.ifHqAt = rt.t;
-        this.ifSpawn(rt, 'ifMori', '吉川・毛利の先手', MORI_IN, MORI, [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 8 }]);
-        this.ifSpawn(rt, 'ifChase', '追い迫る小早川の手', KOBA_CHASE, KOBA, [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 5 }]);
+        this.ifSpawn(rt, 'ifMori', '吉川・毛利の先手', MORI_IN, MORI, IFK ? [{ type: 'samurai', n: 1, o: { name: '吉川広家', horse: true } }, { type: 'samurai', n: 4 }, { type: 'ashigaru', n: IF_TOUCH ? 18 : 26 }, { type: 'gun', n: 4 }] : [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 8 }]);
+        this.ifSpawn(rt, 'ifChase', '追い迫る小早川の手', KOBA_CHASE, KOBA, IFK ? [{ type: 'samurai', n: 1, o: { name: '平岡頼勝', horse: true } }, { type: 'samurai', n: 3 }, { type: 'ashigaru', n: IF_TOUCH ? 12 : 18 }] : [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 5 }]);
+        if (IFK) { this.ifSay(rt, 2, '吉川広家', '内府の首は目の前ぞ！　金扇を倒せ！', 3.2); this.ifSay(rt, 6, '旗本の侍大将', '旗本、槍を揃えよ！　一歩も退くな！', 3.2); }
       }
       const left = [F.ifMori, F.ifChase].reduce((n, g) => n + (alive(g) ? g.count : 0), 0);
-      if (rt.t - F.ifHqAt > 65 || left <= 4) this.ifWin(rt);
+      if (rt.t - F.ifHqAt > (IFK ? 90 : 65) || left <= (IFK ? 8 : 4)) this.ifWin(rt);
       else {
         // 負け：本人が本陣から三十m より離れ、敵が本陣の口（十m の内）に十五秒居座った時
         const foeIn = [F.ifMori, F.ifChase].some((g) => alive(g) && g.units.some((u) => u.alive && !u.fleeing && dist(u.pos, HQ) < 10));

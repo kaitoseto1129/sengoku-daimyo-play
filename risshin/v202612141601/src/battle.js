@@ -174,6 +174,7 @@ import { taishoInit, taishoTick, taishoKill, taishoPrepare } from './taisho.js';
 import { taishoGuardTick } from './taisho_guard.js';
 import { allyChargeTick } from './ally_charge.js';
 import { allOutTick } from './all_out.js';
+import { spawnHide } from './spawn_hide.js';   // 12/14 見える所の急な湧きを画面の外へ
 import { pursuitTick, pursuitKill } from './pursuit.js';
 import { goalFoeTick } from './goal_foe.js';
 import { allyGoalTick } from './ally_goal.js';
@@ -2968,6 +2969,10 @@ export class Battle {
   }
   // 12/11 改修17 t45：部品ごとの時間（sub_prof.js・window.__subprof で入る）。本の update は _update
   update(dt, input, controlDt = dt) {
+    // 12/14 spawn_hide.js：一コマの終わり（描く前）に、見える所へ新しく出た敵を画面の外へ移す
+    try { return this.update0(dt, input, controlDt); } finally { try { spawnHide(this); } catch (e) { /* 移せなければ元のまま */ } }
+  }
+  update0(dt, input, controlDt = dt) {
     this._f41u0 = performance.now();   // 12/13 F41：このコマの更新の始まり（hud_jk の ?f41portrait が、重いコマに顔の撮りを重ねないために見る）
     subBegin();
     try { return this._update(dt, input, controlDt); } finally { subMark('残り（音・印・HUD）'); subEnd(); }

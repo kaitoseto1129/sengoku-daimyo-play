@@ -6,6 +6,7 @@ import { sleepFarFor, frontOf, frontCost, FRONT_ON } from './real_focus.js';
 import { jinCamp, village } from './props.js';
 import { flagTexture } from './textures.js';
 import { horseStyleFor } from './units_model.js';
+const K1214WKF = typeof location === 'undefined' || !/[?&]k1214wkf=0\b/.test(location.search);
 import { noteDrum } from './jindaiko_uchi.js';   // 12/09 陣太鼓の打ち手（?taikouchi=0 で前）
 const realArmyRange = () => 60;
 
@@ -331,7 +332,9 @@ function wakeGroup(rt, A, team, pts, who) {
   const list = pts.map((p, i) => {
     let type = WAKE_TYPE[p.k] || 'ashigaru';
     // 場所・向き・笠や兜・家の色は軽い兵から引き継ぐ。
-    const o = { x: p.x, z: p.z, heading: p.yaw ?? A.facing, armor: A.armor, hat: p.helm ? 'kabuto' : 'jingasa', flag: p.flag === 0 ? null : A.mon || undefined };
+    // 12/14 ikusa_rules 九（指物を全員）：軽い兵の flag 0 は元の本物の look.flag が無かっただけ（侍は指物を u.flag に持つ）で、起こすと指物の無い侍の『備の兵』になった
+    //   （もしも編 if14 の関ヶ原で天王寺の関所の指物無し 23）。家紋のある軽い隊は全員に指物を差す。?k1214wkf=0 で前
+    const o = { x: p.x, z: p.z, heading: p.yaw ?? A.facing, armor: A.armor, hat: p.helm ? 'kabuto' : 'jingasa', flag: p.flag === 0 && !K1214WKF ? null : A.mon || (K1214WKF ? fac : undefined) };
     if (p.flag !== 0 && (A.mon && ENEMY_MON.has(A.mon) || MON_FAC[A.mon])) o.flag = A.mon;
     if (A.yose && p.flagKind) o.flag = p.flagKind;
     // 一つの備の近い兵も、元の家紋に揃える。

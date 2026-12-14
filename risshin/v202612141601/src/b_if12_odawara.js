@@ -7,7 +7,8 @@
 //   段は docs/requirements/小田原、政宗の参陣（もしも）_15分設計.md の十任務の数と長さに、kaito の筋書きの六つの出来事
 //   （石垣山の普請場を夜襲から守る→早川口の押し返し→伊達の旗→土手で食い止める→秀吉の本陣で固める→木を倒して城を見せる）を当てた。
 //   酒匂川は戦場の東の端（180）の外なので、伊達の旗は伝令と遠景で知らせ、奥州の騎馬と鉄砲は箱根の側から回って早川の土手へ寄せる形にした（旅の紙 docs/journey/if12_odawara.md）。
-import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
+import { uS, uA, uG, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { tedoMemCap } from './tedorigawa/yasumi.js';   // K659：携帯の本物の兵の間引き（h10 と同じ・上限を越える時だけ）
 import { realCapOf } from './device_tier.js';
 import { isEn, addEn } from './i18n.js';
@@ -69,6 +70,7 @@ export const if12_odawara = lightBattle({
   force: { a: 210000, b: 50000, la: 0.02, lb: 0.06 },
   allyLook: TOYO, foeLook: HOJO,
   allyDmg: 0.4,
+  foeMul: 4,   // 12/14 もしも編の濃さ：天王寺の関所で本人の 100m の内の敵が 13〜30 人（if_kosa の既定の 3 倍でも足りない）
   friendsSend: 1,   // 12/08 act bot：段の始めに味方の組を全部攻めに出すと、石垣山の鉄砲衆が行き先へ一点に重なって止まった（326秒）→ 本人に近い一組だけ
   minutes: 13,
   playerTaken: 0.35,

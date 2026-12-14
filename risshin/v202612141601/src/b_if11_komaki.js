@@ -7,7 +7,8 @@
 //   段は docs/requirements/小牧、和睦なき決戦（もしも）_15分設計.md の十任務（M1〜M10）の数と長さに、kaito の筋書きの六つの出来事
 //   （朝の鉄砲を受ける→竹束を焼く→本多と打って出る→信雄の持ち場を塞ぐ→夜討ち→千成瓢箪を押し返す・見せ場は五条川の岸）を当てた。
 //   龍泉寺川は t03 の戦場の外なので、見せ場は同じ東の川筋の五条川の岸に置いた（旅の紙 docs/journey/if11_komaki.md）。
-import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
+import { uS, uA, uG, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { isEn, addEn } from './i18n.js';
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { t03_komaki } from './b_t03_komaki.js';

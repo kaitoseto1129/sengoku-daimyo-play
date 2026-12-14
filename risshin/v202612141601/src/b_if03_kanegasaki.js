@@ -6,7 +6,8 @@
 // 作り（元の戦を使い回す・作り直さない）：織田編の金ヶ崎（b_kanegasaki.js）の world（国土地理院の標高・笙の川・退き道・林）をそのまま写し、
 //   金ヶ崎城の曲輪・木戸・物見は kgCastleBuild で建てる。向きも同じ：北（−z）が金ヶ崎城と朝倉の追手、南（+z）が退き道と朽木への谷。
 //   夕方から夜へ（dusk）。12/08 クラウドす
-import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
+import { uS, uA, uG, uB, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { kanegasaki, kgCastleBuild } from './b_kanegasaki.js';
 import { isEn, addEn } from './i18n.js';
 

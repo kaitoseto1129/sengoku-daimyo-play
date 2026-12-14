@@ -6,7 +6,8 @@
 // 作り（元の戦を使い回す・作り直さない）：豊臣編の賤ヶ岳（b_t02_shizugatake.js）の world（国土地理院の標高・余呉湖・琵琶湖・道・林）をそのまま写し、
 //   水の板は同じ関数（shizuWater）で張る。座標は賤ヶ岳の物差し（x が東・z が南・北が −z）の広げる前の数で書き、WD（t02_shizugatake の倍）を掛ける。
 //   布陣の表はこの戦の表（FUJIN.if10_shizugatake・段の道を空けた）を使う（fujin_layout.js）。12/08 クラウドす
-import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
+import { uS, uA, uG, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { t02_shizugatake, shizuWater } from './b_t02_shizugatake.js';
 import { wideOf } from './field_wide.js';
 import { FACTION } from './units_data.js';

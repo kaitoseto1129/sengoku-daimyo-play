@@ -6,7 +6,8 @@
 // 作り：この戦の場（木曽川の渡し・各務原・岐阜の町口・金華山の麓）は史実で戦場にならず、元になる戦が無い（fujin_sat_if.py の頭「新しい場の戦は新しく書く」）。
 //   軽い型の地形の表（丘と川）で書く。向き：東（+x）が木曽川の向こうの各務原（武田）、西（−x）が岐阜の町と金華山。
 //   旅の紙 docs/journey/if02_shingen.md。
-import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
+import { uS, uA, uG, uB, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { uView } from './u_view.js';
 import { isEn, addEn } from './i18n.js';
 import { wideOf, wideCfg } from './field_wide.js';

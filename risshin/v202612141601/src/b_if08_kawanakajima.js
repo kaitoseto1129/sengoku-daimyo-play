@@ -6,7 +6,8 @@
 // 作り（元の戦を使い回す・作り直さない）：武田編 d01 と上杉編 u05 の八幡原の地面（HACHIMAN_LAND＝妻女山・千曲川・雨宮の渡し・犀川・道と森）をそのまま使い、
 //   置き場も u05 の妻女山の陣・麓・雨宮の渡し・信繁の手・信玄の本陣の所にそろえた（−z が妻女山の南、+z が八幡原の北と犀川）。
 //   分かれ目（上杉が山を下りるのに遅れる）から先の段だけを、この紙で書く。旅の紙 docs/journey/if08_kawanakajima.md。
-import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
+import { uS, uA, uG, uB, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { HACHIMAN_LAND, hachimanLand } from './b_u05_hachimanbara.js';
 import { wideOf, wideCfg } from './field_wide.js';
 // 12/09 クラウドし K834：u05・d01 と同じ倍の地面（hachimanLand）に、この紙の座標を wideCfg で通す（前は u05 だけ広く、if08 は前の物差しのまま）。?k824=0 で前
@@ -62,6 +63,7 @@ export const if08_kawanakajima = lightBattle(wideCfg(WK, {
   allyLook: TAKEDA, foeLook: UESUGI,
   thick: true,
   allyDmg: 0.3,
+  foeMul: 4,   // 12/14 もしも編の濃さ：天王寺の関所で本人の 100m の内の敵が 13〜30 人（if_kosa の既定の 3 倍でも足りない）
   friendsSend: 2,
   minutes: 12,
   playerTaken: 0.4,

@@ -229,10 +229,18 @@ export function warmRetinueLooks(rt) {
   Math.random = () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 4294967296);
   const reserving = A.reserving;
   let n = 0;
+  // 12/14 07 UTC クラウドわ（全アカウント最優先・重さ・全戦共通）：支度の時にまだ居ない家の将（後から出る備・波の将＝生野山 u06 240秒 北条氏邦の手の馬廻一騎 25ms）は
+  //   温まらず、出るコマで初めての形を作っていた。戦の両方の家（def.sides の a＝味方・b＝敵）も、将が居なくても一度ずつ温める（姿・番号・乱数は前と同じ片付け）。?k1214rw=0 で前
+  const sideHeads = [];
+  if (!(typeof location !== 'undefined' && /[?&]k1214rw=0(&|$)/.test(location.search))) {
+    const S = def.sides || {};
+    if (S.a?.faction) sideHeads.push({ team: 0, faction: S.a.faction, noRetinue: false, civ: false, isPlayerSquad: false, _side: true });
+    if (S.b?.faction) sideHeads.push({ team: 1, faction: S.b.faction, noRetinue: false, civ: false, isPlayerSquad: false, _side: true });
+  }
   try {
-    for (const g0 of A.groups) {
+    for (const g0 of [...A.groups, ...sideHeads]) {
       if (g0.isPlayerSquad || g0.civ || g0.noRetinue) continue;
-      const L = headOf(g0); if (!L) continue;
+      if (!g0._side && !headOf(g0)) continue;
       const fac = FACTION[g0.faction] || {}, armor = fac.busho ?? fac.armor;
       const horse = !def.noHorse;   // 支度の時はまだ馬に乗せる前の将もいる（setMounted は後）。馬の戦は馬廻の姿も温める
       const k = g0.team + '|' + g0.faction + '|' + armor + '|' + horse;

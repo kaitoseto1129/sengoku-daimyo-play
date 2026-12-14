@@ -3995,3 +3995,30 @@ export function fujinRealN(id) {
   // 11/27 クラウド17（司令塔：パソコンの本物が数千で1コマ100ms 超・頁が固まった）：パソコンの上限に足す表の分は二百五十で頭打ち（六百では本物約八百八十・1コマ42〜74ms）（本人の近くから立ち、遠い備は近づけば立つ）
   return Math.min(n, T.pcAdd ?? 250);
 }
+// 12/14 もしも編の濃さ（kaito 12/14「織田・豊臣・徳川以外も、濃い戦になってる？ if 含めて」）：表の無かったもしもの三戦に、同じ戦場の元の戦の表を写す
+//   （if07 備中高松＝毛利編 m10 の表を側を入れ替えて・羽柴が味方。if12 小田原＝豊臣編 t12 の表のまま・豊臣が味方。if15 大坂＝番外 x15 の表〔天王寺の表＋七手組・大野〕を
+//   側を入れ替えて・豊臣が味方）。元の表は倍（wideFujin）を掛け済みの物を指すので、同じ倍の戦場にそのまま合う。将を本人の道へ付け直さない（noAttach）。?k1214iffj=0 か ?ifkosa=0 で前
+if (typeof location === 'undefined' || !/[?&](k1214iffj|ifkosa)=0(&|$)/.test(location.search)) {
+  if (FUJIN.m10_takamatsu && !FUJIN.if07_takamatsu) FUJIN.if07_takamatsu = { ...flipT(FUJIN.m10_takamatsu), noAttach: [0, 1] };
+  if (FUJIN.t12_odawara && !FUJIN.if12_odawara) FUJIN.if12_odawara = { ...FUJIN.t12_odawara, attachFam: false, noAttach: [0, 1] };
+  if (FUJIN.x15_sanada && !FUJIN.if15_osaka) FUJIN.if15_osaka = { ...flipT(FUJIN.x15_sanada), attachFam: false, noAttach: [0, 1] };
+  // if02 信玄上洛：新しい場（木曽川の渡し・岐阜）。布陣図（fujin_sat_if.py の if02：木曽川の渡しに木下・河尻・池田、山の手に稲葉・氏家、岐阜城に信長・信忠・柴田、
+  //   川向こうに信玄の本陣・勝頼・山県・穴山・小山田、山の手へ回る馬場・内藤、岩村から秋山）どおり、渡しの上手と下手で初めから打ち合う備（blkF）と、奥で待つ本陣・後詰（far・tLazy）。
+  //   川は x≈40（広げる前）。段の場（陣 −16,24・渡し 16,12・岸 26,4・町口 −72,30・山の手 −92,−92・城下 −132,−40）から七十m 以上離す。座標は広げる前で書き、下の wideFujin が倍を掛ける。どの将がどこかは推
+  if (!FUJIN.if02_shingen) {
+    const E = Math.PI / 2, Wf = -Math.PI / 2;
+    FUJIN.if02_shingen = { tRoom: -20, tRoomPC: 0, noAttach: [0, 1], withEmpty: true, deep: true, lazy: true, keep: true, idleFar: true, noboriAll: true, nbTouch: [4, 2], rows: [
+      blkF('s2O1', '池田恒興の手', 0, 28, 104, 2, E, 'oda', '織田 渡しの下手'),
+      blkF('s2T1', '穴山・小山田の手', 1, 52, 104, 2, Wf, 'takeda', '武田 渡しの下手を押し渡る'),
+      blkF('s2O2', '河尻秀隆の手', 0, 30, -72, 2, E, 'oda', '織田 渡しの上手'),
+      blkF('s2T2', '山県昌景の先手', 1, 54, -72, 2, Wf, 'takeda', '武田 渡しの上手を押し渡る'),
+      blk('s2T3', '武田勝頼の手', 1, 120, -30, 2, Wf, 'takeda', '武田 川向こうの二の手', { far: true, tLazy: true }),
+      blk('s2T4', '武田信玄の本陣', 1, 170, 30, 3, Wf, 'takeda', '武田 川向こうの本陣（諏訪法性の旗）', { far: true, tLazy: true }),
+      blk('s2T5', '秋山虎繁の手', 1, -30, -200, 2, 0, 'takeda', '武田 岩村から北の尾根の向こう', { far: true, tLazy: true }),
+      blk('s2O3', '稲葉・氏家の手', 0, -40, -150, 2, E, 'oda', '織田 山の手の尾根', { far: true, tLazy: true }),
+      blk('s2O4', '織田信長の旗本', 0, -210, -70, 3, E, 'oda', '織田 岐阜城の麓（本陣）', { far: true, tLazy: true }),
+      blk('s2O5', '柴田勝家の手', 0, -200, 40, 2, E, 'oda', '織田 岐阜の城下の南', { far: true, tLazy: true }),
+    ] };
+  }
+}
+wideFujin();   // if02 の表に倍を掛ける（倍済みの表は飛ばす）

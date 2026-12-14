@@ -6,7 +6,8 @@
 //   （島津家編 s08 と同じ型・K651）。段は docs/requirements/関ヶ原、立花宗茂の到着（もしも）_15分設計.md の十任務（M01〜M10）を、
 //   kaito の筋書きの六つの出来事（夜の雨の急行→三成の本陣→黒田・細川の寄せ→大谷の陣→寝返りを迎え撃つ→東軍の本陣の方へ反撃）に当てて並べた。
 //   旅の紙 docs/journey/if14_sekigahara.md。
-import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
+import { uS, uA, uG, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { isEn, addEn } from './i18n.js';
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { sekiField, SEKI_WORLD, SEKI_TIMESLIP, SEKI_AT } from './b_k06_sekigahara.js';   // K651：徳川編の関ヶ原の戦場をそのまま使う（素材は写さない）
