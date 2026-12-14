@@ -10,7 +10,13 @@ export function kyotenStep(NG) {
     start(rt, C) {
       const F = rt.flags;
       C.at = C.goal = OKU; C.groups = []; C.reinforced = false;
-      C.groups.push(enemyGroup(rt, { faction: 'saika', fixed: true, name: '奥の院の鉄砲衆', anchor: OKU, facing: Math.PI + ROT, order: 'hold', seekRange: 22, aggro: 10, width: 6, morale: 95, fleeDir: dirL(0, 1), dmgMult: 0.25 },
+      // 12/13 19 UTC クラウドわ（重さ・_f19 描かず iPhone 見なし 540秒：485.5秒 この組を一コマで組み 23ms）：岩室坊はその場で、鉄砲と足軽は一コマ二人ずつ（queue 'foot'）。
+      //   後から並ぶ者も同じく奥の院の平場へ置く（place）。人数・持ち場・刃は同じ。?k1213okq=0 で前
+      const OKQ0 = /[?&]k1213okq=0(&|$)/.test(globalThis.location?.search || '');
+      const place = (q, i) => { if (q._okuPlaced) return; q._okuPlaced = true; const a = i * 2.39996, r = 1.5 + (i % 4) * 1.4, nx = OKU.x + Math.cos(a) * r, nz = OKU.z + Math.sin(a) * r;
+        if (rt.world.walkable?.(nx, nz) === false) return; q.pos.x = nx; q.pos.z = nz; q.pos.y = rt.world.heightAt(nx, nz); q.vel && (q.vel.x = q.vel.z = 0); q.warpedOnce = true; };
+      C.groups.push(enemyGroup(rt, { faction: 'saika', fixed: true, name: '奥の院の鉄砲衆', anchor: OKU, facing: Math.PI + ROT, order: 'hold', seekRange: 22, aggro: 10, width: 6, morale: 95, fleeDir: dirL(0, 1), dmgMult: 0.25,
+        ...(OKQ0 ? {} : { queue: 'foot', onFull: (gg) => { if (!C.over) gg.units.forEach(place); } }) },
         // 11/18 04時 クラウド持ち主（act bot「名のある将 本人0・もっと強い奴と斬り合いたい」）：守りの頭に行人方の頭を一人立てる。
         //   根来の行人方は杉之坊・泉識坊・岩室坊・閼伽井坊の子院が率いた（坊の名で呼ばれた）。岩室坊の頭を据えたのは推定（docs/fujin/t04_negoro.md）
         // 11/19 05時 クラウド持ち主：行人方の頭が並の兜と羽織では僧兵の頭に見えない。比叡山の正覚院と同じ裹頭に金茶の袈裟（soheiLook の頭の形）に
@@ -21,8 +27,7 @@ export function kyotenStep(NG) {
       // 11/19 08時 クラウド持ち主（描かずの位置の記録：段7 の三秒目に奥の院の鉄砲衆が持ち場 OKU から三十五歩東の急な斜面 (130,−75)・高さ27m に立ち、
       //   要も (156,−93) で号令 attack に替わっていた＝act bot「奥の院のピンへ十七mより近づけず」）：組を奥の院の平場へ置き直し、持ち場を OKU に留める
       C.post = C.groups[0];
-      C.post.units.forEach((q, i) => { const a = i * 2.39996, r = 1.5 + (i % 4) * 1.4, nx = OKU.x + Math.cos(a) * r, nz = OKU.z + Math.sin(a) * r;
-        if (rt.world.walkable?.(nx, nz) === false) return; q.pos.x = nx; q.pos.z = nz; q.pos.y = rt.world.heightAt(nx, nz); q.vel && (q.vel.x = q.vel.z = 0); q.warpedOnce = true; });
+      C.post.units.forEach(place);
       // 11/18 クラウド（根来の持ち主）：寺の奥に布陣図どおり立つ表の備（奥の院の行人方）も、この段で奥の院の脇へ降りて打ち掛かる（act bot「簡単すぎる・もっと斬り合いたい」）
       C.extra = (rt.army.groups || []).filter((g) => g.team === 1 && g.count > 0 && !g.routed && /奥の院の行人方/.test(g.name || ''));
       for (const [i, g] of C.extra.entries()) { const q = dirL(-10 - i * 8, 6); g.fixed = false; g.stay = false; g.order = 'attack'; g.seekRange = 30; g.anchor = { x: OKU.x + q.x, z: OKU.z + q.z }; }

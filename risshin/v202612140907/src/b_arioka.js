@@ -1850,6 +1850,8 @@ const PEOPLE_BANDS = [
 //   遊び手が辻の四十六メートル手前まで来た時、辻の東の口の町屋から家の者が飛び出し、侍町の通りを本丸の方（東）へ走る
 //   （battle_refs 5：町人は二の丸・本丸へ逃げた。「町の者は追うな」の下知どおり、敵も味方も狙わない）。人数・着物の色は推定。
 const ARI_FOLK = [[0x4a4236, 0x2a231c, 'none'], [0x5c4a3a, 0x30251c, 'hachimaki'], [0x3a3a44, 0x24221f, 'none'], [0x6a5a44, 0x3a2e22, 'none'], [0x4e3a32, 0x2a231c, 'none'], [0x55503f, 0x30251c, 'hachimaki']];
+// 12/13 クラウドか（重さ・有岡 411秒 逃げる町の者 六人を一コマで組み 34ms）：一コマ二人ずつ（allyGroup の queue）・そろった時に並べ直す（人数・姿・道筋は同じ）。?k1213af=0 で前
+const ARI_FOLK_Q = !(typeof location !== 'undefined' && /[?&]k1213af=0(&|$)/.test(location.search));
 function ariTownsfolk(rt) {
   const F = rt.flags;
   if (F.folk || (F.step || 0) < 1) return;
@@ -1857,10 +1859,11 @@ function ariTownsfolk(rt) {
   const p = rt.player.u.pos, from = { x: TOWN_X + 11, z: -18 };
   if (Math.hypot(p.x - from.x, p.z - from.z) > 46 || p.z < -70) return;
   // 刀根坂の人夫と同じく、戦わない足軽の体に小袖を着せて道筋（order: 'path'）を歩かせる（porter の型は自分の主へ寄って行った）。
+  const folkSet = (g) => g.units.forEach((u, i) => { u.noTarget = true; u.dmg = 0; u.civ = true; u.pos.x = from.x + (i / 2 | 0) * 1.2; u.pos.z = from.z + (i % 2) * 1.3; u.pos.y = rt.world.heightAt(u.pos.x, u.pos.z); });
   const g = allyGroup(rt, { fixed: true, fullStrength: true, name: '逃げる町の者', anchor: from, facing: Math.PI / 2, formation: 'column', colW: 2,
-    speed: 1.4, aggro: 0, civ: true, noRout: true, arriveNoncombat: true },
+    speed: 1.4, aggro: 0, civ: true, noRout: true, arriveNoncombat: true, ...(ARI_FOLK_Q ? { queue: folkSet } : {}) },
     ARI_FOLK.map(([col, obi, hat]) => ({ type: 'ashigaru', n: 1, o: { flag: null, weapon: 'none', kosode: 1, kosodeCol: col, obi, cloth: col, hat, armor: 0x3a342a, invuln: true } })));
-  g.units.forEach((u, i) => { u.noTarget = true; u.dmg = 0; u.civ = true; u.pos.x = from.x + (i / 2 | 0) * 1.2; u.pos.z = from.z + (i % 2) * 1.3; u.pos.y = rt.world.heightAt(u.pos.x, u.pos.z); });
+  if (!ARI_FOLK_Q) folkSet(g);
   // 辻の東の口から侍町の通りを東へ走り、本丸の方の通りの奥（霧の中）で止まる。
   g.noAI = true; g.order = 'path'; g.path = [[TOWN_X + 24, -15], [TOWN_X + 50, -14], [TOWN_X + 80, -14], [TOWN_X + 104, -14]]; g.pathIdx = 0;
   F.folk = g;

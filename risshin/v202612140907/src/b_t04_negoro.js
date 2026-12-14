@@ -82,6 +82,7 @@ const NG_T0 =/[?&]k1212ngt=0(&|$)/.test(globalThis.location?.search || '');
 const NG_K826_0 =/[?&]k1212ngk826=0(&|$)/.test(globalThis.location?.search || '');
 // 12/12 16:50 UTC クラウド根来の持ち主（重さ・引っかかり 50ms 超ゼロ）：段2 の始めの湧きを数コマに分ける。?k1212ngs=0 で前（同じコマに全部）
 const NG_S0 =/[?&]k1212ngs=0(&|$)/.test(globalThis.location?.search || '');
+const NG_Q0 = /[?&]k1213ngq=0(&|$)/.test(globalThis.location?.search || '');
 // 12/13 00:35 UTC クラウド根来の持ち主（重さ・描く回数）：菩提川の水の帯は区切りごとに別の網で六回描いていた（透ける材質で静かな物の束に入らない）→ 一つの網に。?k1213ngw=0 で前
 const NG_RV0 = /[?&]k1213ngw=0(&|$)/.test(globalThis.location?.search || '');
 // 12/12 20:15 UTC クラウド根来の持ち主（K780：act bot 2000 で段3『大門』が二十六秒・本人の討0 で済んだ＝本人が門の三十歩内に居ると扉は止まらず、潜り戸の斬って出は二十五秒より後）：?k1212ngg=0 で前
@@ -1567,8 +1568,11 @@ const t04_negoro = {
         // 坊舎の戸口から行人方が斬って出る（参道の側から。裏や蔵の間には出さない。AJ）
         // 12/12 16:50 UTC クラウド根来の持ち主（_f19_hikkakari 描かず iPhone 見なし：段2 の始め 94.8秒に二組二十二人を同じコマで湧かせて一コマ 92ms・
         //   次のコマに後詰二組三十六人で 55ms）→ 二組目は〇・二五秒あと（五コマ後）に湧かせる。人数・持ち場・刃・傷の軽さは同じ。?k1212ngs=0 で前
+        // 12/13 クラウドわ（重さ・_f19 描かず iPhone 見なし 540秒：94.9秒 一組九人を一コマで組み 28ms・そのコマ 107ms）：侍はその場で、足軽は一コマ二人ずつ（queue 'foot'）。
+        //   後から並ぶ足軽にも段の間の傷の軽さ（半分）を付ける。人数・持ち場・刃は同じ。?k1213ngq=0 で前
         const sobo = ([x, z]) => {
-          const g = enemyGroup(rt, { faction: 'saika', fixed: true, name: '坊舎の行人方', anchor: P(x, z), facing: Math.PI + ROT, order: 'attack', seekRange: 50, aggro: 12, width: 6, morale: 90, fleeDir: dirL(0, 1), dmgMult: 0.35 },
+          const g = enemyGroup(rt, { faction: 'saika', fixed: true, name: '坊舎の行人方', anchor: P(x, z), facing: Math.PI + ROT, order: 'attack', seekRange: 50, aggro: 12, width: 6, morale: 90, fleeDir: dirL(0, 1), dmgMult: 0.35,
+            ...(NG_Q0 ? {} : { queue: 'foot', onFull: (gg) => { if ((rt.flags.step ?? 2) === 2) for (const u of gg.units) if (u.takeNonPlayer == null) u.takeNonPlayer = 0.5; } }) },
             dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: MEM_BUDGET.real && TOUCH ? 3 : 5 }, { type: 'ashigaru', n: MEM_BUDGET.real && TOUCH ? 4 : 5, o: SOHEI_LK }], NEGORO));   // 行人方は裹頭の僧兵を混ぜる（関所1）。11/22 16時 K564：記憶4GB 以下の携帯は一組八人（段2の始め mem=4 で一瞬 236）
           C.groups.push(g); return g;
         };

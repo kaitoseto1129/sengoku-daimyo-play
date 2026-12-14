@@ -4944,6 +4944,9 @@ shiga.force = (rt) => {
       u.type !== 'dummy' && u.alive && (u.fleeing || u.gone)) fled++;
   return { a: Math.max(0, a), a0: 3000, b: 30000 - ek - fled, b0: 30000 }; // AT4（11/3）：三千対三万（約十対一）。出陣時の目安。
 };
+// 12/13 18 UTC クラウドか（重さ・_f19 描かず iPhone 見なし SEED=1 540秒 SPAWNLOG：503.5秒 後詰の『織田信長の旗本』〔馬上の信長＋侍四〕を一コマで作り 73ms・そのコマ 91ms）：
+//   馬上の信長の形を支度で温めて取り置く（army_reserve.js warmNamedLater・def.namedLater）。姿は出る時の allyGroup の指定と同じ。姿・数・強さ・出る刻は同じ。?k1213sn=0 で前
+if (typeof location === 'undefined' || !/[?&]k1213sn=0(&|$)/.test(location.search)) shiga.namedLater = [{ type: 'busho', team: 0, faction: 'oda', o: { ...ODA, name: '織田信長', invuln: true, horse: true } }];
 shiga.sides = { a: { name: '織田軍（宇佐山城）', mon: 'oda' }, b: { name: '浅井・朝倉軍', mon: 'asakura' } };
 // 史実でこの戦にいた名のある武将（battle.js の placeFamous が、その家の隊に加える。敵は名乗り、討てば手柄）
 shiga.famous = [];

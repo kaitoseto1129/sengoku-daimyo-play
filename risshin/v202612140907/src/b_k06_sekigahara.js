@@ -1111,7 +1111,8 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     rt.after(10, () => rt.say(nm(rt), '豊臣の世を見届けた槍、今日は徳川の先にて振るい申す', 3.5));
     // 12/07 要件定義書 v2 M01（kaito「20秒にしよう」U-03）：霧の中の待ちを 13.5秒→20秒。待ちの終わりに隣の足軽の噂
     rt.after(14.5, () => rt.say('隣の足軽', '先陣は福島殿と決まったげな。……冷えるのう', 3));
-    if (NEW15) rt.obj('main', G15[0], 'main');   // 十五分の流れ M1：霧の持ち場
+    // 12/14 kaito「槍をかまえよってミッション意味わからないから消して」：霧の中の二十秒の待ち（会話だけ）には任務の札を出さない。①から出す
+    if (NEW15 && /[?&]k1214yari=0(&|$)/.test(location.search)) rt.obj('main', G15[0], 'main');
     rt.after(20, () => this.stage1(rt));
   },
 

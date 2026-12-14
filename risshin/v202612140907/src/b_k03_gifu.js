@@ -1979,6 +1979,7 @@ k03_gifu.k780WaveTick = (rt, W, dt) => {
   if (!K03WT) return;
   if ((W.gfT = (W.gfT || 0) - dt) > 0) return;
   W.gfT = 3;
+  if (K03US && W.g && !W.g.routed) try { k03WaveUnstack(rt, W.g); } catch (e) { /* 散らさない */ }
   const p = rt.player?.u?.pos;
   if (!p || W.g.routed || W.g.order !== 'attack') return;
   //   12/12 15時 クラウド岐阜城（act bot --mobile 1319 の759秒★「取って返す新手」17人が本丸の内 (5,1) で一点に重なった）：寄せる先を本人の真上にすると、
@@ -1992,6 +1993,35 @@ k03_gifu.k780WaveTick = (rt, W, dt) => {
   }
   W.g.anchor = { x: p.x, z: p.z };
 };
+// 12/12 22:50 クラウド岐阜城（act bot --mobile 2230 の729秒★★「取って返す新手」24人・重なり79組・atk3）：共通の散らし（depth_reserve.js holdUnstack）は
+//   組の一人でも四m 内で斬り合うと attack の組を散らさないので、本丸の内で本人と斬り合う三人の後ろに残りが一点に積もった。
+//   新手の組だけ、三秒ごとに斬り合っていない兵で〇・五m 内に重なる者を、組の真ん中の渦の席（一・三m 間）へ一回一・五m まで寄せる（塀を越えない・数と強さは同じ）。?k03us=0 で前
+const K03US = !(typeof location !== 'undefined' && /[?&]k03us=0\b/.test(location.search));
+function k03WaveUnstack(rt, g) {
+  const A = rt.army, W = rt.world;
+  const al = g.units.filter((u) => u.alive && !u.gone && !u.isPlayer && !u.mounted && !u.fleeing && !u.downed && !u.atk && !u.perch && !u.climb);
+  if (al.length < 5) return;
+  const lone = [];
+  for (const u of al) if (al.some((o) => o !== u && (o.pos.x - u.pos.x) ** 2 + (o.pos.z - u.pos.z) ** 2 < 0.25 && Math.abs(o.pos.y - u.pos.y) < 1.5)) lone.push(u);
+  if (lone.length < 4) return;
+  let cx = 0, cz = 0; for (const u of al) { cx += u.pos.x; cz += u.pos.z; } cx /= al.length; cz /= al.length;
+  const taken = al.filter((u) => !lone.includes(u)).map((u) => ({ x: u.pos.x, z: u.pos.z }));
+  let k = 0;
+  for (const u of lone) {
+    let s = null;
+    for (; k < 80 && !s; k++) {
+      const r = 1.3 * Math.sqrt(k + 1), a = k * 2.39996, qx = cx + Math.cos(a) * r, qz = cz + Math.sin(a) * r;
+      if (W?.walkable?.(qx, qz) === false || taken.some((t) => (t.x - qx) ** 2 + (t.z - qz) ** 2 < 0.81)) continue;
+      s = { x: qx, z: qz };
+    }
+    if (!s) break;
+    const dx = s.x - u.pos.x, dz = s.z - u.pos.z, d = Math.hypot(dx, dz), m = Math.min(1, 1.5 / Math.max(d, 1e-3));
+    const nx = u.pos.x + dx * m, nz = u.pos.z + dz * m;
+    if (A.solids?.length && A.solidBlocked && (A.solidBlocked(u, nx, nz) || A.solidCrossed?.(u, u.pos.x, u.pos.z, nx, nz))) continue;
+    if (A.wallBetween?.(u.pos, u.team, { x: nx, z: nz })) continue;
+    u.pos.x = nx; u.pos.z = nz; taken.push(s);
+  }
+}
 const K03WT9 = !(typeof location !== 'undefined' && /[?&]k03wt9=0\b/.test(location.search));
 
 // 12/12 クラウド岐阜城（act bot --mobile 0405：⑤の 264〜1260 秒、本人が二の丸の北東の角の石垣の外 (-50〜-53,11) で
@@ -2078,3 +2108,8 @@ import { jibunGate } from './k1211_jibun.js';
 jibunGate(k03_gifu, { withAllies: true });
 const K1212FK0 = typeof location !== 'undefined' && /[?&]k1212fk=0\b/.test(location.search);
 const K1212ASQ0 = typeof location !== 'undefined' && /[?&]k1212asq=0\b/.test(location.search);
+
+// 12/12 22時 クラウド岐阜城（act bot --mobile 2125 の785秒・2152 の713秒★★「取って返す新手」20〜23人が本丸の内で一点に重なる・qualityAbstract 13〜18）：
+//   寄せ先の直し（k780WaveTick）では効かず、根は考えの間引き（qualityAbstract）の兵が押し合いを通らず狭い本丸の内で座へ潰れる型。
+//   関ヶ原・山中城・一宮城と同じく、攻める組の遠い兵の重なりを解く（army_move.js farSeparateIdleAttack・守りの立ち位置は動かさない）。?k03fs=0 で前
+k03_gifu.farSeparateIdleAttack = !(typeof location !== 'undefined' && /[?&]k03fs=0\b/.test(location.search));

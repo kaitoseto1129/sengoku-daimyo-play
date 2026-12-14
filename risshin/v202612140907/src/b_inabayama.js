@@ -11,6 +11,8 @@ import * as k15Nino from './inabayama/ninomon.js';
 const K262_OFF = typeof location !== 'undefined' && /[?&]k262=0/.test(location.search);   // おかしい所 262 の前
 // 12/12 17 UTC クラウドわ（重さ）：付け入りの始め（段3）に大手の木戸の守り 14人を一コマで組んでいた（その一コマ 77ms）→ 将と侍はその場・足軽と鉄砲は一コマ二人ずつ（enemyGroup の queue 'foot'・?k1212ioq=0 で前）
 const INABA_OTE_Q = !(typeof location !== 'undefined' && /[?&]k1212ioq=0(&|$)/.test(location.search));
+// 12/13 13 UTC クラウドわ（重さ・同じ付け入りの一コマの残り 46ms＝D.tsukeiri 20・A.spawn 12）：退く斎藤勢と七曲りの中・上の守りも将と侍と弓はその場・足軽と鉄砲は一コマ二人ずつ（queue 'foot'）。守りの startN は全員そろった時に数え直す。?k1213tq=0 で前
+const INABA_TSUKE_Q = !(typeof location !== 'undefined' && /[?&]k1213tq=0(&|$)/.test(location.search));
 import * as k15Hon from './inabayama/honmaru_seiei.js';
 import * as k15Yoin from './inabayama/yoin.js';
 import * as inabaItsuwa from './inabayama/itsuwa.js';   // 12/10 クラウドか：本の逸話（半兵衛の十六人）
@@ -7289,7 +7291,7 @@ const inabayama = {
     }
     const face = (i) => Math.atan2(NANA[i - 1][0] - NANA[i][0], NANA[i - 1][1] - NANA[i][1]);
     // 逃げ上る城兵（本物の兵）。七曲りの最初の角から木戸へ駆け上り、木戸の内で向き直る
-    F.nigeru = enemyGroup(rt, { fixed: true, faction: 'saito', name: '退く斎藤勢', anchor: { x: NANA[3][0], z: NANA[3][1] }, facing: face(4) + Math.PI, order: 'hold', aggro: 3, width: 3, morale: 60, formation: 'column' },
+    F.nigeru = enemyGroup(rt, { fixed: true, faction: 'saito', name: '退く斎藤勢', anchor: { x: NANA[3][0], z: NANA[3][1] }, facing: face(4) + Math.PI, order: 'hold', aggro: 3, width: 3, morale: 60, formation: 'column', ...(INABA_TSUKE_Q ? { queue: 'foot' } : {}) },
       dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 12 }, { type: 'bow', n: 2 }], { flag: 'saito' }));
     // 退く弓兵も道を外れず、射撃で足を止めない。真横の敵には槍刀で応じる。
     F.nigeru.noRout = true; F.nigeru.holdFire = true; F.nigeru.followColumnRoad = true;
@@ -7298,7 +7300,7 @@ const inabayama = {
     // 下・中・上の三つの折れに守り。登るたびに坂の上から突き下ろし、押されると道を木戸へ退く（その背に付いて次の折れへ。登りの間ずっと戦う・check60 AT10）
     // 11/6 fix61：折れの守りは中と上の二つ（三つでは登りが四分を超え、一つの戦が七分に収まらなかった）
     F.nanaGuards = [5, 8].map((i) => {
-      const g = enemyGroup(rt, { fixed: true, faction: 'saito', name: i === 5 ? '七曲りの中の守り' : '七曲りの上の守り', anchor: { x: NANA[i][0], z: NANA[i][1] }, facing: face(i), order: 'hold', aggro: 0, width: 3, morale: 80, formation: 'yari', fleeDir: { x: 0, z: -1 } },
+      const g = enemyGroup(rt, { fixed: true, faction: 'saito', name: i === 5 ? '七曲りの中の守り' : '七曲りの上の守り', anchor: { x: NANA[i][0], z: NANA[i][1] }, facing: face(i), order: 'hold', aggro: 0, width: 3, morale: 80, formation: 'yari', fleeDir: { x: 0, z: -1 }, ...(INABA_TSUKE_Q ? { queue: 'foot', onFull: (q) => { q.startN = q.units.length; } } : {}) },
         dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 6 }, { type: 'gun', n: 2 }, { type: 'bow', n: 3 }], { flag: 'saito' }));
       g.noRout = true; g.atIdx = i; g.startN = g.units.length;
       // 11/8 critic60 一3：持ち場で突っ立たせず、坂の上から下の折れへ矢玉を放ち続ける

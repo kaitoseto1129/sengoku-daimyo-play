@@ -125,9 +125,45 @@ const mergeG = (list) => {
   m.computeBoundingSphere();
   return m;
 };
+// 12/13 クラウドわ（重さ・刀根坂の開戦 0.9秒 setMounted 22ms・weldExact の自分の時間 28ms）：頂点ごとに十八字の鍵を作って Map で引いていた→
+//   九つの数の bit をそのまま混ぜた番号で開いた番地の表を引き、bit が全部同じ時だけ同じ頂点とする（まとめ方・順・形は前と同じ・字を作らない）。?k1213wh=0 で前
+const K1213WH = !(typeof location !== 'undefined' && /[?&]k1213wh=0(&|$)/.test(location.search));
+function weldHash(g, P, N, C, n) {
+  const p = new Uint32Array(P.buffer, P.byteOffset, n * 3), q = new Uint32Array(N.buffer, N.byteOffset, n * 3), r = new Uint32Array(C.buffer, C.byteOffset, n * 3);
+  let size = 1; while (size < n * 2) size <<= 1;
+  const mask = size - 1, tab = new Int32Array(size).fill(-1), idx = new Uint32Array(n), keep = new Uint32Array(n);
+  let m = 0;
+  for (let i = 0; i < n; i++) {
+    const a = i * 3;
+    let h = Math.imul(p[a] ^ 0x9e3779b9, 0x85ebca6b);
+    h = Math.imul(h ^ p[a + 1], 0xc2b2ae35) ^ (h >>> 15); h = Math.imul(h ^ p[a + 2], 0x85ebca6b) ^ (h >>> 13);
+    h = Math.imul(h ^ q[a], 0xc2b2ae35) ^ (h >>> 16); h = Math.imul(h ^ q[a + 1], 0x85ebca6b) ^ (h >>> 15); h = Math.imul(h ^ q[a + 2], 0xc2b2ae35) ^ (h >>> 13);
+    h = Math.imul(h ^ r[a], 0x85ebca6b) ^ (h >>> 16); h = Math.imul(h ^ r[a + 1], 0xc2b2ae35) ^ (h >>> 15); h = Math.imul(h ^ r[a + 2], 0x85ebca6b) ^ (h >>> 13);
+    let s = h & mask, j;
+    for (;;) {
+      const t = tab[s];
+      if (t < 0) { j = m; tab[s] = m; keep[m++] = i; break; }
+      const b = keep[t] * 3;
+      if (p[b] === p[a] && p[b + 1] === p[a + 1] && p[b + 2] === p[a + 2] && q[b] === q[a] && q[b + 1] === q[a + 1] && q[b + 2] === q[a + 2] &&
+          r[b] === r[a] && r[b + 1] === r[a + 1] && r[b + 2] === r[a + 2]) { j = t; break; }
+      s = (s + 1) & mask;
+    }
+    idx[i] = j;
+  }
+  if (m > n * 0.8) return g;
+  const P2 = new Float32Array(m * 3), N2 = new Float32Array(m * 3), C2 = new Float32Array(m * 3);
+  for (let j = 0; j < m; j++) { const i = keep[j]; for (let k = 0; k < 3; k++) { P2[j * 3 + k] = P[i * 3 + k]; N2[j * 3 + k] = N[i * 3 + k]; C2[j * 3 + k] = C[i * 3 + k]; } }
+  const o = new THREE.BufferGeometry();
+  o.setAttribute('position', new THREE.BufferAttribute(P2, 3)); o.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); o.setAttribute('color', new THREE.BufferAttribute(C2, 3));
+  o.setIndex(new THREE.BufferAttribute(m < 65536 ? Uint16Array.from(idx) : idx, 1));
+  o.boundingSphere = g.boundingSphere ? g.boundingSphere.clone() : null; if (!o.boundingSphere) o.computeBoundingSphere();
+  g.dispose();
+  return o;
+}
 // 位置・法線・色（float の九つ）が全く同じ頂点を一つにまとめる（誤差でまとめない＝形は前と同じ）。番号は 65536 未満なら 16 bit
 function weldExact(g) {
   const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, n = g.attributes.position.count;
+  if (K1213WH) return weldHash(g, P, N, C, n);
   const u = new Uint32Array(9), f = new Float32Array(u.buffer), map = new Map(), idx = new Uint32Array(n), keep = [];
   const h16 = new Uint16Array(u.buffer), K1212 = !(typeof window !== 'undefined' && window.__apx?.k1212weld0);   // 12/12 クラウド 設楽原の持ち主（重さ・捨て物）：鍵を十進の九つの数の字（約九十字）から十八の 16bit の字へ。同じ値なら同じ鍵・違えば違う鍵（形は前と同じ）。?apx の k1212weld0 で前
   for (let i = 0; i < n; i++) {

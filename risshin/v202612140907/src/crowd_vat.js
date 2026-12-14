@@ -1155,6 +1155,7 @@ function makeFoe(u) {
 }
 // 一つの動きを焼く。行の並びと長さを返す
 const DL = { t: 0 };   // 焼きの一コマの締め切り
+const K1213A5 = !/[?&]k1213a5=0(&|$)/.test(qs);
 const BAKE_REST = !/[?&]bakerest=0(&|$)/.test(qs);   // 12/04 クラウドさ：動きを焼く前ごとに骨を立ち姿へ（下の bakeClip）
 function* bakeClip(army, R, name) {
   const u = R.u, h = RIG.h, F = VAT.fps;
@@ -1246,10 +1247,14 @@ function* bakeClip(army, R, name) {
     const rate = name === 'walk' ? (sp / SRC.vWalk) / wd : Math.max(0.7, Math.min(1.35, sp / SRC.vRun)) / rd;
     const N = Math.max(8, Math.round(F / rate)), dt = 1 / (N * rate);
     u.moving = sp; u.forceSpd = sp; h.spd = sp;
+    // 12/13 t62 関ヶ原 A5：束の駆けの長柄は相手も前列もいないので構えの握りになり、槍が背から斜め下へ垂れて腕が空で振れた。
+    //   焼く時だけ柄を立て気味（-1.2 より上向き）にして立て槍の握り（gripSet の upright）へ渡す。焼きだけ＝描く重さは同じ。?k1213a5=0 で前
+    const runUp = name === 'run' && K1213A5 && (u.wpnKind || u.lookWeapon) === 'spear';
+    const stepUp = (dt) => { army.animate(u, dt, true); if (u.hand && u.hand.rotation.x > -1.2) u.hand.rotation.x = -1.2 - 0.1 * (h.seed || 0.5); gripPose(h, dt); driveHuman(h, dt, true, true); };
     h.gaitPhase = 1 - 1 / N;
-    for (let k = 0; k < N; k++) { h.spd = sp; h.last.copy(u.pos); step(dt); if (performance.now() > DL.t) yield; }
+    for (let k = 0; k < N; k++) { h.spd = sp; h.last.copy(u.pos); (runUp ? stepUp : step)(dt); if (performance.now() > DL.t) yield; }
     h.gaitPhase = 1 - 1 / N;
-    for (let k = 0; k < N; k++) { h.spd = sp; h.last.copy(u.pos); step(dt); if (performance.now() > DL.t) yield; rec(); }
+    for (let k = 0; k < N; k++) { h.spd = sp; h.last.copy(u.pos); (runUp ? stepUp : step)(dt); if (performance.now() > DL.t) yield; rec(); }
     len = 1;   // 一周（時刻は歩みの割合 0〜1）
     u.forceSpd = undefined;
   } else if (name === 'atk') {

@@ -74,7 +74,7 @@ export class UnitShape2 extends UnitShape {
   oGuardG; cornerFoe; officerHeavyT; _k708Sure; climb; remountSenseAt; naka; nakaLevel; _fsx; _fsz; goneAt; woundOut;
   dying; perch; tkIn; kisha789; haori; horo; stdLean; dragging; real; _fjLeader; _lsNoFlag; _hoofVeilAt;
   _trDustT; annT; announced; battleNamed; dismounted; meritHearers; nameUntil; duelDone; duelOpponent; aimWarnT; _k06Seat; _retCallT;
-  _remountWant; civ; isCourier; officer; helm; _k714F; _k714T; _cvT; _cvF; kote; menpo; spearTry; _gateFactor; _oldRe;
+  _remountWant; civ; isCourier; officer; helm; _k714F; _k714T; kote; menpo; spearTry; _gateFactor; _oldRe;
   _interiorGuard; _chief; sideTry; _talkFace; _talkUntil; kogashira; _mkT2; _run0; cornerUntil; evacuatedWound; bushoFightT; captured;
   surrender; k786Saw; _pacing; heroReach; heroWaitS; kosode; kosodeCol; tkDetour; _fewBackT; _k466c; _inabaStk; _rideChkT;
   _rideFoe; _taikoTaken; ramGrip; backDone; backT; ksPoint; ksResult; squadRallyCheck; loopP; loopWall; officerBackUntil; officerSaved;

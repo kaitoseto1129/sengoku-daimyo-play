@@ -10,6 +10,10 @@ import { POST } from './post.js';
 //   板ごとの濃さの上限（vA×4：下の body は年の終わりでも 2.7 未満）が捨てる値に届かない板は、頂点の段で画面の外へ畳んで塗らない。残る板も、四隅と薄い所は絵を読む前に捨てる。画は同じ。?f17od=0 で前
 const F17OD = !/[?&]f17od=0/.test(globalThis.location?.search || '');
 const F17HZ = !/[?&]f17hz=0/.test(globalThis.location?.search || '');
+// 12/13 クラウドわ（重さ・PC の GC）：煙・土煙・靄の粒は全部この一つの形（同じ欄・同じ順）で作る。形が混ざると flowVeil の読みが多形になり、小数を毎コマ箱に入れていた（試しの輪で GC 約半分・一コマの時間 約半分）
+function veilNew() {
+  return { fin: 0, yOff: false, rise: 0, environment: false, cosmetic: false, cy: NaN, x: 0, z: 0, t: 0, life: 1, s0: 0, s1: 0, a: 0, size: 0, alpha: 0, px: 0, py: 0, pz: 0, ps: 0, pa: 0 };
+}
 const SMOKE_BOOK = { tex: null, book: { value: null }, uBook: { value: 0 } };
 
 export class WorldHaze {
@@ -364,7 +368,9 @@ export class WorldHaze {
       const nearOne = Math.random() < 0.34 * open + 0.12;
       const a = Math.random() * Math.PI * 2, r = nearOne ? 4 + Math.random() * 16 : 12 + Math.random() * (rainMist > 0 ? 150 : 85), bg = rainMist > 0 && r > 70 ? 1.8 : 1;
       const life = 40 + Math.random() * 30;
-      M.list.push({ x: focus.x + Math.cos(a) * r, z: focus.z + Math.sin(a) * r, t: first ? life * (0.1 + Math.random() * 0.3) : 0, life, s0: (12 + Math.random() * 6) * bg * (nearOne ? 0.7 : 1), s1: (20 + Math.random() * 12) * bg * (nearOne ? 0.7 : 1), a: (0.06 + amt * 0.13) * (1 + 1.6 * open) * (nearOne ? 0.6 : 1), rise: -0.004 });   // 11/03 始めの五倍の濃さで、画面の中ほどが白い膜でかすんだ（金ヶ崎・野田福島・設楽原）
+      const p = M.spare.pop() || veilNew();
+      p.x = focus.x + Math.cos(a) * r; p.z = focus.z + Math.sin(a) * r; p.t = first ? life * (0.1 + Math.random() * 0.3) : 0; p.life = life; p.s0 = (12 + Math.random() * 6) * bg * (nearOne ? 0.7 : 1); p.s1 = (20 + Math.random() * 12) * bg * (nearOne ? 0.7 : 1); p.a = (0.06 + amt * 0.13) * (1 + 1.6 * open) * (nearOne ? 0.6 : 1); p.rise = -0.004;
+      p.fin = 0; p.yOff = false; p.environment = false; p.cosmetic = false; p.cy = NaN; M.list.push(p);   // 11/03 始めの五倍の濃さで、画面の中ほどが白い膜でかすんだ（金ヶ崎・野田福島・設楽原）
     }
     this.flowVeil(M, dt);
   }
@@ -503,15 +509,16 @@ export class WorldHaze {
     mesh.name = 'haze_effect';
     if (F17OD && F17HZ) mesh.onBeforeRender = (r) => { mat.uniforms.uVpH.value = r.getContext().drawingBufferHeight; };
     this.scene.add(mesh);
-    return { mesh, ctr, dat, CAP, flat, layers: new EffectLayers(), acc: 0, list: [], spare: Array.from({ length: CAP }, () => ({})), seen: new WeakSet(), scanT: 0, load: 0, k: 0 };
+    return { mesh, ctr, dat, CAP, flat, layers: new EffectLayers(), acc: 0, list: [], spare: Array.from({ length: CAP }, veilNew), seen: new WeakSet(), scanT: 0, load: 0, k: 0 };
   }
 
   // 煙の入れ物は、消えたものか上限で退けたものを使い回す。
   veilParticle(H) {
     // 11/18 クラウド k365-cloud-41（K313 山崎 150秒で倒れ→直前から再開）：戻した後は list が空にされ、使い回しの入れ物（spare）は空のまま。
     //   pop が undefined を返して毎コマ例外になり戦が止まった。足りない時は新しく作る（上限 CAP は list の長さで守る）
-    const p = H.list.length >= H.CAP ? H.list.shift() : (H.spare.pop() || {});
-    p.fin = 0; p.yOff = false; p.rise = 0; p.environment = false; p.cy = undefined;
+    const p = H.list.length >= H.CAP ? H.list.shift() : (H.spare.pop() || veilNew());
+    // 12/13 クラウドわ（重さ・PC の GC）：粒は veilNew の一つの形で作り、「まだ姿を求めていない」は cy=NaN で示す（undefined を混ぜない）
+    p.fin = 0; p.yOff = false; p.rise = 0; p.environment = false; p.cosmetic = false; p.cy = NaN;
     H.list.push(p);
     return p;
   }
@@ -592,7 +599,7 @@ export class WorldHaze {
     const wx = WIND_STATE.dirX * 0.6 * WIND_STATE.gust, wz = WIND_STATE.dirZ * 0.6 * WIND_STATE.gust;
     H.acc += dt;
     // 12/01 K738：粒の巡りは番号で読み（for…of の入れ物を作らない）、カメラの位置は輪の外で一度だけ読む（同じ順・同じ値）
-    for (let i = 0, L = H.list, nl = L.length; i < nl; i++) { const p = L[i]; if (p.cy !== undefined) continue;
+    for (let i = 0, L = H.list, nl = L.length; i < nl; i++) { const p = L[i]; if (p.cy === p.cy) continue;
       this.veilPose(H, p, still);
       p.px = p.x; p.py = p.cy; p.pz = p.z; p.ps = p.size; p.pa = p.alpha;
     }

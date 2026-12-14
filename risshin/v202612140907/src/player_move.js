@@ -449,7 +449,8 @@ export class PlayerMove {
     target *= this.rideGround;
     if (this.guard && target > 3) target = 3;
     // 怯えて止まっていても、横へ向けて危険から離れられる。乗り降りの間だけ向きを固定する。
-    if (!(this.mountT > 0) && (ml > 0 || this.lookIdle < 0.2)) {
+    // kaito 12/12 関ヶ原 A4「自分は前を向いているのに馬が別の向き（槍は前・馬は左）」：止まって見回した後も、向きが 0.9 rad を超えてずれたら馬を前へ向け直す（全戦・?k1213a4=0 で前）
+    if (!(this.mountT > 0) && (ml > 0 || this.lookIdle < 0.2 || (!/[?&]k1213a4=0(&|$)/.test(globalThis.location?.search || '') && Math.abs(angleDiff(u.heading, this.yaw)) > 0.9))) {
       // 11/12 kaito play5 の8「馬の操作性が悪い」：曲がる速さを段で切り替えず速さに沿ってなめらかに変え、
       // 首を振る速さ（角速度）に慣性を持たせる。向きが揃う手前で緩み、ぴたっと止まって揺れ戻さない
       const as = Math.abs(this.hspd), maxRate = (3.2 - 1.5 * Math.min(1, Math.max(0, (as - 3) / 10))) * Math.max(0.7, tf.turn);

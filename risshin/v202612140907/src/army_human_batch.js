@@ -111,8 +111,12 @@ function poolOf(army, B, c, cast, k, neg) {
   // 馬具は元の一頭ずつの形と同じく影を受けない（受けると暗く見えた）
   // 11/21 クラウド 戸次川の持ち主：上の注釈が同じ行の unitShadowBatch・visible を飲み込み、束が景色の影の焼き込みに入り・兵の影が外されていたのを戻す
   bm.castShadow = cast; bm.receiveShadow = tack || body ? !!c.receiveShadow : true; bm.userData.unitShadowBatch = cast; bm.visible = false;
+  // 12/13 t57（kaito 12/12 関ヶ原の写真・馬の周りの破片）：弱い作り（risshin-weak・MEM_TIGHT）で馬具の束の入れ物を GPU だけに手放すと、
+  //   場所の使い回し（setGeometryAt）が下書きの配列と GPU の中の写しの道を通り、鞍・障泥・鐙の取り分が崩れた形で残る事があった。
+  //   馬具の束（数MB）は CPU に残して、三の普通の道で送る（読み戻しも起きない）。?apx の tackdrop で前の通り
+  //   入れ物の配列は初めて形を入れた時に作られるので、印は slotOf の addGeometry の後で付ける（pool.tackKeep）
   army.scene.add(bm);
-  k.pool = { bm, owner: [], geo: [], last: [], used: [], vMax, iMax, slots, neg: !!neg, v: 0, i: 0, src: body ? c.material : null };
+  k.pool = { bm, owner: [], geo: [], last: [], used: [], vMax, iMax, slots, neg: !!neg, v: 0, i: 0, src: body ? c.material : null, tackKeep: tack && !window.__apx?.tackdrop };
   B.hPools.push(k.pool);
   B.hMade++; B.hWorkMs += performance.now() - started;
   return k.pool;
@@ -148,6 +152,7 @@ function slotOf(pool, c, frame, B) {
       if (R.length >= pool.slots || pool.v + nv > pool.vMax || ni && pool.i + ni > pool.iMax) { pool.full = true; return -1; }
       try { id = pool.bm.addGeometry(g); } catch (e) { return -1; }
       pool.v += nv; pool.i += ni;
+      if (pool.tackKeep) { const bg = pool.bm.geometry; for (const n in bg.attributes) bg.attributes[n].keepCpu = true; if (bg.index) bg.index.keepCpu = true; }
     }
     const prev = pool.owner[id];
     if (prev && prev !== c && HB_SLOT.get(prev)?.pool === pool) HB_SLOT.delete(prev);

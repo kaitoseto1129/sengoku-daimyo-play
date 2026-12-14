@@ -14,7 +14,7 @@ import { namedKacchu } from './named_kacchu.js';
 import { ASHI_ONE, ONE_LACE } from './lacquer_kind.js';
 import { K2, K2_ON, K2_ANY, K6_ON, K7_ON, loadK2, k2Material, k2Lods } from './kacchu2.js';   // 具足を根から（12/02・?kacchu2=1 の時だけ）
 import { K4, K4_ON, loadK4 } from './kacchu4.js';   // AI（Rodin）の形を組み直した具足（12/02・?kacchu4=1 の時だけ）
-import { B3_ON, B3, B3_ARMOR, B3_CREST, B3_HELM, loadB3, prepB3, b3Material, b3Mon, b3WantOwn, b3Key } from './busho3d.js';   // 武将の3D（12/05）：名のある武将は AI の写真の具足に武将ごとの色・兜・顔・陣羽織。?busho3d=0 で前
+import { B3_ON, B3, B3_ARMOR, B3_CREST, B3_HELM, loadB3, prepB3, b3Material, b3Mon, b3WantOwn, b3Key, b3IeKata, b3IeCol } from './busho3d.js';   // 武将の3D（12/05）：名のある武将は AI の写真の具足に武将ごとの色・兜・顔・陣羽織。?busho3d=0 で前
 
 export const K705 = { ready: false, lod: null, lodN: null, names: null, inv: null, bind: null, baseMat: null, n: 0 };
 export const K705_ON = { on: typeof location === 'undefined' || !/[?&]k705=0/.test(location.search), gen: typeof location === 'undefined' || !/[?&]k705g=0/.test(location.search),
@@ -452,6 +452,7 @@ export function k705Material(sp) {
   return m;
 }
 // 名のある武将（本人の外）をこの形にするか
+const B3MUMEI = typeof location === 'undefined' || !/[?&]b3mumei=0/.test(location.search);
 export function k705Want(u, L) {
   if (!K705_ON.on || !K697_ON.on || !K705.ready || !K697.ready || !u || u.isPlayer || u.mounted && !K705_ON.kiba || u.bakeRig) return false;
   if (!L || L.hero || L.hero9 || L.sohei || L.kosode || L.nanban) return false;
@@ -468,8 +469,9 @@ export function k705Want(u, L) {
 function dressB3(h, L, bones, nmo = null) {   // nmo：武将表に無い人の具足の名（K754 名の無い武将＝'名無し'）
   const B = h.bones, sp = k705Spec(L), EXT = sp.haori ? B3.extH : B3.extN, nm0 = nmo || L.face.slice(2);
   if (B3_ARMOR[b3Key(nm0)] && B3_CREST[nm0] && !L.kbCrest && Object.isExtensible(L)) L.kbCrest = B3_CREST[nm0];   // 12/08：年で具足を外した人（秀吉の若い頃）は前立も付けない   // 12/06 Rodin の具足の人は前立も細い形に（busho3d.js B3_CREST）
-  const nm3 = b3Key(nm0), own = B3.own.get(nm3); let ALOD = own && own.lod ? own.lod : B3.lod, ownOn = !!(own && own.lod);   // 受け口：武将ごとの Rodin の具足（busho3d.js B3_ARMOR）
-  if (!ownOn) b3WantOwn(nm3);   // 12/06：その武将が出た時に初めて読む（読めたら下の onBeforeRender で着替える）
+  // 12/14：表に無い名のある武将は、家の主の具足を借りる（busho3d.js b3IeKata・鍵は '家|名'。兜はその人の兜・色はその人の漆と縅）
+  const ieK = !nmo && b3IeKata(b3Key(nm0), h.u), nm3 = ieK ? '家|' + nm0 : b3Key(nm0), own = B3.own.get(nm3); let ALOD = own && own.lod ? own.lod : B3.lod, ownOn = !!(own && own.lod);   // 受け口：武将ごとの Rodin の具足（busho3d.js B3_ARMOR）
+  if (!ownOn) b3WantOwn(nm3, ieK, ieK ? b3IeCol(sp.lac, sp.lace) : null);   // 12/06：その武将が出た時に初めて読む（読めたら下の onBeforeRender で着替える）
   const a = new THREE.SkinnedMesh(ALOD[0], own && own.lod ? own.mat : b3Material(sp)), m = new THREE.SkinnedMesh(EXT[0], k705Material(sp));
   const sk = susoSkeleton(bones, m);   // K739：裾の骨（陣羽織の揺れ）
   a.name = 'k705b3'; m.name = 'k705';
@@ -527,7 +529,9 @@ export function dressK705(h, L, spec = null) {
   if (bones.some((b) => !b)) return null;
   if (!spec && B3.ready && !K4_ON && !K2_ON && typeof L.face === 'string' && L.face.startsWith('g:')) return dressB3(h, L, bones);
   // K754（kaito 12/06）：名の無い武将（K753）も、kacchu4 の形を Blender で写真へ寄せた具足（busho3d.js B3_ARMOR['名無し']・兜と鍬形まで形の中）。?k754=0 で前（kacchu7 の武将の形）
-  if (!spec && B3.ready && !K4_ON && !K2_ON && B3_ARMOR['名無し'] && !(typeof L.face === 'string' && L.face.startsWith('g:'))) return dressB3(h, L, bones, '名無し');
+  // 12/14（kaito 12/09「コードで書いた甲冑は二度と見たくない」・12/14「武将の見た目は全部 3D？」）：名の無い侍大将（u.type busho・顔は十二の型）は kacchu7 のコードで組んだ縞の形だった。
+  //   共通の Rodin の具足（kacchu4・家の漆と縅の色へ塗り替え）に、その人の兜（dressKabuto）を付ける。?b3mumei=0 で前
+  if (!spec && B3.ready && !K4_ON && !K2_ON && (B3_ARMOR['名無し'] || B3MUMEI && h.u?.type === 'busho') && !(typeof L.face === 'string' && L.face.startsWith('g:'))) return dressB3(h, L, bones, '名無し');
   // 具足を根から（12/02 kaito）：?kacchu2=1 の名の無い侍は、板を一枚ずつ形にした当世具足（kacchu2.js。兜・面頬・首元も一つの形）。骨の並びと立ち姿は同じ
   // kacchu7（12/03 七種類の手本）：名のある武将は奥平の具足の形（兜・面頬まで一つの形＝今の兜の作りは付けない）
   //   12/03 二：人ごとの色（漆・縅・布）と陣羽織は具足の表のまま。兜と立物は人ごとの今の兜（dressKabuto）を付ける＝この形は兜・面頬を持たない

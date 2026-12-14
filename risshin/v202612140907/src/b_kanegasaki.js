@@ -303,6 +303,9 @@ function retreatDistance(rt, goal) {
 
 // 三つ盛木瓜と織田の木瓜をそろえ違えない。味方に藍・紺を使わない（見分けは敵の頭上の印だけ。10/28 kaito）。
 const ASAKURA = { armor: 0x33291f, lace: 0x7a5a2a, cloth: 0x66513b, flag: 'asakura' };
+// 12/13 クラウドか（全アカウント最優先・重さ）：_f19 描かず iPhone 見なし 540秒で、追手・援けを一コマで全員組む跳ね（3.1秒 110ms・15秒 89ms・272秒 104ms・295秒 103ms・480秒 74ms）。
+//   名のある将は作り置き（namedLater）・残りの兵は一コマ二人ずつ（queueSpawn）。数・姿・出る時は同じ。?k1213kg=0 で前
+const K1213KG = !(typeof location !== 'undefined' && /[?&]k1213kg=0/.test(location.search));
 const ODA = { cloth: 0x3a3026, flag: 'oda' };
 const TOKUGAWA = { armor: 0x26262a, lace: 0x2e2a26, cloth: 0x2f2d2a, flag: 'tokugawa' };
 // 杉板の赤みを落とし、雨で灰茶に褪せた板と差し替えた明るい板を混ぜる。
@@ -1951,7 +1954,12 @@ function pursuersTick(rt) {
     }
     const g = q.g;
     g.anchor.x = x / used; g.anchor.z = z / used;
-    rt.army.spawn(g, specs);
+    if (K1213KG && rt.army.queueSpawn && specs.length > 2) {
+      const now = specs.filter((e) => e.type === 'busho' || e.o?.name), later = specs.filter((e) => !(e.type === 'busho' || e.o?.name));
+      if (!now.length) now.push(later.shift());
+      rt.army.spawn(g, now);
+      if (later.length) rt.army.queueSpawn(g, later);
+    } else rt.army.spawn(g, specs);
     g.leader = g.units.find(u => u.type === 'busho') || g.units.find(u => u.type === 'samurai') || null;
     // 追手も橋南の取付坂を渡り切ってから曲がる。位置を飛ばさない。
     g.path = [];
@@ -2809,7 +2817,7 @@ function kgReinforce(rt, key) {
   const F = rt.flags, R = KG_REINF[key];
   if (F['re_' + key] || rt.over || F.ending) return;
   const fz = key === 'ikeda' ? 122 : key === 'akechi' ? 150 : 170, from = { x: kgRoadX(fz), z: fz };
-  const g = allyGroup(rt, { fixed: true, fullStrength: true, faction: R.faction || 'oda', name: R.name, anchor: from, facing: 0, width: 8, aggro: 12, seekRange: 14, noRout: true, formation: 'column' },
+  const g = allyGroup(rt, { fixed: true, fullStrength: true, faction: R.faction || 'oda', name: R.name, anchor: from, facing: 0, width: 8, aggro: 12, seekRange: 14, noRout: true, formation: 'column', ...(K1213KG ? { queue: 'rest' } : {}) },
     dress(R.list, R.look || ODA));
   F['re_' + key] = g;
   if (key === 'ikeda') { F.ikeda = g; F.ikedaU = g.units[0]; }
@@ -4055,7 +4063,7 @@ const kanegasaki = {
     // 15分の構成：はじめの三分は攻める（峠道の朝倉を押し返し、柵を取る・kanegasaki/kosen.js）。済んだら浅井離反の急報と追手
     // 『戦の作法』適用1・2：布陣を見せてから陣太鼓。既存の弓・鉄砲が届き、槍が接敵する。
     rt.after(5, () => rt.army.playFar('sig_kakari', F.kinoU.pos, 1));
-    rt.after(6, () => k15Kosen.start(rt, { ...kgCtx(rt), friends: () => [], aid: { name: '森可成の手', faction: 'oda', flag: 'tsuru', list: [{ type: 'busho', n: 1, o: { name: '森可成', invuln: true, horse: true, hat: 'kabuto_m', flag: 'tsuru' } }, { type: 'samurai', n: 1 }, { type: 'ashigaru', n: 6 }] }, aidBacking: false, faction: 'asakura', flag: 'asakura', armor: ASAKURA.armor, look: (list) => dress(list, ASAKURA),
+    rt.after(6, () => k15Kosen.start(rt, { ...kgCtx(rt), friends: () => [], aid: { name: '森可成の手', faction: 'oda', flag: 'tsuru', list: [{ type: 'busho', n: 1, o: { name: '森可成', invuln: true, horse: true, hat: 'kabuto_m', flag: 'tsuru' } }, { type: 'samurai', n: 1 }, { type: 'ashigaru', n: 6 }] }, ...(K1213KG ? { aidQueue: 'rest' } : {}), aidBacking: false, faction: 'asakura', flag: 'asakura', armor: ASAKURA.armor, look: (list) => dress(list, ASAKURA),
       LINE0: LINES[0], ARMOR: { oda: KIT.ARMOR.oda, asakura: ASAKURA.armor } }, () => {
       if (rt.over || F.ending) return;
       // 11/13 K103：柵を取った後は「朝倉勢は峠の奥へ退く」（札のとおり）。峠の攻めの残りがその場で一の備を囲み続けると、
@@ -5074,6 +5082,13 @@ kanegasaki.introFujin = [
   { team: 1, name: '朝倉景健', x: -14, z: -150, men: 6000 }, { team: 1, x: -4, z: -168, men: 6000 },
   { team: 1, x: 78, z: -24, men: 4000 }, { team: 1, name: '朝倉義景', x: -8, z: -160, men: 3000 },
 ];
+// 12/13 クラウドか：途中で初めて出る名のある将五人を支度で作り置く（army_reserve.js warmNamedLater・姿の指定は出る所と同じ）。?k1213kg=0 で前
+kanegasaki.namedLater = !K1213KG ? [] : [
+  ...[['朝倉景健', {}], ['朝倉の侍大将', { haori: 0x5a4020 }], ['朝倉の騎馬武者', { haori: 0x5a4020 }]].map(([name, x]) => ({ type: 'busho', team: 1, faction: 'asakura', o: { ...ASAKURA, name, invuln: name === '朝倉景健', horse: true, hat: 'kabuto_m', ...x } })),
+  { type: 'busho', team: 0, faction: 'oda', o: { name: '森可成', invuln: true, horse: true, hat: 'kabuto_m', flag: 'tsuru' } },
+  { type: 'samurai', team: 0, faction: 'oda', o: { ...ODA, name: '池田勝正', invuln: true, horse: true, hat: 'kabuto_m' } },
+];
+kanegasaki.namedKeepMax = 5;
 kanegasaki.sides = { a: { name: '織田・徳川の軍', mon: 'oda' }, b: { name: '朝倉の追手', mon: 'asakura' } };
 kanegasaki.holdUnstack = true;   // 11/18 え：act bot 587秒 l3 (15,107) 味方の新手11人が hold のまま一点に重なる★★。共通の渦の散らしを使う
 // 右上の目標の並び（①〜⑤を最初から全部・果たした物に✓・今の物を明るく）。字が変わる時だけ書く。
