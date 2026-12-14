@@ -56,7 +56,26 @@ if (B3SHIRO) Object.assign(B3_HITO, { '本多忠勝': 'b3_tadakatsu', '島津義
   // 12/12 kaito E3「宇喜多勢の武将も全員、関ヶ原の具足」：宇喜多の先手・明石全登は主家の秀家の塗り（同じ家・同じ年の当世具足で推した）
   '明石全登': 'b3_hideie' });
 if (B3HITO) for (const [nm, f] of Object.entries(B3_HITO)) if (!B3_ARMOR[nm]) { B3_ARMOR[nm] = f; B3_HELM.add(nm); }
-const ownLod = (nm, raw, hi) => B3_HELM.has(nm) ? raw.map((g, i) => { const lg = sub(g, Array.from(g.index.array), g.attributes.position.count); lg.userData.k705 = i; lg.userData.b3 = i; return lg; }) : stripHead(raw, hi);
+const STRIP = new WeakMap();   // 12/14：兜を外した段の並びも素材ごとに一つ（家の型を借りる人で使い回す）
+const ownLod = (nm, raw, hi) => B3_HELM.has(nm) ? raw.map((g, i) => { const lg = sub(g, Array.from(g.index.array), g.attributes.position.count); lg.userData.k705 = i; lg.userData.b3 = i; return lg; }) : (STRIP.get(raw) || (STRIP.set(raw, stripHead(raw, hi)), STRIP.get(raw)));
+// 12/14 kaito「関ヶ原じゃなくて、武将の見た目は全部 3D でできたのかな？」：表（B3_ARMOR）に無い名のある武将（約千人）は、共通の kacchu4 を色で分けた姿だった。
+//   決まり（自分の具足が無ければ同じ家・同じ時代の具足を手本に推す）の通り、その人の家（隊の faction）の主の Rodin・Blender の具足を借り、
+//   兜は形から外してその人の兜（dressKabuto の鉢・立物）、色はその人の漆と縅（具足の表）へ塗り替える。形と絵は家ごとに一つを使い回す（人ごとに増えるのは材質だけ）。
+//   家の主の無い家（上杉・六角・斎藤・朝倉・芦名・長宗我部・三好・本願寺・一向）は、関ヶ原の 12/11 と同じく同じ時代の型（今川義元の具足）を借りる。?b3ie=0 で前
+export const B3IE = typeof location === 'undefined' || !/[?&]b3ie=0/.test(location.search);
+//   型は Blender で塗り直した絵（b3_hito の _y・_s）の具足だけ。信長・信玄・謙信の具足は Rodin の生の絵（橙と白の斑）で、人の色へ塗り替えると肌色の斑に見えた（12/14 の写真）。
+//   織田は織田の部将の頃から仕えた秀吉の具足、武田は武田の家臣の真田の具足、赤備えは赤備えを継いだ井伊の具足、上杉は同じ時代の型
+const IE_KATA = { oda: 'b3_hideyoshi', nobukatsu: 'b3_hideyoshi', imagawa: 'b3_yoshimoto', mori: 'b3_motonari', azai: 'b3_nagamasa', shimazu: 'b3_yoshihiro',
+  date: 'b3_masamune', tokugawa: 'b3_ieyasu', takeda: 'b3_nobushige', akazonae: 'b3_naomasa' };
+const IE_ETC = 'b3_yoshimoto';
+// その人が借りる素材の名（表にある人・年で具足を外した人〔秀吉の若い頃＝共通の姿〕は null）
+export function b3IeKata(nm, u) {
+  if (!B3IE || !nm || nm.includes('@') || B3_ARMOR[nm] || B3_YOUNG[nm]) return null;
+  return IE_KATA[u?.group?.faction] || IE_ETC;
+}
+// 借りる人の色：絵の暗い所＝漆・明るい所＝縅を、その人の色の色相へ（OWN_COL と同じ。暗い漆・暗い縅は明るさの掛けを下げる＝黒が灰に浮かない）
+const LUM = (h) => { const c = new THREE.Color(h); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
+export function b3IeCol(lac, lace) { const a = LUM(lac), b = LUM(lace); return { lac, lace, k: a < 0.02 ? 0.55 : a < 0.08 ? 0.8 : 1.05, kc: b < 0.03 ? 0.45 : b < 0.12 ? 0.75 : 1 }; }
 B3.own = new Map();   // 武将の名 → { lod, mat }
 async function texOf(name, srgb, small) {
   const t = await compressedTex(name, { srgb, anisotropy: 4 }).catch(() => null);
@@ -71,8 +90,11 @@ async function texOf(name, srgb, small) {
 //   漆の暗い所と白い糸・布の差を潰し、橙と白の斑に見えた → 照りを弱める（?b3own=old で前の値）
 const B3OWN_OLD = typeof location !== 'undefined' && /[?&]b3own=old/.test(location.search);
 const B3OWN_E = B3OWN_OLD ? '0.45' : '0.12', B3OWN_ENV = B3OWN_OLD ? 2.4 : 1.3;
-async function loadOwn(nm, name) {
-  try {
+// 12/14（kaito「武将の見た目は全部 3D でできたのかな」）：形と絵は素材の名ごとに一度だけ読み、同じ素材を着る人（家の型を借りる人・B3_KATA の人）で使い回す
+const KATA_LOAD = new Map();
+function loadKata(name) {
+  if (KATA_LOAD.has(name)) return KATA_LOAD.get(name);
+  const p = (async () => {
     const kata = B3_KATA[name] || name;   // 12/11：形を使い回す人
     const buf = await assetBytes(kata);
     const ab = buf.byteOffset === 0 && buf.byteLength === buf.buffer.byteLength ? buf.buffer : buf.slice().buffer;
@@ -84,15 +106,25 @@ async function loadOwn(nm, name) {
     // K1206（kaito「名のある武将の甲冑が全部白っぽい」）：b3_hito の人は白い糸と灰の漆を残さず塗り直した絵（Blender・b3_hito.py --shiro）を読む。?b3shiro=0 で前
     const sn = B3SHIRO && Object.values(B3_HITO).includes(name) ? name + '_s' : name;
     const [col, nrm, orm] = await Promise.all([texOf((B3YORU && sn !== name ? name + '_y' : sn) + '_col', true, sm), texOf(kata + '_nrm', false, sm), texOf(sn + '_orm', false, 1024)]);
+    return { raw: ms.map((m) => m.geometry), col, nrm, orm };
+  })();
+  KATA_LOAD.set(name, p); p.catch(() => KATA_LOAD.delete(name));
+  return p;
+}
+async function loadOwn(nm, name, oc = null) {   // oc：家の型を借りる人の色（漆・縅。b3WantOwn の第三の引数）
+  try {
+    const { raw, col, nrm, orm } = await loadKata(name);
     const mat = new THREE.MeshStandardMaterial({ map: col, normalMap: nrm, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide });
     mat.envMapIntensity = B3OWN_ENV; mat.aoMapIntensity = 0.55;
     // 12/06：Rodin の絵は影が焼き込まれて暗く、夜の戦で縅の色が沈む（共通の b3Material と同じ弱い照りを、絵の色のまま足す）
-    const OC = !B3OWN_OLD && OWN_COL[nm], lin = (h) => new THREE.Color(h);
-    const OU = OC ? { uOLac: { value: lin(OC.lac) }, uOLace: { value: lin(OC.lace) }, uOK: { value: OC.k }, uOKc: { value: OC.kc } } : null;
+    const OC = !B3OWN_OLD && (oc || OWN_COL[nm]), lin = (h) => new THREE.Color(h);
+    const OU = OC ? { uOLac: { value: lin(OC.lac) }, uOLace: { value: lin(OC.lace) }, uOK: { value: OC.k }, uOKc: { value: OC.kc }, uOAll: { value: oc ? 1 : 0 } } : null;
     mat.onBeforeCompile = (sh) => {
-      if (OU) { Object.assign(sh.uniforms, OU); sh.fragmentShader = 'uniform vec3 uOLac, uOLace; uniform float uOK, uOKc;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (OU) { Object.assign(sh.uniforms, OU); sh.fragmentShader = 'uniform vec3 uOLac, uOLace; uniform float uOK, uOKc, uOAll;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   { vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(0.2126, 0.7152, 0.0722)), mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
     float sat = (mx - mn) / max(mx, 1e-3), wc = smoothstep(0.12, 0.3, sat) * smoothstep(0.01, 0.04, mx);
+    // 12/14 家の型を借りる人（uOAll）：型の主の色（銅・茶の色の薄い糸と板）が残って、その人の色が読めなかった→ 金具の明るい所（金・銀）の外は全部その人の漆と縅へ
+    wc = max(wc, uOAll * smoothstep(0.004, 0.02, mx) * (1.0 - smoothstep(0.42, 0.62, lum) * smoothstep(0.25, 0.5, sat)));
     vec3 la = uOLac / max(dot(uOLac, vec3(0.2126, 0.7152, 0.0722)), 1e-3) * lum * uOK, lc = mix(uOLace / max(dot(uOLace, vec3(0.2126, 0.7152, 0.0722)), 1e-3), vec3(1.0), 0.3) * lum * uOKc;
     diffuseColor.rgb = mix(c, mix(la, lc, smoothstep(0.1, 0.22, lum)), wc); }`); }
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -112,7 +144,7 @@ async function loadOwn(nm, name) {
     }
     if (typeof location !== 'undefined' && /[?&]b3green=1/.test(location.search)) { mat.emissive.setRGB(0, 1, 0); mat.emissiveIntensity = 1; }   // 調べ：Rodin の具足の面だけを緑に
     mat.customProgramCacheKey = () => 'busho3d_own' + (OU ? 'c' : '') + (!B3OWN_OLD && SILVER[nm] ? 's' : '');
-    B3.own.set(nm, { raw: ms.map((m) => m.geometry), lod: null, mat });
+    B3.own.set(nm, { raw, lod: null, mat, kata: name });
   } catch (e) { (B3.ownErr || (B3.ownErr = {}))[nm] = String(e).slice(0, 120); }
 }
 let loading = null;
@@ -134,10 +166,10 @@ export function b3Key(nm) {
 }
 // 12/06：その武将に自分の具足（B3_ARMOR）があれば裏で読む。読めるまでは共通の kacchu4 を着せ、読めたら k705_bushou.js の onBeforeRender が替える
 const OWN_ASKED = new Set();
-export function b3WantOwn(nm) {
-  if (!B3_ARMOR[nm] || OWN_ASKED.has(nm)) return;
+export function b3WantOwn(nm, kata = null, oc = null) {   // kata・oc：家の型を借りる人（鍵は '家|名'・b3IeKata・b3IeCol）
+  if (!(kata || B3_ARMOR[nm]) || OWN_ASKED.has(nm)) return;
   OWN_ASKED.add(nm);
-  loadOwn(nm, B3_ARMOR[nm]).then(() => { const o = B3.own.get(nm); if (o && !o.lod && B3.hiBone != null) o.lod = ownLod(nm, o.raw, B3.hiBone); });
+  loadOwn(nm, kata || B3_ARMOR[nm], oc).then(() => { const o = B3.own.get(nm); if (o && !o.lod && B3.hiBone != null) o.lod = ownLod(nm, o.raw, B3.hiBone); });
 }
 // 兜と面頬（頭の骨が一番の頂点を持つ三角）を外した段の並び
 function stripHead(lods, hi) {

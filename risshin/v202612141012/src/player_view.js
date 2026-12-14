@@ -1,6 +1,6 @@
 // Player の手のうち「視界（壁・旗・味方の透け・一人称の隠し・見る向き）」（player.js から分けた。中身は同じ。Player.prototype へ戻すのは player.js の終わり）
 import * as THREE from 'three';
-import { RIDE, angleDiff } from './units.js';
+import { RIDE, angleDiff, K1214_GEAR, CAM_LENS_SPEAR } from './units.js';
 import { POST, edgeDark, speedStreaks } from './post.js';
 import { sfx, setScene } from './audio.js';
 import { S, saveSettings, reduceMotion } from './settings.js';
@@ -1098,10 +1098,13 @@ export class PlayerView {
       if (SPLINE1206 && o !== this.u && o.wpn?.visible && (o.wpnKind || o.lookWeapon) === 'spear' && o.pos.distanceToSquared(cam.position) < 100 && _spearBox.setFromObject(o.wpn).distanceToPoint(cam.position) < 1.5) this.hideNearFlag(o.wpn);
       if (SPLINE1206 && o !== this.u && o.team === this.u.team && o._tiltW > 0.15 && o.wpn?.visible && o.pos.distanceToSquared(cam.position) < 400) {
         _spearBox.setFromObject(o.wpn);
-        if (_spearBox.distanceToPoint(cam.position) < 4 || this.poleCrossesScreen(o.wpn, cam)) this.hideNearFlag(o.wpn);
+        // 12/14 kaito（関ヶ原「近くに行くと、味方の持ってる槍とかが消える」）：上の決まりの後でも、槍の箱がカメラの四m 内なら丸ごと消していた。味方の槍は柄がレンズ（0.5m）を貫く時だけ
+        const allyGear = K1214_GEAR && o.team === this.u.team && o.alive && !o.dying;
+        if (allyGear ? o.spearCamD < CAM_LENS_SPEAR : (_spearBox.distanceToPoint(cam.position) < 4 || this.poleCrossesScreen(o.wpn, cam))) this.hideNearFlag(o.wpn);
       }
       // 槍は構えた後の形と、描く直前のカメラで判定する。柄が横から入る時も拾う。
-      const closeSpear = (D.nearSpearFade ?? true) && o !== this.u && o.alive && !o.dying && o.team === this.u.team
+      // 12/14：近い味方の槍を細く短く透かし、箱が三m 内なら消すのは止めた（寄るほど槍が消えて見えた）。?k1214=0 か D.nearSpearFade === 'shrink' の時だけ前の通り
+      const closeSpear = (K1214_GEAR ? D.nearSpearFade === 'shrink' : (D.nearSpearFade ?? true)) && o !== this.u && o.alive && !o.dying && o.team === this.u.team
         && (o.wpnKind || o.lookWeapon) === 'spear' && o.wpn?.visible
         && o.pos.distanceToSquared(cam.position) < 64;
       if (closeSpear) {
@@ -1127,6 +1130,8 @@ export class PlayerView {
       }
       // 一人称では自分の槍を消さない（目と体の間に柄が来るので「視線を塞ぐ」と判じられ、穂先が画面に出なかった。kaito 11/11 天王寺の声10）
       if (!((D.missionStyle === 'raid' || D.missionStyle === 'ford' || D.nearEnemyWeaponSolid) && o.team !== this.u.team && o.alive && !o.dying) && (!closeSpear || (D.hideBlockingCloseSpears ?? true)) && !(o === this.u && (this.rt.def.keepPlayerWeapon || this.fpK > 0.5)) && (o.wpnKind || o.lookWeapon) === 'spear' && o.wpn?.visible
+        // 12/14：味方の槍は本人や行き先への線を横切っても消さない。柄がレンズを貫く時だけ
+        && (!K1214_GEAR || o === this.u || o.team !== this.u.team || !o.alive || o.dying || o.spearCamD < CAM_LENS_SPEAR)
         && (flagMeshBlocksView(o.wpn, cam.position, this.u.pos)
           || (o.wpn.userData.flex?.on && (flagMeshBlocksView(o.wpn.userData.flex.a, cam.position, this.u.pos)
             || flagMeshBlocksView(o.wpn.userData.flex.b, cam.position, this.u.pos))) || blocksGoal)) this.hideNearFlag(o.wpn);

@@ -12,7 +12,7 @@ import { LANE2, SOLD_FAR, CAM_NEAR_SOLD, CAM_NEAR_SOLD_SIZE } from './camnear_ma
 import { ITEMS, equipDef, ladderStep, canRide, myHorse, scenario, rankLabel } from './state.js';
 import { footBattle } from './foot_battles.js';
 import { tegaraStep, tegaraSeed } from './merit.js';
-import { angleDiff, weaponMesh, buildHorse, animateHorse, RIDE, coatOf, bloodLv } from './units.js';
+import { angleDiff, weaponMesh, buildHorse, animateHorse, RIDE, coatOf, bloodLv, K1214_GEAR, CAM_LENS_SPEAR } from './units.js';
 import { distToPolyline, WIND_STATE } from './world.js';
 import { POST, edgeDark, speedStreaks } from './post.js';
 import { sfx, deafen, setScene, k749On } from './audio.js';
@@ -77,6 +77,8 @@ export function hideCameraEnemy(o, p) {
 }
 export function hideFirstPersonWeapon(o, p) {
   if (o === p.u || o.isStruct || o.team !== p.u.team || !o.wpn || !o.wpn.visible) return;
+  // 12/14：一人称でも、柄が目を貫く槍だけ避ける（前は 2.6m の内の味方の得物を皆消した）
+  if (K1214_GEAR && !(o.spearCamD < CAM_LENS_SPEAR)) return;
   p.hideNearFlag(o.wpn);
 }
 export function countCameraAlly(o, p) { if (o !== p.u && o.alive && o.team === p.u.team) p.crowd++; }
@@ -1032,7 +1034,9 @@ export class Player {
         // 12/11 F12（1.11 透ける兵・小谷 60 秒：カメラの 2.7m 前で行き先を覆う味方の荷運びの胴と脚が半透明になり、後ろの兵が体ごしに見えた）：
         //   行き先を覆うだけの味方（本人は隠していない）は、消さず・透かさず、濃いまま描く。視線を割る得物と旗だけ今まで通り避ける。?f12goal=0 で前（体を透かす）
         if (!F12GOAL) { const body = o.human?.root.visible ? o.human.root : o.mesh; body.traverseVisible(this.nearSelfFadePart); }
-        this.fadeNearFlag(o.wpn); this.fadeNearFlag(o.flag); this.fadeNearFlag(o.standardFlag);
+        // 12/14 kaito「近くに行くと、味方の持ってる槍とかが消える」：行き先を覆う味方の得物は薄めない（体と同じく濃いまま）
+        if (!K1214_GEAR) this.fadeNearFlag(o.wpn);
+        this.fadeNearFlag(o.flag); this.fadeNearFlag(o.standardFlag);
         return;
       }
       // カメラと自分の間の奥行き（手前の帯）にいる味方は、視線の脇でも大写しで画面の端をふさぐ（11/3 桶狭間・雑賀・本能寺）。

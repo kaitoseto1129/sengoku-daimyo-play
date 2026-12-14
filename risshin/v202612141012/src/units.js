@@ -64,6 +64,9 @@ const A4_HOLD = typeof location === 'undefined' || !/[?&]a4=0(&|$)/.test(locatio
 //   体ごと・槍ごと消していた（三方ヶ原 150秒 騎乗のカメラ：10〜12m 先の槍足軽 4人が槍ごと消えた）。描く直前の透かし（player_view.js nearAllyVisit・既定 2.2m）は全部の戦で動くので、
 //   味方は消さずに透かしへ任せる（持ち物を持つ戦と同じ扱い）。霧・見通しで消すのは前のまま。?k742fade=0 で前
 const K742FADE = typeof location === 'undefined' || !/[?&]k742fade=0(&|$)/.test(location.search);
+// 12/14 kaito「近くに行くと、味方の持ってる槍とかが消える」：味方の体・得物を避けるのはカメラが体（1m）・柄（0.5m）の中に入る時だけ。?k1214=0 で前
+export const K1214_GEAR = typeof location === 'undefined' || !/[?&]k1214=0(&|$)/.test(location.search);
+export const CAM_LENS_BODY = 1.0, CAM_LENS_SPEAR = 0.5;
 const K830_PERCH_OFF = typeof location !== 'undefined' && /[?&]k830perch=0(&|$)/.test(location.search);   // K830：塀・櫓の上の撃ち手を地面の槍の的にしない。?k830perch=0 で前
 import { numberedFlag, FLAG_T, FLAG_W, FLAG_FOCUS, flagBlocksView, fadedWeapon, fadeViewFlag, IMP, BATCH, LOD, flagArrLayer, flagArrayMaterial, flagArrGeo, flagArrReset, F21SPLIT, f21Drain, HI_MADE, LAZY_HI, HI_BUDGET } from './units_flags.js';
 import { ArmyCombat } from './army_combat.js';
@@ -2598,7 +2601,7 @@ export class Army {
       if (detailWake) { u.detailNextAt = 0; u.detailSenseAt = 0; }
       // カメラのすぐ前にいる兵は消して視界を確保する
       if (draw && cam && u.alive && !u.isPlayer) {
-        u.spearNearCamera = false; u.spearThruCam = false;
+        u.spearNearCamera = false; u.spearThruCam = false; u.spearCamD = Infinity;
         const cd = hyp(u.pos.x - cam.x, u.pos.z - cam.z);
         // 消すのは味方だけ（自分のすぐ横で斬り合っている者は除く）。敵は、カメラが体の中に入るほど近い時（0.6m）だけ消す
         //   （斬り合う相手・打ちかかってくる敵が、カメラの近くで透けて見えなくならないように）
@@ -2635,7 +2638,7 @@ export class Army {
           const len2 = dx * dx + dy * dy + dz * dz;
           const t = Math.max(0, Math.min(1, ((cam.x - _camButt.x) * dx + (cam.y - _camButt.y) * dy + (cam.z - _camButt.z) * dz) / (len2 || 1)));
           const spD = Math.hypot(_camButt.x + dx * t - cam.x, _camButt.y + dy * t - cam.y, _camButt.z + dz * t - cam.z);
-          u.spearNearCamera = spD <= 3;
+          u.spearNearCamera = spD <= 3; u.spearCamD = spD;
           // 12/08 kaito（関ヶ原 段5「長い槍が画面を斜めに何本も横切り、カメラが槍の中を通っている」）：柄がカメラの一・二m 内を通る味方の槍だけ薄くする（A4 の「近いだけでは薄くしない」はそのまま）。?spthru=0 で前
           u.spearThruCam = SPTHRU && spD <= 1.2;
         }
@@ -2682,7 +2685,9 @@ export class Army {
         // 乱戦の槍も指物と同じく、カメラと自分の間にある近い味方の分だけ薄くする（画面の真ん中を塞がないように）
         if (u.wpn && u.wpn.visible && !u.isSub && (u.wpnKind || u.lookWeapon) === 'spear') {
           let wfade = false;
-          if (cd < 9 && !this.world.def.solidSpearView) {
+          // 12/14 kaito（関ヶ原「近くに行くと、味方の持ってる槍とかが消える」）：自分の前の扇（本人の五m 先まで）と狙う敵への線に掛かる味方の槍を三割の濃さへ薄めていたので、
+          //   隊へ寄るほど味方の槍が消えて見えた。味方の槍を薄めるのは柄がカメラの一・二m 内を通る時（spearThruCam）だけ。?k1214=0 で前
+          if (!K1214_GEAR && cd < 9 && !this.world.def.solidSpearView) {
             const P = this.playerUnit;
             if (cd < 3.2 && u.team === P?.team && !A4_HOLD) wfade = true;
             else if (P && u.team === P.team) {
@@ -2697,7 +2702,7 @@ export class Army {
           //   寄ると槍足軽の手に何も無く見えた。近さだけでは消さず薄くもしない（本人との間を塞ぐ時・狙う敵を隠す時だけ薄く。上と下の決まりのまま）。?a4=0 で前
           if (u.spearThruCam) wfade = true;
           const viewTarget = this.missionMarkedEnemy;
-          if (!this.world.def.solidSpearView && viewTarget?.alive && u !== viewTarget && u !== this.playerUnit &&
+          if (!(K1214_GEAR && u.team === this.playerUnit?.team) && !this.world.def.solidSpearView && viewTarget?.alive && u !== viewTarget && u !== this.playerUnit &&
               u.team === this.playerUnit?.team && cd < 24 && flagBlocksView(u.wpn, cam, viewTarget.pos, 0)) wfade = true;
           if (!u.wpnMat) u.wpnMat = u.wpn.material;
           if (wfade !== !!u.wpnFaded) { u.wpnFaded = wfade; u.wpn.material = wfade ? fadedWeapon(u.wpnMat) : u.wpnMat; }
