@@ -190,9 +190,10 @@ export class Group {
       const a = (j + (inner ? 0.5 : 0)) / Math.max(1, cnt) * Math.PI * 2 + this.slotJit(i, 3) * 0.05;
       // 幕の口を抜ける円陣にも、通れる持ち場への補正を使う。
       const fit = !this._fittingSlots && this._slotFit?.[i];
+      const po = this._pinOff?.[i], pin = po && Math.abs(po.ax - this.anchor.x) < 1 && Math.abs(po.az - this.anchor.z) < 1 && Math.abs(po.h - (this._face ?? this.facing)) < 0.2 ? po : null;   // 12/14 着けない持ち場をずらす
       out = out || {};
-      out.x = this.anchor.x + Math.sin(a) * rad + (fit ? fit.x : 0);
-      out.z = this.anchor.z + Math.cos(a) * rad + (fit ? fit.z : 0);
+      out.x = this.anchor.x + Math.sin(a) * rad + (fit ? fit.x : 0) + (pin ? pin.x : 0);
+      out.z = this.anchor.z + Math.cos(a) * rad + (fit ? fit.z : 0) + (pin ? pin.z : 0);
       return out;
     }
     const { f, sp, sd, cols, R } = this.layout(n, this._slotLayout);
@@ -270,9 +271,11 @@ export class Group {
     const rx = -Math.cos(h), rz = Math.sin(h);
     const fit = !this._fittingSlots && this._slotFit?.[i];
     const wo = this._whOff;   // 端を軸にした旋回のずれ（shapeGroup）
+    // 12/14 隊列：柵・崖・人垣で着けない持ち場は、着けた所へずらす（army_groups.js pinUnreach。要と向きが同じ間だけ）
+    const po = this._pinOff?.[i], pin = po && Math.abs(po.ax - this.anchor.x) < 1 && Math.abs(po.az - this.anchor.z) < 1 && Math.abs(po.h - h) < 0.2 ? po : null;
     out = out || {};
-    out.x = this.anchor.x + rx * r - fx * b + (wo ? wo.x : 0) + (fit ? fit.x : 0);
-    out.z = this.anchor.z + rz * r - fz * b + (wo ? wo.z : 0) + (fit ? fit.z : 0);
+    out.x = this.anchor.x + rx * r - fx * b + (wo ? wo.x : 0) + (fit ? fit.x : 0) + (pin ? pin.x : 0);
+    out.z = this.anchor.z + rz * r - fz * b + (wo ? wo.z : 0) + (fit ? fit.z : 0) + (pin ? pin.z : 0);
     return out;
   }
   // 横の広がりの半分（向きを変える速さに使う）

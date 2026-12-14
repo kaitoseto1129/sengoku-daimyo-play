@@ -394,5 +394,8 @@ export function lightBattle(S) {
     return { a: Math.round(a0 * (1 - la * Math.min(1, C.pa))), a0, b: Math.round(b0 * (1 - lb * Math.min(1, C.pb))), b0 };
   };
   Object.defineProperty(def, '_lbS', { value: S, enumerable: false });   // K711② の照らしの道具（k711_face_all）が備の向きを読む
+  // 12/14 20 UTC クラウドか（重さ・軽い型の戦の全て）：段の途中で湧く名の無い兵の姿の形を支度で温める（army_reserve.js warmWaveLooks・もしも編 ifLight と同じ）。
+  //   描かず iPhone 見なし 140秒の 6ms 越えの作りの計：u11 七尾 134.7→48.4ms（最大 19.8→10.6）・u12 手取川 84.4→47.8ms・s05 戸次川 21.7→32.0（揺れの内）。?k1214lw=0 で前
+  if (def.waveWarm == null && !(typeof location !== 'undefined' && /[?&]k1214lw=0(&|$)/.test(location.search))) def.waveWarm = true;
   return def;
 }

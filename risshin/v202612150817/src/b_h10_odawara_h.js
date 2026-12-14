@@ -158,7 +158,7 @@ const K1214OSC0 = typeof location !== 'undefined' && /[?&]k1214osc=0\b/.test(loc
   u0?.call(this, rt, dt);
   // 12/01 stall_kick 係 iMac（K659）：豊臣編の両軍の布陣（ODAWARA_ARMY）を写したので携帯の本物の兵の山 275。豊臣編 t12 と同じく見えない所で待つ名の無い兵だけ外す（携帯だけ）
   tedoMemCap(rt, dt, realCapOf(rt.def));
-  if (!K1214OSC0) odawaraSeatCap(rt, dt);   // 12/14 クラウドわ：討てない飾りの北条の本丸・家康の旗本を豊臣編と同じく間引く（携帯で上限を越える時だけ・?k1214osc=0 で前）
+  if (!K1214OSC0) odawaraSeatCap(rt, dt, { banLo: 6 });   // 12/14 クラウドわ：討てない飾りの北条の本丸・家康の旗本を豊臣編と同じく間引く（携帯で上限を越える時だけ・?k1214osc=0 で前）
   const F = rt.flags, n = F.step || 0;
   if (!F.h10Night && n >= 1) { F.h10Night = true; rt.world.setTime('night'); }
   // 早川口へ戻ったら、総構えの外に残った蒲生の兵は追って来ない（夜討ちの後の陣に残る）

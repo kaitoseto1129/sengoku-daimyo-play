@@ -1177,7 +1177,8 @@ export const ArmyMove = {
             // 馬は横へは歩けない：向いている方へ進み、大きく曲がるときは速さを落とす
             sp *= Math.max(0.3, Math.cos(Math.min(off, 1.3)));
             fx = Math.sin(u.heading); fz = Math.cos(u.heading);
-          } else if (off > 1.3) sp *= 0.4;   // 大きく向きを変えるときは、まず向き直る
+          } else if (off > 2.0) sp = Math.min(sp * 0.4, 0.6);   // 12/14 kaito「目標地点と逆の向き」：背を向けたままは歩かず、その場で向き直ってから進む
+          else if (off > 1.3) sp *= 0.4;   // 大きく向きを変えるときは、まず向き直る
         } else {
           // 持ち場の少しの直しは、向きを変えずに横へ寄る
           sp = Math.min(sp, mounted ? 1.2 : 1.6);

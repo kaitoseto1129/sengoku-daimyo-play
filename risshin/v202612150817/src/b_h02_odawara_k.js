@@ -337,3 +337,6 @@ export const h02_odawara_k = withCastle(lightBattle(wideCfg(WK, {
   },
 })), { plan: ODAWARA1561_PLAN, at: { x: 0, z: 0 }, lift: 0, team: 0, life: false });
 export default h02_odawara_k;
+// 12/14 23 UTC クラウドか（重さ・か 22 UTC 厳島の隆景と同じ型）：大寄せの段に sendRelief() で出す北条綱成（玉縄の後詰）は段（steps）の外で出す将で、支度で温まっていなかった
+//   →出る時と同じ指定（味方・北条・HOJO・busho の既定）で def.namedLater に並べ、支度で作り置く（army_reserve.js warmNamedLater）。姿・数・出る刻は同じ。?k1214hj=0 で前
+if (!(typeof location !== 'undefined' && /[?&]k1214hj=0(&|$)/.test(location.search))) h02_odawara_k.namedLater = [{ type: 'busho', team: 0, faction: 'hojo', o: { ...HOJO, ...busho('北条綱成').o } }];

@@ -2013,7 +2013,12 @@ if (MEM_TIGHT && !/[?&]sbcell=0/.test(typeof location !== 'undefined' ? location
 //   元の豊臣の戦は setup の同じ所で camps(rt)（陣幕＋見張りの兵）と castle(rt) を呼ぶ（順も中身も前と同じ）。地形は ODAWARA_WORLD
 // 12/14 クラウドわ（全アカウントの最優先＝重さ）：豊臣編の小田原の両軍の布陣（ODAWARA_ARMY）を写したもしも編 if12・北条編 h10 は、この間引きを呼ばず
 //   討てない飾り（invuln）の北条の本丸・家康の旗本が残って携帯の生きた兵が 30〜130秒ずっと 257〜312（上限 250）だった。共通にして両戦からも呼ぶ（?k1214osc=0 で前）
-export function odawaraSeatCap(rt, dt) {
+const K1214BAN0 = typeof location !== 'undefined' && /[?&]k1214ban=0\b/.test(location.search);
+//   12/14 21 UTC クラウドわ：banLo の時（if12・h10）、北条の本丸・家康の旗本（討てない飾り）も百五十m 外なら六人まで、囲みの陣の見張り（討てない飾り）も banLo まで減らす（名の有る将・旗持ちは残す・?k1214w=0 で前）
+const K1214W0 = typeof location !== 'undefined' && /[?&]k1214w=0\b/.test(location.search);
+//   12/14 20 UTC クラウドわ：o.banLo（if12・h10 だけ渡す）＝総構えの土塁の守り（討てない飾り・四組 計45）は、誰もが本人とカメラから百五十m 外の時、組を banLo 人まで減らす
+//   （if12 は石垣山から遠く、携帯で上限 250 に 45 人のまま越えていた。豊臣編 t12 は堀へ寄せる段で撃たせるので渡さない＝前のまま・?k1214ban=0 で前）
+export function odawaraSeatCap(rt, dt, o) {
   const F = rt.flags;
   if (IMAC_TOUCH && (F._seatCapT = (F._seatCapT || 0) - dt) <= 0) {
     F._seatCapT = 0.25;   // 新手が一度に立つ一秒の越えも拾う（数えるだけで軽い）
@@ -2021,12 +2026,15 @@ export function odawaraSeatCap(rt, dt) {
     if (over > 0) {
       const me = rt.player?.u?.pos, cam = rt.camera?.position;
       const far = (p) => me && Math.hypot(p.x - me.x, p.z - me.z) > 80 && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > 80);
-      for (const g of [F.hojo, F.ieyasu, ...(F.sogamaeBan || [])]) {
+      const farB = (p) => me && Math.hypot(p.x - me.x, p.z - me.z) > 150 && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > 150);
+      const ban = o?.banLo && !K1214BAN0, wl = ban && !K1214W0;
+      for (const g of [F.hojo, F.ieyasu, ...(F.sogamaeBan || []), ...(wl ? F.watch || [] : [])]) {
         if (over <= 0) break;
         const us = (g?.units || []).filter((u) => u.alive && !u.gone);
-        if (us.length <= 12 || !us.every((u) => far(u.pos))) continue;
+        const lo = ban && (wl || (g !== F.hojo && g !== F.ieyasu)) && us.every((u) => farB(u.pos)) ? (wl && (g === F.hojo || g === F.ieyasu) ? 6 : o.banLo) : 12;
+        if (us.length <= lo || !us.every((u) => far(u.pos))) continue;
         const cut = us.filter((u) => !u.name && u.type !== 'busho' && !u.stdHeld && !u.isStandard).reverse();
-        for (let k = 0; k < cut.length && over > 0 && us.length - k > 12; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+        for (let k = 0; k < cut.length && over > 0 && us.length - k > lo; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
       }
     }
   }

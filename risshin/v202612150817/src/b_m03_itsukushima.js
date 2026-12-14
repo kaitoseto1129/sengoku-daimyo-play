@@ -217,3 +217,6 @@ export const m03_itsukushima = lightBattle(wideCfg(WK, {
 }));
 export default m03_itsukushima;
 deepDef('m03_itsukushima', m03_itsukushima);   // 12/14 kaito「織田・豊臣・徳川以外も濃い戦に」：名のある備は house_deep_mori.js（布陣の表）
+// 12/14 22 UTC クラウドか（重さ・毛利編 m03 厳島 71.6秒 夜明けの二十秒後に海から上がる小早川隆景の初めての一人 45.8ms）：
+//   段（steps）でなく kobayakawa() で出す将は支度で温まっていなかった→def.namedLater に出る時と同じ指定（味方・毛利・MORI）で並べ、支度で作り置く（army_reserve.js warmNamedLater）。姿・数・出る刻は同じ。?k1214kb=0 で前
+if (!(typeof location !== 'undefined' && /[?&]k1214kb=0(&|$)/.test(location.search))) m03_itsukushima.namedLater = [{ type: 'busho', team: 0, faction: 'mori', o: { ...MORI, name: '小早川隆景', horse: true } }];

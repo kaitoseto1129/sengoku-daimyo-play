@@ -201,3 +201,11 @@ if15_osaka.moshimo = true;
   sideClash(rt, { x: 40, z: 130, facing: 0, w: 54, seed: 1502 }, { flag: 'toyotomi', armor: 0x2a2620, count: 520 }, { flag: 'tokugawa', armor: 0x22201e, count: 820, bows: true });
 }; }
 export default if15_osaka;
+// 12/14 23 UTC クラウドか（重さ・か 22 UTC 厳島の隆景と同じ型）：休みの段の fn で出す豊臣秀頼（七手組）は段の list に無く、支度で温まっていなかった
+//   →出る時と同じ指定（味方・豊臣・TOYO・busho の既定）で def.namedLater に並べ、支度で作り置く（army_reserve.js warmNamedLater）。姿・数・出る刻は同じ。?k1214hy=0 で前
+if (!(typeof location !== 'undefined' && /[?&]k1214hy=0(&|$)/.test(location.search))) { if15_osaka.namedLater = [{ type: 'busho', team: 0, faction: 'toyotomi', o: { ...TOYO, ...busho('豊臣秀頼').o } }];
+  // 同じ測り（_wa_lkey 描かず iPhone 見なし 330秒）：布陣の列の将（depth_reserve.js realFromLight・_fjLeader）が出る一コマで 伊達政宗 28〜32ms（1.7秒）・片倉重長 14〜16・榊原康勝 15〜18・内藤忠興 13〜14（3秒まで）・明石全登 25（197秒）・大野治長 22（235秒）
+  //   →天王寺 k15 と同じく出る時と同じ指定（家・{ name, _fjLeader }）で並べて作り置く（この戦は徳川が敵＝team 1）
+  const FL = (team, faction, name) => ({ team, faction, type: 'busho', o: { name, _fjLeader: true } });
+  if15_osaka.namedLater.push(...['伊達政宗', '片倉重長', '榊原康勝', '内藤忠興'].map((nm) => FL(1, 'tokugawa', nm)), FL(0, 'toyotomi', '明石全登'), FL(0, 'toyotomi', '大野治長'));
+  if15_osaka.namedKeepMax = 8; }

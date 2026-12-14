@@ -191,7 +191,7 @@ if12_odawara.lateUpdate = t12_odawara.lateUpdate;   // 小田原の標高（dem_
 { const u0 = if12_odawara.update; if12_odawara.update = function (rt, dt) {
   u0?.call(this, rt, dt);
   tedoMemCap(rt, dt, realCapOf(rt.def));
-  if (!K1214OSC0) odawaraSeatCap(rt, dt);   // 12/14 クラウドわ：討てない飾りの北条の本丸・家康の旗本を豊臣編と同じく間引く（携帯で上限を越える時だけ）
+  if (!K1214OSC0) odawaraSeatCap(rt, dt, { banLo: 6 });   // 12/14 クラウドわ：討てない飾りの北条の本丸・家康の旗本を豊臣編と同じく間引く（携帯で上限を越える時だけ）
   const F = rt.flags, n = F.step || 0;
   if (!F.if12Morn && n >= 2) { F.if12Morn = true; rt.world.setTime?.('morning'); }
   if (K781IF12 && !F.if12Date && n >= 5) { F.if12Date = true; sideClash(rt, { ...AT.fw(-110, 190), facing: -Math.PI / 2, w: 50, seed: 1202 }, { ...TOYO, count: 600, bows: true }, { ...DATE, count: 720, guns: true }); }
