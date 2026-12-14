@@ -48,7 +48,28 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 // 雲の影：流れる雲の下では日差しだけが弱まる（兵・木・地面すべて）
 // scene.fog の near と far に値を詰めて渡す（全ての材質に新しい値を配る口が他に無いため）
 //   fog.near ＝ 雲の流れた距離、fog.far ＝ 見通し（整数部）＋ 雲の影の濃さ（小数部）
-THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth, vFogHeight;\n varying vec3 vFogOff;\n#endif';
+// 12/14 軽く（本の「画素の仕事が一番重い」）：雲の影（sin の乱れを八回）を画素ごとでなく頂点で一度だけ求め、画素へは補間で渡す。
+//   雲の模様は 150m ほどの大きさなので、頂点の間で補間しても見た目は同じ。?k1214cloud=0 で前（画素ごと）
+const K1214_CLOUDV = typeof location === 'undefined' || !/[?&]k1214cloud=0/.test(location.search);
+const CLOUD_FN = `float cloudH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float cloudN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cloudH(i), cloudH(i + vec2(1.0, 0.0)), f.x), mix(cloudH(i + vec2(0.0, 1.0)), cloudH(i + vec2(1.0, 1.0)), f.x), f.y); }
+  // 雲の影（1 ＝ 日なた）。雲は風下へ流れる（硝煙と同じ向き）
+  float cloudShade(vec3 wp) {
+   float s = fract(fogFar);
+   if (s < 0.01) return 1.0;
+   vec2 q = (wp.xz - vec2(0.565, 0.825) * fogNear) * 0.0065;
+   float n = cloudN(q) * 0.62 + cloudN(q * 2.7 + 7.3) * 0.38;
+   return 1.0 - s * smoothstep(0.52, 0.66, n);
+  }`;
+THREE.ShaderChunk.fog_pars_vertex = K1214_CLOUDV ? `#ifdef USE_FOG
+ varying float vFogDepth, vFogHeight;
+ varying vec3 vFogOff;
+ #ifndef FOG_EXP2
+  varying float vFogCloud;
+  uniform float fogNear, fogFar;
+  ${CLOUD_FN}
+ #endif
+#endif` : '#ifdef USE_FOG\n varying float vFogDepth, vFogHeight;\n varying vec3 vFogOff;\n#endif';
 // 高さによる密度は頂点でだけ求め、画素には補間した値を渡す。
 THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
  vFogDepth = -mvPosition.z;
@@ -57,6 +78,7 @@ THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
  vFogHeight = abs(fogY) < 0.01 ? 1.0 - fogY * 0.5 : (1.0 - exp(-fogY)) / fogY;
  // 目線より低い空気を少し濃くし、高い枝や屋根は澄ませる。
  vFogHeight *= 1.0 + 0.22 * (1.0 - smoothstep(-2.0, 10.0, vFogOff.y));
+ ${K1214_CLOUDV ? '#ifndef FOG_EXP2\n vFogCloud = cloudShade(cameraPosition + vFogOff);\n #endif' : ''}
 #endif`;
 THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
  uniform vec3 fogColor;
@@ -67,6 +89,7 @@ THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
  #else
   uniform float fogNear;
   uniform float fogFar;
+  ${K1214_CLOUDV ? 'varying float vFogCloud;' : ''}
   float cloudH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float cloudN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cloudH(i), cloudH(i + vec2(1.0, 0.0)), f.x), mix(cloudH(i + vec2(0.0, 1.0)), cloudH(i + vec2(1.0, 1.0)), f.x), f.y); }
   // 雲の影（1 ＝ 日なた）。雲は風下へ流れる（硝煙と同じ向き）
@@ -139,7 +162,7 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
   'getDirectionalLightInfo( directionalLight, directLight );',
   `getDirectionalLightInfo( directionalLight, directLight );
   #if defined(USE_FOG) && !defined(FOG_EXP2)
-   directLight.color *= cloudShade(cameraPosition + vFogOff);
+   directLight.color *= ${K1214_CLOUDV ? 'vFogCloud' : 'cloudShade(cameraPosition + vFogOff)'};
   #endif`);
 
 // 霞の量（霧の式と同じ。遠景の山など、霧を使わない物の色合わせに使う）

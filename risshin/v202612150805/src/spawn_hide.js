@@ -45,7 +45,7 @@ function walkTick(rt, g) {
 }
 
 const EDGE_OFF = typeof location !== 'undefined' && /[?&]k1214edge=0\b/.test(location.search);
-const WALLMAN = /塀の上|塀の裏|櫓|石垣の上|狭間/;
+const WALLMAN = /塀の上|塀の裏|櫓|石垣の上|狭間|枡形の上|井楼|土塁の上|門の上/;   // 12/15：持ち場に据える備（fixed）も端の群れから歩かせる。塀・櫓の上に据える撃ち手だけは外す
 
 // 各側の後詰の群れの所：自陣の兵の真ん中から、敵の真ん中と逆の向きへ、戦場の端（moveLim の 30m 手前）まで寄せた歩ける所
 function edgeSpot(rt, team) {
@@ -90,13 +90,13 @@ function edgeSpot(rt, team) {
 //   同じ側に二つまで（先に立てた群れが塀を越えずに c へ行ければ使い回す）。群れは軽い作りで、立てた時からそこに居る
 function innerHost(rt, A, team, c) {
   const L = rt._innerHost || (rt._innerHost = { 0: [], 1: [] }), have = L[team];
-  for (const h of have) { if (Math.hypot(h.x - c.x, h.z - c.z) < 40) continue; let w = true; try { w = !!A.wallBetween?.(h, -1, c); } catch (e) { w = true; } if (!w) return h; }
+  for (const h of have) { if (Math.hypot(h.x - c.x, h.z - c.z) < 24) continue; let w = true; try { w = !!A.wallBetween?.(h, -1, c); } catch (e) { w = true; } if (!w) return h; }
   if (have.length >= 2) return null;
   const P = rt.player?.u?.pos; if (!P) return null;
   let dx = c.x - P.x, dz = c.z - P.z; const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
   const W = rt.world, lim = Math.min(rt.def?.moveLim || 1e9, (W?.half || 400) - 4) - 20;
   let best = null;
-  for (let k = 40; k <= 160; k += 8) {
+  for (let k = 24; k <= 160; k += 8) {
     const q = { x: c.x + dx * k, z: c.z + dz * k };
     if (Math.abs(q.x) > lim || Math.abs(q.z) > lim) break;
     let w = true; try { w = !!A.wallBetween?.(q, -1, c); } catch (e) { w = true; }
@@ -132,7 +132,7 @@ export function spawnHide(rt) {
   for (const u of B) {
     const g = u.group;
     if (u._hidMoved) continue;
-    if (!u.alive || !g || u.isStruct || u.civ || u.isPlayer || g.isPlayerSquad || g._swapIn || g.popOk || g.ambush || u._crouch) continue;
+    if (!u.alive || !g || u.isStruct || u.civ || u.isPlayer || g.isPlayerSquad || g._swapIn || g.popOk || g.ambush || u._crouch) { if (g) g._shWhy = 'flag'; continue; }
     // 先に移した組の続きの兵（一コマ二人ずつ組む塊）は、同じだけずらす
     if (g._hideD && g._hideWalk) { moveUnit(u, g._hideD.x, g._hideD.z); u._hidMoved = true; continue; }
     if (EDGE_OFF) {
@@ -141,18 +141,33 @@ export function spawnHide(rt) {
     } else {
       // 前から居る備への足し（供回り・欠けの埋め）は動かさない。新しく組まれた備だけ
       if (!newG.has(g)) newG.set(g, !g.units.some((v) => v.alive && !B.includes(v)));
-      if (!newG.get(g)) continue;
-      if (g.garrison || g._ai?.walled || g._ai?.fort || g.interiorHold || g.campGuard || (g.fixed && !g.aggro) || WALLMAN.test(g.name || '')) continue;
+      if (g.garrison || g.interiorHold || WALLMAN.test(g.name || '') || u.perch || u.tower) { g._shWhy = 'post'; continue; }
+      // 12/15：前から居る備への足し（筋書きの継ぎ足し・供回り・欠けの埋め）も、その兵だけ端の群れから出して備へ歩かせる（備の持ち場へ自分で寄る）。
+      //   眠らせた兵を起こす（real_focus・g._rfAwake）・軽い描きとの入れ替え（u.wkFrom）はその場のまま
+      if (!newG.get(g)) {
+        if (u.wkFrom || (g._rfAwake && g._rfAwake > (rt.t || 0)) || u.keep && u.name) continue;
+        const gc = g.center ? g.center() : g.anchor; if (!gc || !Number.isFinite(gc.x)) continue;
+        const E1 = rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team);
+        if (!E1 || Math.hypot(E1.x - gc.x, E1.z - gc.z) < 60) continue;
+        let bl = true; try { bl = !!A.wallBetween?.(E1, -1, gc); } catch (e) { bl = true; }
+        const I1 = bl ? innerHost(rt, A, u.team, gc) : null;
+        if (bl && !I1) continue;
+        const h = bl ? I1 : E1;
+        const k7 = (A._hideAdd || 0) % 9; moveUnit(u, h.x + (k7 % 3 - 1) * 3 - u.pos.x, h.z + ((k7 / 3 | 0) - 1) * 3 - u.pos.z);
+        u._hidMoved = true; u._edgeIn = true;
+        A._hideAdd = (A._hideAdd || 0) + 1;
+        continue;
+      }
     }
     const c = g.anchor && Number.isFinite(g.anchor.x) ? { x: g.anchor.x, z: g.anchor.z } : { x: u.pos.x, z: u.pos.z };
     let q = null;
     if (!EDGE_OFF) {
       const E = rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team);
-      if (!E || Math.hypot(E.x - c.x, E.z - c.z) < 60) continue;
+      if (!E || Math.hypot(E.x - c.x, E.z - c.z) < 60) { g._shWhy = E ? 'near' : 'noE'; continue; }
       let blocked = true; try { blocked = !!A.wallBetween?.(E, -1, c); } catch (e) { blocked = true; }
       // 12/15：城の内（塀の向こう）の持ち場へ組まれる備は、城の奥の後詰の群れ（塀の内・本人の側と逆の奥）から出る（天目山・本庄・七尾・八王子などの城の新手）
       const I = blocked ? innerHost(rt, A, u.team, c) : null;
-      if (blocked && !I) continue;
+      if (blocked && !I) { g._shWhy = 'wall'; continue; }
       q = blocked ? { x: I.x, z: I.z } : { x: E.x, z: E.z };
     } else {
       const ok = (p) => rt.world?.walkable?.(p.x, p.z) !== false && !(rt.world?.waterDepthAt?.(p.x, p.z) > 0.25);

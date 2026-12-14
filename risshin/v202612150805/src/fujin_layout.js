@@ -4133,6 +4133,11 @@ if (typeof location === 'undefined' || !/[?&](k1214ifnm|ifkosa)=0(&|$)/.test(loc
   if (typeof location === 'undefined' || !/[?&]k1214ifadv=0(&|$)/.test(location.search)) {
     for (const id of Object.keys(FUJIN)) if (/^if\d\d_/.test(id) && FUJIN[id]) FUJIN[id] = { ...FUJIN[id], noAdvance: true };
   }
+  // 12/15 kaito（布陣図と戦場の照らし：長篠 22 備中 15・金ヶ崎 17 中 14・大坂 31 中 26）：共通の付け直し（K456 attachRows）が表の備を味方の武将の横へ移し、
+  //   長篠は柵の後ろの後備えが 25〜40m 東の柵際へ、金ヶ崎は殿の後ろ・徳川の備が本人の 15m 横へ寄っていた。もしもの表は付け直さず布陣図の持ち場のまま（?k1215ifatt=0 で前）
+  if (typeof location === 'undefined' || !/[?&]k1215ifatt=0(&|$)/.test(location.search)) {
+    for (const id of Object.keys(FUJIN)) if (/^if\d\d_/.test(id) && FUJIN[id]) FUJIN[id] = { ...FUJIN[id], noAttach: [0, 1] };
+  }
   // 12/14 同じ見方：⑩ 賤ヶ岳は利家が退かず柴田方が増える・⑪ 小牧は秀吉方九万・② 信玄上洛は武田三万。増えた側の名のある備を奥に足す
   addRows('if10_shizugatake', [
     blk('i10B1', '前田利家の本隊', 1, -380, -20, 3, 0, 'maeda', '前田 茂山から退かず', far),

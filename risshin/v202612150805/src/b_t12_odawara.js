@@ -1823,21 +1823,7 @@ const t12_odawara = {
     tedoMemCap(rt, dt, realCapOf(rt.def));   // 11/30 stall_kick 係（K659）：見えない所で待つ名の無い兵だけ外す（携帯だけ）
     // 11/30 stall_kick 係 iMac（K659）：北条の本丸・家康の旗本・総構えの守りは討てない飾り（invuln）で共通の間引きに掛からず、98秒・190秒に 253〜267。
     //   携帯で上限を越える時だけ、誰もが本人とカメラから八十m 外の組の名の無い兵を十二人まで残して外す（将・旗は残す）
-    if (IMAC_TOUCH && (F._seatCapT = (F._seatCapT || 0) - dt) <= 0) {
-      F._seatCapT = 0.25;   // 新手が一度に立つ一秒の越えも拾う（数えるだけで軽い）
-      let over = -realCapOf(rt.def); for (let _a = rt.army.units, _k = 0; _k < _a.length; _k++) { const u = _a[_k]; if (u.alive && !u.gone && u.type !== 'porter') over++; }   // K738：番号で読む（同じ数）
-      if (over > 0) {
-        const me = rt.player?.u?.pos, cam = rt.camera?.position;
-        const far = (p) => me && Math.hypot(p.x - me.x, p.z - me.z) > 80 && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > 80);
-        for (const g of [F.hojo, F.ieyasu, ...(F.sogamaeBan || [])]) {
-          if (over <= 0) break;
-          const us = (g?.units || []).filter((u) => u.alive && !u.gone);
-          if (us.length <= 12 || !us.every((u) => far(u.pos))) continue;
-          const cut = us.filter((u) => !u.name && u.type !== 'busho' && !u.stdHeld && !u.isStandard).reverse();
-          for (let k = 0; k < cut.length && over > 0 && us.length - k > 12; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
-        }
-      }
-    }
+    odawaraSeatCap(rt, dt);
     // 11/21 cloud-21（司令塔：豊臣編の章の通し（通しの身分）で二回とも打って出の段の92・120秒に倒れた＝篠曲輪の侍と打って出た北条勢に囲まれる）：
     //   敵は弱めず本人側で。斬り合いの段（fight）に入る時に命を九割まで息を継がせ、深手で囲まれたら近くの味方の組が本人の脇へ寄る（共通の sideGuard）
     // 11/21 22:25 UTC クラウド小田原の持ち主：act bot 632秒、道の始めの行軍の列（飾りの味方十八人・march_open.js）が段の掛け替えで「攻め」にされ、
@@ -2025,6 +2011,26 @@ if (MEM_TIGHT && !/[?&]sbcell=0/.test(typeof location !== 'undefined' ? location
 // ---- K651（kaito 11/25「立場を入れ替えるだけでできる戦は全部の家でそうする」）：小田原の陣の戦場を建てる所だけを出す ----
 //   北条家編 h10 は odawaraField(rt) を呼び、同じ総構え・城下・石垣山・海の船・囲みの陣の中で、総構えの内（北条の側）から戦う。
 //   元の豊臣の戦は setup の同じ所で camps(rt)（陣幕＋見張りの兵）と castle(rt) を呼ぶ（順も中身も前と同じ）。地形は ODAWARA_WORLD
+// 12/14 クラウドわ（全アカウントの最優先＝重さ）：豊臣編の小田原の両軍の布陣（ODAWARA_ARMY）を写したもしも編 if12・北条編 h10 は、この間引きを呼ばず
+//   討てない飾り（invuln）の北条の本丸・家康の旗本が残って携帯の生きた兵が 30〜130秒ずっと 257〜312（上限 250）だった。共通にして両戦からも呼ぶ（?k1214osc=0 で前）
+export function odawaraSeatCap(rt, dt) {
+  const F = rt.flags;
+  if (IMAC_TOUCH && (F._seatCapT = (F._seatCapT || 0) - dt) <= 0) {
+    F._seatCapT = 0.25;   // 新手が一度に立つ一秒の越えも拾う（数えるだけで軽い）
+    let over = -realCapOf(rt.def); for (let _a = rt.army.units, _k = 0; _k < _a.length; _k++) { const u = _a[_k]; if (u.alive && !u.gone && u.type !== 'porter') over++; }   // K738：番号で読む（同じ数）
+    if (over > 0) {
+      const me = rt.player?.u?.pos, cam = rt.camera?.position;
+      const far = (p) => me && Math.hypot(p.x - me.x, p.z - me.z) > 80 && (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) > 80);
+      for (const g of [F.hojo, F.ieyasu, ...(F.sogamaeBan || [])]) {
+        if (over <= 0) break;
+        const us = (g?.units || []).filter((u) => u.alive && !u.gone);
+        if (us.length <= 12 || !us.every((u) => far(u.pos))) continue;
+        const cut = us.filter((u) => !u.name && u.type !== 'busho' && !u.stdHeld && !u.isStandard).reverse();
+        for (let k = 0; k < cut.length && over > 0 && us.length - k > 12; k++) { try { rt.army.despawn(cut[k]); over--; } catch (e) { /* そのまま */ } }
+      }
+    }
+  }
+}
 export const ODAWARA_FIELD = {
   campsLook,
   *castle(rt) {
