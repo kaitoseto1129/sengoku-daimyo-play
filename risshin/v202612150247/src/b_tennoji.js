@@ -147,6 +147,10 @@ const K1213WL_OFF = typeof location !== 'undefined' && /[?&]k1213wl=0(&|$)/.test
 const K1212KT_OFF = typeof location !== 'undefined' && /[?&]k1212kt=0(&|$)/.test(location.search);
 const K1212SM_OFF = typeof location !== 'undefined' && /[?&]k1212sm=0(&|$)/.test(location.search);
 const K1212SF_OFF = typeof location !== 'undefined' && /[?&]k1212sf=0(&|$)/.test(location.search);
+const K1214TN_OFF = typeof location !== 'undefined' && /[?&]k1214tn=0(&|$)/.test(location.search);   // 12/14 足軽も後詰の側の直しを前に戻す旗
+// kaito 12/14「織田の天王寺は、自分は守る側じゃなくて、信長と救う側」：足軽の版も信長の後詰（三千）の先手に入れ、住吉口から囲みを破って砦と合流し、打って出て追い崩す。
+//   合流（inFort）までの流れは信長で出陣の後詰の筋を使い、入城の後は今までの家臣の筋（打って出・追撃）のまま。
+const RELIEF = (rt) => !!rt.G.lord || !K1214TN_OFF;
 const K1211TN_OFF = typeof location !== 'undefined' && /[?&]k1211tn=0(&|$)/.test(location.search);   // kaito_play_1211（天王寺砦）の直しを前に戻す旗
 const GATE_HOLD_SECONDS = 20; // 門内を押さえ続けて初めて陥落。押し返せば数え直す。
 const FORT = { x: 0, z: -62, r: 18 };      // 天王寺砦（口は南）
@@ -217,7 +221,8 @@ function lordBreakPin(rt) {
   // 11/22 クラウド 天王寺砦の持ち主（K582：信長で出陣の act bot が 30 秒で先手の列が門の十二歩内に着くと印が門そのものへ替わり、
   //   列の前へ出て門前の門徒・騎馬に囲まれ 43 秒で倒れた）：門の近くでも列の真ん中の六歩後ろ（南）を示す（総大将は先手の後ろで下知する）
   // 11/22 07:05 UTC 同（act bot 45秒：六歩後ろでは門前で揉み合う列の真ん中が門徒の群れの中にあり、着いた本人が横と背から八太刀で倒れた）→十二歩後ろ
-  LORD_BREAK.x = x; LORD_BREAK.z = z + 12;
+  // 12/14 足軽の版（後詰の先手の一人）は信長の列の真ん中の二歩前＝列に交じって囲みに当たる（act bot：四歩後ろでは破る段の討ち取り0）
+  LORD_BREAK.x = x; LORD_BREAK.z = z + (rt.G.lord ? 12 : -2);
   return LORD_BREAK;
 }
 const SORTIE_EAST = { x: 40, z: -40 };
@@ -2566,14 +2571,14 @@ const tennoji = {
   // 追撃後の新手は本人の足元に現れず、木戸を避けた街道から寄せる。
   k780WavePlace: (rt, p) => ({ x: p.x, z: p.z + (p.z - rt.flags.kz.z < 70 ? 55 : -55) }),
   // 11/4 p100：場所と行いで書く（AQ1・AR1・AW3）。待つだけの目標は書かない（BA3）。
-  missions: ['天王寺砦の南の門で寄せ手を防げ', '先手と天王寺砦の南の門へ攻め入れ', '南の門の内で明智勢と合流せよ', '南の門の内で組を揃えよ',
+  missions: ['天王寺砦の南の門で寄せ手を防げ', '信長に続き、砦を囲む本願寺勢を破れ', '南の門の内で明智勢と合流せよ', '南の門の内で組を揃えよ',
     '南の門を出て、砦の東を北へ進め', '北の囲みの門徒を討て', '退く門徒を大坂の城戸口まで追え', '城戸口の前で踏み止まれ'],
   hideNameTag: (u) => u.team === 1 && /侍大将$|鉄砲頭$|名は不明/.test(u.name), // 名の分からない本願寺方の役の侍は名札を出さない（名札は史料に名のある将だけ）。
   goalSignOff: () => true, // 行き先は自分のピン一本だけ。金の▼と段の呼び名（「大軍の囲み」）を重ねない（印は一つ・kaito AN・AV15）。
   missionOf(rt) {
     const F = rt.flags, p = rt.player.u.pos;
-    if (F.step < 2 && F.step !== 2.5) return rt.G.lord ? 1 : 0;
-    if (F.step === 2.5) return rt.G.lord ? 3 : 0;
+    if (F.step < 2 && F.step !== 2.5) return RELIEF(rt) ? 1 : 0;
+    if (F.step === 2.5) return rt.G.lord ? 3 : RELIEF(rt) ? 1 : 0;
     if (F.step === 2 || F.step === 2.75)
       return F.gz && Math.hypot(p.x - F.gz.x, p.z - F.gz.z) < 10 && inPoly(SOTO_POLY, p.x, p.z) ? 3 : 2;
     if (F.step === 3) return sortieWaypoint(rt) ? 4 : tennojiEnemy(rt) ? 5 : 6;
@@ -2632,7 +2637,7 @@ const tennoji = {
     // 12/05 18:10 UTC クラウド 天王寺砦の一時間の持ち主（act bot --mobile 3本とも後詰の段の本人の討ち取り0：門を奪いに寄せる組が門の口 (z−36〜−41) で
     //   明智の槍・後詰と斬り合う二十秒、印は列の六歩後ろの GATE_REAR のままで本人は九〜十一歩後ろに立っていた）：その組が門の二十歩内に生きている間は、
     //   印を門の口の内（GATE_FRONT・join の印と同じ所）へ出す。門の外へは出さない
-    else if (F.step < 3) at = rt.G.lord ? F.step === 1 || F.step === 0 || F.step === 2.5 ? lordBreakPin(rt) : F.nobuU.pos
+    else if (F.step < 3) at = RELIEF(rt) ? F.step === 1 || F.step === 0 || F.step === 2.5 ? lordBreakPin(rt) : F.nobuU.pos
       : F.step === 1 && F.lastPush && F.lastPush.units.some((v) => v.alive && !v.fleeing && !v.gone && Math.hypot(v.pos.x - T_GATE.x, v.pos.z - T_GATE.z) < 20) ? GATE_FRONT : GATE_REAR;
     else {
       at = !F.kidoCut ? sortieWaypoint(rt) : null;
@@ -2697,8 +2702,9 @@ const tennoji = {
   // 11/6 fix61（五4「味方対敵」）：開戦の札に両軍の数（公記の後詰約三千・本願寺勢約一万五千）
   introSides: { a: '織田の後詰 約三千', b: '本願寺勢 約一万五千' },
   // 11/4 p100：札は状況を二三行だけ。断り書きは書かない（kaito BE）。
-  introText: (rt) => (rt.G.lord
-    ? '一万五千の本願寺勢が天王寺砦を囲む。信長と三千の後詰で、住吉口から囲みを破れ。'
+  introText: (rt) => (RELIEF(rt)
+    ? rt.G.lord ? '一万五千の本願寺勢が天王寺砦を囲む。信長と三千の後詰で、住吉口から囲みを破れ。'
+      : '一万五千の本願寺勢が天王寺砦を囲む。信長の三千の後詰の先手に入り、殿に続いて囲みを破り、砦の明智勢と合わされ。'
     : '一万五千の本願寺勢が天王寺砦を四方から囲む。南の門に寄せる敵を討ち、信長の三千の後詰が着くまで門を守り抜け。'),
   phaseBanners: true,
   noticeLimit: 3,
@@ -2831,7 +2837,7 @@ const tennoji = {
   // 12/11 kaito_play_1211 の5・19「始まる前の敵」「任務と中身の不一致」：共通の進軍の列（marchAuto）が、囲まれた砦を守る本人を南の門の七十m 外
   //   （2,28＝本願寺の鉄砲から三十七m・囲みの輪の中）へ下げて歩かせていた。籠る側は砦の内（南の門の内）から始める（?k1211tn=0 で前）。
   noMarch: !K1211TN_OFF,
-  spawn: { x: 2, z: -60, heading: 0 },   // 南の門と寄せ手を正面に見る。自分は砦の守備隊、信長は外から来る。
+  spawn: K1214TN_OFF ? { x: 2, z: -60, heading: 0 } : { x: 0, z: 77, heading: Math.PI },   // 12/14 足軽は後詰の先手（佐久間と信長の手の間）。砦の守りは明智・佐久間信栄   // 南の門と寄せ手を正面に見る。自分は砦の守備隊、信長は外から来る。
   lordSpawn: { x: 4, z: 80, heading: Math.PI },
   // 11/1：共通の既定（本人へ四人が同時に打つ・構えずに受けた一太刀は命の五割）で bot が倒れて負けた。寄せる数・敵の強さ・大軍の見た目は変えず、
   //   一太刀を二割五分（侍は三割）に、刃を受けた後の3秒は次の刃を通さない（同じ一瞬に二太刀・三太刀を浴びない）。
@@ -3202,7 +3208,7 @@ const tennoji = {
       for (const u of g.units) if (u.invuln) u.allyOk = true;
     }
     const n = RANKS[rt.G.rank].squad;
-    if (n) rt.makeSquad({ x: 9, z: -50 }, Math.PI, [{ kind: 'spear', n }]);
+    if (n) rt.makeSquad(RELIEF(rt) ? { x: -1, z: 83 } : { x: 9, z: -50 }, Math.PI, [{ kind: 'spear', n }]);
     yield;   // K112：ここで一コマ返す（組み立ての固まりを分ける）
     // 門前の組は後列の索敵を三メートルに絞らず、組頭の近くの敵にも加勢する。
     for (const g of rt.squadGroups) {
@@ -3232,6 +3238,9 @@ const tennoji = {
       // 11/18 エ四：act bot「7分で4人・斬り合う相手が少ない」（五回続けて同じ）。門前の門徒の足軽を十四→十八人に。
       dress([{ type: 'samurai', n: 1, o: { hat: 'hachimaki' } }, { type: 'ashigaru', n: 18 }], IKKO));
     F.gateMob.noRout = true;   // 最初の四十秒は崩れず門前で組み合う（update で解く）
+    // 12/14 天王寺の持ち主（後詰の側の足軽・act bot --mobile：本人が住吉口〈百m 外〉に居る間、携帯の兵の上限の間引き〈TENNO_TOUCH〉が門の前の二組を六人まで外し、
+    //   破る段に懸かる敵が居なかった）：足軽の版は、後詰へ懸かるこの二組を間引かない（u.keep）
+    if (RELIEF(rt) && !rt.G.lord) for (const g of [F.ringA, F.gateMob]) for (const v of g.units) v.keep = true;
     // ---- 大軍（軽い作り）：砦を囲む本願寺勢、遠くの石山本願寺 ----
     // 備の表の実名は保ち、軽い兵に同名の大将を重ねて描かない。
     const hosts = rosterBuild(rt, JIN.map((plan) => ({ ...plan, sonae: plan.sonae.map((s) => ({ ...s,
@@ -3304,8 +3313,8 @@ const tennoji = {
     this.setupNotices(rt);
     tennojiGoalBoard(rt);
     rt.setPhase('brief');
-    rt.obj('main', rt.G.lord ? '先手と住吉口から天王寺砦へ進め' : HI(rt) ? '組と天王寺砦の南の門で寄せ手を防げ' : '天王寺砦の南の門で寄せ手を防げ', 'main');
-    if (!rt.G.lord) rt.marker('defend', GATE_REAR, '南の門内の槍の列', { h: 3, guideAlways: true, waitGuide: true });
+    rt.obj('main', RELIEF(rt) ? '信長の先手と住吉口から天王寺砦へ進め' : HI(rt) ? '組と天王寺砦の南の門で寄せ手を防げ' : '天王寺砦の南の門で寄せ手を防げ', 'main');
+    if (!RELIEF(rt)) rt.marker('defend', GATE_REAR, '南の門内の槍の列', { h: 3, guideAlways: true, waitGuide: true });
     this.prologue(rt);
   },
 
@@ -3469,7 +3478,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     hud.bark = function (text, warn) {
       if (tennoji.missionSingleLine) return;
       // 一隊の敗走を追撃の下知にせず、籠城・救援・入城の間は門の持ち場を保つ。
-      if (!F.ending && !rt.over && !rt.G.lord && F.step < 3 &&
+      if (!F.ending && !rt.over && !RELIEF(rt) && F.step < 3 &&
           /敵が背を見せた！.*追え|敵が崩れた！.*押せ|弾込め.*詰めよ|撃ち終えた.*寄せよ/.test(text))
         text = '敵が退いても門を出るな。味方と槍を揃えよ！';
       if (/敵が退いても堤を下りるな/.test(text))
@@ -3500,7 +3509,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
           // 野へ出た後は、物陰のない進路へ「物陰へ移れ」と命じない。
           // 北へ向かう任務と両立する、射線を外す動きを知らせる。
           text = '鉄砲だ！　筒先の正面を避け、味方と進め！';
-        } else if (key === 'gun' && !rt.G.lord && F.step < 3) {
+        } else if (key === 'gun' && !RELIEF(rt) && F.step < 3) {
           const u = rt.player.u;
           const hurt = u.hp < u.maxHp * .5 || rt.player.treatmentLeft > 0 && u.wounds?.bleed > .0001;
           if (hurt) {
@@ -3514,7 +3523,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
               : `鉄砲だ！ ${gateDirection(rt, GATE_REAR)} 門内の物陰へ退け！`;
           }
         }
-        if (key === 'ring' && !rt.G.lord && F.step < 3) {
+        if (key === 'ring' && !RELIEF(rt) && F.step < 3) {
           const at = rt.player.u.hp < rt.player.u.maxHp * .5 ? SHELTER : GATE_REAR;
           const way = at === SHELTER ? fortMoveWay(rt.army, rt.player.u, SHELTER) : at;
           const direction = gateDirection(rt, way);
@@ -3748,19 +3757,19 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
 
   // 五月三日の敗報を短く伝え、五月七日の籠城へ。敗戦の再演や人の筋は入れない。
   prologue(rt) {
-    rt.banner('天王寺砦、包囲される', rt.G.lord ? '砦の味方が危ない。先手に交じり、救いに向かえ' : '自分は砦の守り手。南の門を守れば、信長の救いが来る');
+    rt.banner('天王寺砦、包囲される', RELIEF(rt) ? '砦の味方が危ない。先手に交じり、救いに向かえ' : '自分は砦の守り手。南の門を守れば、信長の救いが来る');
     rt.after(2, () => {
       if (rt.phase !== 'brief' || rt.flags.ending || rt.over || !rt.player.u.alive) return;
       battleEvent(rt, EVENT_MESSENGER, FORT, null, 0, false, '使番が木津の敗戦を伝える');
-      rt.say('織田の使番', rt.G.lord ? '木津攻めは敗れ、原田直政殿は討死！　天王寺砦が囲まれております！' : '木津攻めは敗れました！　本願寺勢が天王寺砦へ寄せて来ます！', 4);
+      rt.say('織田の使番', RELIEF(rt) ? '木津攻めは敗れ、原田直政殿は討死！　天王寺砦が囲まれております！' : '木津攻めは敗れました！　本願寺勢が天王寺砦へ寄せて来ます！', 4);
       // 原田直政が討たれた木津の方（西）に、焼ける煙を上げる（字でなく景色で敗れた戦を見せる）
       if (!rt.flags.kizuSmoke) rt.flags.kizuSmoke = [[-300, -60], [-330, -20]].map(([x, z], i) => rt.world.addSmokeColumn?.(x, rt.world.heightAt(x, z) + 6, z, { size: 3.6 - i, black: true }));
     });
-    rt.after(7, () => { if (rt.phase === 'brief' && !rt.flags.ending && !rt.over && rt.player.u.alive) rt.say(rt.G.lord ? '佐久間信盛' : '明智光秀', rt.G.lord ? '荒木殿は木津口の押さえへ。我らは住吉口から砦を救います！' : '荒木殿は木津口の押さえ。南の門を守り抜け。殿が救いに来られる！', 4); });
+    rt.after(7, () => { if (rt.phase === 'brief' && !rt.flags.ending && !rt.over && rt.player.u.alive) rt.say(RELIEF(rt) ? '佐久間信盛' : '明智光秀', rt.G.lord ? '荒木殿は木津口の押さえへ。我らは住吉口から砦を救います！' : RELIEF(rt) ? '荒木は木津口の押さえじゃ。我らは殿と住吉口から砦を救う。遅れるな！' : '荒木殿は木津口の押さえ。南の門を守り抜け。殿が救いに来られる！', 4); });
     // 0〜3分：原田勢を収める段（tennoji/harada.js）。信長で遊ぶ時は後詰の側なので省く
     rt.after(12, () => {
       if (rt.flags.ending || rt.over || !rt.player.u.alive || rt.flags.step !== 0) return;
-      if (rt.G.lord) return this.siege(rt);
+      if (RELIEF(rt)) return this.siege(rt);
       rt.flags.paceHarada = installHarada(rt, { march, nudgeMarch, spent, inPoly, SOTO_POLY, T_GATE, dress, IKKO, next: () => this.siege(rt) });
     });
   },
@@ -3787,10 +3796,10 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     }
     rt.banner('三段の後詰', F.gateHelp ? '門を押し返した隙に、信長の後詰が攻め寄せる' : '三千ほどの後詰が、住吉口から攻め寄せる');
     battleEvent(rt, EVENT_REINFORCEMENT, F.nobuU.pos, F.nobu, 0, true, '信長の後詰、囲みへ進む');
-    rt.obj('main', rt.G.lord ? '先手と南の門の前の囲みを突き破れ'
+    rt.obj('main', RELIEF(rt) ? '信長に続き、南の門の前の囲みを突き破れ'
       : HI(rt) ? '組と南の門で、信長の後詰が着くまで防げ' : '南の門で、信長の後詰が着くまで防げ', 'main');
     tennojiCue(rt, 'kakari', '法螺と早打ち。後詰がかかる', F.nobuU.pos);
-    rt.say('使番', rt.G.lord ? '攻めの合図です！　先手と南の門へ！' : '救いが来たぞ！　門の敵を内から押し返せ！', 4);
+    rt.say(rt.G.lord ? '使番' : RELIEF(rt) ? '織田信長' : '使番', rt.G.lord ? '攻めの合図です！　先手と南の門へ！' : RELIEF(rt) ? 'かかれ！　砦の者どもを見殺しにするな。わしに続け！' : '救いが来たぞ！　門の敵を内から押し返せ！', 4);
     for (const [g, delay, x, gateOffset] of [[F.saku, 0, -8, -6], [F.nobu, 0, 4, 1], [F.taki, 8, 16, 12], [F.honjin.guard, 16, 8, 18]]) {
       rt.after(delay, () => {
         if (F.step !== 1 || F.ending || rt.over || !rt.player.u.alive) return;
@@ -3824,7 +3833,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     defendGate(F.ake, T_GATE.x, T_GATE.z - 6);
     // 11/18 19:55 クラウド 天王寺砦の持ち主（act bot 4回とも後詰の段の本人の討ち取り0）：印が明智の槍の列と同じ門の内（三歩後ろ）にあり、
     //   門を奪いに寄せる組は列の穂先で討たれ、本人は列の後ろで五十秒立っていた。印を列の三歩前（門の口の内）へ出す
-    rt.marker('join', rt.G.lord ? T_GATE : GATE_FRONT, '門内で後詰を迎える', { h: 3, guideAlways: true });
+    rt.marker('join', RELIEF(rt) ? T_GATE : GATE_FRONT, '門内で後詰を迎える', { h: 3, guideAlways: true });
     rt.marker('relief', () => F.step === 1 && F.nobuU.alive ? F.nobuU.pos : null, '門へ進む後詰', { h: 3, noGuide: true, alwaysDistance: true });
     F.ringA.order = 'attack'; F.ringA.onArrive = null; F.ringA.formation = 'yari'; F.ringA.seekRange = 40;
     // 公記巻九（四）の、後詰を鉄砲で防ぐ場面。南から来る先手へ備えを向ける。
@@ -3832,6 +3841,22 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     F.gunA.facing = Math.atan2(F.nobu.anchor.x - F.gunA.anchor.x, F.nobu.anchor.z - F.gunA.anchor.z);
     // 外の後詰と、門内の守備隊で挟む。遠い敵を追わず、門口で槍を届かせる。
     F.ake.seekRange = 6;
+    // 12/14 天王寺の持ち主（後詰の側の足軽・act bot 三回とも破る段の本人の討ち取り0。描かずの通し：破る段の六十秒、本人の一番近い敵が40〜99m）：
+    //   門の前の囲み（囲みの門徒・門前に詰めた門徒）は門の口に留まり、着く前に明智勢と後詰の先に討たれていた。
+    //   公記の「懸け合い」の通り、開戦から居るこの二組が門から打って出て、住吉口から来る先手（本人）へ懸かる。人数・強さは変えず、味方からの傷だけ三割五分に（本人と槍を合わせる前に討たれ切らない）
+    if (RELIEF(rt) && !rt.G.lord) {
+      const P = rt.player.u;
+      for (const [g, x] of [[F.ringA, -5], [F.gateMob, 5]]) {
+        if (!g || spent(g)) continue;
+        g.ai = false; g.guard = false; g.guardOn = false; g.noRing = true; g.fixed = false; g.stay = false; g.speed = 3.4;
+        march(g, [[x, -10], [x, 18]], 'attack');
+        g.focus = P;
+        for (const v of g.units) v.takeNonPlayer = 0.35;
+        g.dmgMultPlayer = 0.6; g.morale = 100;
+        if (g === F.ringA) { g.noRout = true; rt.after(45, () => { g.noRout = false; }); }
+        rushPast(rt, g, () => F.step === 1, (live) => live.every((v) => Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) > 10), 18, 40);
+      }
+    }
     // 札（かかれ）が消えてから、門内の明智が呼応する声。
     rt.after(4.5, () => { if (F.step === 1 && !F.ending && !rt.over && rt.player.u.alive) {
       F.southGate.userData.openGate();
@@ -3841,7 +3866,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     // 11/18 夜50-21（act bot「斬り合う相手が少なくて退屈」）：描かずに5秒ごとに測ると、後詰の段（約155〜207秒）は南の門の前の囲み（ringA・鉄砲・新手）が
     //   原田勢の段と籠城でもう討たれ切っていて、門の内の本人の十五歩内の敵が 0〜4 人・六歩内は 0 人のまま五十秒、後詰は誰もいない野を歩いて入った。
     //   「門の敵を内から押し返せ」の通り、南の囲みの残り（侍1・足軽8）が門を奪いに土橋から門の口へ寄せ、外から来る後詰と門内で挟む。門の口を塞ぐ間は入城を待つ（threat）。
-    if (!rt.G.lord && !F.lastPush && F.ringA.units.filter((u) => u.alive && !u.fleeing).length < 4) {
+    if (!RELIEF(rt) && !F.lastPush && F.ringA.units.filter((u) => u.alive && !u.fleeing).length < 4) {
       const g = F.lastPush = enemyGroup(rt, { formation: 'yari', faction: 'honganji', name: '門を奪いに寄せる門徒', anchor: { x: -4, z: -10 }, facing: fortFacing(-4, -10), order: 'hold', aggro: 18, seekRange: 28, width: 8, morale: 80, fleeDir: { x: 0, z: -1 } },
         dress([{ type: 'samurai', n: 1, o: { hat: 'hachimaki' } }, { type: 'ashigaru', n: 8 }], IKKO));
       g.ai = false; g.guard = false; g.guardOn = false; g.noRing = true; g.speed = 3.4; g.defMult = 1.3; g.noRout = true;
@@ -3939,17 +3964,17 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     rt.unmark('gate'); rt.unzone('gate'); rt.unmark('nobu');
     sfx('kane', 0.8);
     rt.banner('囲まれた', SETTINGS.quality === 'high' ? '本願寺勢が四方から砦へ押し寄せる' : '本願寺勢が三方から砦へ押し寄せる');
-    rt.say(rt.G.lord ? '佐久間信盛' : '組頭', rt.G.lord ? '先手の列でお待ちを。合図で南の門へ進みます！' : '南の門を守れ。柵の内で槍を揃えよ！', 4);
-    rt.after(8, () => { if (F.step === 2.5 && !F.ending && !rt.over && rt.player.u.alive && !rt.G.lord) rt.say('佐久間信栄', '鉄砲を避けよ。門内で寄せ手を払え！', 4); });
+    rt.say(RELIEF(rt) ? '佐久間信盛' : '組頭', rt.G.lord ? '先手の列でお待ちを。合図で南の門へ進みます！' : RELIEF(rt) ? '殿が先手におられる。列を崩すな。合図で南の門へかかるぞ！' : '南の門を守れ。柵の内で槍を揃えよ！', 4);
+    rt.after(8, () => { if (F.step === 2.5 && !F.ending && !rt.over && rt.player.u.alive && !RELIEF(rt)) rt.say('佐久間信栄', '鉄砲を避けよ。門内で寄せ手を払え！', 4); });
     // 11/17 K355（漫画の手がかり：信長の忍び14巻・信長を殺した男2巻の第10話）：急ごしらえの柵の砦で、光秀は持ちこたえる日数を見積もり覚悟を決める。
-    rt.after(15, () => { if (F.step === 2.5 && !F.ending && !rt.over && rt.player.u.alive && !rt.G.lord) rt.say('明智光秀', '柵ばかりの砦じゃが、三日は持たせる。その間に殿は来られる', 4); });
+    rt.after(15, () => { if (F.step === 2.5 && !F.ending && !rt.over && rt.player.u.alive && !RELIEF(rt)) rt.say('明智光秀', '柵ばかりの砦じゃが、三日は持たせる。その間に殿は来られる', 4); });
     // 近い鉄砲頭の声だけ。史料にない実名や、遠い本陣から届く肉声は足さない。
     rt.after(24, () => {
       const u = F.gunA.units[0];
       if (F.step === 2.5 && !F.ending && !rt.over && rt.player.u.alive && !spent(F.gunA) && u.alive && !u.woundOut && !u.fleeing && rt.distTo(u.pos) < 70)
         rt.say('本願寺の鉄砲頭', '砦の口を狙え！　味方が前に出たら、撃つのを止めよ！', 3);
     });
-    rt.obj('main', rt.G.lord ? '先手の列を保ち、住吉口で囲みに備えよ' : '天王寺砦の南の門で寄せ手を防げ', 'main');
+    rt.obj('main', RELIEF(rt) ? '先手の列を保ち、住吉口で囲みに備えよ' : '天王寺砦の南の門で寄せ手を防げ', 'main');
     // 門の手前で止めず、土橋から門内へ進む。初めの斬り合いを待たせない。
     F.ringA.ai = false; F.ringA.noRing = true; F.ringA.aggro = 18;
     march(F.ringA, [[0, -30], [0, -46]], 'attack');
@@ -3957,7 +3982,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     F.fortWaves[0].sent = true;
     F.fortWaveAt = rt.t + 20;
     // kaito 10/31：一手ずつ二十秒おきに寄せない。三方の門徒と囲みの新手を一つの大きな寄せにし、籠城の初めに一斉に押し寄せる。
-    if (!rt.G.lord) {
+    if (!RELIEF(rt)) {
       F.siegeFollowupSent = true;
       // 11/17 kaito K361①：西・東・北の囲みまで門へ寄せると、砦の三方が空になり「囲まれている感じがない」。南の手だけを寄せ、ほかは持ち場から撃たせる。
       for (const w of F.fortWaves) if (!w.sent && !spent(w.g) && !F.siegeW.includes(w.g)) sendFortWave(w);
@@ -3968,19 +3993,25 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     // 10/31 遊べる難しさ：門内の守りは柵と土塁を背にした籠城の側。一斉の寄せに二十秒で崩れないよう、受けだけ少し固くする（数は変えない）。
     for (const g of [F.ake, F.fgun, F.rearGuard]) g.defMult = 1.3;
     F.ake.guardLeash = 4;
-    defendGate(F.ake, 0, T_GATE.z - 2);
-    defendGate(F.fgun, 2, T_GATE.z - 12);
+    // 12/14 後詰の側の籠城は八秒だけ：門の扉のきわ（z−45）へ寄せてすぐ破る段の持ち場（z−49）へ戻すと、扉の裏で列が跳ねた（act bot：明智の手が六歩飛ぶ★★★）。持ち場から破る段の下知を待つ
+    if (!RELIEF(rt)) { defendGate(F.ake, 0, T_GATE.z - 2); defendGate(F.fgun, 2, T_GATE.z - 12); }
     for (const g of F.siegeW) g.aggro = 28;
-    if (rt.G.lord) rt.after(8, () => { if (F.step === 2.5) this.breakIn(rt); });
+    if (RELIEF(rt)) rt.after(8, () => { if (F.step === 2.5) this.breakIn(rt); });
+    // 12/14 天王寺の持ち主（後詰の側の足軽・act bot：門の前の囲みが、後詰の着く前に門外へ突いて出た明智の手に崩され〈囲みの門徒 逃〉、破る段に斬る相手が居なかった）：
+    //   足軽の版は門外の明智の手を初めから門内へ引かせ、門の前の二組は味方からの傷を三割五分に（数・強さは変えない）
+    if (RELIEF(rt) && !rt.G.lord) {
+      if (!spent(F.gateSally)) defendGate(F.gateSally, -2, T_GATE.z - 4);
+      for (const g of [F.ringA, F.gateMob]) if (g) for (const v of g.units) v.takeNonPlayer = 0.35;
+    }
     else rt.marker('defend', GATE_REAR,
       () => F.pressure > 0 ? '門内の敵を押し返せ' : '南の門内の槍の列',
       { h: 3, guideAlways: true, waitGuide: true, guidePriority: () => F.pressure > 0 ? 500 : 0 });
     rt.marker('reliefWait', F.nobu.anchor, '後詰が来る。持ち場を守れ', { noGuide: true });
     kakoi.start(rt);   // K361：四方の鉄砲・柵への寄せ・後詰の近づき（地図）を動かし始める
-    if (!rt.G.lord) F.paceYabure = installYabure(rt, { march, spent, dress, IKKO, GATE_REAR });   // 3〜6分：原田討死の報せと西の柵の破れ
+    if (!RELIEF(rt)) F.paceYabure = installYabure(rt, { march, spent, dress, IKKO, GATE_REAR });   // 3〜6分：原田討死の報せと西の柵の破れ
     // 11/17 kaito K361③「あとどれぐらい待てばいいか分からない」：字を出さず、南の住吉口の道に後詰の狼煙を上げる。
     //   籠城の間、およそ一分ごとに一本ずつ、前より砦に近い所へ黒い煙が立つ（後詰が近づく）。四本目は後詰の段の少し前。位置と間合いは推定。
-    if (!rt.G.lord) {
+    if (!RELIEF(rt)) {
       for (const sec of [6, 20, 34, 48])   // 12/05 籠城の打ち切り五十二秒に合わせて詰めた（8・28・50・72→）  // 11/17 K361 長さ：籠城を詰めたので狼煙の間合いも詰めた（20・80・140・200→）
         rt.after(sec, () => {
           if (F.step !== 2.5 || F.ending || rt.over) return;
@@ -5302,7 +5333,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     F.gateQuiet = F.step === 2.5 && !gateThreat ? (F.gateQuiet || 0) + span : 0;
     // 救援の入城中は新手を足さない。深手や守備隊の退却中も寄せを重ねない。
     // 門内でまだ斬り合う敵が四人以上いる間も、新手を重ねない。
-    const siegeFollowup = F.step === 2.5 && !rt.G.lord && !F.siegeFollowupSent &&
+    const siegeFollowup = F.step === 2.5 && !RELIEF(rt) && !F.siegeFollowupSent &&
       (spent(F.ringA) || F.gateQuiet >= 12) && !spent(F.ake) && !spent(F.fgun);
     if ((F.step === 2.75 || siegeFollowup) && !F.shelterShown && rt.player.u.hp >= rt.player.u.maxHp * .5 &&
         rt.t >= F.fortWaveAt && (F.gateEnemies || 0) < 4) {
@@ -5326,7 +5357,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     // 11/18 クラウド（b_tennoji の持ち主）：act bot の「斬り合う相手が少なくて退屈」。描かずに測ると籠城の 75〜125 秒、
     //   門の内の本人の十五歩内に敵が五十秒続けて 0 人だった（西の囲みの門徒は門の西二十五歩で立ったまま、後詰が来ると逃げる）。
     //   籠城の始めから十秒で、西の囲みの門徒を一度だけ（破れ口の段の前に門へ着くよう急ぎ足で）土橋から門へ寄せる。後詰の段の前なので土橋は詰まらない。人数は増やさない。
-    if (F.step === 2.5 && !rt.G.lord && !F.ringWSent && rt.t - F.stepT >= 10 &&
+    if (F.step === 2.5 && !RELIEF(rt) && !F.ringWSent && rt.t - F.stepT >= 10 &&
         !spent(F.ringW) && rt.player.u.hp >= rt.player.u.maxHp * .5) {
       F.ringWSent = true;
       // 道の終わりは門の口（z -40）。着けば攻めに替わり、huntPlayer が三十歩内の本人へ向ける（門の奥まで道で歩かせると、明智勢に討たれて本人へ届かなかった）。
@@ -5368,7 +5399,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
     F.pressure = (F.step === 0 || F.step === 2.5 || F.step === 1) && gateEnemies >= 4 && gateEnemies > gateAllies ? F.pressure + span : 0;
     if (F.pressure > 0 && u.hp >= u.maxHp * .5 && rt.t >= (F.invasionHintAt || 0)) {
       F.invasionHintAt = rt.t + 8;
-      rt.say(rt.G.lord ? '使番' : '組頭', rt.G.lord ? '敵が門内へ！　先手と南の門へお進みください！' : '敵が門内へ！　南の門へ戻り、味方と押し返せ！', 4);
+      rt.say(rt.G.lord ? '使番' : '組頭', RELIEF(rt) ? rt.G.lord ? '敵が門内へ！　先手と南の門へお進みください！' : '敵が門内へ！　殿に続いて南の門へ急げ！' : '敵が門内へ！　南の門へ戻り、味方と押し返せ！', 4);
     }
     if ((allies >= 6 && allies < 12 || F.step < 3 && defenders >= 4 && defenders < 8) && !F.lineWarned) {
       F.lineWarned = true;
@@ -5400,7 +5431,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       // 後詰への下知と到着は別。到着を約束する秒数は出さず、実際の門内の持ち場へ導く。
       const direction = gateDirection(rt, GATE_REAR);
       const hold = insideGate(p) ? '門内に寄る敵を突け' : `${direction} 門内の味方へ戻れ`;
-      rt.objProgress('main', F.pressure > 0 ? remaining > 0 ? `！${direction} 門内の敵を払え。あと${remaining}秒で門を奪われる` : `！${direction} 門内の敵を払え` : rt.G.lord ? '先手の列を保ち、下知を待て' : defenders < 8 ? `！${direction} 門の守りが薄い。味方と敵を押し返せ` : invaders === 0 && spent(F.ringA) ? `${hold}。後詰が着くまで門を守れ` : insideGate(p) ? '門を出ず、味方と敵を迎え撃て' : `${hold}。味方と敵を迎え撃て`);
+      rt.objProgress('main', F.pressure > 0 ? remaining > 0 ? `！${direction} 門内の敵を払え。あと${remaining}秒で門を奪われる` : `！${direction} 門内の敵を払え` : RELIEF(rt) ? '先手の列を保ち、下知を待て' : defenders < 8 ? `！${direction} 門の守りが薄い。味方と敵を押し返せ` : invaders === 0 && spent(F.ringA) ? `${hold}。後詰が着くまで門を守れ` : insideGate(p) ? '門を出ず、味方と敵を迎え撃て' : `${hold}。味方と敵を迎え撃て`);
       // 自分か配下が門の敵を倒し、囲みを押し返せば後詰との呼応を早める。
       // 守り切るだけでも従来の時間で進む。討取りを必須にしない。
       // 守備隊が半数ほどか、どちらかの列が退いた時に後詰へ下知。到着や合流の条件は保つ。11/17 K361 長さ（n-tennoji）：九十秒→七十二秒
@@ -5424,12 +5455,12 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       F.secured = need > 0 && reliefNear >= need && threat === 0 && Math.hypot(c.x - T_GATE.x, c.z - T_GATE.z) < 60 ? F.secured + span : 0;
       const reliefDistance = Math.ceil(Math.hypot(c.x - T_GATE.x, c.z - T_GATE.z) / 5) * 5;
       rt.objProgress('main', F.pressure > 0 ? `！${gateDirection(rt, GATE_REAR)} 門内の敵を払え。あと${Math.max(0, Math.ceil(GATE_HOLD_SECONDS - F.pressure))}秒で門を奪われる`
-        : threat > 0 ? rt.G.lord ? '先手と南門へ。敵を押し返せ'
+        : threat > 0 ? RELIEF(rt) ? rt.G.lord ? '先手と南門へ。敵を押し返せ' : '信長に続き、南の門の前の敵を払え'
           : !insideGate(p) ? `${gateDirection(rt, GATE_REAR)} 門内の味方へ戻り、敵を迎え撃て`
           : reliefDistance > 20 ? `救援は門まで約${reliefDistance}m。門内で迎え撃て`
           : '救援が門前へ。門内の敵を味方と押し返せ'
         : F.secured > 0 ? `門前を守る あと${Math.max(0, Math.ceil(8 - F.secured))}秒`
-        : rt.G.lord ? `南の門へ進め。門前の味方 ${reliefNear}／${need}人`
+        : RELIEF(rt) ? `南の門へ進め。門前の味方 ${reliefNear}／${need}人`
         : reliefDistance > 20 ? insideGate(p) ? `救援まで約${reliefDistance}m` : `${gateDirection(rt, GATE_REAR)} 南の門内へ戻れ。救援が来る`
           : `${gateDirection(rt, GATE_REAR)} 門内を守れ。門前の後詰 ${reliefNear}／${need}人`);
       if (F.secured >= 8) this.inFort(rt);
@@ -5748,7 +5779,7 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       for (const mate of F.nobu.units) if (mate.alive && !mate.fleeing && !mate.woundOut) ready++;
       if (F.nobu.morale < 60 || ready <= Math.ceil(F.nobu.initial * .75)) {
         F.reliefRisk = true;
-        const action = rt.G.lord ? '先手の列へ戻れ' : F.step === 3 ? '味方と敵を押し返せ' : '門内から敵を押せ';
+        const action = rt.G.lord ? '先手の列へ戻れ' : F.step === 3 ? '味方と敵を押し返せ' : RELIEF(rt) && F.step < 2 ? '信長の傍へ寄り、敵を払え' : '門内から敵を押せ';
         // 門と堀を回る間は見出しの道順と組にし、柵越しへ直進させない。
         if (F.step !== 3 || !sortieWaypoint(rt)) rt.objProgress('main', '！信長の列が危うい。' + action);
         if (rt.t >= (F.reliefWarnAt || 0)) {
@@ -5923,8 +5954,8 @@ tennoji.force = (rt) => {
 // 11/6 fix61（kaito 九1・十1・三3）：右上は①〜⑤（stages.js の天王寺の五段）を最初から全部並べ、済んだ物に印。
 //   一行の札（missionSingleLine）の言い替え（「脇へ寄れ」「踏み止まれ」）は並べる札の下に隠す。桶狭間・箕作と同じ作り。
 const TN_GOALS = (lord) => [
-  lord ? '住吉口から、天王寺砦の南の門へ攻め寄せる' : '天王寺砦の南の門で、本願寺勢を防ぐ',
-  '南の門の前で、信長の後詰と囲みを破る',
+  lord ? '信長の後詰と、住吉口から天王寺砦へ攻め寄せる' : '天王寺砦の南の門で、本願寺勢を防ぐ',
+  '信長に続き、南の門の前の囲みを破る',
   '南の門の内で、明智光秀の兵と合流する',
   '南の門を出て、砦の東から北の囲みを討つ',
   '退く門徒を、大坂の城戸口まで追う',
@@ -5960,7 +5991,7 @@ function tennojiGoalBoard(rt) {
   const G5 = fiveGoals(rt) && rt._g5;
   if (G5) {
     const F = rt.flags;
-    G5.goals = TN_GOALS(!!rt.G.lord).map((text, k) => ({ kind: 'stage', k, text, sec: 0,
+    G5.goals = TN_GOALS(RELIEF(rt)).map((text, k) => ({ kind: 'stage', k, text, sec: 0,
       textOf: k === 4 && K590 ? () => (F.kidoCut ? TN_KIDO_GOAL : text) : undefined,
       check: (r) => (r.over && r.tracker?.main === true) || (k === 4 ? !!F.ending && r.tracker?.main === true : (TN_ORDER[F.step] ?? 0) > k) }));
     G5.done = []; G5.fail = []; G5.late = []; G5.pass = []; G5.nowI = -1;
@@ -6589,8 +6620,10 @@ tennoji.botBrain = (b, inp, { goTo, patientStrike }) => {
   const haradaOut = F.step === 0 && F.harada && !F.haradaDone && !b.G.lord;
   // 11/21 クラウド 天王寺砦の持ち主（K582）：信長で出陣は砦の守り手ではない。籠城の段（0・2.5・2.75）でも門内の持ち場へ走らせず、
   //   先手の列の印（lordBreakPin・ピンと同じ）に付く（跡：住吉口の0〜20秒に7m/秒で門前 (8〜13,4〜7) へ走り、囲みの足軽に討たれていた）
-  const lordSiege = b.G.lord && siege;
-  const holdingFort = siege && !haradaOut && !lordSiege || !b.G.lord && F.step === 1;
+  // 12/14 足軽の版も後詰の側（RELIEF）：入城までは先手の列の印に付き、砦の持ち場へ走らない
+  //   （合流の後の 2.75 は足軽の版では砦の内の集まり＝今までの家臣の筋。先手の列の印に付くのは 0・2.5 だけ）
+  const lordSiege = b.G.lord ? siege : RELIEF(b) && (F.step === 0 || F.step === 2.5);
+  const holdingFort = siege && !haradaOut && !lordSiege || !RELIEF(b) && F.step === 1;
   const reach = p.weapon === 'sword' ? 1.9 : 2.8;
   const canFight = (o) => o.alive && !o.dying && !o.gone && o.team !== u.team && !o.fleeing && !o.woundOut && !o.noTarget && !o.isStruct &&
     o.type !== 'dummy' && Math.abs(o.pos.y - u.pos.y) < 3 && !b.army.wallBetween(u.pos, -1, o.pos,
@@ -6652,7 +6685,7 @@ tennoji.botBrain = (b, inp, { goTo, patientStrike }) => {
     if (F.shelterShown && F.shelterArrived && !foe) return;
     if (F.botTreatRest && p.treatmentReady && !foe) { if (p.lock) inp.e.add('KeyQ'); inp.k.add('KeyE'); return; }
     // 信長の前線を追って休まず、門を通って守備隊のいる砦へ戻る。
-    const fortRest = !b.G.lord && F.step < 3;
+    const fortRest = !b.G.lord && F.step < 3 && !(RELIEF(b) && (F.step < 2 || F.step === 2.5));
     // 護衛の後ろへ着いたら足を止める。安全な場所を通り過ぎて、指定の一点へ歩き続けない。
     if (fortRest && !foe && Math.hypot(u.pos.x - SHELTER.x, u.pos.z - SHELTER.z) < 6 && p.treatmentShelter(u.pos)) return;
     if (F.step >= 3 && F.botTreatRest && !foe && p.treatmentShelter(u.pos)) return;
@@ -6687,7 +6720,7 @@ tennoji.botBrain = (b, inp, { goTo, patientStrike }) => {
       }
       if (best) { const [x, z] = botAround(u, best.x, best.z + 6); botWalk(p, inp, x, z, 2, goTo); }
       else botWalk(p, inp, u.pos.x, u.pos.z + 10, 2, goTo);
-    } else if (lordSiege) {
+    } else if (lordSiege || RELIEF(b) && F.step === 1) {
       const q = lordBreakPin(b);
       botWalk(p, inp, q.x, q.z + 6, 2, goTo);
     } else botWalk(p, inp, fortRest ? SHELTER.x : siege ? T_HONGATE.x : 2,
@@ -6706,17 +6739,18 @@ tennoji.botBrain = (b, inp, { goTo, patientStrike }) => {
   const e = p.botStrikeUntil > p.time && previous && canFight(previous) && !previous.invuln &&
     (F.step !== 4 || !F.kidoCut || F.kidoG.includes(previous.group) && !previous.group.kidoRetreat && previous.pos.z > KIDO.z - 12) &&
     Math.hypot(previous.pos.x - u.pos.x, previous.pos.z - u.pos.z) < reach ? previous :
-    b.army.nearestEnemy(u, weak ? reach : F.step === 2 ? 5 : siege ? 9 : 12, (o) => canFight(o) && !o.invuln &&
+    b.army.nearestEnemy(u, weak ? reach : F.step === 2 ? 5 : siege ? 9 : F.step === 1 && RELIEF(b) && !b.G.lord ? 25 : 12,   // 12/14 後詰の足軽：列の前で懸かってくる門徒へ出て斬り合う
+      (o) => canFight(o) && !o.invuln &&
       // 印へ着く前に迎撃する殿も払う。退く下知の出た組と木戸の奥は追わない。
       (F.step !== 4 || !F.kidoCut || F.kidoG.includes(o.group) && !o.group.kidoRetreat && o.pos.z > KIDO.z - 12) &&
       (Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < reach || botRoadClear(b, u.pos, o.pos)) &&
       (!siege || inPoly(SOTO_POLY, o.pos.x, o.pos.z) || Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < 3.5) &&
       // 救援と呼応する段では、門を離れて西の囲みや鉄砲組へ一人で斬り込まない。
-      (F.step !== 1 || b.G.lord || inPoly(SOTO_POLY, o.pos.x, o.pos.z) ||
+      (F.step !== 1 || RELIEF(b) || inPoly(SOTO_POLY, o.pos.x, o.pos.z) ||
         Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < reach));
   // 救援待ちで門外へ押し出された時は、敵の予兆より持ち場への帰路を優先する。
   // 受けは保つが、西の囲みへ歩みを進めない。
-  if (!b.G.lord && F.step === 1 && !inPoly(SOTO_POLY, u.pos.x, u.pos.z)) {
+  if (!RELIEF(b) && F.step === 1 && !inPoly(SOTO_POLY, u.pos.x, u.pos.z)) {
     botWalk(p, inp, GATE_REAR.x, GATE_REAR.z, 1, goTo);
     if (attacker) { botFaceWalking(p, inp, attacker); inp.guardHold = true; }
     return;
@@ -6758,7 +6792,8 @@ tennoji.botBrain = (b, inp, { goTo, patientStrike }) => {
   inp.guardHold = false;
   if (F.step === 1) {
     // 討取りのために遠い隊の中心を追わず、明智勢と救援の合流する門前を保つ。
-    botWalk(p, inp, T_GATE.x, b.G.lord ? T_GATE.z + 7 : GATE_REAR.z, 1, goTo);
+    const q = RELIEF(b) && !b.G.lord ? lordBreakPin(b) : null;   // 12/14 足軽の後詰は信長の列に交じって門へ
+    botWalk(p, inp, q ? q.x : T_GATE.x, q ? q.z : b.G.lord ? T_GATE.z + 7 : GATE_REAR.z, 1, goTo);
     return;
   }
   if (F.step === 2) { botWalk(p, inp, F.gz.x, F.gz.z, 1.5, goTo); return; }

@@ -814,12 +814,14 @@ export const ArmyGroups = {
     if (!W || !W.heightAt) return;
     const p = g._slotProbe || (g._slotProbe = { x: 0, z: 0 });
     for (const u of g.units) {
-      if (!u.alive || u.isPlayer || u.fleeing || u.target || u.atk || u.name || u._crouch || u.woundOut || u.downed || u.climb || u.perch || u.wkClash || !(u.camD > 80)) continue;
+      // 12/14 天王寺の持ち主（act bot「兵が一息で飛んだ」★★★：80〜240m 先の本願寺の二の手が十m ずつ据え直されて見えていた）：遠い備は携帯130m・PC170m まで描くので、
+      //   据えるのは描く遠さの外（180m）だけにし、意図した移しの印（warpedOnce）を付ける
+      if (!u.alive || u.isPlayer || u.fleeing || u.target || u.atk || u.name || u._crouch || u.woundOut || u.downed || u.climb || u.perch || u.wkClash || !(u.camD > 180)) continue;
       g.slotPos(u.slot, g.initial, p);
       if (Math.hypot(p.x - u.pos.x, p.z - u.pos.z) < 2.5) continue;
       const y = W.heightAt(p.x, p.z);
       if (W.walkable && !W.walkable(p.x, p.z, y)) continue;
-      u.pos.x = p.x; u.pos.z = p.z; u.pos.y = y; u.moveTo = null; u.heading = g._face ?? g.facing;
+      u.pos.x = p.x; u.pos.z = p.z; u.pos.y = y; u.moveTo = null; u.heading = g._face ?? g.facing; u.warpedOnce = true;
       if (u.mesh) u.mesh.position.copy(u.pos);
     }
   },

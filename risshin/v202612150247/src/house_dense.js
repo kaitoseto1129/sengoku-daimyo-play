@@ -28,12 +28,14 @@ export const DENSE = { ...DENSE_TAKEDA, ...DENSE_UESUGI, ...DENSE_IMAGAWA, ...DE
 const NUM = ['一', '二', '三', '四'];
 
 // 一行 → fujin_layout の blk と同じ形（塊 nb 個・一塊 200 人の名目）
-function row(key, name, lead, side, x, z, nb, facing, flag, fight) {
+function row(key, name, lead, side, x, z, nb, facing, flag, fight, stay) {
   return {
     key, name, side, x, z, w: 13 * nb, d: 12, count: 200 * nb, facing, flag, armor: side ? 0x2a2622 : 0x2e2a26, row: name, leaders: [],
     blocks: Array.from({ length: nb }, (_, i) => ({ name: `${name} ${NUM[i]}`, ...(i === 0 && lead ? { lead } : {}) })), ranks: 4,
     blockCount: 200, tN: 6,   // 携帯の重さ（全アカウント最優先）：足す備は一塊を小さく（携帯 6 人・パソコンは 200 の名目＝本物 24）。数を見せるのは幟と名
-    noEngage: !fight, _neHold: false, ...(fight ? {} : { far: true, tLazy: true }), _hd: true,
+    // 12/15 決まり（途中で兵を湧かせず開戦から布陣図どおりに並べる・史実で留まった記録の無い備は前へ進める）：足す備は遠く待ちの印（far・tLazy）を付けない。
+    //   留まるのは本陣（総大将は動かない）だけ。ほかの備は寄せる（noEngage を付けない）
+    noEngage: !!stay, _neHold: false, ...(fight ? { blockMin: 10, blockMax: 18 } : { blockMin: 6, blockMax: 10 }), _hd: true,   // 12/15 高天神（二）：パソコンで足した備が本物の上限を埋め、段の味方（城兵の別手）が立てず任務が終わらなかった。足す備の塊は小さく
   };
 }
 const foesOf = (s) => [...(s.foes || []), ...(s.waves || []).flatMap((w) => w.foes || []), ...(s.later || []).flatMap((w) => w.foes || []), ...(s.ambush?.foes || [])];
@@ -61,9 +63,16 @@ function layout(rt, S, D) {
   for (const a of S.allies || []) if (isPt(a.at)) avoid.push([a.at.x, a.at.z, 26]);
   for (const r of base) avoid.push([r.x, r.z, 28]);
   const placed = [];
+  // 12/15 高天神（二）：戦わない敵の備が任務の所や味方の近くにあると、味方の隊がそれへ寄って任務の敵を討たず、一つ目の任務が終わらなかった。
+  //   戦わない敵の備は、任務の所・味方・始まりの所から 70m より遠くにだけ置く
+  const keyPts = [[S.spawn.x, S.spawn.z]];
+  for (const s of S.steps) { if (isPt(s.at)) keyPts.push([s.at.x, s.at.z]); for (const f of foesOf(s)) if (isPt(f.from)) keyPts.push([f.from.x, f.from.z]); }
+  for (const a of S.allies || []) if (isPt(a.at)) keyPts.push([a.at.x, a.at.z]);
+  let farR = 0;
   const okAt = (x, z) => {
     if (Math.abs(x) > ml || Math.abs(z) > ml) return false;
     for (const [ax, az, r] of avoid) if ((x - ax) ** 2 + (z - az) ** 2 < r * r) return false;
+    if (farR) for (const [ax, az] of keyPts) if ((x - ax) ** 2 + (z - az) ** 2 < farR * farR) return false;
     for (const p of placed) if ((x - p.x) ** 2 + (z - p.z) ** 2 < 24 * 24) return false;
     for (const [dx, dz] of [[0, 0], [9, 0], [-9, 0], [0, 7], [0, -7]]) {
       const qx = x + dx, qz = z + dz;
@@ -99,8 +108,8 @@ function layout(rt, S, D) {
   const names = new Set(base.map((r) => r.name));
   const L1 = (n) => (n && !have.has(n) ? (have.add(n), n) : null);
   // 豊臣編の大軍の場をそのまま使う戦（山中・八王子・小田原・手取川）は、携帯で本物の兵が始めから上限に近いので、携帯では備を足さない（本陣と掛け合いだけ）
-  if (isTouch && D.touchNoRows) {
-    T.rows = base;
+  if (D.touchNoRows) {   // 12/15 手取川：パソコンでも足した備が最初の道を塞いだので、大軍の型の戦は端末を問わず備を足さない
+    for (let k = T.rows.length - 1; k >= 0; k--) if (T.rows[k]._hd) T.rows.splice(k, 1);
     const out = [];
     for (const q of D.u || []) if (q[0] === 'hon') { const p = find(P(q[1] ? E : A, q[1] ? 0.42 : -0.42, 0)); if (p) { placed.push(p); out.push({ x: p.x, z: p.z, side: q[1], flag: q[4], face: q[1] ? faceB : faceA }); } }
     return out;
@@ -112,24 +121,34 @@ function layout(rt, S, D) {
     const key = `${role}${role === 'clash' ? '' : side}`, k = used[key] = (used[key] || 0) + 1, sl = SLOT[role]?.[(k - 1) % SLOT[role].length];
     if (!sl) continue;
     i++;
+    if (role === 'clash' && base.length >= 8) continue;   // 12/15 高天神（二）：表に斬り合う備（K781 の blkF）が既に有る戦は、斬り合いの組を重ねない
     if (role === 'clash') {
       // 前線の真ん中が城や崖で置けない戦は、両軍の間の線に沿って前後・左右の別の所を試す
+      farR = 60;   // 12/15：斬り合う二つの組も任務の所・味方から離す（任務の敵と味方を吸い寄せない）
       let c = find(P(M, sl[0], sl[1]), true);
       for (const [f2, s2] of [[-0.25, sl[1]], [0.25, sl[1]], [-0.25, -sl[1]], [0.25, -sl[1]], [0, sl[1] * 1.5], [-0.4, sl[1] * 1.3]]) { if (c) break; c = find(P(M, f2, s2), true); }
+      farR = 0;
       if (!c) { (rt.flags._hdMiss ||= []).push(name); continue; }
       const [, , , , , , bName, bLead, bFlag] = q;
       placed.push(c[0], c[1]);
       rows.push(row(`hd${i}a`, name, L1(lead), 0, c[0].x, c[0].z, nb, faceA, flag, true), row(`hd${i}b`, bName, L1(bLead), 1, c[1].x, c[1].z, nb, faceB, bFlag, true));
       continue;
     }
-    if (names.has(name)) continue;
+    if (names.has(name) || names.has(name.replace(/（.*$/, ''))) continue;
+    // 12/15 高天神（二）：12/07 の布陣の表（K781）が既に八つ以上の備を持つ戦は、本陣だけを足す（重ねると本物の上限を埋め、段の味方が立てず任務が終わらなかった）
+    if (role !== 'hon' && base.length >= 8) continue;
+    if (lead && base.some((r) => r.name && r.name.startsWith(lead))) continue;   // 同じ将の備が表に有れば足さない（一人の将は一つの隊）
     const o = side ? E : A, f = side ? -sl[0] : sl[0];   // 敵は前と奥が逆
-    const p = find(P(o, f, sl[1])); if (!p) { (rt.flags._hdMiss ||= []).push(name); continue; }
+    farR = side ? 70 : 0;
+    const p = find(P(o, f, sl[1])); farR = 0;
+    if (!p) { (rt.flags._hdMiss ||= []).push(name); continue; }
     placed.push(p);
-    rows.push(row(`hd${i}`, name, L1(lead), side, p.x, p.z, nb, side ? faceB : faceA, flag, false));
+    rows.push(row(`hd${i}`, name, L1(lead), side, p.x, p.z, nb, side ? faceB : faceA, flag, false, role === 'hon'));
     if (role === 'hon') hon.push({ x: p.x - (side ? -ux : ux) * 20, z: p.z - (side ? -uz : uz) * 20, side, flag, face: side ? faceB : faceA });
   }
-  T.rows = base.concat(rows);
+  // 12/15：表の rows は差し替えず、その場で足す（布陣の係が始めに握った配列のまま。差し替えると前からの備の状態がずれた）
+  for (let k = T.rows.length - 1; k >= 0; k--) if (T.rows[k]._hd) T.rows.splice(k, 1);
+  T.rows.push(...rows);
   return hon;
 }
 

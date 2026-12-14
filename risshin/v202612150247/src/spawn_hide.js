@@ -53,7 +53,16 @@ function edgeSpot(rt, team) {
   if (H[team] !== undefined) return H[team];
   let ox = 0, oz = 0, on = 0, ex = 0, ez = 0, en = 0;
   for (const u of rt.army.units) { if (!u.alive || u.isStruct || u.civ) continue; if (u.team === team) { ox += u.pos.x; oz += u.pos.z; on++; } else { ex += u.pos.x; ez += u.pos.z; en++; } }
-  if (!on || !en) return (H[team] = null);
+  if (!on && !en) return (H[team] = null);
+  // 12/15：開戦の時に片方の側がまだ一人も居ない戦（段の寄せで敵が後から組まれる武田・上杉編など）は、居る側の備の向きの先 250m を居ない側の真ん中とみる
+  //   （前は群れを置けず、後から組まれた敵は持ち場にそのまま生まれていた：天目山・御館で開戦の後に百人）
+  if (!on || !en) {
+    const has = on ? team : 1 - team; let fx = 0, fz = 0;
+    for (const g of rt.army.groups) if (g.team === has && Number.isFinite(g.facing) && g.count) { fx += Math.sin(g.facing); fz += Math.cos(g.facing); }
+    const fl = Math.hypot(fx, fz); if (!fl) return (H[team] = null);
+    const cx = on ? ox / on : ex / en, cz = on ? oz / on : ez / en, px = cx + fx / fl * 250, pz = cz + fz / fl * 250;
+    if (on) { ex = px; ez = pz; en = 1; ox = cx * 1; oz = cz * 1; on = 1; } else { ox = px; oz = pz; on = 1; ex = cx; ez = cz; en = 1; }
+  }
   ox /= on; oz /= on; ex /= en; ez /= en;
   let dx = ox - ex, dz = oz - ez; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
   const W = rt.world, lim = Math.min(rt.def?.moveLim || 1e9, (W?.half || 400) - 4) - 30;

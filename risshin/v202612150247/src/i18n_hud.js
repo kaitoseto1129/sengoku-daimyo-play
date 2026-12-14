@@ -28,6 +28,7 @@ const WORDS = [
   ['味方と木戸を開き、観音丸城の中を押さえる', 'Open the gate with your allies and take Kannonmaru Castle'],
   ['味方と門を破り、本堂を焼き、奥の院まで狩り出す', 'Break the gate with your allies, burn the main hall, and hunt them out to the inner temple'],
   ['水晶山の柵で夜討ちを防ぎ、城の麓の搦手道まで追う', 'Stop the night raid at the Suishoyama fences and chase them to the back road below the castle'],
+  ['信長に続いて囲みを破り、砦と合わさって追い崩す', 'Follow Nobunaga through the siege, join the fort, and drive the enemy back'],
   ['砦を守り、救援と共に囲みを破る', 'Hold the fort, then break the siege with the relief army'],
   ['味方の渡河を守り、南の岸へ退く', 'Guard your allies as they cross, then fall back to the south bank'],
   ['木戸を破り、本丸の南口へ攻め入る', 'Break the gate and storm the south entrance of the main keep'],

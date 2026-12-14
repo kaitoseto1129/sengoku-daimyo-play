@@ -29,6 +29,7 @@ export default [
   ['「承知しました。組と離れず追います。」', '“Understood. I will stay with the squad and chase.”'],
   ['竹束に続いて惣門を破り、外堂を取れ。夜に石段の山門を破り、本堂を押さえよ。奥の院へ逃げた者を狩り出せ', 'Follow the bamboo shields and break the main gate; take the outer hall. At night, break the stone-stair mountain gate and seize the main hall. Hunt down those who fled to the inner shrine'],
   ['柵の南と北の篝火を焚け。夜討ちは柵を背に槍を揃えて受け、崩れたら城の麓まで追え', 'Light the fire baskets at the south and north of the stockade. Meet the night attack with spears ready and the stockade at your back; if they break, chase them to the castle foot'],
+  ['住吉口から信長に続いて天王寺砦の囲みを破れ。砦の明智勢と合わさったら、打って出て北の城戸口まで追い崩せ', "Follow Nobunaga from Sumiyoshi and break the siege of Tennoji Fort. Once you join Akechi's men, sally out and drive the enemy to the north gate"],
   ['砦を守り、南から来る信長の救援に合わせて囲みを破れ。合流後は北の城戸口へ押せ', 'Hold the fort and break the siege together with Nobunaga\'s relief coming from the south. After joining up, push to the north gate'],
   ['渡河が阻まれたら味方の射撃に合わせて戻れ。東岸の竹束を確かめ、川上・川下の寄せを払え', 'If the river crossing is blocked, fall back in time with your allies\' fire. Check the bamboo shields on the east bank and clear the attacks from upstream and downstream'],
   ['浅瀬の口で殿を務め、騎馬には槍を揃えよ。味方が渡りきったら、止まらずに南の岸へ', 'Hold the rearguard at the mouth of the shallows and meet the cavalry with spears ready. Once your allies have crossed, go on to the south bank without stopping'],
