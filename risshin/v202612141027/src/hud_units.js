@@ -1,6 +1,7 @@
 import { GROUP_NAME, ORDER_NAME } from "./player.js";
 import { $, groupGeneral, byAllyDistance, tagOf, faceCls, ORDER_MARK, TAG_COL, esc, setStyle, rtsCss, monIcon } from "./hud_common.js";
 import { sightRef, sightUnit, groupSeen, numberHint } from "./battle_sight.js";
+import { groupMen, menHint } from "./sonae_men.js";
 import { isTouch } from "./touch.js";
 import { VIEW } from "./viewport.js";
 import { allyAction, allyPlace } from "./ally_orders.js";
@@ -144,8 +145,8 @@ export class HudUnits {
       const report = rt.allyOrders && rt.allyOrders.find((r) => r.g === g && r.active);
       const place = report ? allyPlace(report.x, report.z, pu, rt.player ? rt.player.yaw + (rt.player.camYawOff || 0) : undefined) : '';
       const gm = (GENERALS[full] || {}).mon || mon;
-      cards.push({ k: 'a' + g.id, html: `<button type="button" data-ally="${g.id}" class="uc ally ${fighting ? 'fight' : ''} ${g.routed || g.order === 'retreat' ? 'back' : ''}" aria-label="${report ? '小地図の' + report.number + '、' : ''}${esc(full)}の隊 ${numberHint(g.count)} ${place} ${st}">` +
-        `<span class="face ${faceCls('honjin', gm)} ${g.morale < 30 ? 'waver' : ''}"></span><i class="cnt ally" aria-hidden="true">${numberHint(g.count)}</i>` +
+      cards.push({ k: 'a' + g.id, html: `<button type="button" data-ally="${g.id}" class="uc ally ${fighting ? 'fight' : ''} ${g.routed || g.order === 'retreat' ? 'back' : ''}" aria-label="${report ? '小地図の' + report.number + '、' : ''}${esc(full)}の隊 ${menHint(groupMen(rt, g))} ${place} ${st}">` +
+        `<span class="face ${faceCls('honjin', gm)} ${g.morale < 30 ? 'waver' : ''}"></span><i class="cnt ally" aria-hidden="true">${menHint(groupMen(rt, g))}</i>` +
         `<span class="nm ${nm.length >= 5 ? 'long' : ''}" data-alt="${esc(nmAlt(report ? String(report.number) : '', nm, full))}">${report ? report.number + ' ' : ''}${esc(nm)}</span><span class="st">${st === '持ち場を守る' ? '守る' : st === '合図を待つ' ? '待つ' : st === '戦っている' ? '戦う' : st === '攻めている' ? '攻める' : st === '移動中' ? '進む' : '退く'}</span></button>` });
     }
     let key = '';
@@ -221,12 +222,12 @@ export class HudUnits {
       const ok = rtsCanCommand(rt, e.o);
       if (!ok) {
         cardsHtml += `<div class="rts-card off" role="img" aria-label="${esc(e.name)}。下知できない（身分が足りない）" title="下知できない（身分が足りない）">` +
-          `<canvas width="24" height="24" data-mon="${esc(e.mon)}" aria-hidden="true"></canvas><b>${numberHint(e.n)}</b>` +
+          `<canvas width="24" height="24" data-mon="${esc(e.mon)}" aria-hidden="true"></canvas><b>${e.sq ? numberHint(e.n) : menHint(e.men ?? e.n)}</b>` +
           `<small>下知<br>できない</small></div>`;
         continue;
       }
-      cardsHtml += `<div class="rts-card" role="img" aria-label="${esc(e.name)}。${numberHint(e.n)}">` +
-        `<canvas width="24" height="24" data-mon="${esc(e.mon)}" aria-hidden="true"></canvas><b>${numberHint(e.n)}</b>` +
+      cardsHtml += `<div class="rts-card" role="img" aria-label="${esc(e.name)}。${e.sq ? numberHint(e.n) : menHint(e.men ?? e.n)}">` +
+        `<canvas width="24" height="24" data-mon="${esc(e.mon)}" aria-hidden="true"></canvas><b>${e.sq ? numberHint(e.n) : menHint(e.men ?? e.n)}</b>` +
         `</div>`;
     }
     if (!own.length) cardsHtml = '<p class="rts-none">隊を押して選ぶ（長押しで囲む・複数選びで足す）</p>';

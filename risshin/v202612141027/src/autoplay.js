@@ -501,6 +501,19 @@ async function playOne(game, i, r, progress, started = false, firstInou = false,
       r.upright = Math.max(r.upright || 0, upright); r.deadDone = Math.max(r.deadDone || 0, deadDone);
       if (upright) (r.uprightAt ||= []).length < 20 && r.uprightAt.push([Math.round(b.t), upright]);
       // 戦の時が進まない時の切り分け（11/1 iPad の天王寺・鳥取）：待ちの札・止め・町・見渡し・写真・隠れ・開戦の釦の様子
+      // 12/14 測りだけの札（実機の WebContent の内訳）：x_texfree＝送り終えた圧縮の絵の中身を JS から外す・x_geofree＝送り終えた形の並び（位置と番号の外）を外す。
+      //   戦の 20 秒目に一度だけ。遊びの作りには入れない（札の無い時は何もしない）
+      if (b.t > 20 && !r.freed && (window.__apx?.texfree || window.__apx?.geofree)) {
+        r.freed = { tex: 0, geo: 0 }; const R = game.renderer, seenT = new Set(), seenG = new Set();
+        try { b.scene.traverse((o) => {
+          if (window.__apx.geofree && o.geometry && !seenG.has(o.geometry)) { const g = o.geometry; seenG.add(g); for (const k in g.attributes) { const a = g.attributes[k]; if (k === 'position' || !a || !a.array || a.isInterleavedBufferAttribute || a.usage !== 35044 || !R.properties) continue; r.freed.geo += a.array.byteLength; a.onUploadCallback = function () {}; a.array = new a.array.constructor(0); } }
+          if (window.__apx.texfree) for (const m of [].concat(o.material || [])) if (m) for (const k in m) { const t = m[k]; if (!t || !t.isCompressedTexture || seenT.has(t) || !t.mipmaps) continue; seenT.add(t); if (!R.properties.get(t).__webglTexture) continue; for (const mm of t.mipmaps) if (mm && mm.data) { r.freed.tex += mm.data.byteLength; mm.data = null; } }
+        }); } catch (e) { r.freed.err = String(e).slice(0, 80); }
+        r.freed.tex = Math.round(r.freed.tex / 1048576); r.freed.geo = Math.round(r.freed.geo / 1048576);
+      }
+      // 12/14 実機の稲生（初陣は story(0) から入る）：開戦の札の釦が、上の 18 秒の待ちを過ぎてから押せるようになり、誰も押さず戦の時が 0 のまま
+      //   150〜1200秒が過ぎていた（12/13 clear32 の稲生 戦の秒 0・5fps）。戦の時が止まっている間は、押せる釦をここでも押す
+      if (b.t < 1 && game.hud.introWaiting) { const g2 = document.getElementById('intro-go'); if (g2 && !g2.disabled && g2.getClientRects().length) { game.paused = false; g2.click(); r.lateGo = (r.lateGo | 0) + 1; } }
       if ((r.waitWhy ||= []).length < 14) { const go = document.getElementById('intro-go'), it = document.getElementById('intro');
         r.waitWhy.push([Math.round(b.t * 10) / 10, +!!game.hud.introWaiting, +!!game.paused, +!!game.townShop, +!!game.deployment, +!!game.photo, +document.hidden, +!!game.pendingIntro, +!!game.gungiOn, it ? +it.hidden : -1, go ? `${+go.disabled}/${go.getClientRects().length}` : '-', game.battle === b ? 1 : 0, +!!b.over, game.drawn | 0].join(' ')); }
       r.tl.push([Math.round(b.t), hum, vis, ef, HSTAT.makeN, d ? d.geos.size : -1, d ? d.shapes.size : -1, ri ? ri.memory.geometries : -1, ri ? ri.memory.textures : -1]);

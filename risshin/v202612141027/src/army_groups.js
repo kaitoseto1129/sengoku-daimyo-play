@@ -33,6 +33,31 @@ function fitClear(army, g, q, mountain) {
 // 11/6 kaito BX・十六の1「戦場では兵も馬も走る（散歩のように歩かない）」：戦の中で動く隊の要は、駆け足より遅くしない。
 //   徒歩の隊は毎秒 3.4m（行軍の縦隊は 3.0m）・騎馬の隊は毎秒 6.5m。わざと遅くした隊（竹束を押す・荷を運ぶ・城下の人＝1.6 未満）、
 //   noRun の隊、主人公の組・供は今まで通り。敵の前で下がる隊（向き合ったままの引き足）も速めない。
+// 進む時の並びの順（小さいほど前）：鉄砲・弓・旗と槍・侍・騎馬・大将・小者
+function marchRank(u) {
+  if (u.type === 'gun') return 0;
+  if (u.type === 'bow') return 1;
+  if (u.banner || u.stdHeld) return 2;
+  if (u.type === 'busho') return 5;
+  if (u.type === 'cavalry' || u.mounted) return 4;
+  if (u.type === 'ashigaru') return 2;
+  if (u.type === 'porter') return 6;
+  return 3;
+}
+// 生きている兵どうしで持ち場の番号を入れ替えるだけ（討たれた者の番号は動かさない＝重なりを作らない）
+function marchSort(g) {
+  const us = [];
+  for (const u of g.units) if (u.alive && !u.isPlayer && u.slot >= 0 && !u.fleeing) us.push(u);
+  if (us.length < 4) return;
+  const slots = us.map((u) => u.slot).sort((a, b) => a - b);
+  us.sort((a, b) => marchRank(a) - marchRank(b) || a.slot - b.slot);
+  const ty = g._slotTypes;
+  for (let k = 0; k < us.length; k++) {
+    const u = us[k]; u.slot = slots[k];
+    if (ty && u.slot < ty.length) ty[u.slot] = u.type === 'cavalry' || u.mounted ? 'cavalry' : u.type;
+  }
+  g._mix = null;
+}
 function battlePace(g) {
   if (g.noRun || !(g.speed >= 1.6) || g.isPlayerSquad || g.isTomo) return 0;
   if (g.order === 'retreat' && g._foeNear) return 0;
@@ -255,6 +280,11 @@ export const ArmyGroups = {
             if (lag > n * 0.6 + 6) sp = g.speed * 0.25;
           }
           if (this._kakare) { const kc = kakareCap(this, g); if (kc) sp = Math.min(sp, kc); }   // 12/09 kaito：かかれまでは歩いて寄せる（kakare.js）
+          // 12/14 kaito「進む時はみんな隊列を」：要が兵の足より先へ走り、兵が置き去りになって散らばっていた（関ヶ原の井伊の手は平均25m遅れ）。
+          //   半秒ごとに持ち場からの遅れ（平均）を見て、遅れたら歩みを落とし、大きく遅れたら待つ（十二秒待っても揃わなければ歩きで進む）
+          if (g.order === 'move' && !g.isPlayerSquad && !g.isTomo) {
+            sp = this.marchPace(g, sp, dt);
+          }
           const s = Math.min(d, sp * dt);
           g.anchor.x += dx / d * s; g.anchor.z += dz / d * s;
           if (d > 2 && g.order !== 'retreat') g.facing = Math.atan2(dx, dz);
@@ -293,7 +323,8 @@ export const ArmyGroups = {
           const far = rawFar && !overdue;
           let gsp = Math.max(g.speed, battlePace(g));
           if (this._kakare) { const kc = kakareCap(this, g); if (kc) gsp = Math.min(gsp, kc); }   // 12/09 kaito：かかれまでは歩いて寄せる（kakare.js）
-          const sp = far ? 0 : overdue ? gsp * 0.7 : tailLag > 5 || lag > n * 0.9 + 6 + tol ? gsp * (g.march || g.noRun ? 0.3 : 0.55) : gsp;   // 11/6 BX：駆ける隊は遅れを待つ時も歩きまで落とさない
+          let sp = far ? 0 : overdue ? gsp * 0.7 : tailLag > 5 || lag > n * 0.9 + 6 + tol ? gsp * (g.march || g.noRun ? 0.3 : 0.55) : gsp;   // 11/6 BX：駆ける隊は遅れを待つ時も歩きまで落とさない
+          if (!far && !g.isPlayerSquad && !g.isTomo) sp = this.marchPace(g, sp, dt);   // 12/14 隊列：道を進む隊も、持ち場から遅れた兵を待つ
           const next = g.path[g.pathIdx + 1], probe = g._routeProbe || (g._routeProbe = { x: 0, y: 0, z: 0 });
           let narrowTurn = false;
           if (next && Math.abs(angleDiff(g._face ?? g.facing, Math.atan2(next[0] - p[0], next[1] - p[1]))) > 0.35) {
@@ -634,6 +665,12 @@ export const ArmyGroups = {
       if (g.formation === 'yari') { const c = g.anchor; this.play('yariBrace', c, 0.5 + Math.min(0.6, (g.count || 0) / 60)); this.play('kozane', c, 1); }
     }
     g._form0 = g.formation;
+    // 12/14 kaito「進む時はみんな隊列を」：進み出す時に一度だけ、備の並びを組み直す（前に鉄砲・弓・旗と槍、中ほどに侍、後ろに騎馬と大将）。
+    //   戦い始めたら（打ち合い・かかれ・崩れ）解き、次に進む時にまた組む
+    if (g._marchOrd && (g.order === 'attack' || g.order === 'assault' || g.routed || g._meleeUntil > this.time)) g._marchOrd = false;
+    else if (!g._marchOrd && (g.order === 'move' || g.order === 'path') && !g.isPlayerSquad && !g.isTomo && !g.cav && !g.isGun && !g.routed && !g.noMarchOrder && g.formation !== 'ring' && g.formation !== 'loose') {
+      g._marchOrd = true; marchSort(g);
+    }
     // 縦隊から横陣へ開く時刻（先頭から扇のように開く。後ろの者ほど遅れて横へ出る）
     if (g.marching && !march) g._deployT = this.time;
     g.marching = march;
@@ -696,6 +733,25 @@ export const ArmyGroups = {
         g.front[c] = fr;
       }
     }
+  },
+
+  // 進む隊の歩み（12/14 kaito「進む時はみんな隊列を」）：半秒ごとに持ち場からの遅れ（平均）を見て、
+  //   遅れたら歩きへ落とし、大きく遅れたら要を待たせる（十二秒待っても揃わなければ歩きで進む）。ai.js の備の寄せも使う
+  marchPace(g, sp, dt) {
+    if (!(g._mvLagAt > this.time)) {
+      g._mvLagAt = this.time + 0.5;
+      let s = 0, c = 0;
+      for (const u of g.units) if (u.alive && !u.isPlayer && !u.fleeing && !u.woundOut && !u.rearWound && !u.downed && !u.target && !(u.pinT > this.time)) {
+        const home = g.slotPos(u.slot, g.initial, g._slotProbe), dd = Math.hypot(home.x - u.pos.x, home.z - u.pos.z);
+        if (dd < 40) { s += dd; c++; }
+      }
+      g._mvLag = c ? s / c : 0;
+    }
+    const lag = g._mvLag || 0;
+    g._mvWait = lag > 9 ? (g._mvWait || 0) + dt : 0;
+    if (lag > 9 && g._mvWait < 12) return 0;
+    if (lag > 4.5) return Math.min(sp, g.cav || g._cav ? 3.6 : 2.2);   // 歩き（遅れた兵は駆けて追い付ける）
+    return sp;
   },
 
   // 隊の要の近くに敵がいるか

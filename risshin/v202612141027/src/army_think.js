@@ -2582,7 +2582,7 @@ export const ArmyThink = {
           if (fast > speed) k466sp = speed = fast;
         }
         // 騎馬の隊が駆けて寄せるとき（逃げるときは除く）。逆茂木の帯・馬防柵の3m内では突撃を始めない（束22）
-        if (u.type === 'cavalry' && !busy && d > 12 && g.anchorSpeed > 2.5 && !u._bandCut && !nearNochargeFence(this, u)) this.startCharge(u, near);
+        if (u.type === 'cavalry' && !busy && d > 12 && g.anchorSpeed > 2.5 && (g._foeNear || g.order === 'attack') && !u._bandCut && !nearNochargeFence(this, u)) this.startCharge(u, near);
       }
     }
     if (u.pressBack?.target?.alive) face = this.faceTo(u, u.pressBack.target);

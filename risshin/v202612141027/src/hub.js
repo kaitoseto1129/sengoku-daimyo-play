@@ -251,7 +251,9 @@ export function openIndex(G) {
   while (n > 0 && k < line.length - 1 && cl.has(line[k]?.id)) k++;   // 新しい保存（n＝0）は必ず最初の戦から
   return k;
 }
-const unlockAll = () => typeof window !== 'undefined' && !!window.__autoplayUnlock;
+// 12/14 kaito「今一つの戦を攻略しないと次へ行けないようになってるけど、それなくそう」：前の戦に勝たなくても、どの戦も選べる（?k1214open=0 で前の解禁）
+const OPEN1214 = typeof location === 'undefined' || !/[?&]k1214open=0(&|$)/.test(location.search);
+const unlockAll = () => OPEN1214 || (typeof window !== 'undefined' && !!window.__autoplayUnlock);
 // 豊臣編の勝ち（試しの出陣で遊ぶので、保存と別の鍵に覚える。徳川編の tokuWon と同じ形）
 const TOYO_KEY = 'risshin_toyo_won';
 export function toyoWon() {

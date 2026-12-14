@@ -79,6 +79,8 @@ export function allOutTick(rt, dt) {
   for (let i78 = 0, i78A = L; i78 < i78A.length; i78++) { const o = i78A[i78];
     const g = o.g;
     if (g.team !== me || g._allOut == null || g.order !== 'attack' || g.pursuing || o.eng > 0) { if (g._allOut != null) g._aoQuiet = null; continue; }
+    // ⑥ 前線へ向かっている間（相手の備が残る間・60 秒まで）は戻さない
+    if (g._allOut === 'front' && g._aoTgt && g._aoTgt.count > 0 && !g._aoTgt.routed && t - g._allOutT < 60) { g._aoQuiet = null; continue; }
     let near = false;
     for (let i82 = 0, i82A = L; i82 < i82A.length; i82++) { const q = i82A[i82]; if (q.g.team !== me && !q.g.routed && q.n >= 2 && Math.hypot(q.x - o.x, q.z - o.z) < 70) { near = true; break; } }
     if (near) { g._aoQuiet = null; continue; }
@@ -147,6 +149,11 @@ export function allOutTick(rt, dt) {
       if (d < JOIN) { g.anchor.x = q.fx; g.anchor.z = q.fz; charge(g, d + 25, 'join', rt); break; }
     }
   }
+  // ⑥ 前線を張る（kaito 12/14「ぶつかるのが真ん中だけ・北側の備が戦っていない」・全戦共通）：
+  //   どこかで斬り合いが始まって 6 秒たったら、まだ立っているだけの備を、相手の備のうち「近くて、まだ寄せ手の少ない物」へ向ける。
+  //   一つの所に寄せ手が重なるほど遠く見なし、前線の何か所にも散らす。1.5 秒に一側二つずつ（一度に全部を動かさない）。
+  //   筋書き・守り・控え（reserve）・大将の隊・伏兵は movable が外す。def.frontSpread = false でその戦だけ止める。
+  if (def.frontSpread !== false) frontSpread(rt, L, t, me, advanceOff);
   // ⑤ 後詰：戦える兵が一番多かった時の四割を切った側は、控えを一つずつ出す（十五秒に一度）
   if (!(rt._aoResT > t)) {
     rt._aoResT = t + 15;
@@ -167,9 +174,109 @@ export function allOutTick(rt, dt) {
   }
 }
 
+const FRONT_MAX = 520, FRONT_NEAR = 70;
+function frontSpread(rt, L, t, me, advanceOff) {
+  if (rt._aoOpen == null) {
+    for (const s of L) if (s.eng >= 0.25 && !s.g.routed) { rt._aoOpen = t; break; }
+    return;
+  }
+  if (t - rt._aoOpen < 6 || rt._aoFrontT > t) return;
+  rt._aoFrontT = t + 1.5;
+  // 前線へ向かわせた備の見回り：相手が動けば行き先を付け直す。着いても相手がいない・筋書きが待たせた時は、次の割り振りへ戻す
+  for (const o of L) {
+    const g = o.g;
+    if (g._allOut !== 'front') continue;
+    const tg = g._aoTgt;
+    const lost = !tg || !tg.count || tg.routed;
+    if (o.eng >= 0.05) continue;
+    if (g.order === 'move' && g._aoDest && g.dest === g._aoDest && !lost) {
+      const c = tg.center ? tg.center() : null;
+      // 相手の 30m 内まで来たら攻めに替える（行き先の点に着くのを待たない）
+      if (c && Math.hypot(c.x - o.x, c.z - o.z) < 30) { const f = g.onArrive; if (f) f(g); g.dest = null; continue; }
+      if (c && Math.hypot(c.x - g._aoDest.x, c.z - g._aoDest.z) > 30) { g._aoDest.x = c.x; g._aoDest.z = c.z; }
+      continue;
+    }
+    if (g.order === 'hold' || lost || (g.order === 'attack' && t - g._allOutT > 30)) {
+      if (g.order === 'attack') { g.order = 'hold'; g.anchor.x = o.x; g.anchor.z = o.z; }
+      g._allOut = null; g._aoTgt = null; g.allOutRun = false;
+    }
+  }
+  // 相手の備ごとの寄せ手の数（斬り合っている・前線へ向かっている備）
+  const load = rt._aoLoad || (rt._aoLoad = new Map());
+  load.clear();
+  for (const s of L) {
+    const g = s.g;
+    if (g.routed) continue;
+    const tg = g._allOut === 'front' ? g._aoTgt : null;
+    if (tg) load.set(tg, (load.get(tg) || 0) + 1);
+    else if (s.eng >= 0.2) {
+      // 斬り合っている相手の一番近い備に一つ数える
+      let best = null, bd = Infinity;
+      for (const q of L) if (q.g.team !== g.team && !q.g.routed) { const d = (q.x - s.fx) ** 2 + (q.z - s.fz) ** 2; if (d < bd) { bd = d; best = q.g; } }
+      if (best) load.set(best, (load.get(best) || 0) + 1);
+    }
+  }
+  const sent = [0, 0];
+  for (const o of L) {
+    const g = o.g, k = g.team === me ? 0 : 1;
+    if (sent[k] >= 2 || o.eng >= 0.05 || g.order !== 'hold' || g._allOut != null) continue;
+    // 持ち場（stay・形を保つ fixed）の備も、開戦から 20 秒たてば前線へ出す。守り・城の隊（movable が外す）と g.stayFirm は残す
+    const st = g.stay && !g.stayFirm && t - rt._aoOpen >= 20;
+    if (st) g.stay = false;
+    const ok = movable(rt, g, o);
+    if (st && !ok) g.stay = true;
+    if (!ok) continue;
+    if (k === 1 && advanceOff) continue;
+    let best = null, bs = Infinity, bd = 0, nd = Infinity;
+    for (const q of L) {
+      const h = q.g;
+      if (h.team === g.team || h.routed || h.hidden || q.n < 2 || (h.ambush && !h._ai?.ambushDone)) continue;
+      const d = Math.hypot(q.x - o.x, q.z - o.z);
+      nd = Math.min(nd, d);
+      if (d > FRONT_MAX) continue;
+      const sc = d * (1 + 1.0 * (load.get(h) || 0));
+      if (sc < bs) { bs = sc; best = q; bd = d; }
+    }
+    // 近い敵（70m 内）への寄せは ai.js・①に任せる（持ち場から放した備は近くても出す）
+    if (!best || (nd < FRONT_NEAR && !st)) { if (st) g.stay = true; continue; }
+    g._aoTgt = best.g;
+    if (st) g._aoStay = true;
+    load.set(best.g, (load.get(best.g) || 0) + 1);
+    // 相手の備へ隊のまま歩いて寄り（order 'move'。攻めの号令は近い敵しか探さないので遠くへは進まない）、着いたら攻めに替える
+    const dest = { x: best.x, z: best.z };
+    g.calm = false; g.focus = null;
+    g.order = 'move'; g.dest = dest; g._aoDest = dest; g.speed = g.speed || 3; g.aggro = Math.max(g.aggro || 0, 20);
+    g.facing = Math.atan2(best.x - o.x, best.z - o.z);
+    g.onArrive = (gg) => { gg.onArrive = null; gg.order = 'attack'; gg.anchor = { x: dest.x, z: dest.z }; gg.seekRange = Math.max(gg.seekRange || 0, 45); gg.aggro = Math.max(gg.aggro || 0, 20); gg._allOutT = rt.t; };
+    g._allOut = 'front'; g._allOutT = t;
+    for (const u of g.units) if (u.alive && !u.fleeing) { u.aiT = Math.min(u.aiT ?? 0, 0.1 + Math.random() * 0.5); u.settled = false; }
+    sent[k]++;
+  }
+}
+
 // 確かめ用：今の全力の下知の数
 export function allOutStats(rt) {
-  const c = { see: 0, join: 0, honjin: 0, pursue: 0, gozume: 0 };
+  const c = { see: 0, join: 0, honjin: 0, pursue: 0, gozume: 0, front: 0 };
   for (const g of rt.army?.groups || []) if (g._allOut && c[g._allOut] != null) c[g._allOut]++;
   return c;
 }
+// 確かめ用：立っているだけの備が⑥で動かない訳の数（front_audit.mjs が読む）
+export function frontWhy(rt) {
+  const c = {}, add = (k) => { c[k] = (c[k] || 0) + 1; };
+  for (const g of rt.army?.groups || []) {
+    if (!g.count || g.civ || g.people || g.routed) continue;
+    const s = stat(g);
+    if (!s.n || s.eng >= 0.05) continue;
+    if (g.order !== 'hold') { add('order:' + g.order); continue; }
+    if (g._allOut != null) { add('ao:' + g._allOut); continue; }
+    if (!movable(rt, g, s)) {
+      const k = ['hidden', 'stay', 'reserve', 'noAI', 'siegeAI', 'isPlayerSquad', 'retreatOnly', 'garrison', 'guard', 'guardOn', 'holdFire', 'dispatch', 'onArrive', 'campGuard', 'ambush'].find((f) => g[f]);
+      if (k === 'stay') { add('stay:' + ['fixed', 'stayFirm', 'noAI', 'guard', 'garrison', 'reserve', 'holdFire', 'dispatch', 'campGuard', 'onArrive'].filter((f) => g[f]).join('+') + (s.lord ? '+lord' : '') + (scriptedAlly(g) && g.team === rt.player?.u?.team ? '+scr' : '')); continue; }
+      add('fix:' + (k || (s.lord ? 'lord' : g.team === rt.player?.u?.team && scriptedAlly(g) ? 'scripted' : g._ai && (g._ai.walled || g._ai.fort || g._ai.garrison) ? 'fort' : 'other')));
+      continue;
+    }
+    add('free');
+  }
+  return c;
+}
+if (typeof window !== 'undefined') window.__frontWhy = frontWhy;

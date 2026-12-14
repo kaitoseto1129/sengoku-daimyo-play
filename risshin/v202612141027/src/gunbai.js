@@ -13,6 +13,7 @@ import { drawMon } from './textures.js';
 import { sfx } from './audio.js';
 import { BATTLES } from './state.js';
 import { sightRef, numberHint } from './battle_sight.js';
+import { groupMen, armyMen, menHint } from './sonae_men.js';
 import { sendOrder } from './denrei.js';
 import { canonical, S } from './settings.js';
 import { missionTarget } from './mission_pin.js';
@@ -148,6 +149,17 @@ export function collect(b) {
     if (!name) name = A.lord ? `${A.lord}の本陣` : `${CLAN[A.mon] || '敵'}の${KIND_NAME[A.kind] || '備'}`;
     out.push({ o: A, real: false, team, x: c.x, z: c.z, n, m: A.lordMorale ?? 100, name, lead: '', mon: A.mon || 'oda', routed: false, order: A.lordOrder || (A.tw ? 'move' : 'hold'), sq: false, r: Math.max(6, Math.sqrt(n) * 1.2), face: A.facing });
   }
+  // 12/14 kaito「わずかな人数の組が多い」：大将の名の無い組は、同じ側の一番近い名のある将の手として出す（全戦共通）
+  for (const e of out) {
+    if (!e.real || e.lead || e.sq) continue;
+    let best = null, bd = Infinity;
+    for (const q of out) {
+      if (q === e || q.team !== e.team || !q.real || !q.lead) continue;
+      const d = (q.x - e.x) ** 2 + (q.z - e.z) ** 2;
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (best) e.name = `${best.lead.replace(/^.* /, '')}の手・${SQUAD_NAME[e.o.kind] || '足軽'}`;
+  }
   // 同じ名の隊（鉄砲組が七つなど）は、一・二…と番号を足す
   const KAN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const cnt = {};
@@ -167,6 +179,8 @@ export function collect(b) {
     });
   if (GBFJ && !M.own) for (const e of pendRows(b, res)) res.push(e);
   if (DEPMAP && !M.own) for (const e of depthRows(b, res)) res.push(e);
+  // 札の人数は、その組が背負う備の名目の人数（本物の兵の数ではない。sonae_men.js）
+  for (const e of res) e.men = e.sq ? e.n : e.real ? groupMen(b, e.o) : e.ghost ? e.n : armyMen(b, e.o, e.n);
   return res;
 }
 // 12/10 クラウドか（renraku 12/09 kaito 関ヶ原「中央にしかない」の続き）：陣立ての表（army_depth・def.depth）の備は軽い兵の束で描くが、大将の名を持たないので
@@ -1076,7 +1090,7 @@ function render(force) {
       g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center';
     } else {
     g.drawImage(monImg(e.mon), x0 + 2, y0 + 3, 18, 18);
-    g.fillStyle = '#ece4d2'; g.fillText(numberHint(e.n), x0 + 48, y0 + 12);
+    g.fillStyle = '#ece4d2'; g.fillText(e.sq ? numberHint(e.n) : menHint(e.men ?? e.n), x0 + 48, y0 + 12);
     // 名は札の中に一つだけ（字を重ねない・二重に書かない）
     g.fillStyle = '#ece4d2'; g.fillText(e.name, x0 + bw / 2, y0 + 33, bw - 6);
     }
@@ -1125,10 +1139,10 @@ function render(force) {
   M.cv.style.cursor = M.pick ? 'crosshair' : M.hover ? 'pointer' : 'default';
   // 全軍の合計
   let an = 0, am = 0, en = 0, em = 0;
-  for (const e of M.list) { if (e.known === false) continue; if (e.team === 0) { an += e.n; am += e.m * e.n; } else { en += e.n; em += e.m * e.n; } }
+  for (const e of M.list) { if (e.known === false) continue; const n = e.men ?? e.n; if (e.team === 0) { an += n; am += e.m * n; } else { en += n; em += e.m * n; } }
   const top = $('gb-top');
   // 味方と敵（見えている分）の兵の多さを一本の帯で。士気は帯の下の細い線
-  const html = `<b class="a">${numberHint(an)}</b><span role="img" aria-label="見える味方 ${numberHint(an)}、見える敵 ${numberHint(en)}">見える備</span><b class="e">${numberHint(en)}</b>`;
+  const html = `<b class="a">${menHint(an)}</b><span role="img" aria-label="見える味方 ${menHint(an)}、見える敵 ${menHint(en)}">見える備</span><b class="e">${menHint(en)}</b>`;
   if (top.innerHTML !== html) top.innerHTML = html;
 }
 
@@ -1161,8 +1175,8 @@ function renderSide() {
     const march = e.real && e.o.order === 'path';
     const ordK = e.real ? (e.o.formation === 'yari' && e.o.order === 'hold' ? 'yari' : e.o.order) : e.order;
     const st = march ? '行軍中（着くまで下知できない）' : e.real ? (e.o.order === 'follow' ? 'ついて来る' : ORDER_NAME[e.o.order] || '待つ') : { move: '前進', attack: '攻める', retreat: '退く', hold: '待て' }[e.order] || '控え';
-    return `<button type="button" role="option" data-i="${i}" class="gb-card ${on ? 'on' : ''} ${march ? 'off' : ''} ${e.real ? '' : 'far'}" aria-selected="${on}" aria-label="${esc(e.name)}。${numberHint(e.n)}・${esc(st)}${left ? '・使番を出した' : ''}" title="${esc(e.name)}">
-      <canvas width="30" height="30" data-mon="${esc(e.mon)}" aria-hidden="true"></canvas><b>${numberHint(e.n)}</b>
+    return `<button type="button" role="option" data-i="${i}" class="gb-card ${on ? 'on' : ''} ${march ? 'off' : ''} ${e.real ? '' : 'far'}" aria-selected="${on}" aria-label="${esc(e.name)}。${e.sq ? numberHint(e.n) : menHint(e.men ?? e.n)}・${esc(st)}${left ? '・使番を出した' : ''}" title="${esc(e.name)}">
+      <canvas width="30" height="30" data-mon="${esc(e.mon)}" aria-hidden="true"></canvas><b>${e.sq ? numberHint(e.n) : menHint(e.men ?? e.n)}</b>
       <em aria-hidden="true">${ORD_CHAR[ordK] || '待'}</em>
       ${left ? '<span>使番を出した</span>' : ''}</button>`;
   }).join('');
