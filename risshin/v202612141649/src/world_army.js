@@ -2129,7 +2129,7 @@ export class WorldArmy {
           width: Math.max(4, Math.min(12, pts.length * 1.1)), aggro: 12, seekRange: 22, morale: 80, speed: 2.6, fleeDir: { x: -Math.sin(face), z: -Math.cos(face) } });
         const mon = S.P.flag || S.P.flagTex?.userData.mon;
         rt.army.spawn(g, pts.map((p) => ({ type: WAKE_TYPE[p.k] || 'ashigaru', n: 1, o: {
-          x: p.x, z: p.z, heading: p.yaw, armor: S.P.armor, hat: p.helm ? 'kabuto' : 'jingasa', flag: p.flag ? mon : null,
+          x: p.x, z: p.z, heading: p.yaw, armor: S.P.armor, hat: p.helm ? 'kabuto' : 'jingasa', flag: p.flag || !/[?&]k1214wkf=0\b/.test(globalThis.location?.search || '') ? mon || S.P.faction || null : null,   /* 12/14 ikusa_rules 九：起こした侍も指物（if14 の指物無し 18）。?k1214wkf=0 で前 */
           ...(p.k === 4 && mon ? { standard: mon, flag: null, weapon: 'none', dmg: 0 } : {}),
         } })));
         g.leader = g.units.find((u) => u.type === 'samurai') || null;

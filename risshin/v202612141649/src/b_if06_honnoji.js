@@ -6,11 +6,15 @@
 // 作り（元の戦を使い回す・作り直さない）：織田編の本能寺（b_honnoji.js）の地面（京の碁盤の通り・寺の白砂の庭）を写し、
 //   町屋・本能寺の境内・二条御所は honnoSceneBuild で建てる。向きも同じ：南西（−x・+z）に本能寺、北東（+x・−z）に二条御所。
 //   要件書の「堀川」「鴨川」はこの戦場に無いので、寺の西の油小路から六角の通りを東へ、二条御所の西の門、東の町口へと、今ある通りで抜ける。12/08 クラウドし
-import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
+import { uS, uA, uG, uB, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { honnoSceneBuild, honnoWorldLite } from './b_honnoji.js';
 import { isEn, addEn } from './i18n.js';
 
 const ODA = { flag: 'oda', armor: 0x2c2c30 };
+// 12/14 もしも編の係（act bot 二本とも〔直す前の版も〕表門の段で百秒の負け）：一番乗りの手は表門の外 (−20,50) から出て築地（x −31）の内へ入れず、本人は門の内で
+//   二十秒より長く待つと「段の場に居た」に数えられず刻限で負けた → 門を破って入った所（築地の内 x −33）から出す。数・強さは同じ。?k1214if06=0 で前
+const IFK06 = typeof location === 'undefined' || !/[?&]k1214if06=0\b/.test(location.search);
 const AKECHI = { flag: 'akechi', armor: 0x24221f };
 // 置き場（織田編の本能寺の物差し：寺の築地 x −151〜−31・z −16〜104、表門 (−31,50)、裏門 (−151,76)、
 //   本堂 x −63〜−47 z 40〜52、二条御所 (54,−54) 半幅26・西の門 (28,−54)、通り x −164・−81・−22・27・81／z −27・27・81・117）
@@ -69,9 +73,9 @@ export const if06_honnoji = lightBattle({
     // M02
     { kind: 'fight', at: GATE_IN, obj: OBJ[1], title: '一番乗り', sub: '明智の先手が門へ迫る', limit: 90,
       say: [['森蘭丸', '門を通すな！　上様のお支度の間を作れ！', 3.2], ['明智の侍', '一番乗りじゃ！　門を破れ！', 3]],
-      foes: [{ name: '安田作兵衛の手', from: { x: -20, z: 50 }, list: [uS(3), uA(12)] },
-        { name: '明智の弓', from: { x: -18, z: 60 }, list: [uS(1), uB(5)] }],
-      later: [{ t: 40, say: ['見張り', '二の手が来る！'], foes: [{ name: '明智の先手の二の手', from: { x: -18, z: 42 }, list: [uS(2), uA(10)] }] }],
+      foes: [{ name: '安田作兵衛の手', from: IFK06 ? { x: -33, z: 57 } : { x: -20, z: 50 }, list: [uS(3), uA(12)] },
+        { name: '明智の弓', from: IFK06 ? { x: -33, z: 63 } : { x: -18, z: 60 }, list: [uS(1), uB(5)] }],
+      later: [{ t: 40, say: ['見張り', '二の手が来る！'], foes: [{ name: '明智の先手の二の手', from: IFK06 ? { x: -33, z: 42 } : { x: -18, z: 42 }, list: [uS(2), uA(10)] }] }],
       reward: '表門で一番乗りを止めた' },
     // M03（見せ場：燃える本堂で、信長に槍を手渡す）
     { kind: 'hold', at: HONDO, label: '本堂の縁', obj: OBJ[2], r: 12, dur: 50, limit: 80, title: '本堂', sub: '明智勢が表庭へなだれ込む',

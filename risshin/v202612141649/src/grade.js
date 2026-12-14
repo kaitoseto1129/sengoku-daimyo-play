@@ -34,7 +34,17 @@ export function copyGrade(a) {
 const uniforms = {
   uGradeShadow: { value: new THREE.Vector3() }, uGradeLight: { value: new THREE.Vector3() },
   uGradeSat: { value: 1 }, uGradeCon: { value: 1 }, uGradeFloor: { value: 0.8 }, uGradeLift: { value: 1 }, uGradeWB: { value: new THREE.Vector3(1, 1, 1) },
+  uLitAmbCut: { value: 0 }, uLitSunAdd: { value: 0 },   // 掛け数から 1 を引いた形で渡す（掛けの仕組みを入れていない描き手では 0＝前のまま）
 };
+// 12/14 光の幅（docs/books/3dcg_gijutsu.md「日なたは日陰の 4〜8 倍」）：測ると晴れの戦でも日なた÷日陰が 1.1〜1.5 倍しか無かった
+//   （空の映り込み・半球光・昼の補い光が重なり、陰が日なたとほぼ同じ明るさ＝塗った絵）。照らし終えた所で、空から回る光（間接）と日の光（直接）に
+//   場ごとの掛け数を掛ける。掛け数は world_weather.js の prepareNight が晴れの度合いから決め、scene.userData.litWidth に置く（雨・霧・夜は 1＝前のまま）。
+//   足す計算は掛け算三つだけ（絵の読み・描く回数は増えない）。?k1214look=0 で前
+THREE.ShaderChunk.lights_pars_begin = 'uniform float uLitAmbCut, uLitSunAdd;\n' + THREE.ShaderChunk.lights_pars_begin;
+THREE.ShaderChunk.lights_fragment_end += `
+ reflectedLight.indirectDiffuse *= 1.0 - uLitAmbCut; reflectedLight.indirectSpecular *= 1.0 - 0.5 * uLitAmbCut;
+ reflectedLight.directDiffuse *= 1.0 + uLitSunAdd; reflectedLight.directSpecular *= 1.0 + uLitSunAdd;
+`;
 THREE.ShaderChunk.tonemapping_pars_fragment += '\nuniform vec3 uGradeShadow, uGradeLight, uGradeWB;\nuniform float uGradeSat, uGradeCon, uGradeFloor, uGradeLift;\n';
 // 写真の色：白の釣り合い → 明るい所ほど色を抜く（フィルムの肩）→ 日なたと日陰の色 → 明るさだけの S 字（色相を崩さない）→ 黒は締める
 THREE.ShaderChunk.tonemapping_fragment = `#if defined(TONE_MAPPING)
@@ -109,6 +119,8 @@ export function installGrade(renderer) {
       W.set(m / (fc.r + 1e-4), m / (fc.g + 1e-4), m / (fc.b + 1e-4)).clampScalar(0.8, 1.25);
       W.set(1 + (W.x - 1) * wb, 1 + (W.y - 1) * wb, 1 + (W.z - 1) * wb);
     } else W.set(1, 1, 1);
+    const lw = scene.userData.litWidth;
+    uniforms.uLitAmbCut.value = lw ? 1 - lw.amb : 0; uniforms.uLitSunAdd.value = lw ? lw.sun - 1 : 0;
     const exposure = this.toneMappingExposure;
     this.toneMappingExposure *= grade.exposure;
     try { return render.call(this, scene, camera); }

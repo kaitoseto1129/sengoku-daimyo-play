@@ -7,6 +7,7 @@ import { WIND, WIND_STATE } from './world_weather.js';
 import { terrainView } from './terrain_view.js';
 import { castleMaskBlank } from './castle_mask.js';
 import { groundDetailPack, battleGroundTex, groundGrade, groundFeat } from './ground_photo.js';
+const K1214_RELIEF = typeof location === 'undefined' || !/[?&]k1214look=0/.test(location.search);
 // soilTones：雨後の野（wetFieldRuts）の草・土・泥の暗い側と明るい側の色を戦ごとに替える（{ grass:[[r,g,b],[r,g,b]], dirt, mud }）。
 // 組み立て時の定数だけで、絵の読み出しと描く回数は増やさない（10/30 長島）。
 // 12/05 F03（kaito が選ぶ材料・地面の三案）：?f03gc=1,2,3 で F17 の画の変わる三案を一つずつ入れて比べる（既定は今のまま＝画は変えない）。
@@ -966,7 +967,7 @@ export class WorldTerrain {
             float trodHeight = (soilRelief + leafRelief + turfRelief + (clodRim * 0.016 - clodHollow * 0.035) * clodK
               ${`+ crustHeight + pebble * mix(0.018, 0.045, clodSeed) * crustK`}
               + (earthRelief + soleRelief) ${this.def.gravelCourt ? '* (1.0 - courtK)' : ''})
-              * (1.0 - smoothstep(14.0, 48.0, soilViewDistance)) + slopeRelief;
+              * (1.0 - smoothstep(${K1214_RELIEF ? '20.0, 72.0' : '14.0, 48.0'}, soilViewDistance)) + slopeRelief;   // 12/14 凹凸を中景まで（本の当てはめ。読む絵は同じ）
             vec3 soilDx = dFdx(-vViewPosition), soilDy = dFdy(-vViewPosition);
             vec3 soilR1 = cross(soilDy, normal), soilR2 = cross(normal, soilDx);
             float soilDet = dot(soilDx, soilR1) * faceDirection;

@@ -6,7 +6,8 @@
 // 作り（元の戦を使い回す・作り直さない）：織田編の手取川（b_tedorigawa.js）の地面・増水の川・浅瀬（渡り口 x≈2）・刈田・在所・上杉の篝火の列を
 //   TEDO_WORLD と TEDO_FIELD でそのまま建てる（上杉編 u12 と同じ手）。向きも同じ：北（−z）が上杉の寄せる側、南（+z）が織田の岸。
 //   雨夜の見た目（look3）だけは使わず、春の雨上がりの朝にする。分かれ目（謙信が生きて再び来る）から先の段だけをこの紙で書く。
-import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
+import { uS, uA, uG, uB, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { uView } from './u_view.js';
 import { TEDO_WORLD, TEDO_FIELD, TEDO_TIMESLIP } from './b_tedorigawa.js';
 import { isEn, addEn } from './i18n.js';
@@ -43,6 +44,7 @@ export const if05_kenshin = lightBattle({
   allyLook: ODA, foeLook: UESUGI,
   thick: false,   // 型の厚み（三の手・新手）は +z から湧き、この戦では織田の陣の後ろ（南）に上杉が出た（描かずの通し 12/08）。波は段ごとに書く
   allyDmg: 0.3,
+  foeMul: 4,   // 12/14 もしも編の濃さ：天王寺の関所で本人の 100m の内の敵が 13〜30 人（if_kosa の既定の 3 倍でも足りない）
   friendsSend: 1,
   minutes: 12,
   playerTaken: 0.35,

@@ -7,7 +7,8 @@
 //   段は docs/requirements/大坂夏の陣、秀頼の出馬（もしも）_15分設計.md の十任務の数と長さに、kaito の筋書きの六つの出来事
 //   （茶臼山で待つ→毛利と呼応して本多忠朝を押し返す→秀頼の馬印→松平忠直を突き崩す→家康の馬印へ→井伊・藤堂を防いで最後の突撃）を当てた。
 //   旅の紙 docs/journey/if15_osaka.md。
-import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
+import { uS, uA, uG, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { allyGroup } from './bhelp.js';
 import { dress } from './b_k_help.js';
 import { sfx } from './audio.js';

@@ -28,6 +28,9 @@ import { S, MEM_TIGHT, CPU_LEAN } from './settings.js';
 import { TIER, MEM_BUDGET, memBudgetScale } from './device_tier.js';
 import { FLAT } from './flat_rule.js';
 import { WIND_STATE, isNoRender, hasMultiDraw } from './world.js';
+import { noboriInScene } from './props.js';   // 12/14 置き幟の足元の陰
+// 12/14 本の当てはめ（docs/books/3dcg_gijutsu.md）：接地の陰を 24m→34m まで・置き幟の根にも。?k1214look=0 で前
+const K1214 = typeof location === 'undefined' || !/[?&]k1214look=0/.test(location.search);
 import { updateWaterBody, waterMaterial, waterBatchKey, refreshWaterMaterials } from './water_body.js';
 // 役目ごとに分けたファイル
 import { Group, Unit, COUNT_FRAME, makeUnit, unitSpare, unitSpareTick } from './units_group.js';
@@ -3096,7 +3099,7 @@ export class Army {
     if ((u.qualityTier === 2 && !this.world.def.contactShadowRange) || !u.alive || u.dying || u.gone || u.isStruct || u.type === 'dummy' || !u.mesh?.parent || (!u.mesh.visible && !u.imp && !(N10_KAGE && u.human?.root.visible))) return;   // K705：骨の入った近くの人（元の体を隠す）も陰を
     const p = u.pos, focus = this.playerUnit?.pos || this.world.lastFocus;
     // 影地図の淡い影にも足元の芯を残す。遠い兵には追加しない。
-    const range = this.world.def.contactShadowRange ?? 24;
+    const range = this.world.def.contactShadowRange ?? (K1214 && S.quality !== 'low' ? 34 : 24);
     if (!focus) return;
     const fd2 = (p.x - focus.x) ** 2 + (p.z - focus.z) ** 2;
     // K635②③：影地図のある戦でも、本人と本人から約7m の人には接地の陰を残す（影地図の影は足と脇の接点が薄く、浮いた人形に見える）。共用の束へ数人足すだけで描く回数・記憶は同じ。
@@ -3135,6 +3138,28 @@ export class Army {
     a[i + 12] = p.x; a[i + 13] = (c.h ?? p.y) + 0.025; a[i + 14] = p.z; a[i + 15] = 1;
     // K705（12/1 iMac 家の係）：影地図のある戦の、カメラ16m 内・本人7m 外の兵は、陰が淡くて浮いて見えた（kage_* の前後で差が小さい）。同じ板をもう一枚重ねて足もとの芯を濃く（一枚で 0.58→重ねて約 0.82）。束の数だけで描く回数は同じ
     if (N10_KAGE && u.shOn && u !== this.playerUnit && fd2 >= 49 && (u.camD ?? 99) < 16 && e.n < e.cap) { const j = e.n++ * 16; for (let k = 0; k < 16; k++) a[j + k] = a[i + k]; }
+  }
+
+  // 12/14 置き幟の根の接地の陰（兵と同じ共用の束へ。描く回数は増えない）。幟の一覧は 2 秒に一度だけ拾い直す
+  noboriContact(B, cx, cz) {
+    if (!K1214 || S.quality === 'low' || this.world.def.noFootShadows || !this.world.scene) return;
+    if (!this._nbAt || this.time - this._nbAt > 2 || this.time < this._nbAt) { this._nbAt = this.time; this._nbList = noboriInScene(this.world.scene); }
+    const L = this._nbList; if (!L || !L.length) return;
+    if (!this.contactGeo) this.contactMaterial();
+    let e = null;
+    for (const g of L) {
+      if (!g.visible || !g.parent) continue;
+      const m = g.matrixWorld.elements, x = m[12], y = m[13], z = m[14];
+      if ((x - cx) ** 2 + (z - cz) ** 2 > 1156) continue;
+      B.sph.center.set(x, y, z); B.sph.radius = 0.5;
+      if (!B.fr.intersectsSphere(B.sph)) continue;
+      if (!e || e.n >= e.cap) { e = B.mapF.get(this.contactMat); if (!e || e.n >= e.cap) e = this.batchGrow(this.contactGeo, e, B.mapF, false, this.contactMat); }
+      const a = e.arr, i = e.n++ * 16;
+      a[i] = 0.62; a[i + 1] = 0; a[i + 2] = 0; a[i + 3] = 0;
+      a[i + 4] = 0; a[i + 5] = 1; a[i + 6] = 0; a[i + 7] = 0;
+      a[i + 8] = 0; a[i + 9] = 0; a[i + 10] = 0.62; a[i + 11] = 0;
+      a[i + 12] = x; a[i + 13] = y + 0.03; a[i + 14] = z; a[i + 15] = 1;
+    }
   }
 
   // 軽い兵（本物の人になっていない兵）をまとめて描く：兵の材質の部品を、形ごとに一つの InstancedMesh へ入れる
@@ -3210,6 +3235,7 @@ export class Army {
         for (let i = 0; i < NL.length && i < 3; i++) NL[i]._hiOK = true;
       }
       B.hiOK = true;
+      this.noboriContact(B, cx, cz);
       for (const u of this.units) {
         const m = u.mesh;
         // F21（?f21split=1）：形を待つ兵は、描く間だけ丸ごと隠す（足元の影・束も作らない。描いた後 restoreBatchRoots で戻る）

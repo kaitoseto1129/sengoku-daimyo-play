@@ -3,6 +3,7 @@ import { TIER } from './device_tier.js';
 import { HALF } from './world_common.js';
 import { POST } from './post.js';
 import { gradeOf, copyGrade, mixGrade } from './grade.js';
+import { S } from './settings.js';
 
 // 時間と天気の見え方。vis は見通し（霞がおよそ八割五分になる距離）、cloud は雲の影の濃さ、top は天頂の色
 // morning は「朝」の戦（def.mood が 'morning' か、朝靄の戦）で day の代わりに使う
@@ -22,6 +23,10 @@ const TIME = {
 // 日なたと日陰の差：空の映り込み（scene.environment）が日陰を明るくするので、半球光はその分だけ控え、日差しを少し強める
 // （半球光と空の映り込みを両方まともに足すと、日陰が日なたの半分ほどの明るさになり、影の薄い平らな絵になる）
 const LIGHT_K = { sun: 1.18, hemi: 0.42 };
+// 12/14 光の幅の強さ（?k1214amb=・?k1214sun= で試せる。?k1214look=0 で入れない）
+const K1214_Q = typeof location === 'undefined' ? '' : location.search;
+const K1214_LIT = /[?&]k1214look=0/.test(K1214_Q) ? null : {
+  amb: +((/[?&]k1214amb=([\d.]+)/.exec(K1214_Q) || [])[1] ?? 0.45), sun: +((/[?&]k1214sun=([\d.]+)/.exec(K1214_Q) || [])[1] ?? 0.6) };
 // 戦の定義に mood が無いときの仮の割り当て（設楽原は夜明けから始まった戦なので朝の光）
 const MOOD_BY_SEED = { 57: 'morning' };
 
@@ -74,6 +79,7 @@ THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   }
  #endif
 #endif`;
+const K1214_FOG = !/[?&]k1214look=0/.test(K1214_Q) && S.quality !== 'low';
 const F12AIRQ = typeof location !== 'undefined' ? (/[?&]f12air=([12])(&|$)/.exec(location.search) || [])[1] : null;
 const F12AIR = F12AIRQ ? '150.0' : '0.0', F12AIRK = F12AIRQ === '2' ? '0.3' : '0.6';   // ?f12air=2＝寄せの上限も 6 割→3 割
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
@@ -105,6 +111,10 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
    //   既定は前のまま（兵の色を変える直しなので、kaito の目で決めるまで入れない）。
    fogFactor = max(fogFactor, (1.0 - exp(-fogD / max(fogVis, ${F12AIR}) * 1.45 * fogHf)) * ${F12AIRK} * smoothstep(10.0, 35.0, fogD));
   #endif
+  ${K1214_FOG ? `// 12/14 谷に溜まる霧（docs/books/3dcg_gijutsu.md「霧は高さと光の向きで変える。一様な灰色の霧は絵っぽい」）：
+  //   目より 4m より低く、30m より遠い所ほど、霞を一段濃く（谷・坂下・川沿いに白く溜まる）。夜は前のまま。掛け算と足し算だけ
+  float fogPool = smoothstep(-4.0, -26.0, vFogOff.y) * smoothstep(30.0, 150.0, fogD) * (1.0 - fogNightK);
+  fogFactor += (1.0 - fogFactor) * fogPool * 0.3;` : ''}
   vec3 fogC = fogColor;
   float fogTowardSun = 0.0;
   #if defined(LIT_PARS) && NUM_DIR_LIGHTS > 0
@@ -114,6 +124,10 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
    fogTowardSun = fogSd * fogSd;
    // 日の方は明るむ（強い輪と、広く淡い明るみの二つ。逆光の霞が光る）
    fogC += directionalLights[0].color * (pow(fogSd, 6.0) * 0.04 + pow(fogSd, 2.0) * 0.016);
+   ${K1214_FOG ? `// 12/14 日を背にした向きの霞は、空の青を映して少し冷たく暗い（日の向きの明るむ霞と対に）。谷に溜まった霞は白む
+   float fogAnti = smoothstep(0.0, -0.85, dot(vFogOff / max(fogD, 0.001), fogSun)) * (1.0 - fogNightK);
+   fogC *= mix(vec3(1.0), vec3(0.92, 0.955, 1.02), fogAnti * 0.85);
+   fogC = mix(fogC, vec3(dot(fogC, vec3(0.3, 0.59, 0.11))) * 1.07, fogPool * 0.35);` : ''}
   #endif
   // 遠いほど空の青を帯びる（遠くの森や村が青く霞む）
   fogC = mix(fogC, fogC * vec3(0.9, 0.97, 1.08), smoothstep(60.0, 380.0, fogD) * (1.0 - fogTowardSun * 0.65));
@@ -340,6 +354,13 @@ export class WorldWeather {
     const dayFill = (0.48 + 0.34 * scatter) * (this.def.overcastFillScale ?? 1);
     // 夜の指定と雨・夕暮れの見やすさは保ち、移ろいの間も連続して変える。
     this.nightFill.intensity = sunCut * 0.3 + dayFill * (1 - k) + Math.max(this.def.nightFillMin ?? 0.4, (this.def.nightFill ?? 0.85) * 0.65) * k * (1 + rain * 0.3) + (0.4 * dusk + 0.35 * rain * (1 - dusk) * (this.def.overcastFillScale ?? 1)) * (1 - k);
+    // 12/14 光の幅（grade.js の uLitAmbCut）：晴れの度合い（雲・雨・霧・夜・夕で下がる）に応じて、陰へ回る空の光を減らし日の光を足す。
+    //   日なたの明るさはほぼ保ち、陰だけ締める。雨・霧・夜は前のまま。画質「低」は外す
+    if (K1214_LIT) {
+      const clear = (1 - veil) * (1 - k) * (1 - rain) * (1 - 0.4 * dusk) * (S.quality === 'low' ? 0 : 1);
+      const lw = this.scene.userData.litWidth || (this.scene.userData.litWidth = { amb: 1, sun: 1 });
+      lw.amb = 1 - K1214_LIT.amb * clear; lw.sun = 1 + K1214_LIT.sun * clear; lw.clear = clear;
+    }
     // 夜の下向きの面は土からの弱い返りだけ。月は灰の銀（青く寄せると兵が青く見えた。kaito 10/31 青い味方は禁止）。空と霧の青は残す。
     // 11/6 夜の一様な散る光を三割五分落とした（小牧・鳥取・大坂木津・大河内の係：篝火の輪の外まで曇りの昼の明るさで、陰の面が平らな灰に塗られていた。月の直射と篝火の照りは残す）
     this.nightFill.color.setRGB(0.75 - 0.25 * k, 0.82 - 0.31 * k, 0.93 - 0.40 * k).lerp(this.hemi.color, 0.3 * (1 - k));

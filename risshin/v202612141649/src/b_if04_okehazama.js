@@ -7,7 +7,8 @@
 //   軽い型の地形の表（丘と川）で書き、城の門・塀・町・柵・篝火は props の部品（作った物の使い回し）で建てる。
 //   向き：西（−x）が清洲城と町、x≈30 を南北に五条川、東（+x）の川向こうに今川の陣、いちばん奥（x≈125）に義元の本陣。
 //   旅の紙 docs/journey/if04_okehazama.md。12/08 クラウドせ
-import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
+import { uS, uA, uG, uB, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { yaguramon, dobei, palisade, village, kagaribiShared, nobori } from './props.js';
 import { flagTexture } from './textures.js';
 import { isEn, addEn } from './i18n.js';

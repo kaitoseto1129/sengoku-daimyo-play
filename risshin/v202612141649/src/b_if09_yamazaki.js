@@ -6,7 +6,8 @@
 // 作り（元の戦を使い回す・作り直さない）：豊臣編の山崎（b_t01_yamazaki.js）の world（地面・円明寺川と浅瀬・淀川・沼・道・林）をそのまま写す。
 //   向きも同じ：北（−z）が明智の陣と御坊塚、南（+z）が羽柴の陣、西（−x）が天王山の裾、東（+x）が淀川。山崎の地面は K834 で倍に広げてあるので、
 //   この紙の座標は広げる前の物差しで書き、WD（t01_yamazaki の倍）を掛ける。布陣の表は山崎の表（FUJIN.t01_yamazaki）をそのまま使う。12/08 クラウドす
-import { lightBattle, uS, uA, uG, busho } from './light_battle.js';
+import { uS, uA, uG, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { t01_yamazaki } from './b_t01_yamazaki.js';
 import { wideOf } from './field_wide.js';
 import { FACTION } from './units_data.js';

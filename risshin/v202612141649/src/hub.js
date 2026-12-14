@@ -184,6 +184,10 @@ const CSS = `<style>
   .pc-st { display: flex; gap: 2px; margin: 8px 0; align-items: center; }
   .pc-st .pk-best { position: static; margin-left: 12px; }
   .pc p { margin: 6px 0; font-size: max(15px, calc(16px * var(--text-scale, 1))); line-height: 1.6; }
+  .pc-sum { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 8px 10px; min-height: 44px; background: rgba(236,228,210,.05); border: 1px solid rgba(236,228,210,.28); border-radius: 4px; color: inherit; font: inherit; cursor: pointer; }
+  .pc-sum:hover, .pc-sum:focus-visible { border-color: #e6c77a; outline: none; }
+  .pc-sum-t { display: block; font-size: max(15px, calc(16px * var(--text-scale, 1))); line-height: 1.6; }
+  .pc-sum-go { display: block; margin-top: 4px; color: #e6c77a; font: 700 14px var(--ui); letter-spacing: .06em; }
   .pc .go { margin-top: 12px; min-height: 52px; width: 100%; font-size: max(16px, calc(18px * var(--text-scale, 1))); }
   @media (max-height: 500px) {
     #screen.has-back:has(> .pk) { padding-top: calc(52px + env(safe-area-inset-top, 0px)); }
@@ -212,6 +216,9 @@ const CSS = `<style>
     .pc h2 { font-size: 20px; }
     .pc p { margin: 3px 0; line-height: 1.5; font-size: 15px; }
     .pc .go { margin-top: 8px; min-height: 48px; }
+    .pc-sum { margin: 4px 0; padding: 6px 8px; }
+    .pc-sum-t { font-size: 14px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .pc-sum-go { margin-top: 2px; font-size: 13px; }
   }
   @media (max-width: 640px) and (orientation: portrait) {
     .hub, .pc { grid-template-columns: 1fr; }
@@ -459,7 +466,10 @@ export function pickScreen(G, game, o) {
     // 完全版が要る錠の戦：完全版を買い、かつ前の戦に勝って開く。札から買える（kaito 11/3 AC）
     const buyable = r.pay && !r.soon && !(r.secret && r.state === 'lock');
     const text = r.secret && r.state === 'lock' ? `織田・豊臣・徳川の三つの編の戦に、すべて勝つと開きます（あと${r.left}）` : r.soon ? 'まだできていません' : buyable ? (r.state === 'lock' && prev ? `完全版を買い、「${prev.b.name}」に勝つと開きます` : '完全版で開きます') : head ? '前の章の戦に、すべて勝つと開きます' : prev ? `「${prev.b.name}」に勝つと開きます` : '前の戦に勝つと開きます';
-    row.insertAdjacentHTML('beforeend', `<div class="pk-why" role="status">${prev && !buyable ? `<img src="${thumbURL(prev.b.id)}" alt="">` : LOCK}<span>${esc(text)}</span>${buyable ? '<button type="button" class="btn small primary" id="pk-why-buy">完全版を買う</button>' : ''}${prev && !buyable && prev.state !== 'lock' ? '<button type="button" class="btn small" id="pk-why-go">その戦へ</button>' : ''}</div>`);
+    row.insertAdjacentHTML('beforeend', `<div class="pk-why" role="status">${prev && !buyable ? `<img src="${thumbURL(prev.b.id)}" alt="">` : LOCK}<span>${esc(text)}</span>${buyable ? '<button type="button" class="btn small primary" id="pk-why-buy">完全版を買う</button>' : ''}${prev && !buyable && prev.state !== 'lock' ? '<button type="button" class="btn small" id="pk-why-go">その戦へ</button>' : ''}${!r.soon && !r.secret ? '<button type="button" class="btn small" id="pk-why-more">どんな戦か見る</button>' : ''}</div>`);
+    // 12/14 kaito「戦をクリックしたら、詳細が出るように」：まだ開かない戦も、どんな戦か・両軍・布陣は見られる
+    const wm = row.querySelector('#pk-why-more');
+    if (wm) wm.onclick = () => { sfx('ui'); clearTimeout(whyT); import('./battle_detail.js').then((m) => m.openDetail(r.b.id, battleName(r.b), () => row.querySelector('.pk-why')?.remove())).catch(() => {}); };
     const gb = row.querySelector('#pk-why-buy');
     if (gb) gb.onclick = () => { sfx('ui'); clearTimeout(whyT); row.querySelector('.pk-why')?.remove(); showPaywall(() => { release(); pickScreen(G, game, o); }, () => {}, r.scn || 'oda'); };
     const go = row.querySelector('#pk-why-go');
@@ -503,7 +513,7 @@ export function preCard(G, game, o, r, scrollX) {
     <div class="pc-art"><img src="${thumbURL(r.b.thumb || r.b.id)}" alt="" decoding="async"></div>
     <div><h2>${esc(battleName(r.b))}</h2>${versusHtml(r.b.id)}<div class="yr">${r.b.id === 'inou' ? esc(yearNum(r.b)) : `${isEn() ? '' : `${esc(String(r.b.year || '').replace(/（\d+）.*$/, ''))}　`}${esc(yearNum(r.b))}　${esc(r.b.place || '')}`}</div>
       ${r.best ? `<div class="pc-st"><span class="pk-best" aria-label="最高の手柄 ${r.best}">${ICON.merit}${r.best}</span></div>` : ''}
-      ${(K1211_27 && o.story?.(r.b.id)) ? `<p class="pc-story">${esc(o.story(r.b.id))}</p>` : lore.slice(0, 2).map((t) => `<p>${esc(t)}。</p>`).join('')}
+      <div id="pc-sum">${(K1211_27 && o.story?.(r.b.id)) ? `<p class="pc-story">${esc(o.story(r.b.id))}</p>` : lore.slice(0, 2).map((t) => `<p>${esc(t)}。</p>`).join('')}</div>
       <div class="pi" id="pc-info" hidden></div>
       ${tonyaKitHtml(G)}
       ${playWays()}
@@ -513,6 +523,13 @@ export function preCard(G, game, o, r, scrollX) {
   topBack(back, '本陣へ戻る');
   // K729（要件書 6-3）：勝ち負けの条件・任務の段・味方と敵の武将（表は開いた後に読む）
   import('./pre_info.js').then((m) => m.fillPreInfo(r.b.id, $q('#pc-info'))).catch(() => {});
+  // 12/14 kaito「戦をクリックしたら、詳細が出るように」：どんな戦か（二〜三文）をこの一枚に。両軍・自分の立場・布陣の小さな絵は［両軍と布陣を見る］で開く札（battle_detail.js）
+  import('./battle_detail.js').then(async (m) => {
+    const d = await m.detailOf(r.b.id); if (!d || done || !$q('#pc-sum')) return;
+    $q('#pc-sum').innerHTML = `<button type="button" class="pc-sum" id="pc-more"><span class="pc-sum-t">${esc(d.h)}</span><span class="pc-sum-go">両軍と布陣を見る ›</span></button>`;
+    const mb = $q('#pc-more');
+    mb.onclick = () => { if (done) return; sfx('ui'); m.openDetail(r.b.id, battleName(r.b), () => mb.focus({ preventScroll: true })); };
+  }).catch(() => {});
   $q('#pc-go').onclick = go;
   // K740（kaito 11/29「各ステージを押した時に〈友達を招待する〉」）：この戦へ友達の ID で招く。戻るはこの一枚
   const tm = $q('#pc-tomo');
