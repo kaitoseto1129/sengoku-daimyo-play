@@ -34,7 +34,7 @@ function stat(g) {
 
 // 下知を変えてよい備か（筋書き・守り・隠れは触らない）。fixed（持ち場の形を保つ印）の隊も、見える敵には出る
 function movable(rt, g, s) {
-  if (!g.count || g.routed || g.civ || g.people || g.hidden || g.stay || g.reserve || g.noAI || g.siegeAI || g._massOwn || g._pacing) return false;
+  if (!g.count || g.routed || g.histStay || g.civ || g.people || g.hidden || g.stay || g.reserve || g.noAI || g.siegeAI || g._massOwn || g._pacing) return false;
   if (g.isPlayerSquad || g.retreatOnly || g.garrison || g.guard || g.guardOn || g.holdFire || g.dispatch || g.onArrive || g.interiorHold || g.campGuard) return false;
   if (g.ambush && !g._ai?.ambushDone) return false;
   if (g.focus && g.focus.alive) return false;
@@ -197,7 +197,7 @@ export function allOutTick(rt, dt) {
   }
 }
 
-const FRONT_MAX = 520, FRONT_NEAR = 70;
+const FRONT_MAX = 520, FRONT_NEAR = 50;
 // 相手の所へ隊のまま歩いて寄り（order 'move'。攻めの号令は近い敵しか探さないので遠くへは進まない）、着けば攻めに替える
 function sendFront(rt, g, o, x, z, t, why = 'front') {
   const dest = { x, z };
@@ -251,6 +251,30 @@ function corpsCharge(rt, L, t, me, advanceOff) {
     sendFront(rt, g, o, ls.fx, ls.fz, t, 'corps');
   }
 }
+// 大将の投入の順（kaito 12/14）：備の名（先手・二の手・後備え）か、名で分からなければ同じ側の中で敵からの近さの三つ割り（近い三分の一が先手）
+const WAVE_DELAY = [0, 30, 60];
+const RANK_NAME = [[/先手|先鋒|先陣|一番手|前備|一の手|一陣/, 0], [/二の手|二陣|二番手|二の備|中備|脇備/, 1], [/後備|後詰|予備|控え|三の手|三陣|旗本|馬廻/, 2]];
+const rankMap = new Map();
+function waveRanks(L, me) {
+  rankMap.clear();
+  for (const k of [0, 1]) {
+    const own = [];
+    for (const o of L) {
+      if ((o.g.team === me ? 0 : 1) !== k || o.g.routed) continue;
+      let nd = Infinity;
+      for (const q of L) if (q.g.team !== o.g.team && !q.g.routed && !q.g.hidden && q.n >= 2) nd = Math.min(nd, Math.hypot(q.x - o.x, q.z - o.z));
+      o.nd = nd; own.push(o);
+    }
+    own.sort((a, b) => a.nd - b.nd);
+    own.forEach((o, i) => {
+      const nm = o.g.name || '';
+      let r = -1; for (const [re, v] of RANK_NAME) if (re.test(nm)) { r = v; break; }
+      rankMap.set(o.g, r >= 0 ? r : Math.min(2, Math.floor(i * 3 / Math.max(1, own.length))));
+    });
+  }
+  return rankMap;
+}
+
 function frontSpread(rt, L, t, me, advanceOff) {
   if (rt._aoOpen == null) {
     for (const s of L) if (s.eng >= 0.25 && !s.g.routed) { rt._aoOpen = t; break; }
@@ -308,16 +332,36 @@ function frontSpread(rt, L, t, me, advanceOff) {
   const order = rt._aoOrd || (rt._aoOrd = []);
   order.length = 0; for (const o of L) order.push(o);
   order.sort((a, b) => b.n - a.n);
+  const rank = waveRanks(L, me);
   for (const o of order) {
     const g = o.g, k = g.team === me ? 0 : 1;
-    if (sent[k] >= 2 || o.eng >= 0.05 || g.order !== 'hold' || g._allOut != null) continue;
+    if (sent[k] >= 2 || o.eng >= 0.05 || g._allOut != null || g.histStay) continue;
+    // 既定は前進（kaito 12/14「史実で留まった記録が無いなら、基本は前進」）：攻めの下知のまま敵に届かず立つ備（90m 内に敵が居ない）も前線へ出す
+    const idleAtk = g.order === 'attack' && t - rt._aoOpen >= 30 && !(o.nd < 55);
+    // 布陣の表の備が持ち場へ歩いたまま 45 秒たっても着かない時は、前線へ行き先を替える（持ち場の着き〔onArrive〕は前線の着きに替わる）
+    if (g.order === 'move' && g.onArrive && g._fjR) { if (g._aoMvT == null) g._aoMvT = t; } else g._aoMvT = null;
+    const fjMove = g._aoMvT != null && t - g._aoMvT > 45 && !(o.nd < 55);
+    if (g.order !== 'hold' && !idleAtk && !fjMove) continue;
+    // 大将の投入の順（kaito 12/14）：先手 → 二の手（30 秒の後）→ 後備え（60 秒の後）の波で前へ。控え（reserve）も後備えの波で放す（g.reserveFirm・g.histStay は残す）
+    const rk = rank.get(g) ?? 0;
+    if (t - rt._aoOpen < WAVE_DELAY[rk]) continue;
+    // 筋書きが止めた組（noAI）も、開戦 60 秒の後は前へ（城・守り・史実で留まった印・g.noAIFirm は残す）
+    const na = g.noAI && !g.noAIFirm && t - rt._aoOpen >= 60 && !g.garrison && !g.guard && !g.campGuard && !g.interiorHold && !g._ai?.walled && !g._ai?.fort && !g.retreatOnly && !g.isPlayerSquad;
+    if (na) { g.noAI = false; g._aoNoAI = true; }
+    const rs = g.reserve && !g.reserveFirm && rk === 2;
+    if (rs) { g.reserve = false; g._aoRes = true; }
     // 持ち場（stay・形を保つ fixed）の備も、開戦から 20 秒たてば前線へ出す。守り・城の隊（movable が外す）と g.stayFirm は残す
     const st = g.stay && !g.stayFirm && t - rt._aoOpen >= 20;
     if (st) g.stay = false;
+    const arr0 = fjMove ? g.onArrive : null; if (fjMove) { g.onArrive = null; g.order = 'hold'; }
     const ok = movable(rt, g, o);
+    if (fjMove && !ok) { g.onArrive = arr0; g.order = 'move'; }
     if (st && !ok) g.stay = true;
+    if (rs && !ok) { g.reserve = true; g._aoRes = false; }
+    if (na && !ok) { g.noAI = true; g._aoNoAI = false; }
     if (!ok) continue;
-    if (k === 1 && advanceOff) continue;
+    // 敵の動きを戦が決める戦（enemyTactics.advance=false）も、開戦 2 分の後は立つだけの敵の備を前へ（kaito 12/14 既定は前進）
+    if (k === 1 && advanceOff && t - rt._aoOpen < 120) { if (fjMove) { g.onArrive = arr0; g.order = 'move'; } continue; }
     let best = null, bs = Infinity, bd = 0, nd = Infinity, nq = null;
     for (const q of L) {
       const h = q.g;
@@ -336,7 +380,7 @@ function frontSpread(rt, L, t, me, advanceOff) {
       if (sc < bs) { bs = sc; best = q; bd = d; }
     }
     // 近い敵（70m 内）への寄せは ai.js・①に任せる（持ち場から放した備は近くても出す）
-    if (!best || (nd < FRONT_NEAR && !st)) { if (st) g.stay = true; continue; }
+    if (!best || (nd < FRONT_NEAR && !st)) { if (st) g.stay = true; if (fjMove) { g.onArrive = arr0; g.order = 'move'; } continue; }
     g._aoTgt = best.g;
     if (st) g._aoStay = true;
     load.set(best.g, (load.get(best.g) || 0) + 1);
