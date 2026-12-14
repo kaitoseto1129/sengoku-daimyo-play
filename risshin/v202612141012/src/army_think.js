@@ -215,6 +215,17 @@ function gunArcAllows(army, g, u, target) {
 const K644_OLD = typeof location !== 'undefined' && /[?&]k644old\b/.test(location.search);   // 測り比べ用（前の鉄砲）
 const TEPPO1205_OLD = typeof location !== 'undefined' && /[?&]teppo1205=0\b/.test(location.search);   // 測り比べ用（12/05 構えて待つ・五十m の前）
 const K826_OFF_T = typeof location !== 'undefined' && /[?&]k826=0\b/.test(location.search);
+// 12/13 kaito（雑賀攻めの柵の写真）「激射されるべき」「他の城攻めとか砦攻めも」：自分の柵・塀・門の 14m 内に構える鉄砲と弓（と塀・櫓の上の撃ち手）は、
+//   寄せ手の兵へも届く限り（鉄砲 100m）から撃つ。平地の撃ち合いの五十m の引きつけは、守る側の柵の内には当てない。全戦共通・?geki1213=0 で前
+const GEKI1213 = !(typeof location !== 'undefined' && /[?&]geki1213=0\b/.test(location.search));
+function coverShooter(army, u) {
+  if (!GEKI1213) return false;
+  if (u._cvT > army.time) return u._cvF;
+  u._cvT = army.time + 2 + (u.id % 7) * 0.1;
+  let f = !!(u.perch || u.tower);
+  if (!f) for (const s of army.structs || []) if (s.alive && !s.opened && s.seg && s.team === u.team && distToSeg(u.pos.x, u.pos.z, s.seg) < 14) { f = true; break; }
+  return (u._cvF = f);
+}
 const K714_OLD = typeof location !== 'undefined' && /[?&]k714old\b/.test(location.search);   // 測り比べ用（K714 の前：柵の鉄砲は本人も三十m まで）
 const K653_OLD = typeof location !== 'undefined' && /[?&]k653old\b/.test(location.search);   // 測り比べ用（K653 鉄砲の持ち場・近い間合い）
 const K1212PB = typeof location === 'undefined' || !/[?&]k1212pb=0(&|$)/.test(location.search);   // 構えた後に一・五m 内へ詰められた鉄砲は放たず脇差（12/12 小牧）
@@ -2125,7 +2136,7 @@ export const ArmyThink = {
       // K291：通常の撃ち合いは三十メートル前後まで引きつける。
       // 届く上限とは分け、矢合わせの遠矢と櫓・狭間の射撃は残す。
       const shotRange = u.type === 'gun' || u.type === 'bow'
-        ? (t.isPlayer && gunHeavy(this) ? Math.max(u.range || 0, 80) : u.perch || g.interiorHold || this.atLoop(u) ? u.range
+        ? (!t.isStruct && coverShooter(this, u) ? u.range : t.isPlayer && gunHeavy(this) ? Math.max(u.range || 0, 80) : u.perch || g.interiorHold || this.atLoop(u) ? u.range
           : Math.min(u.range, g.longShot || (u.type === 'bow' && u.openingShot ? 60 : t.isPlayer && u._k714F && !K714_OLD ? 100 : t.isPlayer && gunHeavy(this) ? 80 : u.type === 'gun' && !t.isPlayer && !TEPPO1205_OLD ? 50 : 30))) : 0;   // 12/05 kaito「鉄砲隊が目の前にいても撃っていない」：平地の鉄砲は敵兵へ五十m（有効の届き）から撃つ（三十m では寄る敵が六m の内へ入るまでの間が短く、ほとんど撃たなかった。本人へは三十m のまま）   // K714（12/1 iMac JPjoy）：柵のすぐ内の鉄砲が本人を狙った時は三十m に縛らず射程（百m まで）で撃つ（前は本人を的にしても三十m の外では一発も撃たなかった）。11/18 cloud-31：g.longShot＝高みから撃ち下ろす組（道明寺の小松山）は遠くから撃つ
       const tp = this.targetPoint(t, u, u.cvTarget || (u.cvTarget = { x: 0, z: 0 }));
       const fa = Math.atan2(tp.x - u.pos.x, tp.z - u.pos.z);
