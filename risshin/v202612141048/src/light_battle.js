@@ -2,6 +2,7 @@
 //   一つの戦を「地形の丘と川・味方の組・段の並び（rest / move / fight / hold）・勝ち負けの言葉」の表だけで書く。
 //   段の動き・印・右上の札・bot は今の共通の部品（b_depth.js・bhelp.js・stages.js）をそのまま使う。新しい動きは足さない。
 //   使い方：export const u01_fuse = lightBattle({ id: 'u01_fuse', ... })（prototype/src/b_u01_fuse.js を手本に）
+import { houseDense } from './house_dense.js';
 import * as THREE from 'three';
 import { allyGroup, enemyGroup, nm, prewarmLooks } from './bhelp.js';
 import { flagMaterial } from './units_flags.js';
@@ -197,6 +198,7 @@ function breath(rt) {
 //   段の敵・後詰・受けの波・伏せの兵の数（三人より多い組の兵。名のある将はそのまま）を一・七倍にし、敵の一撃はその分だけ軽くする。戦ごとの S.foeMul で変えられる・?k386=0 で前
 const K386_OFF = typeof location !== 'undefined' && /[?&]k386=0/.test(location.search);
 export function lightBattle(S) {
+  S = houseDense(S);   // 12/14 家の編を濃く（house_dense.js：表のある戦だけ両軍の名のある備・本陣・脇の掛け合いを足す・?hd=0 で前）
   const FM = K386_OFF ? 1 : S.foeMul ?? 1.7;
   const thk = (L) => (FM === 1 || !Array.isArray(L) ? L : L.map((f) => (Array.isArray(f?.list) ? { ...f, list: f.list.map((u) => (u && u.type !== 'busho' && u.n >= 3 ? { ...u, n: Math.round(u.n * FM) } : u)) } : f)));
   const GOALS = S.steps.filter((s) => s.kind !== 'rest').map((s) => s.obj);

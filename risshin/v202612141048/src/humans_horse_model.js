@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { reshapeHorse } from './humans_horse_shape.js';
+import { plantClip, GAIT_SPEC } from './humans_horse_gait.js';
 
 
 // ---------------- 本物の馬（骨の入った馬） ----------------
@@ -412,6 +413,14 @@ function prepHorse(gl, tex) {
   // shift と cen は、録った動きの蹄が地面に着く拍子を測って決めた値（速歩は対角の脚がそろい、襲歩は 左後→右後→左前→右前 の順）
   clips.trot = gaitClip(clips.walk, 'trot', { LH: 0.34, RH: 0.25 }, { fore: 1.3, hind: 1.3, low: 1.4, cen: { LF: 0.44, RF: 0.94, LH: 0.28, RH: 0.71 } });
   clips.run = gaitClip(clips.gallop, 'run', { RH: 0.06, LF: -0.04, RF: 0.04 }, { fore: 1.15, hind: 1.15, body: 1.25, cen: { LH: 0.57, RH: 0.72, LF: 0.77, RF: 0 } });
+  // 12/14 kaito「馬の動き変だし、本物の馬の動きに」：録った動きは前脚の着く間が短く蹄が滑り、歩幅が半分ほどで脚がせかせか回っていた。
+  // 脚ごとに本物の歩様の拍子と歩幅へ組み直し、蹄を地面に固定する（humans_horse_gait.js）。読めなければ今の動きのまま
+  // 見比べる時：?oldgait で今までの動きのまま
+  if (!(typeof location !== 'undefined' && /[?&]oldgait\b/.test(location.search))) try {
+    const base = { walk: clips.walk, trot: clips.trot, gallop: clips.gallop, run: clips.run };
+    for (const [k, srcK, spec] of [['walk', 'walk', 'walk'], ['trot', 'trot', 'trot'], ['trotB', 'trot', 'trotB'], ['gallop', 'gallop', 'canter'], ['gallopB', 'gallop', 'canterB'], ['run', 'run', 'gallop'], ['runB', 'run', 'gallopB']]) clips[k] = plantClip(sc, HS, HX, base[srcK], k, GAIT_SPEC[spec]);
+    clips.planted = true;
+  } catch (e) { console.warn('馬の足運びを組み直せませんでした（録った動きのまま）', e); }
   HR = { scene: sc, lo, tex, rest, restInv, clips, bitL: bit.clone().setX(bit.x + 0.05), bitR: bit.clone().setX(bit.x - 0.05), head0: P(HEAD_B), pool: [], mats: new Map(), tack: new Map(), toRoot, proxy };
   // 馬具（元の形の座標）を骨の子にする行列（tackInv）と、根元の座標での組み直し（tackFix）。
   // 乗り手・手綱の手・力革（鞍の座標）は、組み直した鞍の座の高さの差（seatInv）だけ動かす

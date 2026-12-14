@@ -1068,7 +1068,12 @@ export const ArmyMove = {
     if (rankLine && want && !u.target && !u.atk && !u.swing && !u.confused && !(g.regroupT > 0) && (g.order === 'move' || g.order === 'path' || g.order === 'follow') && g.anchorSpeed > 0.3) {
       const gap = hyp(want.x - u.pos.x, want.z - u.pos.z);
       // 11/18 K365：本人の組が「ついて来い」で六 m より遅れた者は、隊の歩みに縛らず自分の駆け足で追う（小谷の坂・森部で組が二十 m 後ろに残った）
-      if (!(g.isPlayerSquad && g.order === 'follow' && gap > 6)) speed = Math.min(speed, g.anchorSpeed + Math.min(0.7, gap * 0.25));
+      // 12/14：ほかの隊も、大きく遅れた者は駆けて列へ戻る（歩みに縛ると永く遅れたまま）
+      if (gap < 6) speed = Math.min(speed, g.anchorSpeed + Math.min(0.7, gap * 0.25));
+    } else if (g && want && !u.isPlayer && !u.fleeing && !u.target && !u.atk && !u.swing && !u.charging && !u.confused && !g.routed && !g.isPlayerSquad && (g.order === 'move' || g.order === 'path') && g.anchorSpeed > 0.3) {
+      // 12/14 kaito「進む時はみんな隊列を」：馬・鉄砲・縦隊の者も隊の歩みに合わせる（馬だけ先へ駆け抜けて散らばらない）。遅れた分は少し速めて追い付く
+      const gap = hyp(want.x - u.pos.x, want.z - u.pos.z);
+      if (gap < (mounted ? 14 : 6)) speed = Math.min(speed, g.anchorSpeed + Math.min(mounted ? 2.5 : 1.0, gap * 0.3));
     }
     // 馬の将が徒の供回りを待つ（lord_retinue.js が立てる。11/16 K341⑤）
     if (mounted && u._waitGuardsT > this.time && !u.target && !u.atk && !u.charging && !u.fleeing) speed = Math.min(speed, 2.6);

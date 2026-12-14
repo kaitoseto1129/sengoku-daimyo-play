@@ -37,7 +37,7 @@ function bake() {
       rowOf[g] = row;
       const clip = HR.clips[GA[g]];
       for (let f = 0; f < NF[g]; f++, row++) {
-        for (const k of RAIL) { const a = R.act[k]; a.enabled = k === GA[g]; a.setEffectiveWeight(a.enabled ? 1 : 0); }
+        for (const k of RAIL) { const a = R.act[k]; if (!a) continue; a.enabled = k === GA[g]; a.setEffectiveWeight(a.enabled ? 1 : 0); }
         R.act[GA[g]].time = clip.duration * f / NF[g];
         root.quaternion.copy(R.root0.q); root.position.copy(R.root0.p);
         R.mixer.update(0);
@@ -55,7 +55,7 @@ function bake() {
     tex.name = 'horseVat';
     BK = { tex, rowOf, bonesR, MR: body.matrixWorld.clone(), geo, skel: new VatSkel(tex) };
   } finally {
-    for (const k of RAIL) { R.act[k].enabled = false; R.act[k].setEffectiveWeight(0); }
+    for (const k of RAIL) { if (!R.act[k]) continue; R.act[k].enabled = false; R.act[k].setEffectiveWeight(0); }
     HR.pool.push(R);   // 焼いた見本の馬は、骨入りの馬の置き場へ返して使い回す
   }
   HVAT.bakeMs = Math.round(performance.now() - t0);
@@ -148,7 +148,10 @@ export function hvatDrive(h, dt, speed) {
   const ts = (v, lo, hi) => Math.max(lo, Math.min(hi, speed / v));
   const gs = w[1] + w[2] + w[3] + w[4];
   const g1 = ts(0.88, 0.55, 2.4) / C.walk.duration;
-  const rate = gs > 1e-4 ? (w[1] * g1 + w[2] * ts(1.0, 1.2, 5.2) / C.trot.duration + w[3] * ts(3.55, 1.1, 2.4) / C.gallop.duration + w[4] * ts(4.3, 1.5, 3.4) / C.run.duration) / gs : g1;
+  // 足運びを組み直した時（humans_horse_gait.js）は、速さ ÷ その歩幅で回す（蹄が滑らない）
+  const sr = (k) => speed / C[k].userData.stride;
+  const rate = C.planted ? (gs > 1e-4 ? (w[1] * sr('walk') + w[2] * sr('trot') + w[3] * sr('gallop') + w[4] * sr('run')) / gs : sr('walk'))
+    : gs > 1e-4 ? (w[1] * g1 + w[2] * ts(1.0, 1.2, 5.2) / C.trot.duration + w[3] * ts(3.55, 1.1, 2.4) / C.gallop.duration + w[4] * ts(4.3, 1.5, 3.4) / C.run.duration) / gs : g1;
   H.vph = ((H.vph ?? Math.random()) + dt * rate) % 1;
   H.vid = ((H.vid ?? Math.random() * C.idle1.duration) + dt) % C.idle1.duration;
   let a = 0, b = -1;

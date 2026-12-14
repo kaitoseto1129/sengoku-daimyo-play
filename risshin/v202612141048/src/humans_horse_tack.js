@@ -459,7 +459,7 @@ function ropeBetween(m, a, b, r) {
 }
 
 // ---- 一頭を作る・拵える ----
-const RAIL = ['idle1', 'idle2', 'idle3', 'walk', 'walkL', 'walkR', 'trot', 'gallop', 'gallopL', 'gallopR', 'run', 'stop', 'buck1', 'death'];
+const RAIL = ['idle1', 'idle2', 'idle3', 'walk', 'walkL', 'walkR', 'trot', 'trotB', 'gallop', 'gallopB', 'gallopL', 'gallopR', 'run', 'runB', 'stop', 'buck1', 'death'];
 function makeRealHorse() {
   const holder = new THREE.Group();
   holder.scale.setScalar(HS); holder.position.x = HX;
@@ -532,7 +532,7 @@ function makeRealHorse() {
   R.mixer = new THREE.AnimationMixer(sc);
   // 根の骨（足もとの真ん中）は録った動きが触らない。体の傾きと弾みはここを回して付け、毎コマ立ち姿へ戻す
   const rb = R.bones.BN_Root_01_01; R.root0 = { q: rb.quaternion.clone(), p: rb.position.clone() };
-  for (const k of RAIL) { const a = R.mixer.clipAction(HR.clips[k]); a.play(); a.enabled = false; a.timeScale = 0; R.act[k] = a; R.w[k] = 0; R.t[k] = Math.random() * HR.clips[k].duration; }
+  for (const k of RAIL) { if (!HR.clips[k]) continue; const a = R.mixer.clipAction(HR.clips[k]); a.play(); a.enabled = false; a.timeScale = 0; R.act[k] = a; R.w[k] = 0; R.t[k] = Math.random() * HR.clips[k].duration; }
   // 鐙・力革・手綱（馬の根元の座標で毎コマ置く）
   const sg = stirrupGeo();
   R.stir = [new THREE.Mesh(sg, TACK_GLOSS), new THREE.Mesh(sg, TACK_GLOSS)];

@@ -154,7 +154,7 @@ export class Group {
   }
   // 騎馬の混じる隊（騎馬が一割〜六割）：騎馬は前の中ほどに 2〜3 段の塊、徒歩はその後ろに横陣。{ r, b, cav } を返す（無ければ null）
   mixedSlot(i, n, f) {
-    if (f !== 'line' || this.cav || this.isGun || !(this.cavShare > 0.1)) return null;
+    if (f !== 'line' || this.cav || this.isGun || !(this.cavShare > 0.1) || this._marchOrd) return null;   // 進む隊列（army_groups の marchSort）の間は、騎馬を後ろの段に置いたまま
     const ty = this._slotTypes;
     if (!ty || ty.length < n) return null;
     if (!this._mix || this._mix.n !== n) {

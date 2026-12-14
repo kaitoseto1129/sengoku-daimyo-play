@@ -150,6 +150,17 @@ const SHIMA_PATH = [[-300, -70], [-200, -48], [-112, -36], [-60, 40], [-10, 170]
 const FOG_T0 = 8, FOG_T1 = 40;
 // 12/08 kaito「井伊の鉄砲隊と前に出るまで、敵味方の陣は備えているだけ。戦場は静かで霧」：霧は口火（数騎の一発目）まで濃いまま、そこから七十秒かけて晴れる（史実：辰の刻に霧が晴れ始めて戦が始まった）
 const SAKON_STRONG = !/[?&]k06sakon=0\b/.test(globalThis.location?.search || '');   // 12/10 クラウドさ：島左近の隊は強い
+// 12/14 01 UTC クラウドか（Opus・重さ）：⑩の柵の段の始め（635秒・描かず iPhone 見なし）に、石田の後ろの備・島左近の後備え・島左近の隊の三組を一コマで組み
+//   島左近の隊だけで 41ms（_f19 SPAWNLOG）→三組とも将と侍はその場で、足軽だけ一コマ二人ずつ（bhelp の queue 'foot'・数・並び・強さは同じ）。?k1214sk=0 で前
+const K1214SK = !/[?&]k1214sk=0\b/.test(globalThis.location?.search || '');
+// 左近の手の侍・足軽は命を1.6倍・一撃を1.25倍（12/10 クラウドさ）。足軽を後から組む時も揃った所でもう一度（一人に一度だけ）
+const sakonBuff = (g) => {
+  if (!SAKON_STRONG || !g) return;
+  for (const u of g.units) {
+    if (!u || u.isPlayer || u.name || u.type === 'busho' || u._sakonB) continue;
+    u._sakonB = true; u.hp = u.maxHp = Math.round(u.maxHp * 1.6); u.dmg *= 1.25;
+  }
+};
 const FOG_HOLD = !/[?&]sekifog1208=0\b/.test(globalThis.location?.search || '');
 const FOG_CLEAR_S = 70;   // 11/9 kaito：最初の三十秒で「見渡す限り軍勢」が見えるよう、霧は早く晴れる
 const HOLD_S = 90;   // 11/15 クラウドさ K129：32→90（30分の大きさへ。島津を本陣で受ける時間）
@@ -1680,19 +1691,17 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     for (const r of [{ name: '石田の後ろの備', ...A(-392, -140) }, { name: '島左近の後備え', ...A(-392, -212) }]) {
       if ((F._fj || []).some((g) => g && g._fjR?.name === r.name && alive(g))) continue;
       room(rt, TOUCH ? 16 : 30);
-      const g = foe(rt, r.name, { x: r.x, z: r.z }, [{ type: 'samurai', n: TOUCH ? 4 : 8 }, { type: 'ashigaru', n: TOUCH ? 12 : 22 }], ISHIDA, { order: 'hold', aggro: 20, seekRange: 24, width: 16, facing: Math.PI / 2 });
+      const g = foe(rt, r.name, { x: r.x, z: r.z }, [{ type: 'samurai', n: TOUCH ? 4 : 8 }, { type: 'ashigaru', n: TOUCH ? 12 : 22 }], ISHIDA, { order: 'hold', aggro: 20, seekRange: 24, width: 16, facing: Math.PI / 2, ...(K1214SK ? { queue: 'foot', onFull: (h) => fit(rt, h) } : {}) });
       sallyAt.push(() => { if (!F.ending) sallyOut(g, r.z > -176 * WIDE ? 10 : -10); });
     }
     if (pend.length) F._fjPend = pend.filter((q) => !q || q.row !== '石田 後備え');
     // 左近は柵の口の内で槍を揃え、鉄砲衆は柵の陰から撃つ。左近本人は討たせない（黒田の鉄砲で退く）
     F.sakonG = foe(rt, '島左近の隊', { x: GAP.x - 8, z: GAP.z }, [{ type: 'busho', n: 1, o: { name: '島左近', invuln: true, mustLive: true, onWound: () => {}, horse: false } },
-      { type: 'samurai', n: 5 }, { type: 'ashigaru', n: 14 }], ISHIDA, { morale: 95, noRout: true, aggro: 22, seekRange: 26, formation: 'column', colW: 2, noAI: true, historicalOrders: true, stay: true });
+      { type: 'samurai', n: 5 }, { type: 'ashigaru', n: 14 }], ISHIDA, { morale: 95, noRout: true, aggro: 22, seekRange: 26, formation: 'column', colW: 2, noAI: true, historicalOrders: true, stay: true,
+        ...(K1214SK ? { queue: 'foot', onFull: (h) => { sakonBuff(h); fit(rt, h); } } : {}) });
     // 12/10 クラウドさ（renraku 12/09 kaito 関ヶ原「島左近の隊は強い」）：左近の手の侍・足軽は命を1.6倍・一撃を1.25倍に
     //   （数は増やさない＝重さは同じ。名のある将と本人は触らない）。黒田の鉄砲で左近が退くまで、槍だけでは崩れにくい。?k06sakon=0 で前
-    if (SAKON_STRONG && F.sakonG) for (const u of F.sakonG.units) {
-      if (!u || u.isPlayer || u.name || u.type === 'busho') continue;
-      u.hp = u.maxHp = Math.round(u.maxHp * 1.6); u.dmg *= 1.25;
-    }
+    sakonBuff(F.sakonG);
     // 柵を横陣のまま横切らず、二列で虎口を抜けてから野の持ち場で槍を揃える。
     goAttack(F.sakonG, SAKON_FRONT, 22, 26);
     const sallyArrive = F.sakonG.onArrive;

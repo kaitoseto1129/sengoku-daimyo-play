@@ -29,6 +29,10 @@ const WALK_V = 0.88;
 const TROT_V = 1.0;
 const GALLOP_V = 3.55;
 const RUN_V = 4.3;
+// 組み直した足運び（humans_horse_gait.js）の段の上げ下げ（m/s）：並足→速歩・速歩→駆歩・駆歩→襲歩。下げは少し下で
+const GAIT_UP = [2.6, 5.4, 10.2];
+const GAIT_DN = [2.1, 4.6, 9.0];
+const PLANTED = ['walk', 'trot', 'trotB', 'gallop', 'gallopB', 'run', 'runB'];
 const FORE_KNEE = ['BN_l_Forearm_040_041', 'BN_R_Forearm_045_047'];
 const FORE_CANNON = ['BN_L_Hand_041_042', 'BN_R_Hand_046_048'];
 const NOSE_B = ['BN_L_Nose_031_030', 'BN_R_Nose_032_031'];
@@ -125,10 +129,25 @@ function driveHorse0(h, dt, speed) {
     }
   }
   // 足運び：立つ → 並足（四拍）→ 速歩（対角の二拍）→ 駆歩（三拍）→ 襲歩（四拍の全速）。並足と駆歩は曲がる時に左右へ傾いた動き
-  const mv = smooth(0.12, 0.45, speed);
+  // 12/14 足運びを組み直した時（clips.planted）は、ならした速さで段を決め、上げ下げに幅を持たせる（駆歩と速歩を行き来して脚がもつれない）。
+  //   段の幅は kaito 12/12 D4 の本物の速さ（並足 6km/h・速歩 14km/h・駆歩 20〜30km/h・襲歩それ以上）
+  if (dt > 0) R.spd = (R.spd ?? speed) + (speed - (R.spd ?? speed)) * Math.min(1, dt * 3);
+  const sp = R.spd ?? speed, P = clips.planted;
+  if (P) {
+    let g = R.gait ?? 0;
+    while (g < 3 && sp > GAIT_UP[g]) g++;
+    while (g > 0 && sp < GAIT_DN[g - 1]) g--;
+    R.gait = g;
+    const gw0 = R.gw || (R.gw = [1, 0, 0, 0]);
+    for (let k = 0; k < 4; k++) gw0[k] += Math.max(-dt / 0.3, Math.min(dt / 0.3, (k === g ? 1 : 0) - gw0[k]));
+    let n = gw0[0] + gw0[1] + gw0[2] + gw0[3]; if (n < 1e-4) { gw0[g] = 1; n = 1; }
+    for (let k = 0; k < 4; k++) gw0[k] /= n;
+  }
+  const mv = smooth(0.12, 0.45, P ? sp : speed);
   // kaito 12/12 D4：本物の足運びの速さ（並足 6km/h・速歩 14km/h・駆歩 20〜30km/h・襲歩それ以上）で切り替える
-  const tro = smooth(2.3, 3.0, speed), gal = smooth(5.0, 5.8, speed), full = smooth(9.5, 11, speed);
-  const tr = Math.max(-1, Math.min(1, R.turn / 0.9));
+  const tro = P ? 1 - R.gw[0] : smooth(2.3, 3.0, speed), gal = P ? R.gw[2] + R.gw[3] : smooth(5.0, 5.8, speed), full = P ? R.gw[3] : smooth(9.5, 11, speed);
+  // 組み直した時は、録った左右へ傾いた並足・駆歩を使わない（拍子が合わない。曲がる時の傾きは下で全部付ける）
+  const tr = P ? 0 : Math.max(-1, Math.min(1, R.turn / 0.9));
   const trL = Math.max(0, tr), trR = Math.max(0, -tr), trC = 1 - Math.abs(tr);
   // 立っている時は、時々前掻き（idle3）や首振り（idle2）
   R.idleT = (R.idleT || 0) + dt;
@@ -142,7 +161,7 @@ function driveHorse0(h, dt, speed) {
   for (const k of RAIL) W[k] = 0;
   W.idle1 = (1 - mv) * (1 - fid) * rest;
   if (R.fidget) W[R.fidget] = (1 - mv) * fid * rest;
-  const wk = mv * (1 - tro) * rest, tw = mv * tro * (1 - gal) * rest, gl = mv * gal * (1 - full) * rest, rw = mv * full * rest;
+  const wk = mv * (P ? R.gw[0] : 1 - tro) * rest, tw = mv * (P ? R.gw[1] : tro * (1 - gal)) * rest, gl = mv * (P ? R.gw[2] : gal * (1 - full)) * rest, rw = mv * full * rest;
   W.walk = wk * trC; W.walkL = wk * trL; W.walkR = wk * trR;
   W.trot = tw;
   W.gallop = gl * trC; W.gallopL = gl * trL; W.gallopR = gl * trR;
@@ -167,11 +186,25 @@ function driveHorse0(h, dt, speed) {
   R.t.gallop = R.gph * clips.gallop.duration;
   R.t.run = R.gph * clips.run.duration;
   R.t.walkL = R.t.walkR = R.t.walk; R.t.gallopL = R.t.gallopR = R.t.gallop;
+  if (P) {
+    // 12/14 組み直した足運び：速くなるほど長い歩幅の動きへ寄せる（本物の馬も速さの多くを歩幅で出す）。同じ拍子で作ってあるので混ぜても脚はそろう。
+    //   一回りの拍子（R.gph。0 で左後が着く）は、速さ ÷ 歩幅で回す。着いた蹄が地面で止まって見える（前の幅に収める決め方だと蹄が滑った）
+    const bT = smooth(2.6, 5.0, sp), bC = smooth(5.4, 9.5, sp), bR = smooth(10.5, 15, sp);
+    W.trotB = W.trot * bT; W.trot *= 1 - bT;
+    W.gallopB = W.gallop * bC; W.gallop *= 1 - bC;
+    W.runB = W.run * bR; W.run *= 1 - bR;
+    const L = (k, b, kb) => clips[k].userData.stride * (1 - b) + clips[kb].userData.stride * b;
+    const g4 = R.gw, f = mv > 0.01 ? sp * (g4[0] / clips.walk.userData.stride + g4[1] / L('trot', bT, 'trotB') + g4[2] / L('gallop', bC, 'gallopB') + g4[3] / L('run', bR, 'runB')) : 0;
+    R.gph = ((R.gph ?? 0) - dt * rate + dt * Math.max(0, Math.min(3.2, f)) + 1) % 1;
+    H.gph = R.gph; H.gaitK = R.gait;
+    for (const k of PLANTED) { const c = clips[k]; R.t[k] = ((R.gph + c.userData.anchor) % 1) * c.duration; }
+  }
   R.t.idle1 = (R.t.idle1 + dt) % clips.idle1.duration;
   let sum = 0; for (const k of RAIL) sum += W[k];
   if (sum < 1e-4) { W.idle1 = 1; sum = 1; }
   for (const k of RAIL) {
     const a = R.act[k], w = W[k] / sum;
+    if (!a) continue;
     a.enabled = w > 0.002;
     a.setEffectiveWeight(a.enabled ? w : 0);
     a.time = R.t[k];
@@ -187,7 +220,7 @@ function driveHorse0(h, dt, speed) {
   }
   if (!H.dead && dt > 0) {
     // 速歩の弾み：対角の脚が踏む真ん中で沈み、宙に浮く所で上がる（一回りに二度）。乗り手も鞍ごと弾む
-    if (tw > 0.01) liftWorld(root, -0.03 * Math.cos(4 * Math.PI * (R.t.trot / clips.trot.duration - 0.45)) * tw);
+    if (tw > 0.01) liftWorld(root, -0.03 * Math.cos(4 * Math.PI * (R.t.trot / clips.trot.duration - (P ? 0.06 : 0.45))) * tw);
     // 曲がる時は、速さと曲がりの強さに応じて内へ傾く（足もとを軸に）。傾いた動きの無い速歩・襲歩は全部ここで、並足・駆歩は録った傾きに足す
     const lean = Math.max(-0.26, Math.min(0.26, Math.atan(speed * R.turn / 9.8)));
     R.lean = (R.lean || 0) + (lean - (R.lean || 0)) * Math.min(1, dt * 4);

@@ -41,6 +41,27 @@ const K564A = typeof location === 'undefined' || !/[?&]k564am=0(&|$)/.test(locat
 //   出世（11/19）は頭の一打（-19dB）を、稽古場は頭の太鼓（-15.6dB、次の0.5秒は -21.6dB）を埋めないよう素早く入る。本陣は頭から満ちた曲なので少し早める。題と山河（地図）は静かに始まる曲なので今のまま2.5秒
 const ENTRY = { victory: [0.9, 1.2], defeat: [1.8, 1.6], promote: [2, 2], dojo: [2, 2], honjin: [2, 2], title: [2, 2], map: [2, 2], prebattle: [2, 2] };   // K710：戦の出入り・戦以外の場面の替わりは約2秒で重ねる   // [入り, 前の曲の引き]
 
+import { MEM_GB } from './device_tier.js';
+// 12/14 kaito「ゲームがスタートしない」（1.11 稲生・桶狭間の 0 分目の落ち）：記憶 4GB 以下の端末は、解いた曲を一つの耳（mono）・低い刻み（3GB 24kHz・4GB 32kHz）に
+//   縮めて持つ（48kHz の二つの耳の 1/4〜1/3。稲生の 40 秒で 53〜104MB → 15〜35MB）。曲・混ぜ方・輪の切れ目（秒）は同じ。?bgmlo=0 で前・?bgmlo=1 で 8GB でも縮める
+const BGM_LO = typeof location !== 'undefined' && /[?&]bgmlo=0(&|$)/.test(location.search) ? 0
+  : typeof location !== 'undefined' && /[?&]bgmlo=1(&|$)/.test(location.search) ? 24000
+  : MEM_GB != null && MEM_GB <= 3 ? 24000 : MEM_GB != null && MEM_GB <= 4 ? 32000 : 0;
+function shrinkPcm(ctx, b) {
+  if (!BGM_LO || !b || b.sampleRate <= BGM_LO) return b;
+  const n = b.numberOfChannels, len = b.length, step = b.sampleRate / BGM_LO, m = Math.floor(len / step);
+  let o; try { o = ctx.createBuffer(1, m, BGM_LO); } catch (e) { return b; }
+  const d = o.getChannelData(0), ch = []; for (let c = 0; c < n; c++) ch.push(b.getChannelData(c));
+  const k = 1 / n;
+  for (let i = 0; i < m; i++) {
+    // 刻みの間を均して取る（線の補いより折り返しの濁りが少ない・軽い）
+    const a = Math.floor(i * step), z = Math.min(len, Math.floor((i + 1) * step));
+    let s = 0; for (let c = 0; c < n; c++) { const x = ch[c]; for (let j = a; j < z; j++) s += x[j]; }
+    d[i] = s * k / Math.max(1, z - a);
+  }
+  return o;
+}
+
 // onFail(name, o)：曲を読めなかった時に呼ぶ（K360① 11/17 kaito「BGM が消えた」：読み込みが後から失敗すると何も鳴らないまま止まっていた。audio.js が9月の自作の曲へ戻す）
 export function createRealBgm(ctx, dest, onFail = null) {
   const out = ctx.createGain(); out.connect(dest);
@@ -65,7 +86,7 @@ export function createRealBgm(ctx, dest, onFail = null) {
     if (bufs[k]) return Promise.resolve(bufs[k]);
     if (failed.has(k)) return Promise.reject(new Error(k));
     return loading[k] ||= fetch(base(file)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .then((a) => new Promise((ok, ng) => ctx.decodeAudioData(a, ok, ng)))
+      .then((a) => new Promise((ok, ng) => ctx.decodeAudioData(a, (b) => ok(shrinkPcm(ctx, b)), ng)))
       .then((b) => { delete loading[k]; return (bufs[k] = b); })   // 読み終えたら約束を手放す（trim で外した後に読み直せるように・古い buffer を握らない）
       .catch((e) => { failed.add(k); delete loading[k]; throw e; });
   }

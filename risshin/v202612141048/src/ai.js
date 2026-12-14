@@ -1353,6 +1353,8 @@ export class Commander {
       // 隊が遅れていれば要を待たせる（兵を置き去りにしない）
       const lag = dist(s.c, g.anchor);
       if (lag > s.hw + 8) sp *= 0.3;
+      // 12/14 kaito「進む時はみんな隊列を」：持ち場から遅れた兵を待ち、隊列のまま寄せる（打ち合い・退き・全力の駆けは除く）
+      else if (A.mode !== 'engage' && A.mode !== 'withdraw' && !g.allOutRun && !g.isPlayerSquad && this.army.marchPace) sp = this.army.marchPace(g, sp, dt);
       const k = Math.min(d, sp * dt);
       g.anchor.x += dx / d * k; g.anchor.z += dz / d * k;
       if (A.mode === 'engage') { const o = A.tg && this.S.get(A.tg); if (o) g.facing = this.faceFoe(s, o); }
