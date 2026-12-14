@@ -1490,7 +1490,8 @@ export class Army {
     u.mesh.userData.unitRoot = true;   // 12/07 K809：カメラの見通しの巡り（player_view.js refreshCameraBlocks）は兵の体の中へ降りない
     this.scene.add(u.mesh);
     this.units.push(u);
-    if (this._born) { if (this._born.length < 400) this._born.push(u); } else this._born = [u];   // 12/14 spawn_hide.js：このコマに出た兵（見える所の急な湧きを画面の外へ）
+    if (this._born) { if (this._born.length < 400) this._born.push(u); } else this._born = [u];
+    if (typeof window !== 'undefined' && window.__birthTrace) { const st = String(new Error().stack).split('\n').slice(2).map((l) => (l.match(/src\/([\w.]+\.js):(\d+)/) || [])).filter((m) => m[1] && !/^(units|units_group|bhelp|army_\w+|depth_reserve|fujin_place|spawn_\w+)\.js$/.test(m[1])); u._src = st.length ? st[0][1] + ':' + st[0][2] : 'common'; u._src0 = (String(new Error().stack).split('\n').slice(2).map((l) => (l.match(/src\/([\w.]+\.js)/) || [])[1]).filter((f) => f && f !== 'units.js')[0]) || '?'; }   // 12/14 front_audit：開戦の後に生まれた兵の出所   // 12/14 spawn_hide.js：このコマに出た兵（見える所の急な湧きを画面の外へ）
     // 12/14：同じ戦で討たれた将の名で新しく出る兵は、その将として扱わない（名札・討ち取りの記録・名で探す筋書きから外す）。?k1214slain=0 で前
     if (u.name && this._slain && this._slain.has(u.team + '|' + String(u.name).replace(/^.* /, '')) && !(typeof location !== 'undefined' && /[?&]k1214slain=0/.test(location.search))) {
       this._reslain = (this._reslain || 0) + 1; u.slainEcho = u.name; u.dupOf = u.name; u.name = null; u.isTaisho = false; u.oTaisho = false;
