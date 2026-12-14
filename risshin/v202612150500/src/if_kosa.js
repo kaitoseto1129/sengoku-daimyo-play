@@ -57,7 +57,9 @@ export function ifKosa(S, o = {}) {
   return S;
 }
 // 軽い型の戦の口：もしも編の各戦は lightBattle の代わりにこれを呼ぶ（import { ifLight as lightBattle } from './if_kosa.js'）
-export const ifLight = (S, o) => { const def = lightBattle(ifKosa(S, o)); if (!OFF && !SEED_OFF) introFromFujin(def); return def; };
+// 12/14 17 UTC クラウドか（重さ・もしも編 if07 高松 15.1秒 道の横槍の初めての侍 35ms・騎馬 24ms）：段の途中で湧く名の無い兵の姿の形を支度で温める（army_reserve.js warmWaveLooks）。?k1214iw=0 で前
+const IW_OFF = typeof location !== 'undefined' && /[?&]k1214iw=0(&|$)/.test(location.search);
+export const ifLight = (S, o) => { const def = lightBattle(ifKosa(S, o)); if (!OFF && !SEED_OFF) introFromFujin(def); if (!OFF && !IW_OFF && def.waveWarm == null) def.waveWarm = true; return def; };
 
 // 12/14 kaito（山崎「敵が増えるはずの戦なのに、出陣前の布陣図で小さな備が十ほどしかない」）：
 //   ① 布陣の表（FUJIN[id]）の備は、兵の装束の手本（rt._tpl.E・A）を覚えてから立つ（fujin_place.js）。軽い型は開戦の時に敵の組が居ないので、

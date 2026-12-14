@@ -28,12 +28,14 @@ export const DENSE = { ...DENSE_TAKEDA, ...DENSE_UESUGI, ...DENSE_IMAGAWA, ...DE
 const NUM = ['一', '二', '三', '四'];
 
 // 一行 → fujin_layout の blk と同じ形（塊 nb 個・一塊 200 人の名目）
-function row(key, name, lead, side, x, z, nb, facing, flag, fight) {
+function row(key, name, lead, side, x, z, nb, facing, flag, fight, stay) {
   return {
     key, name, side, x, z, w: 13 * nb, d: 12, count: 200 * nb, facing, flag, armor: side ? 0x2a2622 : 0x2e2a26, row: name, leaders: [],
     blocks: Array.from({ length: nb }, (_, i) => ({ name: `${name} ${NUM[i]}`, ...(i === 0 && lead ? { lead } : {}) })), ranks: 4,
     blockCount: 200, tN: 6,   // 携帯の重さ（全アカウント最優先）：足す備は一塊を小さく（携帯 6 人・パソコンは 200 の名目＝本物 24）。数を見せるのは幟と名
-    noEngage: !fight, _neHold: false, ...(fight ? { blockMin: 10, blockMax: 18 } : { far: true, tLazy: true, blockMin: 6, blockMax: 10 }), _hd: true,   // 12/15 高天神（二）：パソコンで足した備が本物の上限を埋め、段の味方（城兵の別手）が立てず任務が終わらなかった。足す備の塊は小さく
+    // 12/15 決まり（途中で兵を湧かせず開戦から布陣図どおりに並べる・史実で留まった記録の無い備は前へ進める）：足す備は遠く待ちの印（far・tLazy）を付けない。
+    //   留まるのは本陣（総大将は動かない）だけ。ほかの備は寄せる（noEngage を付けない）
+    noEngage: !!stay, _neHold: false, ...(fight ? { blockMin: 10, blockMax: 18 } : { blockMin: 6, blockMax: 10 }), _hd: true,   // 12/15 高天神（二）：パソコンで足した備が本物の上限を埋め、段の味方（城兵の別手）が立てず任務が終わらなかった。足す備の塊は小さく
   };
 }
 const foesOf = (s) => [...(s.foes || []), ...(s.waves || []).flatMap((w) => w.foes || []), ...(s.later || []).flatMap((w) => w.foes || []), ...(s.ambush?.foes || [])];
@@ -141,7 +143,7 @@ function layout(rt, S, D) {
     const p = find(P(o, f, sl[1])); farR = 0;
     if (!p) { (rt.flags._hdMiss ||= []).push(name); continue; }
     placed.push(p);
-    rows.push(row(`hd${i}`, name, L1(lead), side, p.x, p.z, nb, side ? faceB : faceA, flag, false));
+    rows.push(row(`hd${i}`, name, L1(lead), side, p.x, p.z, nb, side ? faceB : faceA, flag, false, role === 'hon'));
     if (role === 'hon') hon.push({ x: p.x - (side ? -ux : ux) * 20, z: p.z - (side ? -uz : uz) * 20, side, flag, face: side ? faceB : faceA });
   }
   // 12/15：表の rows は差し替えず、その場で足す（布陣の係が始めに握った配列のまま。差し替えると前からの備の状態がずれた）
