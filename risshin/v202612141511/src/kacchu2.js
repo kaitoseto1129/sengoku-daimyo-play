@@ -502,6 +502,9 @@ function k742Doran(lg, bones) {
 //   腰の高さの小さな塊）だけを、一番上の縁を据えて縦に 1.6 倍へ伸ばし（裾 0.93→0.83m）、下ほど外へ開く（裾で 3.2cm）。板の数・頂点の数・uv・重みは同じ。?k742kz=0 で前
 const K742KZ = typeof location === 'undefined' || !/[?&]k742kz=0(&|$)/.test(location.search);
 const K742KZU = typeof location === 'undefined' || !/[?&]k742kzu=0(&|$)/.test(location.search);
+// 12/14 kaito（関ヶ原⑥「おかしいよ、見た目」）：徒歩の侍と本陣の足軽（kacchu7 の足軽大将の形 taisho）は黒漆（K742URU）を足軽と雑兵にしか掛けておらず、
+//   胴・草摺・袖の板が金物のまま空を映して灰と白の太い縞に光り、歩くとちらついた。足軽と同じく漆の膜（金属を切り・半艶・色は家の漆）に。?k1214taisho=0 で前
+const K1214TAISHO = typeof location === 'undefined' || !/[?&]k1214taisho=0(&|$)/.test(location.search);
 function k742Kusa(lg, bones) {
   const ok = new Set(); bones.forEach((b, i) => { if (/(Hips|UpLeg)$/.test(b.name)) ok.add(i); });
   const P = lg.attributes.position, SI = lg.attributes.skinIndex, SW = lg.attributes.skinWeight, I = lg.index && lg.index.array; if (!P || !SI || !SW || !I || ok.size < 3) return 0;
@@ -750,7 +753,7 @@ export function k2Material(sp) {
   const k5 = (K5_ON || K7_ON) && !v7;
   const amt = k6 ? new THREE.Vector3(0, 0, 1) : !k5 || K5_TINT ? new THREE.Vector3(1, 1, 1) : new THREE.Vector3(red ? 1 : 0, 0, 1);   // kacchu6 は手本の朽葉の具足の色のまま（布だけ人ごと）
   const ref = k5 && !k6 ? new THREE.Vector3(K5_REF[0], K5_REF[1], K5_REF[2]) : new THREE.Vector3(0.0058, 0.075, 0.055);
-  const U = { uK2Haori: { value: new THREE.Color(sp.haori || 0x3a3028) }, uK2Amt: { value: amt }, uK2Ref: { value: ref }, uK2Msk: { value: T.msk }, uK2Lac: { value: new THREE.Color(sp.lac) }, uK2Lace: { value: new THREE.Color(sp.lace) }, uK2Cloth: { value: new THREE.Color(sp.cloth) }, uK2Kin: { value: kin ? 1 : 0 }, uK2Hak: { value: hak ? 1 : 0 }, uK2HakA: { value: K742HAKA && (/^ashigaru/.test(sp.k7 || '') || K742HKZ && sp.k7 === 'zohyo') ? 1 : 0 }, uK2Sun: { value: K742SUNE && /^(ashigaru|zohyo)/.test(sp.k7 || '') ? 1 : 0 }, uK2Uru: { value: K742URU && /^(ashigaru|zohyo)/.test(sp.k7 || '') ? 1 : 0 }, uK2Obz: { value: K742OBZ && sp.k7 === 'zohyo' ? 1 : 0 }, uK2Obt: { value: K742OBT && sp.k7 === 'taisho' ? 1 : 0 }, uK2HC: { value: K742HC }, uK2Siro: { value: siro ? new THREE.Vector3(1, siro[0], siro[1]) : new THREE.Vector3() } };
+  const U = { uK2Haori: { value: new THREE.Color(sp.haori || 0x3a3028) }, uK2Amt: { value: amt }, uK2Ref: { value: ref }, uK2Msk: { value: T.msk }, uK2Lac: { value: new THREE.Color(sp.lac) }, uK2Lace: { value: new THREE.Color(sp.lace) }, uK2Cloth: { value: new THREE.Color(sp.cloth) }, uK2Kin: { value: kin ? 1 : 0 }, uK2Hak: { value: hak ? 1 : 0 }, uK2HakA: { value: K742HAKA && (/^ashigaru/.test(sp.k7 || '') || K742HKZ && sp.k7 === 'zohyo') ? 1 : 0 }, uK2Sun: { value: K742SUNE && /^(ashigaru|zohyo)/.test(sp.k7 || '') ? 1 : 0 }, uK2Uru: { value: K742URU && (/^(ashigaru|zohyo)/.test(sp.k7 || '') || K1214TAISHO && sp.k7 === 'taisho') ? 1 : 0 }, uK2Obz: { value: K742OBZ && sp.k7 === 'zohyo' ? 1 : 0 }, uK2Obt: { value: K742OBT && sp.k7 === 'taisho' ? 1 : 0 }, uK2HC: { value: K742HC }, uK2Siro: { value: siro ? new THREE.Vector3(1, siro[0], siro[1]) : new THREE.Vector3() } };
   const kao = KAO1204 && !!v7 && sp.k7 === 'busho';
   const yure = K739YURE && !!v7 && sp.k7 === 'busho' && !!sp.haori;
   if (kao) Object.assign(U, kaoBushoU(key, sp.kao));

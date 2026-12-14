@@ -74,6 +74,11 @@ const A = (x, z) => ({ x: x * WIDE, z: z * WIDE });   // 前のゲームの座�
 const DEM_XY = 10 / SC;
 const MOMO1214 = !/[?&]k1214momo=0\b/.test(globalThis.location?.search || '');
 const YAMA1210 = !/[?&]k1210yama=0\b/.test(globalThis.location?.search || '');
+function momoHill(x, z, v) {
+  const d2 = (x - 130 * SC) ** 2 + (z - 60 * SC) ** 2;
+  if (d2 > 160 * 160) return v;
+  return Math.max(v, 34 - 0.3 * Math.sqrt(d2 + 100));
+}
 function height(x, z) {
   let h = 0.35 * Math.sin(x * 0.043 / SC + 0.6) * Math.cos(z * 0.039 / SC);
   // 笹尾山の比高も横方向と同じ四分の一に近づけ、麓から登る坂を残す。
@@ -82,8 +87,11 @@ function height(x, z) {
   //   実の標高から120m を引き、高さの倍も横と同じ SC/10（実の 0.4 倍）に＝坂の傾きは本物のまま（笹尾山の石田 0.5→25m・松尾山 28→69m・宇喜多の先手 −2→7m）。?k1210yama=0 で前
   // 12/14 kaito「本陣…しかも桃配山でしょ。山」：標高の格子が粗く、桃配山（実の比高およそ二十五m）が野の低い斜面に均されていた。
   //   家康のはじめの本陣（p(130,60)）に、実の山の大きさ（裾の半径およそ百五十m）の高まりを足す（高さの倍は横と同じ SC/10）。?k1214momo=0 で前
-  if (MOMO1214) h += 55 * SC / 10 * Math.exp(-((x - 130 * SC) ** 2 + (z - 60 * SC) ** 2) / (2 * (38 * SC / 2.5 * 1.0) ** 2));
-  if (dem && YAMA1210) return h + Math.max(-2, (demSample(dem, x * DEM_XY, z * DEM_XY) + (dem.min || 0) - 120) * SC / 10);
+  //   12/14 二度目：足しただけでは西の裾（x=450 で 28m）より本陣（22m）が低いままだった。本陣を頂（34m）にした円い山にし、裾は元の地面へ傾き 0.3 で下ろす（兵の登れる 0.7 より緩い）
+  if (dem && YAMA1210) {
+    const v = h + Math.max(-2, (demSample(dem, x * DEM_XY, z * DEM_XY) + (dem.min || 0) - 120) * SC / 10);
+    return MOMO1214 ? momoHill(x, z, v) : v;
+  }
   if (dem) return h + Math.max(-2, (demSample(dem, x * DEM_XY, z * DEM_XY) - 120) * 0.25);
   // 標高が読めない時の手書き（松尾山・天満山・笹尾山・南宮山の裾・北の伊吹の裾）
   x /= SC; z /= SC;

@@ -251,6 +251,7 @@ function placeRows(rt, T, rows, list, enemyGroup, allyGroup) {
       if (g && r.stay) g.stay = true;
       if (g && live >= 0) live += (!isTouch && g.units && g.units.length) || g.count || 0;   // 11/21 K564：パソコンは立てた本物の人数で数える（g.count は名目で、岩村は上限 750 のはずが 1320 立っていた）
       if (g) { const k = (g.units && g.units.length) || g._qN || g.count || 1; spent += k; if (live >= 0) live += k; }   // 11/27 クラウド17：立てた兵を上限の数え（live）に足す。一度の立て直しで数えを始めの数のまま使い、上限を越えて立てていた（三方ヶ原 パソコンで 538）
+      if (g) { g._swapIn = !!(litDirect || (LL && LL.visible !== false && LL._fjAt)); }   // 12/14：軽い描きと入れ替えて立った（急な湧きの数え front_audit から外す）
       if (g) { g._fujinRow = r.row; g._fjR = r; g._mvK = r._mvK0 ?? -1; list.push(g); if (r.block && !qOn) blockLook(rt, g, r); if (!isTouch) overheadPlate(rt, g, r); }
     } catch (e) { window.__fujinErr = String(e && e.stack || e).slice(0, 300); }
   }

@@ -47,7 +47,7 @@ export const B3_HITO = { '徳川家康': 'b3_ieyasu', '羽柴秀吉': 'b3_hideyo
   '福島正則': 'b3_masanori', '黒田長政': 'b3_nagamasa_k', '井伊直政': 'b3_naomasa', '島左近': 'b3_sakon', '島清興': 'b3_sakon', '石田三成': 'b3_mitsunari' };
 // 12/11 関ヶ原の残り（kaito 12/11「関ヶ原の武将たちの甲冑はできたのかな」）：同じ b3_hito.py で Blender の塗り。手本と出所 docs/status/k705/b3_hito_1211.md
 //   形（.bin）は同じ立物の人の物を使い回し（B3_KATA）、絵（_s_col・_s_orm・_y_col）だけを人ごとに持つ。塗り直した絵だけなので ?b3shiro=0 では前の姿
-export const B3_KATA = { b3_tadakatsu: 'b3_nobushige', b3_yoshihiro: 'b3_motonari', b3_hideie: 'b3_yoshimoto', b3_yoshitsugu: 'b3_yoshimoto', b3_hideaki: 'b3_yoshimoto', b3_yukinaga: 'b3_yoshimoto', b3_tadayoshi: 'b3_yoshimoto',
+export const B3_KATA = { b3_yoshihiro: 'b3_motonari', b3_hideie: 'b3_yoshimoto', b3_yoshitsugu: 'b3_yoshimoto', b3_hideaki: 'b3_yoshimoto', b3_yukinaga: 'b3_yoshimoto', b3_tadayoshi: 'b3_yoshimoto',
   b3_toyohisa: 'b3_motonari', b3_yasuharu: 'b3_motonari', b3_takatomo: 'b3_yoshimoto', b3_hirotaka: 'b3_yoshimoto', b3_tamehiro: 'b3_yoshimoto', b3_katsushige: 'b3_yoshimoto', b3_yorikatsu: 'b3_yoshimoto' };
 if (B3SHIRO) Object.assign(B3_HITO, { '本多忠勝': 'b3_tadakatsu', '島津義弘': 'b3_yoshihiro', '宇喜多秀家': 'b3_hideie', '大谷吉継': 'b3_yoshitsugu', '小早川秀秋': 'b3_hideaki',
   '小西行長': 'b3_yukinaga', '藤堂高虎': 'b3_takatora', '細川忠興': 'b3_tadaoki', '加藤嘉明': 'b3_yoshiaki', '松平忠吉': 'b3_tadayoshi',
@@ -55,6 +55,7 @@ if (B3SHIRO) Object.assign(B3_HITO, { '本多忠勝': 'b3_tadakatsu', '島津義
   '島津豊久': 'b3_toyohisa', '脇坂安治': 'b3_yasuharu', '京極高知': 'b3_takatomo', '寺沢広高': 'b3_hirotaka', '平塚為広': 'b3_tamehiro', '戸田勝成': 'b3_katsushige', '平岡頼勝': 'b3_yorikatsu',
   // 12/12 kaito E3「宇喜多勢の武将も全員、関ヶ原の具足」：宇喜多の先手・明石全登は主家の秀家の塗り（同じ家・同じ年の当世具足で推した）
   '明石全登': 'b3_hideie' });
+// 12/14 kaito「本多忠勝とか、実際の甲冑があるじゃん」：忠勝は信繁の形を借りず、本人の形（b3_hito.py の kazuno_t：重文の写真どおり高い鹿角に三本の枝・肩から大数珠）。Rodin で直に作った形は縁が欠けて劣ったので使わない（docs/status/k705/b3_tadakatsu_1214.md）
 if (B3HITO) for (const [nm, f] of Object.entries(B3_HITO)) if (!B3_ARMOR[nm]) { B3_ARMOR[nm] = f; B3_HELM.add(nm); }
 const STRIP = new WeakMap();   // 12/14：兜を外した段の並びも素材ごとに一つ（家の型を借りる人で使い回す）
 const ownLod = (nm, raw, hi) => B3_HELM.has(nm) ? raw.map((g, i) => { const lg = sub(g, Array.from(g.index.array), g.attributes.position.count); lg.userData.k705 = i; lg.userData.b3 = i; return lg; }) : (STRIP.get(raw) || (STRIP.set(raw, stripHead(raw, hi)), STRIP.get(raw)));

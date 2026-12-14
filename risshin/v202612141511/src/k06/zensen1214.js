@@ -15,11 +15,16 @@
 import { flagTexture } from '../textures.js';
 import { isTouch } from '../touch.js';
 import { clash } from '../b_sekigahara.js';
+import { sonaeById } from '../army_depth.js';
+// 12/14 act bot ★★43回「味方の兵が遠景の大軍 #25（島左近の描いた備・-592,-309）の中」：本物の島左近の隊（F.sakonG）が出たら、陣立て表の描いた島左近の備は本物へ替わったとして描かない（同じ隊の二重を消す）。?k1214sakon=0 で前
+const SAKON1214 = typeof location === 'undefined' || !/[?&]k1214sakon=0(&|$)/.test(location.search);
 
 export const ZEN1214 = !/[?&]k1214zen=0(&|$)/.test(globalThis.location?.search || '');
 const E = -Math.PI / 2, Wf = Math.PI / 2;   // 東軍は西を向く・西軍は東を向く
 const TK = 0x24221f, WS = 0x2c2a2a;
 
+const FOLLOW1214 = typeof location === 'undefined' || !/[?&]k1214follow=0(&|$)/.test(location.search);
+const HNEAR = typeof location === 'undefined' || !/[?&]k1214hnear=0(&|$)/.test(location.search);
 export function install(rt, P) {
   if (!ZEN1214) return null;
   const W = rt.world, F = rt.flags;
@@ -90,10 +95,15 @@ export function install(rt, P) {
     e2: mk({ x: IE.x + 96, z: IE.z - 6, w: 70, d: 18, count: n(80, 180), facing: E, team: 0, armor: TK, flag: 'tokugawa', flagRate: 0.45, seed: 12176 }),
     uma: mk({ x: IE.x - 30, z: IE.z - 70, w: 40, d: 10, count: n(16, 30), facing: E, team: 0, armor: TK, flag: 'tokugawa', kind: 'cavalry', flagRate: 0.5, seed: 12177 }),
   } : {};
+  // 12/14 kaito（本陣が見えない）：霧の手前（およそ九十m）は軽い兵を描かない決まり（flat_rule.js）なので、本陣の旗本は近づけば本物の兵に替える（noWake を外す・本物の上限 250 の内）。?k1214hnear=0 で前
+  //   重さを増やさないよう、替えるのは幕のまわりの三つ（北・南・西の内の塊）だけ。外の列は遠くから見える軽い兵のまま
+  if (HNEAR) for (const k of ['n1', 's1', 'w1']) if (H[k]?.army) H[k].army.noWake = false;
   // 本陣が陣場野へ進む時（史実：昼前に桃配山から陣場野へ）は、前の三つの塊が家康に付いて進む（山の上には留守の塊が残る）
   for (const [k, gap] of [['w1', 18], ['w2', 40], ['uma', 30]]) H[k]?.follow?.(() => {
     const u = F.ieyasuU;
     if (!(F.honjinMoving || F.jinba) || !u || !u.alive) return null;
+    // 12/14 act bot ★★「味方が遠景の大軍の中」：家康が陣場野（x≈−136）より西の斬り合いへ寄っても、軽い旗本は陣場野の西で止まる（本物の斬り合いに重ねない）
+    if (FOLLOW1214 && u.pos.x < -190) return null;
     return { x: u.pos.x, z: u.pos.z, facing: E };
   }, { gap, speed: 3.2 });
   const st = { S, C, B, H, step: -1, P };
@@ -104,6 +114,10 @@ export function install(rt, P) {
 export function tick(rt) {
   const F = rt.flags, st = F._zen;
   if (!st || rt.over) return;
+  if (SAKON1214 && !st.sakonSwap && F.sakonG && F.depth?.B) {
+    const so = sonaeById(F.depth.B, 'sakon');
+    if (so) { so.gone = true; st.sakonSwap = true; }
+  }
   const try1 = (fn) => { try { fn(); } catch (e) { /* 軽い軍勢が無くても戦は進む */ } };
   // 宇喜多の先手が崩れたら（明石の隊が退く・尽きる）、後ろの厚い陣も崩れて退く
   if (!st.sRout && (F.westDown || F.won || (F.akashi && (F.akashi.routed || !F.akashi.count) && (F.step || 0) >= 5))) {

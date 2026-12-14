@@ -92,7 +92,7 @@ export function allOutTick(rt, dt) {
     rt._aoFaceT = t + 2;
     for (const o of L) {
       const g = o.g;
-      if (g.order !== 'hold' || o.eng > 0 || g.routed || g.isPlayerSquad || g.focus || g.noAI || g.garrison || g.noFace || g.hidden || g._ai?.walled || g._ai?.fort) continue;
+      if (g.order !== 'hold' || o.eng > 0 || g.routed || g.isPlayerSquad || g.focus || g.noFace || g.hidden) continue;
       let best = null, bd = 360000;
       for (const q of L) if (q.g.team !== g.team && !q.g.routed && !q.g.hidden && q.n >= 2) { const d = (q.x - o.x) ** 2 + (q.z - o.z) ** 2; if (d < bd) { bd = d; best = q; } }
       if (!best) continue;
@@ -249,6 +249,17 @@ function frontSpread(rt, L, t, me, advanceOff) {
   }
   if (t - rt._aoOpen < 6 || rt._aoFrontT > t) return;
   rt._aoFrontT = t + 1.5;
+  // 道（path）の途中で 30 秒動かない備（行き詰まった筋書きの行軍）は、待ちに戻して前線の割り振りへ入れる（g.pathFirm で止める）
+  for (const o of L) {
+    const g = o.g;
+    const pth = g.path, loop = Array.isArray(pth) && pth.length && pth.every((q) => Math.hypot((q[0] ?? q.x) - (pth[0][0] ?? pth[0].x), (q[1] ?? q.z) - (pth[0][1] ?? pth[0].z)) < 15);   // 控えの見張りの往復（志賀の控え）は外す
+    if (g.order !== 'path' || g.pathFirm || loop || g.team === rt.player?.u?.team || o.eng >= 0.05 || g.routed) { g._aoPathAt = null; continue; }
+    const at = g._aoPathAt;
+    if (!at || Math.hypot(o.x - at.x, o.z - at.z) > 5) { g._aoPathAt = { x: o.x, z: o.z, t }; continue; }
+    if (t - at.t < 30) continue;
+    g._aoPathAt = null; const cb = g.onArrive; g.path = null; g.onArrive = null; g.order = 'hold'; g.anchor.x = o.x; g.anchor.z = o.z; g._aoStuck = true;
+    if (typeof cb === 'function') { try { cb(g); } catch (e) { /* 筋書きの着いた時の手は一度だけ呼ぶ */ } }
+  }
   // 前線へ向かわせた備の見回り：相手が動けば行き先を付け直す。着いても相手がいない・筋書きが待たせた時は、次の割り振りへ戻す
   for (const o of L) {
     const g = o.g;
@@ -298,13 +309,20 @@ function frontSpread(rt, L, t, me, advanceOff) {
     if (st && !ok) g.stay = true;
     if (!ok) continue;
     if (k === 1 && advanceOff) continue;
-    let best = null, bs = Infinity, bd = 0, nd = Infinity;
+    let best = null, bs = Infinity, bd = 0, nd = Infinity, nq = null;
     for (const q of L) {
       const h = q.g;
       if (h.team === g.team || h.routed || h.hidden || q.n < 2 || (h.ambush && !h._ai?.ambushDone)) continue;
       const d = Math.hypot(q.x - o.x, q.z - o.z);
-      nd = Math.min(nd, d);
+      if (d < nd) { nd = d; nq = q; }
+    }
+    for (const q of L) {
+      const h = q.g;
+      if (h.team === g.team || h.routed || h.hidden || q.n < 2 || (h.ambush && !h._ai?.ambushDone)) continue;
+      const d = Math.hypot(q.x - o.x, q.z - o.z);
       if (d > FRONT_MAX) continue;
+      // 一番近い敵に背を向けて歩く行き先は選ばない（退く下知の無い後ずさり・kaito 12/14「逆向きに歩く」）
+      if (nq && q !== nq && (q.x - o.x) * (nq.x - o.x) + (q.z - o.z) * (nq.z - o.z) < 0) continue;
       const sc = d * (1 + 1.0 * (load.get(h) || 0));
       if (sc < bs) { bs = sc; best = q; bd = d; }
     }

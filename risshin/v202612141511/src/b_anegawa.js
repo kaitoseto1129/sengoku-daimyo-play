@@ -5656,6 +5656,10 @@ const anegawa = {
 //   支度で布陣の表の大将を温める共通の口（army_reserve.js warmNamedLater の F21 の狭い版＝体はつかまず馬は拵えごとに一頭）を姉川で既定に。
 //   0〜75秒：前 中央 13.2ms・50ms 超 1・阿閉 56ms → 後 11.2ms・0・阿閉 21ms・政澄と新庄は 8ms 未満。姿・数・出る刻は同じ。?f21late=0 で前
 if (!(typeof location !== 'undefined' && /[?&]f21late=0(&|$)/.test(location.search))) anegawa.fujinWarm = 2;
+// 12/14 05 UTC クラウドわ（Opus・重さ・わ 04 UTC の【未】510.5秒 遠藤直経の手の将 25ms）：追い討ちの段（anegawa/tsuigeki.js endo）で出る遠藤直経（馬・兜）の
+//   一人目の形づくりを出る一コマで払っていた。段を持たない戦の口 def.namedLater に出る時と同じ指定（dress の AZAI・hat kabuto・haori 0）で並べ、支度で作り置く
+//   （army_reserve.js warmNamedLater）。姿・数・強さ・出る刻は同じ。?k1214en=0 で前
+if (!(typeof location !== 'undefined' && /[?&]k1214en=0(&|$)/.test(location.search))) anegawa.namedLater = [{ type: 'busho', team: 1, faction: 'azai', o: { ...AZAI, name: '遠藤直経', hat: 'kabuto', haori: 0 } }];
 anegawa.canSkip = (rt) => (rt.G.lord && rt.flags.aneJin?.done && rt.phase === 'brief' && rt.t > 3 && !rt.over && !rt.flags.ending ? '浅井の寄せに構えよ' : '');
 anegawa.skip = (rt) => { if (anegawa.canSkip(rt)) anegawa.charge(rt); };
 // 美濃三人衆は東の備えの同じ手に置く。森・佐久間への共通追加を防ぐ。

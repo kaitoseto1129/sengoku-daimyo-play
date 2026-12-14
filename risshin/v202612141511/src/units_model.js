@@ -5645,7 +5645,9 @@ export const SPEARS = {
   // 名古屋刀剣博物館「槍が描かれた浮世絵」の利家の伝承（現物は伝わらない）。寸法は既存の三間半に揃える。
   // https://www.meihaku.jp/ukiyoe-basic/yari-ukiyoe/
   mataza: { L: 6.3, grip: 1.9, ho: 'sankaku', hoL: 0.16, r: 0.02, bend: 1.15, shaft: 0xa52b1c }, // 利家の朱柄
-  tonbo: { L: 4.0, grip: 1.15, ho: 'omi', hoL: 0.44, r: 0.019, bend: 0.55 },      // 蜻蛉切：穂一尺四寸余の笹穂、柄は長い（本多忠勝）
+  // 12/14 kaito「本多忠勝の…槍がめっちゃ長いんだよ」：蜻蛉切は穂 一尺四寸余（43.7cm）の笹穂、柄は伝え二丈（約6m）。前の全長 4.0m は武将の素槍と見分けが付かなかった。
+  //   全長 6.5m（穂 0.44＋柄約 6.06m）・足軽の三間半（6.3m）より長く。握りは長柄と同じ割合（石突から 1.95m）・しなりも長柄並み
+  tonbo: { L: 6.5, grip: 1.95, ho: 'omi', hoL: 0.44, r: 0.021, bend: 1.15 },      // 蜻蛉切（本多忠勝）
   jumonji: { L: 3.0, grip: 0.95, ho: 'jumonji', hoL: 0.26, r: 0.017, bend: 0.42 },  // 十文字槍：穂の根元の両脇に鎌刃
   nagae: { L: 5.4, grip: 1.6, ho: 'sankaku', hoL: 0.16, r: 0.019, bend: 1 },       // 足軽の長柄（三間）
   nagae35: { L: 6.3, grip: 1.9, ho: 'sankaku', hoL: 0.16, r: 0.02, bend: 1.15 },   // 織田の長柄（三間半）

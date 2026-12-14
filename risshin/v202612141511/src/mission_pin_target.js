@@ -55,9 +55,14 @@ function enemyPin(rt, p) {
           if (k < 2) continue;
           x /= k; z /= k;
           const d = Math.hypot(x - p.x, z - p.z) + 0.3 * Math.hypot(x - me.pos.x, z - me.pos.z);
-          if (d < bs) { bs = d; best = { x, z }; }
+          if (d < bs) { bs = d; best = { x, z, g }; }
         }
-        if (best) { fixPin.x = best.x; fixPin.z = best.z; pinFix.moved = fixPin; }
+        // 散らばった備の真ん中は空いている事がある：真ん中に一番近い兵の所へ立てる（ピンの 50m 内に必ず敵が居る）
+        if (best) {
+          let u0 = null, ud = Infinity;
+          for (const u of best.g.units) if (u.alive && !u.fleeing && !u.isStruct && !u.gone) { const d = (u.pos.x - best.x) ** 2 + (u.pos.z - best.z) ** 2; if (d < ud) { ud = d; u0 = u; } }
+          if (u0) { fixPin.x = u0.pos.x; fixPin.z = u0.pos.z; pinFix.moved = fixPin; }
+        }
       }
     }
   }

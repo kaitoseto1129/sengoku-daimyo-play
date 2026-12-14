@@ -462,8 +462,12 @@ function menpoMat(col) {
   }
   return M.get(key);
 }
+// 12/14 kaito（伊達編の騎馬の寄り）「顔が潰れてる」：面頬の型（一つのスキャンを全員で使い回す）は K705・K697 の顔に合わず、寄りで顔の下半分が黒い潰れた塊に見えた。
+//   名のある武将の具足（b3_hito.py）も面頬を外して顔を見せる作り（nomen）なので、K705・K697 の体の人（武将・侍・足軽）には面頬を着けない。?k1214mp=0 で前
+const K1214MP = typeof location === 'undefined' || !/[?&]k1214mp=0(&|$)/.test(location.search);
 function dressMenpo(h) {
   if (h.parts.menpo) return;
+  if (K1214MP && (h.k705 || h.k705s || h.k697 || h.root?.userData?.k697)) return;
   const hd = SRC.rest.Head, k = MP_FIT.s;
   // 12/3 クラウドし K744：K705 の当世具足の体（名のある武将）は顔が SRC より奥にあり、頭の骨で測ると面頬の前が鼻の先より 4.9cm 前に浮いて
   //   顔の前の別の面に見えた（docs/status/k744/nana/busho_shi_kao.jpg）。K705 だけ 1.6cm 奥へ（3cm では頬が面頬を抜けた。前は鼻の先の 3.3cm 前）。?k744mz=0 で前
