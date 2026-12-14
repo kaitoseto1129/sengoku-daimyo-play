@@ -233,7 +233,7 @@ export function k712March(rt, g, to) {
 }
 function k712Walled(rt, a, p) { try { return !!rt.army?.wallBetween?.(a, -1, p); } catch (e) { return true; } }
 export function enemyGroup(rt, o, list) {
-  const { ambush, queue, onFull, ...go } = o;
+  const { ambush, queue, onFull, queueLead, ...go } = o;
   let anchor = (!go.fixed && go.anchor) ? hiddenFrom(rt, go.anchor) : go.anchor;
   // K712 その四（kaito 11/26「兵が近くでループしてくるのはやめて」・「新しい波は120mより遠くから」）：戦の途中（開戦6秒の後）に立てる敵の組は、
   //   持ち場が本人の 120m 内なら、本人から 120m 先の見えない所に立てて持ち場へ歩かせる。寄せて来る組（order attack・yari）だけ。伏兵・筋書きが動かす組（noAI）・
@@ -269,9 +269,20 @@ export function enemyGroup(rt, o, list) {
   } else if (queue === 'foot' && rt.army.queueSpawn) {
     // 12/12 山中城の持ち主（重さ・本丸の段の始め 212ms）：'foot'＝将と侍はその場で作り、足軽と鉄砲足軽だけ一コマ二人ずつ（組の数がすぐ零にならない）
     const isFoot = (e) => e?.type === 'ashigaru' || e?.type === 'gun';
-    const rest = [...spawnNow(rt, g, made.filter((e) => !isFoot(e))), ...made.filter(isFoot)];
+    // 12/14 04 UTC クラウドわ（Opus・重さ）：queueLead＝その場で作る将・侍・騎馬を先頭の queueLead 人だけにし、残りの騎馬・侍も足軽の前に並べて一コマ二人ずつ（数・並びは同じ）
+    let now = made.filter((e) => !isFoot(e)), later = [];
+    if (queueLead > 0) {
+      let left = queueLead; const n0 = now; now = [];
+      for (const e of n0) {
+        const n = e?.n ?? 1;
+        if (left >= n || e?.o?.name) { now.push(e); left -= n; }
+        else if (left > 0 && e.n > 1) { now.push({ ...e, n: left }); later.push({ ...e, n: n - left }); left = 0; }
+        else later.push(e);
+      }
+    }
+    const rest = [...spawnNow(rt, g, now), ...later, ...made.filter(isFoot)];
     finish();
-    if (rest.length) rt.army.queueSpawn(g, rest, () => { if (ambush) for (const u of g.units) u._crouch = true; if (onFull) onFull(g); });
+    if (rest.length) rt.army.queueSpawn(g, rest, () => { if (ambush) for (const u of g.units) u._crouch = true; if (later.length && !g.leader) finish(); if (onFull) onFull(g); });
     else if (onFull) onFull(g);
   } else if (queue && rt.army.queueSpawn) { if (ambush) g.ambush = true; rt.army.queueSpawn(g, made, () => { finish(); if (typeof queue === 'function') queue(g); }); }
   else { rt.army.spawn(g, made); finish(); }

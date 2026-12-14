@@ -140,6 +140,8 @@ export function houseDense(S) {
   const setup0 = S.setup, update0 = S.update;
   return {
     ...S,
+    // 12/14 クラウドか（重さ・八幡原 u05：足した備の将が出る時の一人目の作り 宇佐美 36ms・内藤 56ms）：表の大将を支度で温める狭い版（def.fujinWarm＝2・army_reserve.js）を家の編の全戦に。?k1214hw=0 で前
+    fujinWarm: S.fujinWarm ?? (typeof location !== 'undefined' && /[?&]k1214hw=0(&|$)/.test(location.search) ? undefined : 2),
     setup(rt) {
       setup0?.(rt);
       let hon = [];

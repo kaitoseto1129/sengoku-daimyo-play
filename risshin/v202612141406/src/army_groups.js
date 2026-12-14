@@ -609,6 +609,8 @@ export const ArmyGroups = {
     if (this._yariMae) yariMaeCheck(this, g);
     // 隊の要（anchor）の動く速さ（兵がそれに歩調を合わせる）
     if (g._ax === undefined) { g._ax = g.anchor.x; g._az = g.anchor.z; g.anchorSpeed = 0; }
+    this.glideHold(g, dt);
+    this.faceFoe(g);
     const av = Math.hypot(g.anchor.x - g._ax, g.anchor.z - g._az) / Math.max(dt, 1e-3);
     g.anchorSpeed += (Math.min(9, av) - g.anchorSpeed) * Math.min(1, dt * 4);
     g._ax = g.anchor.x; g._az = g.anchor.z;
@@ -735,22 +737,114 @@ export const ArmyGroups = {
     }
   },
 
+  // 12/14 kaito「隊列を組んでない組は一切なくして」：構える組の要（anchor）を台本が遠くへ一度に移すと、兵が一人ずつ新しい持ち場へ歩き、
+  //   隊列がばらけた（関ヶ原の寺沢・旗本の前の備が8〜14m ばらけて歩いた）。一度に4mより飛んだ要は元へ戻し、隊列のまま駆け足で運ぶ。
+  //   兵ごと移された（兵の真ん中が新しい要のそば）時は運ばない。g.noGlide で止められる
+  glideHold(g, dt) {
+    const hold = (g.order === 'hold' || g.order === 'yari' || g.order === 'attack' && !g._foeNear) && !g.isPlayerSquad && !g.routed && !g.stay && !g.noGlide && g.formation !== 'ring';
+    if (!g._glideTo) this.regroup(g);
+    if (hold) {
+      const jd = Math.hypot(g.anchor.x - g._ax, g.anchor.z - g._az);
+      if (jd > 4) {
+        const c = g.center(g._centerProbe);
+        if (Math.hypot(c.x - g._ax, c.z - g._az) < Math.hypot(c.x - g.anchor.x, c.z - g.anchor.z) - 2) {
+          const q = g._glideTo || (g._glideTo = { x: 0, z: 0 });
+          q.x = g.anchor.x; q.z = g.anchor.z;
+          g.anchor.x = g._ax; g.anchor.z = g._az;
+        }
+      }
+    }
+    const q = g._glideTo;
+    if (!q) return;
+    if (!hold) { g._glideTo = null; return; }
+    const dx = q.x - g.anchor.x, dz = q.z - g.anchor.z, d = Math.hypot(dx, dz);
+    if (d < 0.3) { g.anchor.x = q.x; g.anchor.z = q.z; g._glideTo = null; return; }
+    const sp = this.marchPace(g, Math.max(g.speed || 2.2, 3.4), dt), k = Math.min(d, sp * dt);
+    g.anchor.x += dx / d * k; g.anchor.z += dz / d * k;
+  },
+  // 12/14 kaito「隊列を組んでない組は一切なくして」：要（anchor）だけが兵から遠くに置かれた組（出した時の持ち場と兵の場所が違う・起こされて
+  //   要が敵の方へ三十m 飛んだ）は、兵が一人ずつ遠くの持ち場へ駆け、ばらけたまま走った（桶狭間の織田の待ちの備・今川の起きた備が平均30m）。
+  //   一秒に一度、相手を持たない兵の持ち場からの遅れの平均が8mを越え、兵の真ん中が要から8mより遠い時は、要を兵の真ん中へ戻して並び直し、
+  //   そこから隊列のまま運ぶ（move は行き先のまま・構え／かかれは元の要へ glide）。同じ組は十五秒に一度まで。g.noGlide で止められる
+  regroup(g) {
+    if (g._rgT > this.time) return;
+    g._rgT = this.time + 1 + (g.id % 10) * 0.05;
+    if (g.isPlayerSquad || g.isTomo || g.routed || g.noGlide || g.formation === 'ring' || g._foeNear || (g.count ?? 0) < 4) return;
+    const o = g.order;
+    if (!(o === 'move' && g.dest || o === 'hold' && !g.stay || o === 'yari' && !g.stay || o === 'attack' && !g.stay)) return;
+    const p = g._slotProbe || (g._slotProbe = { x: 0, z: 0 });
+    let s = 0, n = 0, cx = 0, cz = 0;
+    for (const u of g.units) {
+      if (!u.alive || u.isPlayer || u.fleeing || u.woundOut || u.downed || u.wkClash) continue;
+      if (u.target || u.atk || u._crouch) return;
+      g.slotPos(u.slot, g.initial, p); s += Math.hypot(p.x - u.pos.x, p.z - u.pos.z); cx += u.pos.x; cz += u.pos.z; n++;
+    }
+    if (n < 4 || s / n < 8) return;
+    cx /= n; cz /= n;
+    if (Math.hypot(cx - g.anchor.x, cz - g.anchor.z) < 8) return;
+    g._rgT = this.time + 15;
+    if (o !== 'move') { const q = g._glideTo || (g._glideTo = { x: 0, z: 0 }); q.x = g.anchor.x; q.z = g.anchor.z; }
+    g.anchor = { x: cx, z: cz }; g._ax = cx; g._az = cz; g._fitAt = 0;
+  },
+  // 12/14 kaito「目標地点と逆の向きをしているのとかおかしい」：止まって構える組は、60m 内の一番近い敵に背を向けていたら敵の方へ向き直る（一秒に一度）。
+  //   座所の組（g.stay）・円陣・g.noAutoFace は台本の向きのまま
+  faceFoe(g) {
+    if (g.isPlayerSquad || g.routed || g.noAutoFace || g._glideTo || g.formation === 'ring' || !(g.order === 'hold' || g.order === 'yari') || g.anchorSpeed > 0.3) return;
+    if (g._afT > this.time) return;
+    g._afT = this.time + 1 + (g.id % 10) * 0.05;
+    this.tidyFar(g);
+    if (g.units.some((u) => u.alive && u._crouch)) return;   // 床几に座る大将の組は台本の向きのまま
+    const a = g.anchor;
+    let best = null, bd = 60;
+    this.forNear(a.x, a.z, 60, (o) => {
+      if (!o.alive || o.team === g.team || o.fleeing || o.noTarget || o.civ || o.isStruct) return;
+      const d = Math.hypot(o.pos.x - a.x, o.pos.z - a.z);
+      if (d < bd) { bd = d; best = o; }
+    });
+    if (!best) return;
+    const want = Math.atan2(best.pos.x - a.x, best.pos.z - a.z);
+    if (Math.abs(angleDiff(g._face ?? g.facing, want)) > 2.09) g.facing = want;
+  },
+
+  // 12/14 kaito「隊列を組んでない組は一切なくして」：構えて止まる組で、持ち場から2.5mより外れて立つ兵（出した時の並びと持ち場が違う・
+  //   遠くで眠っていた）を、目に見えない遠さ（カメラから80mより遠い）にいる間だけ持ち場へ据える。近づいた時に兵が一人ずつ歩いて並び直す姿を見せない。
+  //   名のある将・座る者・相手を持つ者は動かさない
+  tidyFar(g) {
+    const W = this.world;
+    if (!W || !W.heightAt) return;
+    const p = g._slotProbe || (g._slotProbe = { x: 0, z: 0 });
+    for (const u of g.units) {
+      if (!u.alive || u.isPlayer || u.fleeing || u.target || u.atk || u.name || u._crouch || u.woundOut || u.downed || u.climb || u.perch || u.wkClash || !(u.camD > 80)) continue;
+      g.slotPos(u.slot, g.initial, p);
+      if (Math.hypot(p.x - u.pos.x, p.z - u.pos.z) < 2.5) continue;
+      const y = W.heightAt(p.x, p.z);
+      if (W.walkable && !W.walkable(p.x, p.z, y)) continue;
+      u.pos.x = p.x; u.pos.z = p.z; u.pos.y = y; u.moveTo = null; u.heading = g._face ?? g.facing;
+      if (u.mesh) u.mesh.position.copy(u.pos);
+    }
+  },
+
   // 進む隊の歩み（12/14 kaito「進む時はみんな隊列を」）：半秒ごとに持ち場からの遅れ（平均）を見て、
   //   遅れたら歩きへ落とし、大きく遅れたら要を待たせる（十二秒待っても揃わなければ歩きで進む）。ai.js の備の寄せも使う
   marchPace(g, sp, dt) {
     if (!(g._mvLagAt > this.time)) {
       g._mvLagAt = this.time + 0.5;
-      let s = 0, c = 0;
+      let s = 0, c = 0, foot = false, v = 0;
       for (const u of g.units) if (u.alive && !u.isPlayer && !u.fleeing && !u.woundOut && !u.rearWound && !u.downed && !u.target && !(u.pinT > this.time)) {
+        if (!u.mounted) foot = true;
+        v += Math.hypot(u.mv.x, u.mv.z);
         const home = g.slotPos(u.slot, g.initial, g._slotProbe), dd = Math.hypot(home.x - u.pos.x, home.z - u.pos.z);
         if (dd < 40) { s += dd; c++; }
       }
-      g._mvLag = c ? s / c : 0;
+      g._mvLag = c ? s / c : 0; g._mvFoot = foot; g._mvV = c ? v / c : 0;
     }
+    // 徒の混じる組は、徒が走り続けられる速さ（3.6）より先へ要を出さない（馬の速さで駆けて徒を置き去りにしない）
+    if (g._mvFoot) sp = Math.min(sp, 3.6);
     const lag = g._mvLag || 0;
     g._mvWait = lag > 9 ? (g._mvWait || 0) + dt : 0;
     if (lag > 9 && g._mvWait < 12) return 0;
-    if (lag > 4.5) return Math.min(sp, g.cav || g._cav ? 3.6 : 2.2);   // 歩き（遅れた兵は駆けて追い付ける）
+    // 遅れたら、兵が実際に歩めている速さ（疲れ・馬の将の待ちを含む）の八割へ落として追い付かせる（駆け足のまま・歩きより遅くはしない）
+    if (lag > 4.5) return Math.min(sp, g._mvFoot ? 3.0 : 3.6, Math.max(2.2, (g._mvV || 0) * 0.8));   // 12/14 kaito「ノシノシゆっくり進むのもおかしい」：待つ間も駆け足（遅れた兵は走って追い付く）   // 歩き（遅れた兵は駆けて追い付ける）
     return sp;
   },
 

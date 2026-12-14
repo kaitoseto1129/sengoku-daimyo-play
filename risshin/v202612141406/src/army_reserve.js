@@ -256,7 +256,7 @@ export function warmNamedLater(rt, extra = null) {
         // 12/12 F21（?f21late=1 の表の大将）：形の置き場は弱い参照なので、見本を捨てると形も消えて出る時に作り直していた。見本の形（軽い形の部品）を戦の間つかむ
         else if (s._warmOnly && u.mesh) {
           const H = A._f21late || (A._f21late = []), grab = (root, into = H) => root.traverse((o) => { if (o.geometry) into.push(o.geometry); const L = o.userData?.lod; if (Array.isArray(L)) for (const q of L) if (q?.isBufferGeometry) into.push(q); });
-          const narrow = typeof location !== 'undefined' && /[?&]f21late=2(&|$)/.test(location.search);
+          const narrow = (typeof location !== 'undefined' && /[?&]f21late=2(&|$)/.test(location.search)) || (def.fujinWarm === 2 && !(typeof location !== 'undefined' && /[?&]f21late=1(&|$)/.test(location.search)));   // 12/14 def.fujinWarm＝2：その戦だけ狭い版を既定で
           if (!narrow) grab(u.mesh);   // ?f21late=2（狭い版）：体はつかまない（体の形は出る時の数 ms。記憶の大半＝将 11 人で 12MB）
           // 馬：毛色は出る時の兵の番号で決まる（読めない）ので、同じ拵えで兵の馬に出る毛色（COATS の w>0）を全部一頭ずつ作ってつかむ（拵え一つに 3 頭）
           const st = u.horse?.userData?.style, seen = A._f21lateH || (A._f21lateH = new Set());

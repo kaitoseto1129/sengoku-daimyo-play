@@ -70,6 +70,8 @@ const FIELD_BIG = {
   normal: { list: [{ type: 'cavalry', n: 5 }, { type: 'samurai', n: 4 }, { type: 'ashigaru', n: 14 }] },
   hard: { list: [{ type: 'cavalry', n: 7 }, { type: 'samurai', n: 5 }, { type: 'ashigaru', n: 18 }] },
 };
+const K1214RQ = !/[?&]k1214rq=0\b/.test(globalThis.location?.search || '');
+const K1214RQ2 = !/[?&]k1214rq2=0\b/.test(globalThis.location?.search || '');
 const CAP = 215;   // これより本物の兵が多ければ、本陣の備や殿を狙う隊を減らす（全体で 250 以下）
 const LIM = HALF - 18;
 const limit = (rt) => rt.world.def.groundHalf ? Math.min(rt.world.def.moveLim || rt.world.half - 18, rt.world.half - 18) : LIM;
@@ -484,7 +486,10 @@ function raidTick(rt, T, A) {
   }
   if (!at) { T.nextRaid = rt.t + 30; return; }
   const faction = (T.b && T.b.g && T.b.g.faction) || commonFaction(rt, 1, 'saito');
+  // 12/14 03 UTC クラウドわ（Opus・重さ・全戦共通）：殿を狙う隊を一コマで組んでいた（姉川 277.3秒 A.spawn 41ms）→騎馬と侍はその場・足軽だけ一コマ二人ずつ（数・並びは同じ）。?k1214rq=0 で前
   const g = enemyGroup(rt, { faction, name: big ? '殿を狙う突撃' : '殿を狙う敵', anchor: at, facing: Math.atan2(A.pos.x - at.x, A.pos.z - at.z), order: 'attack', aggro: big ? 16 : 10, seekRange: big ? 40 : 30, morale: 90, noAI: true,
+    ...(K1214RQ && list.some((x) => x.type !== 'ashigaru' && x.type !== 'gun') ? { queue: 'foot', ...(K1214RQ2 && big ? { queueLead: 2 } : {}) } : {}),   // 組の数がすぐ零にならない時だけ（raidTick の !R.count で終わらない）
+    // 12/14 04 UTC クラウドわ：本気の突撃は騎馬・侍も先頭二人だけその場・残りは一コマ二人ずつ（姉川 273.6秒 24ms の残り）。?k1214rq2=0 で前
     ...(!big && rt.def.taishoRaid ? { width: src.width, spacing: src.spacing, formation: src.formation } : {}) }, list);
   g.focus = A;
   launch(rt, T, g, big);

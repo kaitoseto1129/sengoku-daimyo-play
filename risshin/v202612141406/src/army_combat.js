@@ -948,6 +948,8 @@ export const ArmyCombat = {
     if (src && !src.isPlayer && t.isOfficer && !t.isTaisho && !(this.duel && !this.duel.auto && this.duel.foe === t) && !officerBroken(t) && !t.officerSaved) { this.officerStand(t); return; }
     if (this.duel && t === this.duel.foe) this.duelEnd(true);
     t.alive = false;
+    // 12/14 kaito「一回殺した武将が、また別にスポーンしてきた」：討たれた名のある将を覚える（units.js が同じ名の新しい兵を名の無い者にする）
+    if (t.name && !t.dupOf && !t.isPlayer) (this._slain || (this._slain = new Set())).add(t.team + '|' + String(t.name).replace(/^.* /, ''));
     // K587（12/02 kaito2 毎時）：オンラインの名目の備（g.pvpBack）の本物が、本人でない者の近い刃（五m 内）で倒れた数（butai が名目の減りを meleeK 倍にする）
     { const g = t.group; if (g?.pvpBack && src && !src.isPlayer && src.pos && hyp(src.pos.x - t.pos.x, src.pos.z - t.pos.z) < 5) g._meleeDead = (g._meleeDead || 0) + 1; }
     k708Note(this, t, src);

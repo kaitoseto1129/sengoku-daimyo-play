@@ -5,6 +5,7 @@
 //   ?bot&persona=chu&n=2 は五人のテストプレイヤーの一人として遊ぶ（性格は下の PERSONAS。tools/players.sh が順に回す）
 import { newGame, fillRoster, RANKS, BATTLES, SCENARIOS, SCENARIO_ORDER, setScenario, usePre } from './state.js';
 import { Auditor } from './audit.js';
+import { formAuditTick, formAuditReport } from './formation_audit.js';
 import { touchFrame, touchInput, isTouch } from './touch.js';
 import { S } from './settings.js';
 import { RADIAL } from './player.js';
@@ -2978,6 +2979,7 @@ async function playPersona(game, spec, aud, c) {
       frames++;
       const t4 = performance.now();
       aud.tick(dt);
+      formAuditTick(b, dt);   // 12/14 隊列の見張り（formation_audit.js）
       watchStep(b, dt, c);
       prof.eye += performance.now() - t4;
       stepMs += performance.now() - ts;
@@ -3031,6 +3033,10 @@ async function playPersona(game, spec, aud, c) {
   rep.timeout = t >= cap && !b.over;
   if (performance.now() >= BUDGET_END.t && !b.over) { rep.cut = true; rep.note = '戦の任務とは別に、試験全体の持ち時間が尽きた'; rep.battle += '（試験の持ち時間で打ち切り）'; }
   rep.named = aud.endCheck(b, rep.timeout && cap >= 1260);
+  // 12/14 kaito「隊列を組んでない組は一切なくして」「どこに向かってんねん」「目標地点と逆の向き」：四つの数は 0 にする
+  rep.form = formAuditReport(b);
+  { const F = rep.form; if (F && (F.unformed || F.aimless || F.back || F.faceAway)) c.add(`form:${spec.id}`, '隊列が崩れた組・目当ての無い行軍・逆を向いた兵がいる',
+    `隊列の崩れ ${F.unformed}（${F.unformedTop}）・目当て無し ${F.aimless}（${F.aimlessTop}）・後ろ向きに進む兵 ${F.back}（${F.backAt}）・敵に背の組 ${F.faceAway}（${F.faceAwayTop}）`, 2, { cat: '見た目', fix: 'army_groups.js の marchPace・glideHold・faceFoe を見る' }); }
   rep.gunStats = window.__gunStats ? JSON.parse(JSON.stringify(window.__gunStats)) : null; rep.playerTeam = P.team; window.__gunStats = null;
   rep.heads = b.meritBagCount || 0;   // 首袋に納めた数（K071 首取り）
   { const P = c.pinW; rep.pinReach = P ? `${P.reached}/${P.n}` : '—'; rep.pinBad = P && P.bad.length ? P.bad.slice(0, 5).join('／') : ''; }   // 行き先のピンへ歩けたか（K177）

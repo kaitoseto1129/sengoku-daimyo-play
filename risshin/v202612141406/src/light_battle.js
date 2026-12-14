@@ -245,6 +245,7 @@ export function lightBattle(S) {
     spawn: { x: S.spawn.x, z: S.spawn.z, heading: S.spawn.heading || 0 },
     ...(S.noMarch ? { marchIn: false } : {}),   // H3 厳島：浜に上がった所から始める（共通の行軍の入りが後ろ＝海へ道を引くので使わない）
     noReserve: true, noFrontFill: true, frontlineDensity: false, noTaishoRaid: true,
+    ...(S.fujinWarm ? { fujinWarm: S.fujinWarm } : {}),   // 12/14 クラウドか：表の大将を支度で温める（house_dense.js が家の編に 2 を付ける・battle.js warmNamedLater）
     lightSteps: S.steps,   // 12/07 布陣図：開戦の前に敵がまだ出ていない戦も、段の敵の出所を駒で見せる（intro_map.js）
     stageGoalsOnly: true, goalsAllRows: true, keepTaskPanel: true, goalSignTriangle: true,
     missions: GOALS,

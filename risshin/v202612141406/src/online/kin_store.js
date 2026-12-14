@@ -36,6 +36,11 @@ const bridge = () => {
 };
 const testMode = () => { try { return !!(W && (W.__kinTest || /[?&]kintest=1/.test(W.location?.search || ''))); } catch (e) { return false; } };
 export const canBuyKin = () => !!bridge() || testMode();
+// 12/14 1.12 の前の確かめ：App Store Connect に小判の品（KIN_PRODUCTS）が一つも登録されていない（あるのは完全版・章二つ・全部入りだけ）。
+//   登録して審査に一緒に出せるまで、アプリでは小判を売らない（買う釦・『＋』・小判の不足からの買い場を出さない。店が「品が無い」と答えた時と同じ形）。
+//   登録が済んだら true に。Web の試し（?kintest=1）は今まで通り
+export const KIN_ON_SALE = false;
+export const kinSaleOff = () => !KIN_ON_SALE && !!bridge() && !testMode();
 
 // ---- 試しの口（Web）：アプリの StoreKit を真似る。終わっていない取引は localStorage に残り、読み込み直しで届き直す ----
 const TKEY = 'risshin_kin_test_unfinished';
@@ -70,6 +75,7 @@ export function buyKin(pack) {
   const pid = pidOf(pack?.id);
   lastKinError = null;
   if (!pid || !canBuyKin()) { lastKinError = pid ? 'noStore' : 'noProduct'; return Promise.resolve(false); }
+  if (kinSaleOff()) { lastKinError = 'noProduct'; return Promise.resolve(false); }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) { lastKinError = 'offline'; return Promise.resolve(false); }   // 通信が無い時は待たずに知らせる
   const r = ++rid;
   try { window.risshinMetrics?.kinBuyTap?.({ pid }); } catch (e) {}
@@ -89,13 +95,14 @@ export const priceOf = (id) => prices[pidOf(id)] || null;
 let pricesAsked = 0, pricesAnswered = false, pricesError = null;
 export function kinState(id) {
   if (!canBuyKin()) return 'web';
+  if (kinSaleOff()) return 'missing';
   if (priceOf(id)) return 'ok';
   if (pricesError) return 'error';
   return pricesAnswered ? 'missing' : 'waiting';
 }
 // 買い場を開いた時に呼ぶ：まだ届いていない・前の答えが古い（十分）・つながらなかった時は聞き直す
 export function refreshPrices() {
-  if (!canBuyKin()) return false;
+  if (!canBuyKin() || kinSaleOff()) return false;
   if (pricesAnswered && !pricesError && Date.now() - pricesAsked < 600000) return false;
   if (Date.now() - pricesAsked < 5000) return false;   // 描き直し→聞き直し→答え→描き直しの輪にしない（つながらない時の店の答えで回り続けない）
   pricesAsked = Date.now();

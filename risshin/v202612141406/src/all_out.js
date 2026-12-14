@@ -80,12 +80,26 @@ export function allOutTick(rt, dt) {
     const g = o.g;
     if (g.team !== me || g._allOut == null || g.order !== 'attack' || g.pursuing || o.eng > 0) { if (g._allOut != null) g._aoQuiet = null; continue; }
     // ⑥ 前線へ向かっている間（相手の備が残る間・60 秒まで）は戻さない
-    if (g._allOut === 'front' && g._aoTgt && g._aoTgt.count > 0 && !g._aoTgt.routed && t - g._allOutT < 60) { g._aoQuiet = null; continue; }
+    if ((g._allOut === 'front' || g._allOut === 'corps') && g._aoTgt && g._aoTgt.count > 0 && !g._aoTgt.routed && t - g._allOutT < 60) { g._aoQuiet = null; continue; }
     let near = false;
     for (let i82 = 0, i82A = L; i82 < i82A.length; i82++) { const q = i82A[i82]; if (q.g.team !== me && !q.g.routed && q.n >= 2 && Math.hypot(q.x - o.x, q.z - o.z) < 70) { near = true; break; } }
     if (near) { g._aoQuiet = null; continue; }
     if (g._aoQuiet == null) g._aoQuiet = t;
     else if (t - g._aoQuiet > 15) { g.order = 'hold'; g.anchor.x = o.x; g.anchor.z = o.z; g._allOut = null; g._aoQuiet = null; g.allOutRun = false; }
+  }
+  // ⑧ 敵の方を向いて待つ（kaito 12/14 関ヶ原⑥「上を向いているのはおかしい」）：待っている備は、一番近い敵の備（600m 内）の方へ向きを直す（二秒に一度・40 度より外れた時だけ）
+  if (def.faceFoe !== false && !(rt._aoFaceT > t)) {
+    rt._aoFaceT = t + 2;
+    for (const o of L) {
+      const g = o.g;
+      if (g.order !== 'hold' || o.eng > 0 || g.routed || g.isPlayerSquad || g.focus || g.noAI || g.garrison || g.noFace || g.hidden || g._ai?.walled || g._ai?.fort) continue;
+      let best = null, bd = 360000;
+      for (const q of L) if (q.g.team !== g.team && !q.g.routed && !q.g.hidden && q.n >= 2) { const d = (q.x - o.x) ** 2 + (q.z - o.z) ** 2; if (d < bd) { bd = d; best = q; } }
+      if (!best) continue;
+      const f = Math.atan2(best.x - o.x, best.z - o.z), cur = g.facing ?? f;
+      let df = Math.abs(f - cur) % (Math.PI * 2); if (df > Math.PI) df = Math.PI * 2 - df;
+      if (df > 0.7) g.facing = f;
+    }
   }
   const safe = Math.max(12, def.openingSafe || 0) + 4;
   if (t < safe) return;
@@ -153,7 +167,7 @@ export function allOutTick(rt, dt) {
   //   どこかで斬り合いが始まって 6 秒たったら、まだ立っているだけの備を、相手の備のうち「近くて、まだ寄せ手の少ない物」へ向ける。
   //   一つの所に寄せ手が重なるほど遠く見なし、前線の何か所にも散らす。1.5 秒に一側二つずつ（一度に全部を動かさない）。
   //   筋書き・守り・控え（reserve）・大将の隊・伏兵は movable が外す。def.frontSpread = false でその戦だけ止める。
-  if (def.frontSpread !== false) frontSpread(rt, L, t, me, advanceOff);
+  if (def.frontSpread !== false) { corpsCharge(rt, L, t, me, advanceOff); frontSpread(rt, L, t, me, advanceOff); }
   // ⑤ 後詰：戦える兵が一番多かった時の四割を切った側は、控えを一つずつ出す（十五秒に一度）
   if (!(rt._aoResT > t)) {
     rt._aoResT = t + 15;
@@ -175,6 +189,59 @@ export function allOutTick(rt, dt) {
 }
 
 const FRONT_MAX = 520, FRONT_NEAR = 70;
+// 相手の所へ隊のまま歩いて寄り（order 'move'。攻めの号令は近い敵しか探さないので遠くへは進まない）、着けば攻めに替える
+function sendFront(rt, g, o, x, z, t, why = 'front') {
+  const dest = { x, z };
+  g.calm = false; g.focus = null;
+  if (g.stay) { g.stay = false; g._aoStay = true; }
+  g.order = 'move'; g.dest = dest; g._aoDest = dest; g.speed = g.speed || 3; g.aggro = Math.max(g.aggro || 0, 20);
+  g.facing = Math.atan2(x - o.x, z - o.z);
+  g.onArrive = (gg) => { gg.onArrive = null; gg.order = 'attack'; gg.anchor = { x: dest.x, z: dest.z }; gg.seekRange = Math.max(gg.seekRange || 0, 45); gg.aggro = Math.max(gg.aggro || 0, 20); gg._allOutT = rt.t; };
+  g._allOut = why; g._allOutT = t;
+  for (const u of g.units) if (u.alive && !u.fleeing) { u.aiT = Math.min(u.aiT ?? 0, 0.1 + Math.random() * 0.5); u.settled = false; }
+}
+// 部隊（一人の大将に属する備）：大将の名（姓名か、側に一人だけの姓）が組の名に入る組を、その大将の部隊とみなす
+const sur = (nm) => String(nm || '').replace(/^.* /, '').slice(0, 2);
+export function corpsOf(rt) {
+  const C = rt._aoCorps;
+  if (C && C.n === rt.army.groups.length && rt.t - C.t < 5) return C;
+  const lords = [];
+  for (const g of rt.army.groups) {
+    if (!g.count) continue;
+    for (const u of g.units) if (u.alive && u.name && !u.isPlayer && (u.type === 'busho' || u.isTaisho || u.oTaisho || g.leader === u)) { lords.push({ g, u, team: g.team, full: String(u.name).replace(/^.* /, '') }); break; }
+  }
+  const surN = new Map();
+  for (const L of lords) { const k = L.team + sur(L.full); surN.set(k, (surN.get(k) || 0) + 1); }
+  const of = new Map();
+  for (const g of rt.army.groups) {
+    if (!g.count || !g.name) continue;
+    for (const L of lords) {
+      if (L.team !== g.team || L.g === g) continue;
+      const s2 = sur(L.full);
+      if (g.name.includes(L.full) || (s2.length === 2 && surN.get(L.team + s2) === 1 && g.name.startsWith(s2))) { of.set(g, L); break; }
+    }
+  }
+  return (rt._aoCorps = { n: rt.army.groups.length, t: rt.t, lords, of });
+}
+// ⑦ 部隊で掛かる（kaito 12/14「その部隊の大将が戦っているなら、その部隊の軍勢は全員戦うように」）
+function corpsCharge(rt, L, t, me, advanceOff) {
+  const C = corpsOf(rt);
+  const st = rt._aoSt || (rt._aoSt = new Map());
+  st.clear(); for (const o of L) st.set(o.g, o);
+  for (const o of L) {
+    const g = o.g, Lr = C.of.get(g);
+    if (!Lr || o.eng >= 0.05 || g._allOut === 'corps' || (g.team !== me && advanceOff)) continue;
+    const ls = st.get(Lr.g);
+    const fighting = ls && !Lr.g.routed && (ls.eng >= 0.15 || (Lr.u.target && Lr.u.target.alive && Lr.u.target.team !== Lr.u.team));
+    if (!fighting) continue;
+    if (g.order !== 'hold' && g.order !== 'attack' && g.order !== 'follow' && !(g.order === 'move' && g._allOut === 'front')) continue;
+    const was = g.stay; if (g.stay && !g.stayFirm) g.stay = false;
+    const ok = movable(rt, g, o) || (g.order === 'move' && g._allOut === 'front');
+    if (!ok) { g.stay = was; continue; }
+    g._aoTgt = Lr.g;
+    sendFront(rt, g, o, ls.fx, ls.fz, t, 'corps');
+  }
+}
 function frontSpread(rt, L, t, me, advanceOff) {
   if (rt._aoOpen == null) {
     for (const s of L) if (s.eng >= 0.25 && !s.g.routed) { rt._aoOpen = t; break; }
@@ -185,7 +252,7 @@ function frontSpread(rt, L, t, me, advanceOff) {
   // 前線へ向かわせた備の見回り：相手が動けば行き先を付け直す。着いても相手がいない・筋書きが待たせた時は、次の割り振りへ戻す
   for (const o of L) {
     const g = o.g;
-    if (g._allOut !== 'front') continue;
+    if (g._allOut !== 'front' && g._allOut !== 'corps') continue;
     const tg = g._aoTgt;
     const lost = !tg || !tg.count || tg.routed;
     if (o.eng >= 0.05) continue;
@@ -217,7 +284,11 @@ function frontSpread(rt, L, t, me, advanceOff) {
     }
   }
   const sent = [0, 0];
-  for (const o of L) {
+  // 大勢の備から先に出す（後ろに大勢を残して小さな組だけを前に出さない）
+  const order = rt._aoOrd || (rt._aoOrd = []);
+  order.length = 0; for (const o of L) order.push(o);
+  order.sort((a, b) => b.n - a.n);
+  for (const o of order) {
     const g = o.g, k = g.team === me ? 0 : 1;
     if (sent[k] >= 2 || o.eng >= 0.05 || g.order !== 'hold' || g._allOut != null) continue;
     // 持ち場（stay・形を保つ fixed）の備も、開戦から 20 秒たてば前線へ出す。守り・城の隊（movable が外す）と g.stayFirm は残す
@@ -242,21 +313,14 @@ function frontSpread(rt, L, t, me, advanceOff) {
     g._aoTgt = best.g;
     if (st) g._aoStay = true;
     load.set(best.g, (load.get(best.g) || 0) + 1);
-    // 相手の備へ隊のまま歩いて寄り（order 'move'。攻めの号令は近い敵しか探さないので遠くへは進まない）、着いたら攻めに替える
-    const dest = { x: best.x, z: best.z };
-    g.calm = false; g.focus = null;
-    g.order = 'move'; g.dest = dest; g._aoDest = dest; g.speed = g.speed || 3; g.aggro = Math.max(g.aggro || 0, 20);
-    g.facing = Math.atan2(best.x - o.x, best.z - o.z);
-    g.onArrive = (gg) => { gg.onArrive = null; gg.order = 'attack'; gg.anchor = { x: dest.x, z: dest.z }; gg.seekRange = Math.max(gg.seekRange || 0, 45); gg.aggro = Math.max(gg.aggro || 0, 20); gg._allOutT = rt.t; };
-    g._allOut = 'front'; g._allOutT = t;
-    for (const u of g.units) if (u.alive && !u.fleeing) { u.aiT = Math.min(u.aiT ?? 0, 0.1 + Math.random() * 0.5); u.settled = false; }
+    sendFront(rt, g, o, best.x, best.z, t);
     sent[k]++;
   }
 }
 
 // 確かめ用：今の全力の下知の数
 export function allOutStats(rt) {
-  const c = { see: 0, join: 0, honjin: 0, pursue: 0, gozume: 0, front: 0 };
+  const c = { see: 0, join: 0, honjin: 0, pursue: 0, gozume: 0, front: 0, corps: 0 };
   for (const g of rt.army?.groups || []) if (g._allOut && c[g._allOut] != null) c[g._allOut]++;
   return c;
 }
@@ -280,3 +344,4 @@ export function frontWhy(rt) {
   return c;
 }
 if (typeof window !== 'undefined') window.__frontWhy = frontWhy;
+if (typeof window !== 'undefined') window.__corpsOf = corpsOf;

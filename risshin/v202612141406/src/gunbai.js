@@ -127,7 +127,8 @@ export function collect(b) {
     const lead = leadOf(g);
     if (lead) used.add(lead);
     const name = g.isPlayerSquad ? `旗本・${SQUAD_NAME[g.kind] || '組'}` : g.name || (lead ? `${lead}の隊` : g.team === 0 ? '味方の隊' : '敵の隊');
-    out.push({ o: g, real: true, team: g.team, x: c.x, z: c.z, n: g.count, m: Math.max(0, Math.min(100, g.morale ?? 100)), name, lead, mon: monOfGroup(g), routed: !!g.routed, order: g.order, sq: !!g.isPlayerSquad, r: Math.max(3, Math.sqrt(g.count) * 1.1) });
+    // 12/14 kaito 関ヶ原「この『わずか』が良くない」：本物の兵は上限で数人に削られても、その備が表す人数（g.showMen・戦のファイルが付ける）を札に出す。付けない戦は今のまま
+    out.push({ o: g, real: true, team: g.team, x: c.x, z: c.z, n: Math.max(g.count, g.showMen || 0), m: Math.max(0, Math.min(100, g.morale ?? 100)), name, lead, mon: monOfGroup(g), routed: !!g.routed, order: g.order, sq: !!g.isPlayerSquad, r: Math.max(3, Math.sqrt(g.count) * 1.1) });
   }
   const names = FAR_NAMES[bid] || FAR_NAMES._;
   const idx = { oda: 0, tokugawa: 0 };
@@ -832,6 +833,7 @@ function isTurn(b, e) {
 // 12/10 クラウドか（renraku 12/09 kaito「布陣図は全部このフォーマットで統一。兵力は書かなくていい」・二枚目の見本 sekigahara_fujin_kamon_1209.jpg
 //   「名前の横に家紋の丸・名前の下に小さく読み」）：全体に引いた時（320m より引いた時）は、備の印を旗の形（凸）にし、札は家紋の丸・名を軍の色で・
 //   下に読み、兵の数は書かない。全戦共通・?k1210fu=0 で前
+const K1214FACE = typeof location === 'undefined' || !/[?&]k1214face=0/.test(location.search);
 const FU1210 = typeof location === 'undefined' || !/[?&]k1210fu=0(&|$)/.test(location.search);
 const YOMI_FIX = { 竹中重門: 'たけなかしげかど', 蒲生備中: 'がもうびっちゅう', 蒲生郷舎: 'がもうさといえ', 島清興: 'しまきよおき', 織田有楽: 'おだうらく', 織田長益: 'おだながます', 古田重勝: 'ふるたしげかつ', 生駒一正: 'いこまかずまさ', 寺沢広高: 'てらさわひろたか', 筒井定次: 'つついさだつぐ', 有馬豊氏: 'ありまとようじ', 戸田重政: 'とだしげまさ', 戸田勝成: 'とだかつしげ', 平塚為広: 'ひらつかためひろ', 木下頼継: 'きのしたよりつぐ', 大谷吉治: 'おおたによしはる', 大谷吉勝: 'おおたによしかつ', 赤座直保: 'あかざなおやす', 小川祐忠: 'おがわすけただ', 朽木元綱: 'くつきもとつな', 脇坂安治: 'わきざかやすはる', 京極高知: 'きょうごくたかとも', 金森長近: 'かなもりながちか', 加藤嘉明: 'かとうよしあき', 田中吉政: 'たなかよしまさ', 松平忠吉: 'まつだいらただよし', 長束正家: 'なつかまさいえ', 安国寺恵瓊: 'あんこくじえけい', 吉川広家: 'きっかわひろいえ', 毛利秀元: 'もうりひでもと', 長宗我部盛親: 'ちょうそかべもりちか', 池田輝政: 'いけだてるまさ', 浅野幸長: 'あさのよしなが', 山内一豊: 'やまうちかずとよ' };
 let ZYOMI = null;
@@ -846,11 +848,23 @@ function yomiOf(name) {
   return y;
 }
 // 旗の形（凸）の備の印
-function fuMark(g, a, c, k) {
+function fuMark(g, a, c, k, ang) {
+  // 12/14 kaito（関ヶ原⑥「上を向いているのはおかしい」）：印の凸を備の向き（前）へ回す。地図は +x が右・+z が下
+  if (ang != null) { g.save(); g.translate(a, c); g.rotate(Math.PI - ang); g.translate(-a, -c); }
   g.fillStyle = k === 2 ? TURN_COL.mark : k === 1 ? '#d4553b' : '#3d6fd8';
   g.strokeStyle = 'rgba(14,12,10,.85)'; g.lineWidth = 1.2;
   g.beginPath(); g.moveTo(a - 7, c + 5); g.lineTo(a + 7, c + 5); g.lineTo(a + 7, c - 1); g.lineTo(a + 3, c - 1); g.lineTo(a + 3, c - 6); g.lineTo(a - 3, c - 6); g.lineTo(a - 3, c - 1); g.lineTo(a - 7, c - 1); g.closePath();
   g.fill(); g.stroke();
+  if (ang != null) g.restore();
+}
+// 備の向き：本物の隊は隊の向き、軽い大軍・陣立ての備はその向き。向きの分からない物は一番近い敵の備の方
+export function entryFace(e, list) {
+  const o = e.o || {};
+  const f = e.real ? (o._face ?? o.facing) : (e.face ?? o.facing ?? o.face);
+  if (Number.isFinite(f)) return f;
+  let best = null, bd = Infinity;
+  for (const q of list) { if (q.team === e.team) continue; const d = (q.x - e.x) ** 2 + (q.z - e.z) ** 2; if (d < bd) { bd = d; best = q; } }
+  return best ? Math.atan2(best.x - e.x, best.z - e.z) : null;
 }
 function drawLegend(g, b, w, fu) {
   if (!LEG1210) return;
@@ -1063,7 +1077,7 @@ function render(force) {
     const on = M.sel.has(e.o), hv = M.hover === e;
     // 敵は三角の印も（色だけに頼らない）
     const tc = isTurn(b, e);
-    if (fu) fuMark(g, a, c, tc ? 2 : e.team !== 0 ? 1 : 0);
+    if (fu) fuMark(g, a, c, tc ? 2 : e.team !== 0 ? 1 : 0, K1214FACE ? entryFace(e, vis) : null);
     else if (tc && !on) { g.fillStyle = TURN_COL.mark; g.beginPath(); g.moveTo(a, c - 6); g.lineTo(a + 6, c); g.lineTo(a, c + 6); g.lineTo(a - 6, c); g.closePath(); g.fill(); }
     else if (e.team !== 0) { g.fillStyle = '#d4553b'; g.beginPath(); g.moveTo(a, c - 6); g.lineTo(a + 5, c + 3); g.lineTo(a - 5, c + 3); g.closePath(); g.fill(); }
     else { g.fillStyle = on ? '#f3d98a' : '#8fa6c8'; g.fillRect(a - 3.5, c - 3.5, 7, 7); }

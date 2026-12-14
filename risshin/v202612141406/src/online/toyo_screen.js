@@ -720,7 +720,7 @@ export function openToyo(root, o) {
   const lack = (need) => {
     el.innerHTML = `<div class="ty-ov"><h2>小判が不足しています</h2><div class="ty-scroll">
       <p class="ty-note">いまの小判 ${st.kin.toLocaleString('ja-JP')}（あと ${need.toLocaleString('ja-JP')} 必要です）</p></div>
-      <div class="ty-foot"><button data-a="buy">小判を購入</button><button class="sec" data-a="no">戻る</button></div></div>`;
+      <div class="ty-foot">${noShop() ? '' : '<button data-a="buy">小判を購入</button>'}<button class="sec" data-a="no">戻る</button></div></div>`;
     el.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'buy') kin(need); else bind(); };
   };
   const ask = (a, go) => {

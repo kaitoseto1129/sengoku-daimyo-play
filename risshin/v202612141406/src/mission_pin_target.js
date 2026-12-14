@@ -16,7 +16,64 @@ export const pinGuideOn = (rt) => !!rt && !rt.def.town && (!rt.def.dojo || rt.de
 
 const tmp = { x: 0, z: 0, r: 6 };
 export function missionTarget(rt) { return target(rt); }
+// 12/14 kaito（関ヶ原⑤「宇喜多先手前へ着いても野は空っぽ」・全戦共通）：敵と戦う任務の間は、ピンの先に敵の備が必ず居るようにする。
+//   ピンの 50m 内に敵が一人も居なければ、ピンの近く（無ければ本人の近く）の、崩れていない敵の備の真ん中へピンを移す。
+//   半秒ごとに見直す（毎コマ全員をたどらない）。人を追うピン・味方へのピン・門・火付け・守り・手当て・道筋のピンは触らない。?k1214pin=0 で前
+const K1214PIN = typeof location === 'undefined' || !/[?&]k1214pin=0/.test(location.search);
+export const COMBAT_TASK = /押し崩|追い返|追い払|討ち|崩せ|突き崩|討て|討ち取|倒せ|攻め|攻めよ|斬り込|打ち破|撃ち破|押し返|蹴散|追い散|迎え撃|かかれ|掛かれ|破れ/;
+const QUIET_TASK = /退け(?!よ)|退き|逃げ|落ち延|運べ|届け|守れ|守り|待て|合流|話せ|忍/;
+const fixPin = { x: 0, z: 0 };
+const pinOut = {};
+const pinFix = { rt: null, at: -1, key: '', moved: null, near: 0 };
+export function combatTask(rt) {
+  const o = currentObjective(rt);
+  const t = o?.text || '';
+  return !!t && COMBAT_TASK.test(t) && !QUIET_TASK.test(t.replace(/を退け/g, ''));
+}
+// 戦う任務のピンの 50m 内の敵の数（front_audit.mjs が測る）。戦う任務でなければ -1
+export function pinFoeCount(rt, p = rawTarget(rt)) {
+  if (!p || !combatTask(rt)) return -1;
+  const me = rt.player?.u; let n = 0;
+  rt.army?.forNear?.(p.x, p.z, 50, (o) => { if (o.alive && me && o.team !== me.team && !o.isStruct && !o.civ && !o.fleeing && !o.gone) n++; });
+  return n;
+}
+function enemyPin(rt, p) {
+  if (!K1214PIN || !p || p === rt.userDest || p.follow || p.footRing || p.fire || p.gate || p.defend || p.treatment || p.route || p.passage || !Number.isFinite(p.x)) return p;
+  if (p.unit && p.unit.alive && p.unit.team !== rt.player?.u?.team) return p;
+  const now = rt.t || 0;
+  if (pinFix.rt !== rt || now - pinFix.at >= 0.5 || now < pinFix.at) {
+    pinFix.rt = rt; pinFix.at = now; pinFix.moved = null;
+    if (combatTask(rt)) {
+      const n = pinFoeCount(rt, p);
+      pinFix.near = n;
+      if (n === 0) {
+        const me = rt.player.u; let best = null, bs = Infinity;
+        for (const g of rt.army?.groups || []) {
+          if (g.team === me.team || !g.count || g.routed || g.hidden || g.civ || g.people || (g.ambush && !g._ai?.ambushDone)) continue;
+          let x = 0, z = 0, k = 0;
+          for (const u of g.units) if (u.alive && !u.fleeing && !u.isStruct && !u.gone) { x += u.pos.x; z += u.pos.z; k++; }
+          if (k < 2) continue;
+          x /= k; z /= k;
+          const d = Math.hypot(x - p.x, z - p.z) + 0.3 * Math.hypot(x - me.pos.x, z - me.pos.z);
+          if (d < bs) { bs = d; best = { x, z }; }
+        }
+        if (best) { fixPin.x = best.x; fixPin.z = best.z; pinFix.moved = fixPin; }
+      }
+    }
+  }
+  if (!pinFix.moved) return p;
+  // 戦の定義が返した物は書き換えず、写しへ置き直す
+  for (const k in pinOut) delete pinOut[k];
+  Object.assign(pinOut, p);
+  pinOut.x = pinFix.moved.x; pinOut.z = pinFix.moved.z; pinOut.y = undefined; pinOut.unit = null; pinOut.waiting = false; pinOut.arrived = false;
+  pinOut.r = Math.max(10, Math.min(p.r || 6, 14)); pinOut.k1214 = true;
+  return pinOut;
+}
 export function target(rt) {
+  const p = rawTarget(rt);
+  return p ? enemyPin(rt, p) : p;
+}
+function rawTarget(rt) {
   // 12/14 kaito「map の中でクリックしたらそこに辿り着けるように目的地的な」：布陣図で押した所（gunbai.js が rt.userDest に置く）を、着くまで行き先にする
   const ud = rt.userDest;
   if (ud) { const p = rt.player?.u?.pos; if (!p || rt.over || !rt.player.u.alive || Math.hypot(p.x - ud.x, p.z - ud.z) < ud.r) rt.userDest = null; else return ud; }

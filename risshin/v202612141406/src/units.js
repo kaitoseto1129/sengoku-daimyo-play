@@ -1486,6 +1486,10 @@ export class Army {
     u.mesh.userData.unitRoot = true;   // 12/07 K809：カメラの見通しの巡り（player_view.js refreshCameraBlocks）は兵の体の中へ降りない
     this.scene.add(u.mesh);
     this.units.push(u);
+    // 12/14：同じ戦で討たれた将の名で新しく出る兵は、その将として扱わない（名札・討ち取りの記録・名で探す筋書きから外す）。?k1214slain=0 で前
+    if (u.name && this._slain && this._slain.has(u.team + '|' + String(u.name).replace(/^.* /, '')) && !(typeof location !== 'undefined' && /[?&]k1214slain=0/.test(location.search))) {
+      this._reslain = (this._reslain || 0) + 1; u.slainEcho = u.name; u.dupOf = u.name; u.name = null; u.isTaisho = false; u.oTaisho = false;
+    }
     // 12/12 F41（e09 本庄繁長が二人）：軽い型の厚みの写し（light_battle.js の新手・三の手）の名のある将は、姿は名のとおりに作った上で、
     //   名は残し（名で足す供回り・旗本・守りと姿は前と同じ）、印 dupOf を付けて頭上の名札（field_signs・hud_overlay）と討ち取りの記録（battle.js）だけ出さない。?apx nof41dup で前
     if (o.dupCopy && u.name && !(typeof window !== 'undefined' && window.__apx?.nof41dup)) u.dupOf = u.name;

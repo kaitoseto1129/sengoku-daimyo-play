@@ -5651,6 +5651,11 @@ const anegawa = {
 // 11/6 fixc0834（九3・描いて遊んだ通し）：ここで数を据え置きにしていたので、上の棒が勝ちまで二万八千 対 一万三千のまま動かなかった。
 //   定義の force（討ち取りで減り、崩れた後は退く兵の分だけ浅井・朝倉が減る）を使う。
 // 主人公の物見と槍合わせは、待つ操作でも未達成のまま飛ばさない。
+// 12/14 クラウドわ（全アカウント最優先・重さ・_f19_hikkakari 描かず iPhone 見なし SEED=1 0〜585秒：中央 14.1ms・50ms 超 5）：姉川だけの跳ね＝布陣の表の塊の頭の将
+//   （阿閉の脇備え 東 の阿閉貞征・浅井政澄の備え 西・新庄の後備え の馬上の将）の一人目の作りが 43〜56ms・24〜31ms（開戦 2〜4秒のコマ 61〜76ms）。
+//   支度で布陣の表の大将を温める共通の口（army_reserve.js warmNamedLater の F21 の狭い版＝体はつかまず馬は拵えごとに一頭）を姉川で既定に。
+//   0〜75秒：前 中央 13.2ms・50ms 超 1・阿閉 56ms → 後 11.2ms・0・阿閉 21ms・政澄と新庄は 8ms 未満。姿・数・出る刻は同じ。?f21late=0 で前
+if (!(typeof location !== 'undefined' && /[?&]f21late=0(&|$)/.test(location.search))) anegawa.fujinWarm = 2;
 anegawa.canSkip = (rt) => (rt.G.lord && rt.flags.aneJin?.done && rt.phase === 'brief' && rt.t > 3 && !rt.over && !rt.flags.ending ? '浅井の寄せに構えよ' : '');
 anegawa.skip = (rt) => { if (anegawa.canSkip(rt)) anegawa.charge(rt); };
 // 美濃三人衆は東の備えの同じ手に置く。森・佐久間への共通追加を防ぐ。

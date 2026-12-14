@@ -14,9 +14,9 @@ import { TOKUGAWA_LINE } from './tokugawa_line.js';
 import { TOKUGAWA_PLAN } from './tokugawa_plan.js';
 import { secretOpen, secretLeft, tokuWon } from './tokugawa_secret.js';
 import { addEn, isEn } from './i18n.js';   // isEn：英語では元号の年を出さない（訳すと西暦になり「1566 — 1566」と重なった。K729 12/05）
-import { myId, copyId, shareInvite } from './net_invite.js';   // K740 ホームの足軽の上の自分の ID（押すと写す）・戦の札の［友達を招待する］
+import { myId, copyId } from './net_invite.js';   // K740 ホームの足軽の上の自分の ID（押すと写す）・戦の札の［友達を招待する］
 const K1211_27 = !/[?&]k1211_27=0/.test(typeof location !== 'undefined' ? location.search : '');
-addEn([['友達を招待する', 'Invite a friend'], ['ID（押すと写す）', 'ID (tap to copy)'], ['自分の ID・押すと写す', 'Your ID. Tap to copy'], ['ID で仲間を招く', 'Invite a friend by ID'], ['二人で出陣・ID で仲間を招く', 'Play together. Invite a friend by ID'], ['二人で出陣', 'Play together'], ['名前で仲間を招く', 'Invite a friend by name'], ['二人で出陣・名前で仲間を招く', 'Play together. Invite a friend by name']]);   // K735
+addEn([['友達を招待する', 'Invite a friend'], ['ID（押すと写す）', 'ID (tap to copy)'], ['自分の ID・押すと写す', 'Your ID. Tap to copy'], ['ID で仲間を招く', 'Invite a friend by ID'], ['二人で出陣・ID で仲間を招く', 'Play together. Invite a friend by ID'], ['二人で出陣', 'Play together'], ['名前で仲間を招く', 'Invite a friend by name'], ['二人で出陣・名前で仲間を招く', 'Play together. Invite a friend by name'], ['友達', 'Friends'], ['足して一緒に出陣', 'Add and play together'], ['友達・足して一緒に出陣', 'Friends. Add and play together']]);   // K735
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 同じ戦の絵がある家の戦は、自前の絵ができるまでその絵を使う（K652・kaito 11/25 サムネが無い）
@@ -334,7 +334,7 @@ export function hubScreen(G, game, o) {
       <button type="button" class="hub-c on2" data-k="match" aria-label="オンライン対戦・他のプレイヤーと戦う">${ICON.match}<span class="tx">オンライン対戦<small>他のプレイヤーと戦う</small></span></button>
       <button type="button" class="hub-c on2" data-k="gundan" aria-label="軍団・登用した武将を組み替えて布陣">${ICON.gundan}<span class="tx">軍団<small>組み替え・布陣</small></span></button>
       ${card('tonya', 'toiya', '問屋').replace('class="hub-c"', 'class="hub-c half"')}
-      <button type="button" class="hub-c half" data-k="tomo" aria-label="二人で出陣・ID で仲間を招く">${ICON.tomo}<span class="tx">二人で出陣<small>ID で仲間を招く</small></span></button>
+      <button type="button" class="hub-c half" data-k="tomo" aria-label="友達・足して一緒に出陣">${ICON.tomo}<span class="tx">友達<small>足して一緒に出陣</small></span></button>
       ${[/* 12/08 kaito「城下町に入れるのを一旦消して」：'town' を外す（戻す時はここに足す） */ 'zukan', 'extra'].map((k) => card(k, { town: 'town', zukan: 'zukan', extra: 'set' }[k], { town: '城下町', zukan: '武将図鑑', extra: '設定' }[k]).replace('class="hub-c"', 'class="hub-c lowrow"')).join('')}
     </div>
     <div class="hub-me"><canvas id="hub-pv" aria-hidden="true"></canvas><button type="button" class="hub-id" id="hub-id" aria-label="自分の ID・押すと写す">ID（押すと写す）<b>${esc(myId())}</b></button><div class="hub-rank"><small>${esc(rankLabel(G) || cur.name)}</small>${esc(G.name || '')}</div>
@@ -409,7 +409,8 @@ export function pickRows(G) {
   rows.push(...tokuRows(toku, rows.filter((r) => r.state !== 'done' && !r.soon).length));
   // 11/24 kaito「武田とか web で遊べるように」：Web だけ、ほかの家の編も並びの下に出す（豊臣編と同じ試しの出陣。アプリの並びは変えない）
   const base = rows.length, houses = [], houseWon = new Set(clearedIds());
-  if (isWebOpen()) for (const k of SCENARIO_PICK) {
+  // 12/14 kaito「if の戦がまだ Web にないよ」：もしも編は SCENARIO_PICK（題の画面の家選び）に無いので、Web の並びには末に足す
+  if (isWebOpen()) for (const k of [...SCENARIO_PICK, 'moshimo']) {
     if (k === 'oda' || k === 'toyotomi' || !SCENARIOS[k]?.battles?.length) continue;
     const from = rows.length;
     SCENARIOS[k].battles.forEach((b) => rows.push({ b: HOUSE_THUMB[b.id] ? { ...b, thumb: HOUSE_THUMB[b.id] } : b, k: rows.length, j: -1, state: houseWon.has(b.id) ? 'done' : 'next', won: houseWon.has(b.id), grade: null, best: 0, pay: false, scn: k }));
@@ -516,7 +517,8 @@ export function preCard(G, game, o, r, scrollX) {
   // K740（kaito 11/29「各ステージを押した時に〈友達を招待する〉」）：この戦へ友達の ID で招く。戻るはこの一枚
   const tm = $q('#pc-tomo');
   //   押すと端末の共有（無ければ写す）で招きの文と URL を渡し、そのまま ID で待つ札へ。招きの URL で来た人は共有せず、招いた人の ID を入れた札へ
-  if (tm) tm.onclick = () => { if (done) return; done = true; const shared = window.__inviteFrom ? null : shareInvite(r.b); release(); sfx('ui'); o.on.tomo(r.b, () => preCard(G, game, o, r, scrollX), shared); };
+  //   12/14 kaito「友達追加にしよう…戦を選んだ後のオプションで招待」：押すと友達の一覧（net_friends.js）。共有の札はその中の［招きの文を送る］だけ
+  if (tm) tm.onclick = () => { if (done) return; done = true; release(); sfx('ui'); o.on.tomo(r.b, () => preCard(G, game, o, r, scrollX)); };
   // K598：出陣の前の支度から問屋へ。閉じたらこの一枚を描き直す（装備と直属兵の数を新しく）
   const tb = $q('#pc-tonya');
   if (tb) tb.onclick = () => { if (done) return; sfx('ui'); openTonya(G, { onClose: () => { if (!done) preCard(G, game, o, r, scrollX); } }); };

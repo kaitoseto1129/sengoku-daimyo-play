@@ -1181,7 +1181,9 @@ export const ArmyMove = {
         } else {
           // 持ち場の少しの直しは、向きを変えずに横へ寄る
           sp = Math.min(sp, mounted ? 1.2 : 1.6);
-          this.turn(u, face ?? (g ? g._face ?? g.facing : u.heading), dt, rate * 0.5);
+          const fh = face ?? (g ? g._face ?? g.facing : u.heading);
+          if (dx * Math.sin(fh) + dz * Math.cos(fh) < -0.5 * d) sp = Math.min(sp, 0.8);   // 12/14：後ろへの直しは一歩ずつ（後ろ向きに歩き続けない）
+          this.turn(u, fh, dt, rate * 0.5);
         }
       } else if (face != null) this.turn(u, face, dt, rate * 1.2);
     } else if (face !== null && face !== undefined) this.turn(u, face, dt, rate * 1.2);
