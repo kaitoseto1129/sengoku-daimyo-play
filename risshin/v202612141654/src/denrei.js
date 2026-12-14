@@ -160,13 +160,17 @@ const ODA_SPARE = typeof location === 'undefined' || !/[?&]k1212sdf=0(&|$)/.test
 const ODA_SPARE_N = typeof location !== 'undefined' && /[?&]k1212spn=0(&|$)/.test(location.search) ? 1 : 3;
 export function preSpareRunner(rt) {
   const pf = rt.player?.group?.faction || 'oda';
-  const n = preSpareRunnerOf(rt, pf, pf === 'oda' ? ODA_SPARE_N : 1);
+  // 12/14 07 UTC クラウドか（全アカウント最優先・重さ・全戦共通）：自分の家が織田でない戦（上杉編 生野山 u06 ほか）で、軍配の下知（gunbai.js）は
+  //   自分の家の使番で隊ごとに走るのに作り置きが一騎だけで、二騎目から出るコマで騎馬を丸ごと作っていた（生野山 描かず 136秒 上杉の使番・321.8秒 31ms）。
+  //   自分の家の作り置きも 'oda' と同じ三騎に（姿・家・速さは前と同じ。作り置きが二騎増えるだけ）。?k1214pf=0 で前
+  const n = preSpareRunnerOf(rt, pf, pf === 'oda' || !PF_SPARE_OFF ? ODA_SPARE_N : 1);
   // 12/13 07 UTC クラウドか（全アカウント最優先・重さ・全戦共通）：敵の備の崩れ・討死の知らせ（spread→newsRunner）と敵の軍勢（gunsei）の下知は
   //   敵の側（team 1）の 'oda' の使番で走る。作り置きは味方の側だけで、敵の一騎目は出るコマで騎馬を丸ごと作っていた（一宮城 描かず 113.9秒 20ms）。
   //   敵の備か軍勢のある戦だけ、敵の側の 'oda' も一騎作り置く（姿・家・速さは前と同じ）。?k1213er=0 で前
   const foe = ENEMY_SPARE && ((rt.sonae || []).some((S) => S.team === 1) || (rt.gunsei || []).some((G) => G.team === 1)) ? preSpareRunnerOf(rt, 'oda', 1, 1) : 0;
   return n + foe + (ODA_SPARE && pf !== 'oda' ? preSpareRunnerOf(rt, 'oda', ODA_SPARE_N) : 0);
 }
+const PF_SPARE_OFF = typeof location !== 'undefined' && /[?&]k1214pf=0(&|$)/.test(location.search);
 const ENEMY_SPARE = typeof location === 'undefined' || !/[?&]k1213er=0(&|$)/.test(location.search);
 function preSpareRunnerOf(rt, faction, want = 1, team = 0) {
   let made = 0;

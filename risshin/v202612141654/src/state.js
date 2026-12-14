@@ -146,7 +146,7 @@ export const ODA_LINE = [
   { id: 'echizen', name: '越前一向一揆・木ノ芽峠', cap: 250, year: '天正三年（1575）八月十五日', place: '越前国 木ノ芽峠', ceil: 4, town: '岐阜', boss: '丹羽長秀', rel: 'niwa' },
   { id: 'echizen_ikko', name: '越前・大滝寺の山狩り（伝承）', cap: 290, year: '天正三年（1575）八月', place: '越前国 大滝寺', ceil: 4, town: '岐阜', boss: '滝川一益', rel: 'nobutada' },
   { id: 'iwamura', name: '岩村城の戦い・水晶山', cap: 250, year: '天正三年（1575）十一月十日', place: '美濃国 岩村城', ceil: 4, town: '岐阜', boss: '河尻秀隆', rel: 'nobutada' },
-  { id: 'tennoji', name: '天王寺の戦い', cap: 250, year: '天正四年（1576）五月七日', place: '摂津国 天王寺', ceil: 4, town: '安土', boss: '明智光秀', rel: 'akechi' },
+  { id: 'tennoji', name: '天王寺の戦い', cap: 250, year: '天正四年（1576）五月七日', place: '摂津国 天王寺', ceil: 4, town: '安土', boss: '佐久間信盛', rel: 'akechi' },
   { id: 'saika', name: '雑賀攻め・小雑賀川', cap: 250, year: '天正五年（1577）二月', place: '紀伊国 小雑賀川', ceil: 4, town: '安土', boss: '堀秀政', rel: 'nobutada' },
   { id: 'tedorigawa', name: '手取川の戦い', cap: 250, year: '天正五年（1577）九月二十三日', place: '加賀国 手取川', ceil: 4, town: '安土', boss: '柴田勝家', rel: 'shibata', winWord: '手取川を渡り、生還', victoryCaption: '上杉が手取川を制した。柴田勢は南へ退いた' },
   { id: 'shigisan', name: '信貴山城の戦い', cap: 260, year: '天正五年（1577）十月十日', place: '大和国 信貴山城', ceil: 4, town: '安土', boss: '筒井順慶', rel: 'nobutada' },

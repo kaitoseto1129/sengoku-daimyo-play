@@ -11,6 +11,19 @@ const DIR = '(南東|南西|北東|北西|南の門|城戸口|味方の旗|南|�
 const NUM = { 一段目: 'First line', 二段目: 'Second line' };
 
 export default [
+  // 12/14 足軽も信長の後詰の側
+  ['信長に続き、砦を囲む本願寺勢を破れ', 'Follow Nobunaga and break the Honganji siege of the fort'],
+  ['信長の先手と住吉口から天王寺砦へ進め', "Advance from Sumiyoshi toward Tennoji Fort with Nobunaga's vanguard"],
+  ['信長に続き、南の門の前の囲みを突き破れ', 'Follow Nobunaga and break the siege before the south gate'],
+  ['信長に続き、南の門の前の敵を払え', 'Follow Nobunaga and clear the enemy before the south gate'],
+  ['信長の傍へ寄り、敵を払え', 'Get beside Nobunaga and drive off the enemy'],
+  ['信長の後詰と、住吉口から天王寺砦へ攻め寄せる', "Advance on Tennoji Fort from Sumiyoshi with Nobunaga's relief"],
+  ['信長に続き、南の門の前の囲みを破る', 'Follow Nobunaga and break the siege before the south gate'],
+  ['荒木は木津口の押さえじゃ。我らは殿と住吉口から砦を救う。遅れるな！', 'Araki holds the Kizu road. We save the fort with our lord from Sumiyoshi. Keep up!'],
+  ['かかれ！　砦の者どもを見殺しにするな。わしに続け！', "Charge! I will not let the fort's men die. Follow me!"],
+  ['殿が先手におられる。列を崩すな。合図で南の門へかかるぞ！', 'Our lord rides in the vanguard. Hold the line. On the signal, we strike the south gate!'],
+  ['敵が門内へ！　殿に続いて南の門へ急げ！', 'The enemy is in the gate! Follow our lord to the south gate!'],
+  ['一万五千の本願寺勢が天王寺砦を囲む。信長の三千の後詰の先手に入り、殿に続いて囲みを破り、砦の明智勢と合わされ。', "Fifteen thousand Honganji troops surround Tennoji Fort. Join the vanguard of Nobunaga's three-thousand relief, follow him through the siege and join Akechi's men in the fort."],
   ['後詰が来る。持ち場を守れ', 'The relief is coming. Hold your post'],
   ['南門内の槍の列に並べ。門の真ん中を空けよ', 'Join the spear line inside the south gate. Keep the middle of the gate clear'],
   ['味方が揃った。門内で列に並べ', 'Our men are ready. Join the line inside the gate'],

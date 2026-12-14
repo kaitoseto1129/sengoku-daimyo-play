@@ -99,6 +99,13 @@ export function allOutTick(rt, dt) {
       const f = Math.atan2(best.x - o.x, best.z - o.z), cur = g.facing ?? f;
       let df = Math.abs(f - cur) % (Math.PI * 2); if (df > Math.PI) df = Math.PI * 2 - df;
       if (df > 0.7) g.facing = f;
+      // ⑨ 持ち場へ戻る後ずさりを止める（kaito 12/14「退く下知が無いのに敵から遠ざかって歩く」）：開戦の後、斬り合いの後に持ち場（anchor）へ戻ろうとする備は、
+      //   持ち場の方が今の所より敵（120m 内）から遠ければ、今の所を持ち場にする（前へ出た所で構える）。守り・城の隊・持ち場を保つ備（stay・fixed・stayFirm）・g.noFace は外す
+      const an = g.anchor;
+      if (rt._aoOpen != null && an && !g.stay && !g.fixed && !g.stayFirm && !g.guard && !g.garrison && !g._ai?.walled && !g._ai?.fort && !g.campGuard && bd < 14400) {
+        const da = Math.hypot(an.x - o.x, an.z - o.z);
+        if (da > 10 && Math.hypot(best.x - an.x, best.z - an.z) > Math.sqrt(bd) + 6) { an.x = o.x; an.z = o.z; g._aoHold = t; }
+      }
     }
   }
   const safe = Math.max(12, def.openingSafe || 0) + 4;
