@@ -21,15 +21,8 @@ function saveName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /*
 //   ID は受け口の名そのもの。名前を一度決めた人はその名前、まだの人は紛れない字（0/O・1/I を外す）六つを一度だけ作って覚える
 const ID_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let tmpId = '';
-// 12/14 友達：ID と受け渡し所の uid を risshin.me に写す（risshin. で始まる鍵は iCloud に写る＝端末を替えても同じ ID・同じ友達の帳に戻る）
-const ME_KEY = 'risshin.me';
-function adoptMe() {
-  try { const m = JSON.parse(localStorage.getItem(ME_KEY) || 'null'); if (m && m.id) { saveName(cleanName(m.id)); if (m.uid && /^[A-Za-z0-9_-]{8,64}$/.test(m.uid)) localStorage.setItem('risshin_online_uid', m.uid); } } catch (e) { /* 写しが無い */ }
-}
-function writeMe(id, uid) { try { if (id && uid) localStorage.setItem(ME_KEY, JSON.stringify({ id, uid })); } catch (e) { /* 覚えられない */ } }
 export function myId() {
-  let n = myName(); if (n) return n;
-  adoptMe(); n = myName(); if (n) return n;
+  const n = myName(); if (n) return n;
   if (!tmpId) { const a = new Uint32Array(6); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < 6; i++) a[i] = Math.random() * 1e9; } tmpId = Array.from(a, (v) => ID_ABC[v % ID_ABC.length]).join(''); }
   saveName(tmpId);
   return myName() || tmpId;
@@ -85,11 +78,10 @@ export function ensureOwned() {
   if (ownP && ownFor === n) return ownP;
   ownFor = n;
   ownP = (async () => {
-    const me = async (id) => { try { const M = await import('./online/net_match.js'); writeMe(id, M.myUid()); } catch (e) { /* 写さない */ } };
-    if ((await claimName(n)).why !== 'taken') { await me(n); return { ok: true, id: n }; }
+    if ((await claimName(n)).why !== 'taken') return { ok: true, id: n };
     for (let k = 0; k < 3; k++) {
-      tmpId = ''; saveName(''); try { localStorage.removeItem(ME_KEY); } catch (e) { /* 無い */ } const id = myId();
-      if ((await claimName(id)).why !== 'taken') { ownFor = id; await me(id); return { ok: true, id, changed: true }; }
+      tmpId = ''; saveName(''); const id = myId();
+      if ((await claimName(id)).why !== 'taken') { ownFor = id; return { ok: true, id, changed: true }; }
     }
     return { ok: false, why: 'owned' };
   })();
@@ -99,7 +91,6 @@ export function ensureOwned() {
 // ---- 受け口（一つの名前に一つ） ----
 //   onMsg(m, reply)：届いた招き。reply(答え) で招いた人へ返す
 const kind = () => (typeof window !== 'undefined' && window.__inviteKind) || 'rtc';
-export const inviteKind = kind;   // 12/14 友達の招く画面（net_friends.js）も同じ運び
 export function openBox(name, onMsg, { kind: k = kind() } = {}) {
   const id = boxId(name);
   const B = { id, name, ready: false, err: null, closed: false, peer: null, ch: null };
@@ -242,7 +233,7 @@ export function listenInvites(hooks) {
   inbox = openBox(n, (m, reply) => {
     const H = inboxHooks;
     if (!H || H.busy?.()) return reply({ ok: false, why: 'busy' });
-    { const c = document.getElementById('tomo-card'); if (c && !c.dataset.idle) return reply({ ok: false, why: 'card' }); }   // 12/14：友達の画面（何も送っていない時）は札に替えてよい
+    if (document.getElementById('tomo-card')) return reply({ ok: false, why: 'card' });
     const i = H.indexOf(m.bid);
     if (i < 0) return reply({ ok: false, why: 'nobattle' });
     invitedCard(m, (yes) => {
@@ -274,7 +265,7 @@ const CSS = `#tomo-card{position:fixed;left:50%;top:50%;transform:translate(-50%
 #tomo-card input{box-sizing:border-box;width:100%;min-height:44px;margin:0 0 12px;padding:8px 10px;font-size:16px;background:#1d1a15;color:#f1e9d8;border:1px solid #8a7444;border-radius:6px}
 #tomo-card .row{display:flex;gap:8px;flex-wrap:wrap}#tomo-card button{flex:1 1 8em;min-height:44px;font-size:16px;border-radius:6px;border:1px solid #b8963e;background:#2a241b;color:#f1e9d8;cursor:pointer}
 #tomo-card button.go{background:#b8963e;color:#14120f;font-weight:bold}#tomo-card .why{color:#ffcf8a;min-height:1.5em}`;
-export function card(html) {   // 12/14 net_friends.js も同じ札を使う
+function card(html) {
   document.getElementById('tomo-card')?.remove();
   const el = document.createElement('div');
   el.id = 'tomo-card'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
@@ -282,7 +273,7 @@ export function card(html) {   // 12/14 net_friends.js も同じ札を使う
   document.body.appendChild(el);
   return el;
 }
-export const WHY = {
+const WHY = {
   offline: () => T('相手は今いません。相手がホームを開いている時に招いてください。', 'They are not online. Invite them while their home screen is open.'),
   noanswer: () => T('届きましたが、返事がありませんでした。', 'Delivered, but no answer.'),
   noreach: () => T('招きが届きませんでした。相手にゲームを開き直してもらい、もう一度送ってください。', 'The invite did not arrive. Ask them to reopen the game, then send again.'),

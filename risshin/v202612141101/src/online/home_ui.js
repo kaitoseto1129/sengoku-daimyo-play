@@ -1,4 +1,5 @@
 // オンラインのホーム・家を選ぶ・手持ちの一覧（k365-cloud-48。docs/online_plan_1121.md の受け持ち）。字は少なく絵で。
+import { kinSaleOff } from './kin_store.js';
 import { drawMon } from '../textures.js';
 import { dailyStrip, openLegions, DAILY_CSS } from './daily_ui.js';
 import { HOUSES, RARITY, ROSTER, COST_CAP, KATA, ROLES, bushoOf, costOf, armyCost, startersOf, loadOnline, saveOnline, newOnline, changeHouse, monCanvas, kataCanvas, drawKata, face, root, esc, lbl, lw, kinOf } from './house.js';
@@ -125,7 +126,7 @@ export function openOnlineHome(hooks = {}) {
   // 金：右上の金の字と『＋』（金を足す）。買うのは 33 の流れ（hooks.kin(done)：ホームの上に買い場を開き、閉じたら done）。
   //   買った後は saveOnline の知らせで、ホームを開いたまま金の字がその場で替わる
   const kb = el.querySelector('[data-kin]'), kv = el.querySelector('.olm-kin b');
-  if (!hooks.kin) kb.disabled = true;
+  if (!hooks.kin || kinSaleOff()) { kb.disabled = true; kb.hidden = true; }   // 12/14 小判を売っていない間（kin_store.js KIN_ON_SALE）は『＋』を出さない
   else kb.addEventListener('click', () => { el.hidden = true; hooks.kin(() => { if (!el.isConnected) return; el.hidden = false; kv.textContent = kinOf(loadOnline()).toLocaleString(); kb.focus({ preventScroll: true }); }); });
   // 毎日の務め（33）：受け取れる務めがある時だけ札の右上に赤い丸（形でも分かるよう金の縁）。保存のたびに見直す
   const dot = el.querySelector('.olm-dot'), tsb = el.querySelector('[data-k="tsutome"]');

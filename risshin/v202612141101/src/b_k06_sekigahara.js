@@ -48,6 +48,7 @@ import { setStages } from './b_k_help.js';
 import { sightScreenUnit } from './battle_sight.js';
 import { localPoint } from './army_local_way.js';
 import { toyoGuard } from './toyo_bot.js';
+import * as zensen from './k06/zensen1214.js';   // 12/14 kaito：南北に長い前線・東軍の後詰め・宇喜多の先手の厚い陣（軽い作り）
 import * as jindate from './k06/jindate.js';   // 台本の動き（第一線の激突・小早川の下山・段ごとの下知）
 import { DEPTH } from './k06/depth_plan.js';   // 陣立て表（共通の army_depth.js が描く）
 import * as yoin from './k06/yoin.js';
@@ -71,6 +72,7 @@ const WIDE = wideOf('k06_sekigahara');   // 12/08 共通の倍（field_wide.js�
 const SC = 2.5 * WIDE;   // 前の座標（1＝10m）からの倍（11/6 BU：1＝4m・12/07 K824 で WIDE 倍）
 const A = (x, z) => ({ x: x * WIDE, z: z * WIDE });   // 前のゲームの座標で書いた持ち場を広げる
 const DEM_XY = 10 / SC;
+const MOMO1214 = !/[?&]k1214momo=0\b/.test(globalThis.location?.search || '');
 const YAMA1210 = !/[?&]k1210yama=0\b/.test(globalThis.location?.search || '');
 function height(x, z) {
   let h = 0.35 * Math.sin(x * 0.043 / SC + 0.6) * Math.cos(z * 0.039 / SC);
@@ -78,6 +80,9 @@ function height(x, z) {
   // 12/10 クラウドか（renraku 12/09 kaito「戦場が平らすぎる。本物の地形で山と谷を」）：demSample は格子の一番低い所（dem.min＝標高60.6m）を0とした値なのに、
   //   実の標高120m（野の高さ）のつもりで120を引いていた＝野の全部（実の標高 120〜180m）が下限 −2 で切られて真っ平ら、笹尾山の高まりも2.5m だけだった。
   //   実の標高から120m を引き、高さの倍も横と同じ SC/10（実の 0.4 倍）に＝坂の傾きは本物のまま（笹尾山の石田 0.5→25m・松尾山 28→69m・宇喜多の先手 −2→7m）。?k1210yama=0 で前
+  // 12/14 kaito「本陣…しかも桃配山でしょ。山」：標高の格子が粗く、桃配山（実の比高およそ二十五m）が野の低い斜面に均されていた。
+  //   家康のはじめの本陣（p(130,60)）に、実の山の大きさ（裾の半径およそ百五十m）の高まりを足す（高さの倍は横と同じ SC/10）。?k1214momo=0 で前
+  if (MOMO1214) h += 55 * SC / 10 * Math.exp(-((x - 130 * SC) ** 2 + (z - 60 * SC) ** 2) / (2 * (38 * SC / 2.5 * 1.0) ** 2));
   if (dem && YAMA1210) return h + Math.max(-2, (demSample(dem, x * DEM_XY, z * DEM_XY) + (dem.min || 0) - 120) * SC / 10);
   if (dem) return h + Math.max(-2, (demSample(dem, x * DEM_XY, z * DEM_XY) - 120) * 0.25);
   // 標高が読めない時の手書き（松尾山・天満山・笹尾山・南宮山の裾・北の伊吹の裾）
@@ -150,6 +155,17 @@ const SHIMA_PATH = [[-300, -70], [-200, -48], [-112, -36], [-60, 40], [-10, 170]
 const FOG_T0 = 8, FOG_T1 = 40;
 // 12/08 kaito「井伊の鉄砲隊と前に出るまで、敵味方の陣は備えているだけ。戦場は静かで霧」：霧は口火（数騎の一発目）まで濃いまま、そこから七十秒かけて晴れる（史実：辰の刻に霧が晴れ始めて戦が始まった）
 const SAKON_STRONG = !/[?&]k06sakon=0\b/.test(globalThis.location?.search || '');   // 12/10 クラウドさ：島左近の隊は強い
+// 12/14 01 UTC クラウドか（Opus・重さ）：⑩の柵の段の始め（635秒・描かず iPhone 見なし）に、石田の後ろの備・島左近の後備え・島左近の隊の三組を一コマで組み
+//   島左近の隊だけで 41ms（_f19 SPAWNLOG）→三組とも将と侍はその場で、足軽だけ一コマ二人ずつ（bhelp の queue 'foot'・数・並び・強さは同じ）。?k1214sk=0 で前
+const K1214SK = !/[?&]k1214sk=0\b/.test(globalThis.location?.search || '');
+// 左近の手の侍・足軽は命を1.6倍・一撃を1.25倍（12/10 クラウドさ）。足軽を後から組む時も揃った所でもう一度（一人に一度だけ）
+const sakonBuff = (g) => {
+  if (!SAKON_STRONG || !g) return;
+  for (const u of g.units) {
+    if (!u || u.isPlayer || u.name || u.type === 'busho' || u._sakonB) continue;
+    u._sakonB = true; u.hp = u.maxHp = Math.round(u.maxHp * 1.6); u.dmg *= 1.25;
+  }
+};
 const FOG_HOLD = !/[?&]sekifog1208=0\b/.test(globalThis.location?.search || '');
 const FOG_CLEAR_S = 70;   // 11/9 kaito：最初の三十秒で「見渡す限り軍勢」が見えるよう、霧は早く晴れる
 const HOLD_S = 90;   // 11/15 クラウドさ K129：32→90（30分の大きさへ。島津を本陣で受ける時間）
@@ -246,6 +262,10 @@ const K1212RB = typeof location === 'undefined' || !/[?&]k1212rb=0(&|$)/.test(lo
 const K1212T57 = typeof location === 'undefined' || !/[?&]k1212t57=0(&|$)/.test(location.search);   // 12/12 JPjoy t57：④⑤で福島の手と宇喜多の備を本人の方へ寄せる
 const K1212TM = typeof location === 'undefined' || !/[?&]k1212tm=0(&|$)/.test(location.search);
 const TM_SHOT = K1212TM ? 60 : 90, TM_SHOT_MAX = K1212TM ? 170 : 240, TM_OTANI = K1212TM ? 90 : 130, TM_HOLD = K1212TM ? 55 : 90, TM_HOLD_MAX = K1212TM ? 120 : 180;
+// 12/14 kaito（関ヶ原②）：口火の前に敵を出さない・福島隊の脇で抜け駆けの掛け合い（?k1214kage=0・?k1214kani=0 で前）
+const K1214KAGE = typeof location !== 'undefined' && /[?&]k1214kage=0(&|$)/.test(location.search);
+const K1214KANI = typeof location === 'undefined' || !/[?&]k1214kani=0(&|$)/.test(location.search);
+const K1214MEN = typeof location === 'undefined' || !/[?&]k1214men=0(&|$)/.test(location.search);
 const K825 = NEW15 && (typeof location === 'undefined' || !/[?&]k825=0(&|$)/.test(location.search));
 const G15 = [
   '霧の中、井伊の鉄砲衆の脇で槍を構える',
@@ -289,6 +309,38 @@ function freeze1208(rt, dt) {
     g.order = 'hold'; g.dest = null; g.onArrive = null; if (g._fz.at) g.anchor = g._fz.at; g.noEngage = true; g.noAI = true; g.stay = true; g.focus = null;
   }
   if (!on) F._fzDone = true;
+}
+
+// 12/14 kaito（⑥「おかしいよ、見た目」：敵の大将の明石全登が、味方の足軽の群れのど真ん中を戦わずに歩き、周りの味方も素通りしていた）：
+//   手傷の退き（army_combat の woundOut：狙われない印 noTarget のまま三十m 歩く）や行き先への歩き（move）で、敵の兵が味方の中へ入り込んでいた。
+//   敵の兵の四m 内に味方が三人以上・六m 内に同じ側の兵がいない時は、退きの歩きを止めてその場で斬り合いに（狙える印に戻す・命の下限 mustLive はそのまま）、
+//   その組の歩きも止めて攻めに替え、近くの味方三人をその兵へ向き直らせる。味方の組が敵の中を歩いている時も同じ。口火から⑥まで（③〜⑥）だけ。?k1214mix=0 で前
+const K1214MIX = typeof location === 'undefined' || !/[?&]k1214mix=0(&|$)/.test(location.search);
+function mixGuard1214(rt, dt) {
+  const F = rt.flags;
+  if ((F._mixT = (F._mixT || 0) + dt) < 0.5) return;
+  F._mixT = 0;
+  const me = rt.player.u, US = rt.army.units, near3 = [];
+  for (const e of US) {
+    if (!e.alive || e.gone || e.fleeing || e.isStruct || e.isPlayer || e.team === me.team || e.downed) continue;
+    let al = 0, own = 0; near3.length = 0;
+    for (const a of US) {
+      if (a === e || !a.alive || a.gone || a.isStruct || a.fleeing) continue;
+      const dx = a.pos.x - e.pos.x, dz = a.pos.z - e.pos.z, d2 = dx * dx + dz * dz;
+      if (d2 > 36) continue;
+      if (a.team === e.team) { own++; break; }
+      if (d2 < 16) { al++; if (!a.isPlayer && !a.woundOut && !a.noTarget) near3.push(a); }
+    }
+    if (own || al < 3) continue;
+    if (e.woundOut) { e.woundOut = null; e.noTarget = false; e.moveTo = null; }
+    const g = e.group;
+    if (g && g.order === 'move' && !g.routed) { const c = g.center(); g.order = 'attack'; g.dest = null; g.onArrive = null; g.anchor = { x: c.x, z: c.z }; g.aggro = Math.max(g.aggro || 0, 12); g.seekRange = Math.max(g.seekRange || 0, 16); }
+    for (let k = 0; k < near3.length && k < 3; k++) {
+      const a = near3[k], ag = a.group;
+      a.target = e;
+      if (ag && ag.order === 'move' && !ag.isPlayerSquad && !ag.routed) { const c = ag.center(); ag.order = 'attack'; ag.dest = null; ag.onArrive = null; ag.anchor = { x: c.x, z: c.z }; ag.aggro = Math.max(ag.aggro || 0, 12); ag.seekRange = Math.max(ag.seekRange || 0, 16); }
+    }
+  }
 }
 
 // ---- 兵の装い ----
@@ -339,6 +391,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // 12/12 JPjoy t58（kaito B5「宇喜多の場所は動くのに行き先のピンが動かない・押し返す敵がいないので段が進まない」）：
 //   ④⑤の印と持ちこたえの数えを、固い UKITA_F でなく今の宇喜多の先手の塊（明石・二番手・本隊・二の備の生きた兵の重心のうち本人に一番近い組）に付けて動かす。?k1212pin=0 で前
 const K1212PIN = typeof location === 'undefined' || !/[?&]k1212pin=0(&|$)/.test(location.search);
+const K1214PIN = typeof location === 'undefined' || !/[?&]k1214pin=0(&|$)/.test(location.search);
 const ukFront = (rt) => {
   const F = rt.flags;
   if (!K1212PIN) return UKITA_F;
@@ -346,7 +399,9 @@ const ukFront = (rt) => {
   F._ukFT = rt.t + 1;
   const P = rt.player?.u?.pos;
   let best = null, bd = 1e9;
-  for (const g of [F.akashi, F.ukita2, F.ukita3, F.ukita4, ...(F.qs4?.groups || []), ...(F.qs5?.groups || [])]) {
+  // 12/14 kaito（⑤「敵いない」：先手が崩れて退いたら、ピンを今敵が居る所へ）：宇喜多の八つの備（布陣の塊・本多政重ほか）の生きた兵の塊も印の相手に入れる。?k1214pin=0 で前
+  const UKG = K1214PIN ? rt.army.groups.filter((g) => g.team === 1 && g.count >= 4 && !g.routed && /宇喜多|明石|本多政重|延原|長船|岡越前|宍甘|浮田/.test(g.name || '')) : [];
+  for (const g of [F.akashi, F.ukita2, F.ukita3, F.ukita4, ...(F.qs4?.groups || []), ...(F.qs5?.groups || []), ...UKG]) {
     if (!g || !g.units) continue;
     let x = 0, z = 0, n = 0;
     for (const u of g.units) if (u.alive && !u.gone && !u.fleeing) { x += u.pos.x; z += u.pos.z; n++; }
@@ -905,11 +960,11 @@ const k06_sekigahara = {
   missionPin(rt) {
     const F = rt.flags, q = F.pin || (F.pin = { x: 0, z: 0, r: 6, hide: 6 });
     if (!rt.player.u.alive || F.ending) return null;
-    const s = F.step || 1, P = rt.player.u.pos, UF5 = s === 5 ? ukFront(rt) : UKITA_F;
+    const s = F.step || 1, P = rt.player.u.pos, UF5 = s === 5 || K1214PIN && s === 4 ? ukFront(rt) : UKITA_F;
     // 討てない大将を追わず、今の段で押し合う相手の手前へ案内する（遠い残兵は追わせない）
     // 12/12 15:30 UTC クラウド k06 持ち主（描かずの位置の記録：C5 で数騎の撃つ所を NK＝四十m 手前へ移した後も、①②の印と数騎の追い付き（iiFol）は前の NUKE のままで、
     //   本人と騎馬は NK の五十m 手前で止まり、口火は 226秒に着いてから 298秒まで待ちの救いで切れた）：①②の印を NK に揃える（?k1212nk=0 で前）
-    let T = s === 1 || s === 2 ? (K1212NK ? NK : NUKE) : s === 3 ? (K825 ? (F.fukuGone ? (!alive(F.fuku) || rt.t - F.fukuGone > 90 ? UKITA_F : F.fuku.center(F._fkP || (F._fkP = {}))) : RET825) : BACK) : (s === 4 || s === 5) && near(P, UKITA_F, 50) && F.s9alt && rt.t < F.s9alt.until && F.s9alt.u.alive && !F.s9alt.u.fleeing && near(F.s9alt.u.pos, UKITA_F, 50) ? F.s9alt.u.pos : s === 4 ? (near(P, UKITA_F, 50) ? ((G4) => front(P, UKITA_F, 45, F.akashi, F.akaGun, F.ukita2, G4[G4.length - 1], G4[G4.length - 2]))(F.qs4?.groups || []) : UKITA_F)
+    let T = s === 1 || s === 2 ? (K1212NK ? NK : NUKE) : s === 3 ? (K825 ? (F.fukuGone ? (!alive(F.fuku) || rt.t - F.fukuGone > 90 ? UKITA_F : F.fuku.center(F._fkP || (F._fkP = {}))) : RET825) : BACK) : (s === 4 || s === 5) && near(P, UKITA_F, 50) && F.s9alt && rt.t < F.s9alt.until && F.s9alt.u.alive && !F.s9alt.u.fleeing && near(F.s9alt.u.pos, UKITA_F, 50) ? F.s9alt.u.pos : s === 4 ? (near(P, UF5, 50) ? ((G4) => front(P, UF5, 45, F.akashi, F.akaGun, F.ukita2, G4[G4.length - 1], G4[G4.length - 2]))(F.qs4?.groups || []) : UF5)
       : s === 5 ? (near(P, UF5, 50) && F.s9alt && rt.t < F.s9alt.until && F.s9alt.u.alive && !F.s9alt.u.fleeing && near(F.s9alt.u.pos, UF5, 50) ? F.s9alt.u.pos : near(P, UF5, 50) ? front(P, UF5, 45, F.akashi, F.akaGun, F.ukita2, F.ukita3, F.ukita4) : UF5)
       : s === 6 ? (NEW15 ? SAKON_FRONT : RLINE)
       // 11/18 16:50 クラウド k06 持ち主：⑦で陣から打って出た平塚・戸田の新手（qs7）を印が数えず、本人は空の陣前に立ったまま討ち取り5（act bot 1621）。新しい二手も印の相手に入れる
@@ -1030,7 +1085,8 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     F.iiGun = ally(rt, '井伊の鉄砲衆', iiAtP(3, 7), K825 ? [{ type: 'gun', n: MOMO ? 8 : 10 }] : SEKI_ARMY.iiGun(), II, { fullStrength: true, width: 16, aggro: 10, seekRange: 12, ...(K825 ? { order: 'hold' } : {}) });
     // 12/05 iMac K749（始めの十五〜三十秒が霧の野だけ）：井伊の行く先の霧の奥（本人の前 八十〜百m・福島の陣から五十m 離した北の脇）に、宇喜多の物見の小勢を二つ、
     //   大きな旗を一本ずつ立てて始めから立たせる（霧の見通し九十五m の端に灰の影と旗が浮かぶ）。①で本人が四十五m に寄るか①の十四秒で、二つとも本人へ斬りかかる（下の fogRaid）
-    F.kage = [[80, 36], [100, 26]].map(([f, l]) => foe(rt, '宇喜多の物見', iiAt(f, l), [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 1, o: { flagScale: 2.1 } }, { type: 'ashigaru', n: 5 }], UKITA,
+    // 12/14 kaito「なんで完全に陣ができる前に敵がいるの。一切排除して」：霧の奥の物見の影（本人の道の二十m に立つ六人）は置かない。口火の前は、敵は自分の陣の中だけ。?k1214kage=0 で前
+    F.kage = !K1214KAGE ? [] : [[80, 36], [100, 26]].map(([f, l]) => foe(rt, '宇喜多の物見', iiAt(f, l), [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 1, o: { flagScale: 2.1 } }, { type: 'ashigaru', n: 5 }], UKITA,
       { order: 'hold', stay: true, morale: 70, aggro: 8, seekRange: 10, width: 7 })).filter(Boolean);
     for (const g of F.kage) { g._noShed = true; g._rfNoSleep = true; for (const u of g.units) u.keepReal = true; }   // 遠い組の間引き（shedFar・real_focus）で影の兵と旗を外さない
     F.fuku = ally(rt, '福島正則の隊', FUKU, [
@@ -1105,6 +1161,13 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     yield;   // K626：読み込みの一続きの止まりを割る（描く支度はここで一コマ返す・K112 の段分け）
     for (const g of [F.kobaE, F.wakiE, F.hide, F.mitsu, F.otaniH]) g.noFrontline = true;
     jindate.install(rt, { UKITA_H, UKITA_F, KONISHI, SASAO, SAKON, KURODA, HOSOKAWA, KATO_P, IEYASU0, IEYASU1, HONDA, TODO_P, MATSUO, WAKI_P, OTANI, HIRA, FUKU, START, HOLD5, SHIMAZU });
+    zensen.install(rt, { UKITA_F, FUKU, KONISHI, SAKON, HIRA, TODO_P, IEYASU0 });
+    // 12/14 kaito「本陣にほぼ誰もいないよ。史実だと3万くらい」：桃配山の本陣の幕の周りに、厭離穢土と葵の幟を輪に立て、馬廻の本物の兵を一組（近くは本物・遠くの三万は zensen の軽い作り）。?k1214momo=0 で前
+    if (MOMO1214) {
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = 20 + (k % 2) * 6; rt.scene.add(nobori(W, IEYASU0.x + 4 + Math.sin(a) * r, IEYASU0.z + Math.cos(a) * r, k % 2 ? 'tokugawa' : 'onri')); }
+      F.umamawari = ally(rt, '徳川の馬廻', { x: IEYASU0.x - 14, z: IEYASU0.z + 4 }, [{ type: 'samurai', n: 6 }, { type: 'cavalry', n: 3 }, { type: 'gun', n: 4 }], TOKU, { order: 'hold', aggro: 6, seekRange: 10, width: 14, facing: -Math.PI / 2, formation: 'yari' });
+      if (F.umamawari) F.umamawari.stay = true;
+    }
     // 戦の前の会話（霧の中の対陣）
     if (MOMO) rt.after(3, () => rt.say('徳川家康', '兵部、下野守を頼むぞ。物見と申して前へ出よ', 3.2));
     rt.after(0.5, () => rt.say('井伊直政', '霧が深い。先陣は福島殿と決まっておる。だが徳川の手で口火を切らねば、豊臣の家の戦で終わる', 5));
@@ -1680,19 +1743,17 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     for (const r of [{ name: '石田の後ろの備', ...A(-392, -140) }, { name: '島左近の後備え', ...A(-392, -212) }]) {
       if ((F._fj || []).some((g) => g && g._fjR?.name === r.name && alive(g))) continue;
       room(rt, TOUCH ? 16 : 30);
-      const g = foe(rt, r.name, { x: r.x, z: r.z }, [{ type: 'samurai', n: TOUCH ? 4 : 8 }, { type: 'ashigaru', n: TOUCH ? 12 : 22 }], ISHIDA, { order: 'hold', aggro: 20, seekRange: 24, width: 16, facing: Math.PI / 2 });
+      const g = foe(rt, r.name, { x: r.x, z: r.z }, [{ type: 'samurai', n: TOUCH ? 4 : 8 }, { type: 'ashigaru', n: TOUCH ? 12 : 22 }], ISHIDA, { order: 'hold', aggro: 20, seekRange: 24, width: 16, facing: Math.PI / 2, ...(K1214SK ? { queue: 'foot', onFull: (h) => fit(rt, h) } : {}) });
       sallyAt.push(() => { if (!F.ending) sallyOut(g, r.z > -176 * WIDE ? 10 : -10); });
     }
     if (pend.length) F._fjPend = pend.filter((q) => !q || q.row !== '石田 後備え');
     // 左近は柵の口の内で槍を揃え、鉄砲衆は柵の陰から撃つ。左近本人は討たせない（黒田の鉄砲で退く）
     F.sakonG = foe(rt, '島左近の隊', { x: GAP.x - 8, z: GAP.z }, [{ type: 'busho', n: 1, o: { name: '島左近', invuln: true, mustLive: true, onWound: () => {}, horse: false } },
-      { type: 'samurai', n: 5 }, { type: 'ashigaru', n: 14 }], ISHIDA, { morale: 95, noRout: true, aggro: 22, seekRange: 26, formation: 'column', colW: 2, noAI: true, historicalOrders: true, stay: true });
+      { type: 'samurai', n: 5 }, { type: 'ashigaru', n: 14 }], ISHIDA, { morale: 95, noRout: true, aggro: 22, seekRange: 26, formation: 'column', colW: 2, noAI: true, historicalOrders: true, stay: true,
+        ...(K1214SK ? { queue: 'foot', onFull: (h) => { sakonBuff(h); fit(rt, h); } } : {}) });
     // 12/10 クラウドさ（renraku 12/09 kaito 関ヶ原「島左近の隊は強い」）：左近の手の侍・足軽は命を1.6倍・一撃を1.25倍に
     //   （数は増やさない＝重さは同じ。名のある将と本人は触らない）。黒田の鉄砲で左近が退くまで、槍だけでは崩れにくい。?k06sakon=0 で前
-    if (SAKON_STRONG && F.sakonG) for (const u of F.sakonG.units) {
-      if (!u || u.isPlayer || u.name || u.type === 'busho') continue;
-      u.hp = u.maxHp = Math.round(u.maxHp * 1.6); u.dmg *= 1.25;
-    }
+    sakonBuff(F.sakonG);
     // 柵を横陣のまま横切らず、二列で虎口を抜けてから野の持ち場で槍を揃える。
     goAttack(F.sakonG, SAKON_FRONT, 22, 26);
     const sallyArrive = F.sakonG.onArrive;
@@ -2489,6 +2550,17 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       }
     }
     jindate.tick(rt);
+    zensen.tick(rt);
+    if (K1214MIX && F.fireT != null && (F.step || 0) >= 3 && (F.step || 0) <= 6 && !F.ending) mixGuard1214(rt, dt);
+    // 12/14 kaito（⑤の布陣図「この『わずか』が良くない」）：本物の兵は上限（250）で一つの備が数人に削られても、布陣図の札はその備が表す人数（三百を元に、減った割合で）を出す（gunbai.js の g.showMen）。?k1214men=0 で前
+    if (K1214MEN && rt.t >= (F._menT || 0)) {
+      F._menT = rt.t + 2;
+      for (const g of rt.army.groups) {
+        if (!g.count || g.isPlayerSquad || g.isRunner || !g.name || /物見|使番/.test(g.name)) continue;
+        g._men0 = Math.max(g._men0 || 0, g.count);
+        g.showMen = g.routed ? 0 : Math.round(300 * Math.min(1, g.count / Math.max(3, g._men0)));
+      }
+    }
     // 12/05 K749（kaito「関ヶ原、全然天王寺レベルじゃない・兵もいない」）：描かずの数えで本人の80m 内が始め32・敵0（天王寺176）。250 の枠の多くが
     //   二百m より遠い陣（小早川・家康の本陣・石田・大谷・脇坂・加藤…）で持ち場に待っていた。遠くで待つ組の名の無い兵を眠らせ（近づけば同じ組へ戻す）、
     //   二陣・前の補充（下の depthReserve・frontFill）より先に呼ぶ（空いた枠を先に本人の近くの組へ）。空いた枠で本人の七十m 内の味方の組と行軍の列・宇喜多の新手・布陣の塊を厚くする（real_focus.js・総数と重さは同じ・?k749off で前）
@@ -2667,12 +2739,28 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     }
     // 味方の損耗だけで主人公の任務を失敗にしない。討たれた時の扱いは共通のやり直しへ。
     if (F.step === 1) {
-      if (F.kaniWait && (near(P, FUKU, 30) || alive(F.ii) && near(F.ii.center(), FUKU, 30) || rt.t - F.s1t > 25)) {
+      // 12/14 kaito「福島隊を横切る時に会話をして。『抜け駆けか？』みたいな会話も」：始まりの二十五秒で咎めると、桃配山から出た本人はまだ福島の五百m 手前で、
+      //   脇を抜ける時には何も起きなかった。本人か数騎が福島の隊（今いる所）の四十五m に入った時に、福島の兵が見咎め→可児才蔵が槍で止め→井伊が物見と返す。
+      //   遅れても本人が福島の陣より西へ抜けた時か二百四十秒で出す（口火は掛け合いを聞き終えてから）。?k1214kani=0 で前
+      const fkC = alive(F.fuku) ? F.fuku.center(F._fkC || (F._fkC = {})) : FUKU;
+      const kaniGo = K1214KANI
+        ? near(P, fkC, 45) || near(P, FUKU, 45) || alive(F.ii) && (near(F.ii.center(), fkC, 40)) && near(P, fkC, 90) || P.x < Math.min(FUKU.x, fkC.x) - 20 || rt.t - F.s1t > 240
+        : near(P, FUKU, 30) || alive(F.ii) && near(F.ii.center(), FUKU, 30) || rt.t - F.s1t > 25;
+      if (F.kaniWait && kaniGo) {
         F.kaniWait = false;
-        F.kaniDoneT = rt.t + 11.8;   // 咎めと井伊の返答を聞き終えてから口火を切る
-        rt.say('可児才蔵', '待たれよ！　今日の先陣は福島左衛門大夫。抜け駆けは許さぬぞ！', 3.5);   // 咎めたのは福島の先手の可児才蔵（通説）
-        rt.after(4.2, () => rt.say('井伊直政', '井伊直政でござる。松平忠吉さまと共に、物見の最中なり', 3.5));
-        rt.after(8.2, () => rt.say('井伊直政', '忠吉さまは初陣ゆえ、戦の始まりようを見聞させたいのでござる。通られよ', 3.6));
+        if (K1214KANI) {
+          F.kaniDoneT = rt.t + 17.5;   // 掛け合いを聞き終えてから口火を切る
+          rt.say('福島の兵', 'おい、赤備えが前へ出るぞ。抜け駆けか？', 2.8);
+          rt.after(3.2, () => rt.say('可児才蔵', '待たれよ！　今日の先陣は福島左衛門大夫。抜け駆けは許さぬぞ！', 3.5));   // 咎めたのは福島の先手の可児才蔵（通説）
+          rt.after(7.2, () => rt.say('井伊直政', '井伊直政でござる。松平忠吉さまと共に、物見の最中なり', 3.3));
+          rt.after(10.9, () => rt.say('井伊直政', '忠吉さまは初陣ゆえ、戦の始まりようを見せたいのでござる。通られよ', 3.4));
+          rt.after(14.6, () => rt.say('可児才蔵', '……物見ならば、通られよ。ただし先に撃つは許さぬ', 2.8));
+        } else {
+          F.kaniDoneT = rt.t + 11.8;
+          rt.say('可児才蔵', '待たれよ！　今日の先陣は福島左衛門大夫。抜け駆けは許さぬぞ！', 3.5);
+          rt.after(4.2, () => rt.say('井伊直政', '井伊直政でござる。松平忠吉さまと共に、物見の最中なり', 3.5));
+          rt.after(8.2, () => rt.say('井伊直政', '忠吉さまは初陣ゆえ、戦の始まりようを見聞させたいのでござる。通られよ', 3.6));
+        }
       }
       // 主人公・赤備え・鉄砲衆が揃ってから撃ちかける。時刻だけでは一人の抜け駆けを済みにしない。
       F.joined1 = near(P, NK, 18) ? (F.joined1 || 0) + dt : 0;
@@ -2743,7 +2831,7 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
       const left = nOf(F.akashi, F.akaGun, F.ukita2);
       F.ek = (F.akaN || 0) - left;
       // 春日神社に残ったまま味方が敵を減らしても、藤下へ続いた目標は済ませない。
-      const fighting4 = near(P, UKITA_F, 90) && [F.akashi, F.akaGun, F.ukita2, ...(F.qs4?.groups || [])].some((g) => alive(g) && g.units.some((u) => u.alive && !u.gone && !u.fleeing && near(u.pos, P, 25)));
+      const fighting4 = (near(P, UKITA_F, 90) || K1214PIN && near(P, ukFront(rt), 60)) && [F.akashi, F.akaGun, F.ukita2, ...(F.qs4?.groups || []), ...(K1214PIN ? rt.army.groups.filter((g) => g.team === 1 && /宇喜多|本多政重|延原|長船|岡越前|宍甘|浮田/.test(g.name || '')) : [])].some((g) => alive(g) && g.units.some((u) => u.alive && !u.gone && !u.fleeing && near(u.pos, P, 25)));
       if (near(P, UKITA_F, 55) || fighting4) { F.joined4 = true; F.fought4 += dt; }
       // 散った残兵だけで止めない。前線で槍を合わせ続ければ宇喜多の反撃へ移る。
       //   11/13 クラウドさ K126：討ち減らしても七十秒は槍を合わせ続ける（三十八秒で次へ移り、段が細切れだった）

@@ -127,7 +127,8 @@ export function collect(b) {
     const lead = leadOf(g);
     if (lead) used.add(lead);
     const name = g.isPlayerSquad ? `旗本・${SQUAD_NAME[g.kind] || '組'}` : g.name || (lead ? `${lead}の隊` : g.team === 0 ? '味方の隊' : '敵の隊');
-    out.push({ o: g, real: true, team: g.team, x: c.x, z: c.z, n: g.count, m: Math.max(0, Math.min(100, g.morale ?? 100)), name, lead, mon: monOfGroup(g), routed: !!g.routed, order: g.order, sq: !!g.isPlayerSquad, r: Math.max(3, Math.sqrt(g.count) * 1.1) });
+    // 12/14 kaito 関ヶ原「この『わずか』が良くない」：本物の兵は上限で数人に削られても、その備が表す人数（g.showMen・戦のファイルが付ける）を札に出す。付けない戦は今のまま
+    out.push({ o: g, real: true, team: g.team, x: c.x, z: c.z, n: Math.max(g.count, g.showMen || 0), m: Math.max(0, Math.min(100, g.morale ?? 100)), name, lead, mon: monOfGroup(g), routed: !!g.routed, order: g.order, sq: !!g.isPlayerSquad, r: Math.max(3, Math.sqrt(g.count) * 1.1) });
   }
   const names = FAR_NAMES[bid] || FAR_NAMES._;
   const idx = { oda: 0, tokugawa: 0 };

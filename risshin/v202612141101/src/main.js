@@ -3825,12 +3825,7 @@ const game = {
         // 問屋の画面は k598-tonya の tonya.js（openTonya）。まだ無い時は今の問屋の札へ
         // K735：ホームの［二人で出陣］。次に遊ぶ戦へ、名前で仲間を招く
         // K740：戦の札の［友達を招待する］からは、その戦（pb）へ招き、戻るはその札（pback）
-        // 12/14 kaito「友達追加にしよう」：ホームからは友達の画面（足す・外す）、戦の札からは友達を選んで招く画面（net_friends.js）
-        tomo: (pb, pback) => import('./net_friends.js').then((m) => {
-          if (!pb) { m.friendsScreen({ hooks: this.tomoHooks(), back: () => this.hub() }); return; }
-          const pi = BATTLES.findIndex((x) => x.id === pb.id), i = pi >= 0 ? pi : openIndex(G), b = BATTLES[i];
-          m.pickFriendsScreen({ battle: { id: b?.id, name: b?.name, index: i }, hooks: this.tomoHooks(), from: window.__inviteFrom, start: (j, coop) => { window.__coop = coop; this.startBattle(j); }, back: () => (pback ? pback() : this.hub()) });
-        }).catch(() => this.hub()),
+        tomo: (pb, pback, shared) => import('./net_invite.js').then((m) => { const pi = pb ? BATTLES.findIndex((x) => x.id === pb.id) : -1, i = pi >= 0 ? pi : openIndex(G), b = BATTLES[i]; m.inviteScreen({ battle: { id: b?.id, name: b?.name, index: i }, hooks: this.tomoHooks(), shared, to: window.__inviteFrom, start: (j, coop) => { window.__coop = coop; this.startBattle(j); }, back: () => (pback ? pback() : this.hub()) }); }).catch(() => this.hub()),
         tonya: () => import('./tonya.js').then((m) => m.openTonya(this, { onBack: () => this.hub() })).catch(() => cards('toiya')),
       },
     };
