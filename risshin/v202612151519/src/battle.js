@@ -218,6 +218,7 @@ import { gpuGcRelease } from './gpu_gc.js';
 import { noboriForget, noboriMatsRelease, flagBatchDraw, warmNobori } from './props.js';
 import { kumiRelease } from './kumi_lead.js';
 import { vatReset } from './crowd_vat.js';
+import { ghostDepthTick } from './ghost_depth.js';
 import { goalSignRelease } from './goal_sign.js';
 import { goalRingRelease } from './goal_ring.js';
 import { orphanFlagTick } from './orphan_flags.js';
@@ -3243,6 +3244,7 @@ export class Battle {
     subMark('軍の頭（ai）');
     if (!veiled) this.army.update(dt, this.player.u.pos, this.camera.position, this.frustum);
     subMark('兵（army.update）');
+    if (!veiled) ghostDepthTick(this, dt);   // 12/15 kaito「武将の所に数人しかいない」：近さで消える軽い兵の所に見せの兵（ghost_depth.js・?ghd=0 で前）
     fenceBusyTick(this, dt);   // K713：敵の柵の前で止まった兵を動かす（全戦）
     mobSoonTick(this);
     meritPose(this);

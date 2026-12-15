@@ -164,11 +164,12 @@ export const e03_hitotoribashi = lightBattle(wideCfg(W, {
     trees: 320, tufts: 1800,
   },
   allies: [
-    { name: '伊達政宗の旗本', at: { x: UMA.x + 3, z: UMA.z + 2 }, list: [busho('伊達政宗'), uS(4), uA(6)] },
-    { name: '鬼庭左月の殿', at: { ...SAGETSU }, list: [busho('鬼庭良直'), uS(2), uA(10)] },
-    { name: '伊達成実の手', at: { x: UMA.x - 4, z: UMA.z - 12 }, list: [busho('伊達成実'), uS(2), uA(10)] },
-    { name: '鉄砲衆', at: { x: UMA.x - 2, z: UMA.z + 10 }, list: [uS(1), uG(6)] },
+    { name: '伊達政宗の旗本', at: { x: UMA.x + 3, z: UMA.z + 2 }, list: [busho('伊達政宗'), uS(6), uA(12)] },
+    { name: '鬼庭左月の殿', at: { ...SAGETSU }, list: [busho('鬼庭良直'), uS(2), uA(14)] },
+    { name: '伊達成実の手', at: { x: UMA.x - 4, z: UMA.z - 12 }, list: [busho('伊達成実'), uS(3), uA(14)] },
+    { name: '鉄砲衆', at: { x: UMA.x - 2, z: UMA.z + 10 }, list: [uS(1), uG(10)] },   // 12/15 kaito「人取橋は味方が少ない」：旗本・殿・成実・鉄砲を厚く（本物の上限の内）
   ],
+  // 12/15 kaito「途中で湧かせない」：佐竹の先手・連合の侍は、川の西に並ぶ連合の本隊（house_deep_date.js De03h・De03k）の前から出て、橋を渡って寄せる
   stepLimit: 90,   // 12/03 kaito2 毎時二（K582・1.11）：act bot --mobile 描かず 961秒＝長すぎ（上限の無い受けが112・139秒）→上限の無い段は九十秒・百十秒の段を九十秒に（寄せの数は同じ）
   steps: [
     // K355（12/05 iMac）：場面は開戦の見出し。出所の本にこの戦が無いので センゴク大乱関ヶ原5・6（同じ時代の大名の陣）を手本に推した
@@ -180,7 +181,7 @@ export const e03_hitotoribashi = lightBattle(wideCfg(W, {
       title: '人取橋', sub: '連合三万が、瀬戸川を越えて寄せる',
       say: [['組頭', '馬印から離れるな！　旗が倒れれば、伊達は終わりじゃ！', 3.4]],
       waves: [
-        { t: 6, say: ['佐竹の侍', '小勢じゃ！　政宗の旗を取れ！'], foes: [{ name: '佐竹の先手', from: { x: UMA.x - 44, z: UMA.z + 4 }, list: [uS(3), uA(14)] }] },
+        { t: 6, say: ['佐竹の侍', '小勢じゃ！　政宗の旗を取れ！'], foes: [{ name: '佐竹の先手', from: { x: UMA.x - 80, z: UMA.z + 4 }, list: [uS(3), uA(14)] }] },
         { t: 30, say: ['組頭', '北からも来るぞ！'], foes: [{ name: '蘆名の手', from: { x: UMA.x - 26, z: UMA.z + 34 }, list: [uS(2), uA(10)] }] }],
       reward: '馬印の前で連合の先手を受け止めた' },
     { kind: 'hold', at: SIDE, label: '横', obj: '南から回り込む敵を、馬印から離れずに押し返す', r: 12, dur: 55,
@@ -221,7 +222,7 @@ export const e03_hitotoribashi = lightBattle(wideCfg(W, {
       reward: '馬印の南を守った' },
     { kind: 'fight', at: { x: BRIDGE.x - 50, z: BRIDGE.z + 6 }, obj: '橋の袂で、押し込んで来る連合の侍を斬り払う', max: 100, limit: 90,
       say: [['伊達政宗', '橋の袂を渡すな', 3.2]],
-      foes: [{ name: '連合の侍', from: { x: BRIDGE.x - 38, z: BRIDGE.z - 6 }, list: [uS(2), uA(9), uB(2)] }],
+      foes: [{ name: '連合の侍', from: { x: BRIDGE.x - 62, z: BRIDGE.z - 6 }, list: [uS(2), uA(9), uB(2)] }],
       reward: '橋の袂を守った' },
     // K718（11/26）流れ⑥⑦⑧：左月が橋で踏みとどまり、本人は「殿を連れて行け」と言われて政宗を退かせる。勝ちは敵を倒す事でなく、政宗を生きて退かせる事
     { kind: 'move', at: RETREAT, label: '退き口', obj: '政宗を連れて、観音堂山の裏の退き口へ退く', r: 14, max: 90,

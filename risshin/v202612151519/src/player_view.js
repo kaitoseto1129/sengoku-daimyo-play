@@ -1,6 +1,6 @@
 // Player の手のうち「視界（壁・旗・味方の透け・一人称の隠し・見る向き）」（player.js から分けた。中身は同じ。Player.prototype へ戻すのは player.js の終わり）
 import * as THREE from 'three';
-import { RIDE, angleDiff, K1214_GEAR, CAM_LENS_SPEAR } from './units.js';
+import { RIDE, angleDiff, K1214_GEAR, CAM_LENS_SPEAR, CAM_LENS_HELD } from './units.js';
 import { POST, edgeDark, speedStreaks } from './post.js';
 import { sfx, setScene } from './audio.js';
 import { S, saveSettings, reduceMotion } from './settings.js';
@@ -985,7 +985,10 @@ export class PlayerView {
       if (!FP_POKE_OFF && !globalThis.__apx?.k787off && (this.fpK > 0.5 || tpPoke) && o !== this.u && dx * dx + dz * dz < 64) {
         const R = this.fpK > 0.5 ? FP_POKE_R : TP_POKE_R;
         for (const part of [o.wpn, o.dropped, o.flag, o.standardFlag, o.uma, o.human?.parts?.pole]) {
-          if (part?.visible && pokeDist(part, cpF) < R) this.hideNearFlag(part);
+          // 12/15 kaito（関ヶ原 段1・井伊直政のすぐ横「近づいたら、槍とか刀とか消える」）：生きた兵が手に持つ得物は、柄がレンズに触れる近さ（0.6m）の時だけ避ける。
+          //   前は三人称でもカメラの 1.5m 内の得物を丸ごと消し、武将・騎馬のすぐ横で手が空になった。?k1214=0 で前
+          const held = K1214_GEAR && part === o.wpn && o.alive && !o.dying && !o.downed;
+          if (part?.visible && pokeDist(part, cpF) < (held ? Math.min(R, CAM_LENS_HELD) : R)) this.hideNearFlag(part);
         }
       }
       // 肩越しを横切る長柄を描く間だけ避ける。稲生・森部の敵の得物は残し、構えを読めるようにする。
@@ -996,7 +999,9 @@ export class PlayerView {
         // 12/05 クラウド 伊賀の持ち主（230秒・坂の土橋）：倒れた兵の得物は wpnKind が none になり、地に落ちた六m の長柄が視点の一m 内を斜めに横切る黒い線に写った。落ち槍も同じく描く間避ける
         // 12/11 kaito_play_1211 の12（kaito「近づくと旗・槍が消える。手に何も持たない兵が佇む」）：決めの半径（稲生・姉川ほか 10m）の内の味方の槍・指物を丸ごと消していた。
         //   目の 2.2m 内を通る物・画面の真ん中を割る竿・画面の六分を越えて写る旗だけ描く間避け、ほかは持たせたまま描く（全戦共通・?k1211_12=0 で前）
-        const sel = (part) => !K1211_12 || !!part?.visible && (pokeDist(part, cpF) < 2.2 || this.poleSplitsScreen(part, cam));
+        // 12/15：生きた味方が手に持つ得物は、柄がレンズに触れる近さの時だけ（2.2m・画面を割る竿でも消さない）
+        const heldAlly = K1214_GEAR && o.team === this.u.team && o.alive && !o.dying && !o.downed;
+        const sel = (part) => !K1211_12 || !!part?.visible && (heldAlly && part === o.wpn ? pokeDist(part, cpF) < CAM_LENS_HELD : (pokeDist(part, cpF) < 2.2 || this.poleSplitsScreen(part, cam)));
         const selF = (part) => sel(part) || K1211_12 && !!part?.visible && this.flagCoversScreen(part, cam, 0.24);
         if (((o.wpnKind || o.lookWeapon) === 'spear' || o.look?.standard || o.wpn?.userData.groundSpear) && sel(o.wpn)) this.hideNearFlag(o.wpn);
         if (((o.wpnKind || o.lookWeapon) === 'spear' || o.dropped?.userData.groundSpear) && sel(o.dropped)) this.hideNearFlag(o.dropped);
@@ -1054,6 +1059,8 @@ export class PlayerView {
         }
       }
       const near = this.flagBlocksView(o.pos, 5, cam);
+      // 12/15 kaito「近づいたら、槍とか刀とか消える」：味方の旗・幟は、本人との間 5m に居るだけでは避けない（布が本人・敵・行き先を本当に塞ぐ時だけ）。?k1214=0 で前
+      const nearF = near && !(K1214_GEAR && o.team === this.u.team && o.alive && !o.dying);
       // 桶狭間では自分の黄旗を描く間だけ避け、集合ピンや敵を隠さない。
       const ownRaidFlag = D.missionStyle === 'raid' && o === this.u;
       // 稲生の自分の旗も、目当ての敵と▼を覆う間だけは透かす（初めての人の bot 10/28）。world.keepSelfFlag の戦（杭瀬川 11/19）も同じ。
@@ -1061,7 +1068,7 @@ export class PlayerView {
       if (ownRaidFlag) {
         this.hideNearFlag(o.flag);
         this.hideNearFlag(o.human?.parts?.pole);
-      } else if (!ownFlag && (near || this.flagObstructs(o.flag, cam, flagRadius))) {
+      } else if (!ownFlag && (nearF || this.flagObstructs(o.flag, cam, flagRadius))) {
         this.fadeNearFlag(o.flag);
         if (o.flag && o.human?.root.visible) this.fadeNearFlag(o.human.parts?.pole);
       }
@@ -1072,7 +1079,7 @@ export class PlayerView {
         if (o.human?.root.visible) this.hideNearFlag(o.human.parts?.pole);
       }
       // 11/19 クラウドす：担ぐ隊旗（g.stds）の布も同じ（樫井の東の口で、近い旗持ちの隊旗が灰色の板として右の一割を覆った）
-      if (flagArea && o !== this.u && o !== focus && o.look?.standard && o.standardFlag?.visible && this.flagCoversScreen(o.standardFlag, cam, flagArea * 4)) { this.hideNearFlag(o.standardFlag); this.hideNearFlag(o.wpn); }
+      if (flagArea && o !== this.u && o !== focus && o.look?.standard && o.standardFlag?.visible && this.flagCoversScreen(o.standardFlag, cam, flagArea * 4)) { this.hideNearFlag(o.standardFlag); if (!(K1214_GEAR && o.team === this.u.team && o.alive && !o.dying) || _spearBox.setFromObject(o.wpn).distanceToPoint(cam.position) < CAM_LENS_HELD) this.hideNearFlag(o.wpn); }   // 12/15 味方の旗持ちの竿は残す（布だけ避ける）
       if (flagArea && o !== this.u && o !== focus && o.stdHeld) for (const s of o.group?.stds || []) if (s.userData.carrier === o && !s.userData.std.down && s.visible && this.flagCoversScreen(s, cam, flagArea * 4)) this.hideNearFlag(s);
       if (near) this.fadeNearFlag(o.uma);
       // 寺の近い味方の笠を透かす。顔と体は既存の距離判定に任せる。
@@ -1091,11 +1098,16 @@ export class PlayerView {
           if (_fpS.distanceToSquared(cam.position) < hatRadius * hatRadius) hat.traverse(this.nearAllyFadePart);
         }
       }
-      if (o.look?.standard && (near || this.flagObstructs(o.standardFlag, cam, flagRadius))) this.fadeNearFlag(o.wpn);
+      if (o.look?.standard && (nearF || this.flagObstructs(o.standardFlag, cam, flagRadius))) {
+        // 12/15 味方の旗持ちは布だけ避け、竿は残す（竿がレンズに触れる近さの時だけ竿も）。?k1214=0 で前
+        if (K1214_GEAR && o.team === this.u.team && o.alive && !o.dying && o.standardFlag && o.standardFlag !== o.wpn && !(_spearBox.setFromObject(o.wpn).distanceToPoint(cam.position) < CAM_LENS_HELD)) this.fadeNearFlag(o.standardFlag);
+        else this.fadeNearFlag(o.wpn);
+      }
       // 12/06 kaito「線が見える」：駆ける時に前へ倒した味方の槍（army_anim.js YARI1206）は、馬上の目の高さを横切り、
       //   すぐ脇では地を覆う黒い楔、少し先では画面を横に割る線に写った。倒した柄がカメラの四m 内か、画面の横六割を超えて横切る時は描く間避ける（?spline1206=0 で前）
       // 12/06 山崎（kaito「変なの見えてる」）：倒していない騎馬の長柄・突きの柄でも、すぐ脇（1.5m 内）を通ると茶色の大きな板に写った。近い柄は誰のでも避ける
-      if (SPLINE1206 && o !== this.u && o.wpn?.visible && (o.wpnKind || o.lookWeapon) === 'spear' && o.pos.distanceToSquared(cam.position) < 100 && _spearBox.setFromObject(o.wpn).distanceToPoint(cam.position) < 1.5) this.hideNearFlag(o.wpn);
+      // 12/15 kaito（井伊直政のすぐ横「近づいたら、槍とか刀とか消える」）：生きた兵が持つ槍は、柄がレンズに触れる近さ（0.6m）の時だけ。?k1214=0 で前の 1.5m
+      if (SPLINE1206 && o !== this.u && o.wpn?.visible && (o.wpnKind || o.lookWeapon) === 'spear' && o.pos.distanceToSquared(cam.position) < 100 && _spearBox.setFromObject(o.wpn).distanceToPoint(cam.position) < (K1214_GEAR && o.alive && !o.dying && !o.downed ? CAM_LENS_HELD : 1.5)) this.hideNearFlag(o.wpn);
       if (SPLINE1206 && o !== this.u && o.team === this.u.team && o._tiltW > 0.15 && o.wpn?.visible && o.pos.distanceToSquared(cam.position) < 400) {
         _spearBox.setFromObject(o.wpn);
         // 12/14 kaito（関ヶ原「近くに行くと、味方の持ってる槍とかが消える」）：上の決まりの後でも、槍の箱がカメラの四m 内なら丸ごと消していた。味方の槍は柄がレンズ（0.5m）を貫く時だけ

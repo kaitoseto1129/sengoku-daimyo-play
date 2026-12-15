@@ -1582,8 +1582,16 @@ function prepareVat(u) {
   if (!R.wd) { R.wd = SRC.anims.walk.duration; R.rd = SRC.anims.run.duration; }
   const sd = stdOf(u), L = lookOf(u), W = L && !sd ? wpnOf(u) : null;
   if (!L || L.gen > COLUP.gen || (u.wpn && !W && !sd)) return false;
-  u.vatL = L; u.vatW = W; u.vatR = R;
+  u.vatL = L; u.vatW = W; u.vatR = R; u.vatWK = u.wpn ? wpnKeyOf(u) : null;
   return true;
+}
+// 12/15 kaito「近づいたら、槍とか刀とか消える」：焼いた動きへ渡した後に得物を持った・持ち替えた兵は素手で描かれた。得物の形をその場で合わせ直す（?k1214=0 で前）
+const K1214VW = !/[?&]k1214=0(&|$)/.test(qs);
+function vatWOf(u) {
+  if (!K1214VW) return u.vatW;
+  const k = u.wpn ? wpnKeyOf(u) : null;
+  if (k !== u.vatWK) { u.vatWK = k; u.vatW = k && !stdOf(u) ? wpnOf(u) : null; }
+  return u.vatW;
 }
 function showVat(u) {
   // 歩みの位相は兵ごとにずらして始める（皆 0 から歩き出すと、隊の足が揃って同じ人が並んで見えた）
@@ -1829,7 +1837,7 @@ export function vatDraw(army, cam) {
     const lite = fv && FOGVAT_LITE && !globalThis.window?.__apx?.fogvatlite0;
     //   三つ目：75m より先（背丈十画素ほど・霧の色が四割より濃い）は、縁や色の継ぎ目に縛られない粗い減らしの体（fv・見せの兵 F23b の sloppy と同じ作り）。?fogvatfv=0 で前
     const BB = lite && (FOGVAT_FV && !globalThis.window?.__apx?.fogvatfv0 && d2 > 5625 && farOf(G0, 'fv', GH_FAR3_R) || hidOf(GB)) || GB;
-    const BW = u.vatW && (lite && farOf(u.vatW, 'far', GH_WPN_R) || u.vatW);
+    const UW = vatWOf(u), BW = UW && (lite && farOf(UW, 'far', GH_WPN_R) || UW);
     put(BB, ev, V, nr ? u.vatL.ncolBase : u.vatL.colBase, fk, G0 === S0 ? 0 : S0.vbase);
     if (BW) put(BW, ev, V, 0);
     if (fv && globalThis.__fvDbg) { const D = globalThis.__fvDbg; D.n = (D.n || 0) + 1; D.b = (D.b || 0) + (BB.geo?.index?.count || 0) / 3; D.w = (D.w || 0) + (BW?.geo?.index?.count || 0) / 3; }   // 測りの時だけ
@@ -1853,7 +1861,7 @@ export function vatDraw(army, cam) {
       const cx = cam.position.x - e[12], cz = cam.position.z - e[14], d2 = cx * cx + cz * cz;
       const GB = d2 > XFAR2_D * XFAR2_D && xfarD < Infinity && farOf(G0, 'far2', 0.15) || d2 > VAT.far3D * VAT.far3D && xfarD < Infinity && farOf(G0, 'far3', 0.2) || d2 > xfarD * xfarD && farOf(G0) || G0;
       const BB = FOGVAT_LITE && (FOGVAT_FV && d2 > 5625 && farOf(G0, 'fv', GH_FAR3_R) || hidOf(GB)) || GB;
-      const BW = u.vatW && (FOGVAT_LITE && farOf(u.vatW, 'far', GH_WPN_R) || u.vatW);
+      const UW = vatWOf(u), BW = UW && (FOGVAT_LITE && farOf(UW, 'far', GH_WPN_R) || UW);
       put(BB, ev, V, u.vatL.colBase, 1, G0 === S0 ? 0 : S0.vbase);
       if (BW) put(BW, ev, V, 0);
       SPILL.drawn++; drawn++; u._f15spT = army.time;   // 数えの道具（near_swap）が「束で描いた」と見分ける印
@@ -1921,7 +1929,7 @@ function ghostDraw(army, cam, dt) {
     // 見えない面（体の内・具足の下）を外した形が出来ていればそれで描く（?ghhid=0 で前・globalThis.__ghHidOff で同じコマの比べ）
     const GH = !globalThis.__ghHidOff && hidOf(GB) || GB;
     put(GH, ev, GV, nr ? u.vatL.ncolBase : u.vatL.colBase, fk, G0 === S0 ? 0 : S0.vbase);
-    const GW = u.vatW && (GH_FAR3 && !globalThis.__ghFar3Off && d2 > GH_WPN_D2 && farOf(u.vatW, 'far', GH_WPN_R) || u.vatW);   // 得物も同じ遠さから面を減らした形（無ければ今の形）
+    const UW = vatWOf(u), GW = UW && (GH_FAR3 && !globalThis.__ghFar3Off && d2 > GH_WPN_D2 && farOf(UW, 'far', GH_WPN_R) || UW);   // 得物も同じ遠さから面を減らした形（無ければ今の形）
     if (GW) put(GW, ev, GV, 0);
     if (globalThis.__ghDbg) { const D = globalThis.__ghDbg, k = (GB === G0 ? 'full' : GB === G0.gh4 ? 'gh4' : GB === G0.gh3 ? 'gh3' : GB === G0.far2 ? 'far2' : GB === G0.far ? 'far' : '?') + ' d' + (d2 > 2500 ? '>50' : d2 > 900 ? '30-50' : '<30'); D[k] = (D[k] || 0) + 1; const t = (GH.geo?.index?.count ?? GB.mesh?.geometry?.index?.count ?? -1) / 3; D.tri = (D.tri || 0) + t; D.w = (D.w || 0) + ((GW?.geo?.index?.count ?? 0) / 3); D.n = (D.n || 0) + 1; }
     n++;

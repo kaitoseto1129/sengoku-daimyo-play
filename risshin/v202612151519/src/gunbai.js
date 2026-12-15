@@ -182,7 +182,35 @@ export function collect(b) {
   if (DEPMAP) for (const e of depthRows(b, res)) res.push(e);
   // 札の人数は、その組が背負う備の名目の人数（本物の兵の数ではない。sonae_men.js）
   for (const e of res) e.men = e.sq ? e.n : e.real ? groupMen(b, e.o) : e.ghost ? e.n : armyMen(b, e.o, e.n);
-  return MERGE1215.has(b.def?.id) ? mergeHouse(res) : res;
+  return MERGE1215.has(b.def?.id) ? mergeHouse(res) : BLOCK1215 ? blocks(res) : res;
+}
+// 12/15 kaito（天王寺の続き・全戦）「地図の札は家ごとの大きな塊で」：敵の本物の隊は、同じ将の手（〇〇の手・足軽・一/二…）・同じ家の名の無い備（本願寺の備…）を
+//   160m 内で一つの塊の札にまとめる（数は足し、場所は人数で重み、印の丸は人数に合わせて大きく）。味方は下知の宛て先なので触らない。?blk1215=0 で前
+const BLOCK1215 = typeof location === 'undefined' || !/[?&]blk1215=0(&|$)/.test(location.search);
+function blocks(res) {
+  const out = [], key = (e) => e.team + '|' + baseName(String(e.name).replace(/・(?:足軽|槍|鉄砲|弓|騎馬|侍|組)(?:衆)?$/u, ''));
+  for (const e of res) {
+    if (e.team === 0 || !e.real || e.sq || e.o?.isLord || e.o?.taisho) { out.push(e); continue; }
+    const k = key(e);
+    const B = out.find((q) => q._bk === k && Math.hypot(q.x - e.x, q.z - e.z) < 160);
+    if (!B) { e._bk = k; e.name = baseName(e.name) || e.name; e._blkG = [e.o]; out.push(e); continue; }
+    const n0 = B.n, n1 = e.n, t = n0 + n1 || 1;
+    B.x = (B.x * n0 + e.x * n1) / t; B.z = (B.z * n0 + e.z * n1) / t;
+    B.n = n0 + n1; B.men = (B.men || 0) + (e.men || 0); B.m = Math.round((B.m * n0 + e.m * n1) / t);
+    B.r = Math.max(B.r, e.r, Math.sqrt(B.n) * 1.1); B.known = B.known || e.known; B.routed = B.routed && e.routed;
+    B._blkG.push(e.o); if (n1 > n0) { B.o = e.o; B.mon = e.mon; }
+  }
+  // 同じ将の二重の札（真田信綱・昌輝隊 と 真田信綱の手・足軽）：「〇〇の手」は、〇〇の名を持つ同じ側の札へ 200m 内なら入れる
+  for (let i = out.length - 1; i >= 0; i--) {
+    const e = out[i], m = e.team !== 0 && e.real && e._blkG && /^(.+?)の手(?:・|$)/u.exec(e.name);
+    if (!m) continue;
+    const B = out.find((q) => q !== e && q.team === e.team && !q.sq && String(q.name).includes(m[1]) && !/の手(?:・|$)/u.test(q.name) && Math.hypot(q.x - e.x, q.z - e.z) < 200);
+    if (!B) continue;
+    B.men = (B.men || 0) + (e.men || 0); B.n += e.n; B.r = Math.max(B.r, Math.sqrt(B.n) * 1.1); B.known = B.known || e.known;
+    (B._blkG || (B._blkG = [B.o])).push(...e._blkG);
+    out.splice(i, 1);
+  }
+  return out;
 }
 // 12/15 kaito 関ヶ原の全体の地図「この兵感がしない」（福島の足軽 一〜九・藤堂の足軽 一〜十二が約二百の細かい札に割れる・本多忠勝の隊と備・金森長近の隊と金森・生駒の備が二重）：
 //   同じ将の札を一つの塊（人数は足す・場所は人数の重みの中ほど）にまとめる。下知はまとめた札の全部の組へ届く（issue が members を開く）。?gbm=0 で前

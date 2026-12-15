@@ -6,6 +6,7 @@
 //   勝ち負けの数は名目で数える（本物が斬られれば名目が減り、軽い同士は lightClash で数が減る）。
 import { makeSonae } from '../sonae.js';
 import { VAT_GHOST, vatGhostTpl, vatGhostVar } from '../crowd_vat.js';
+import { GHD } from '../ghost_depth.js';
 import { DIST_FAKE_NEAR, ARMY_P, ARMY_REAL_P, ARMY_REAL_R, ARMY_NEAR } from '../world_army_shader.js';
 import { MEM_TIGHT } from '../settings.js';
 import { butaiTick, lightClash } from '../butai.js';
@@ -622,6 +623,7 @@ function ghostTick(rt, dt) {
   try { ghostTick0(rt, dt); } finally { VAT_GHOST.tickMs += performance.now() - t0; }
 }
 function ghostTick0(rt, dt) {
+  GHD.by4kT = performance.now();   // 一人用の戦の見せの兵（ghost_depth.js）に、ここが置いている印
   const out = VAT_GHOST.list;
   out.length = 0;
   if (!VAT_GHOST.on || !rt.camera || !rt.world) return;
