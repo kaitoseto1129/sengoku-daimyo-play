@@ -15,7 +15,7 @@ import { spearReach } from './weapon_reality.js';
 import { takedaHead, takedaShin } from './takeda_kiba.js';
 // 見た目の組み立て（lookParts・buildModel）：兵種と家から、頭・胴・手足・得物を選んで一人の形にする
 // （units.js から分けた。中身は元のまま。外の係は今までどおり units.js から import してよい）
-import { faceOf, lodSwap, lodSwapLazy, flagMaterial, umaGeometry, isPlayerFlag, F21SPLIT, F21Mesh, f21Pend, f21PendGeo, f21Hide } from './units_flags.js';
+import { faceOf, lodSwap, lodSwapLazy, flagMaterial, umaGeometry, isPlayerFlag, F21SPLIT, F21Mesh, f21Pend, f21PendGeo, f21Hide, K1215FL } from './units_flags.js';
 import { HAIR, FACES, headGeometry, geoCache, bodyGeometry, merge, soheiLook, thighGeometry, shinGeometry, armGeometry, MAT, makeWeapon, flagGeo, poseArms, P, at, MK, nanbanMaterial, lazyGeo } from './units_model.js';
 import * as THREE from 'three';
 import { SH17 } from './sh17.js';
@@ -312,6 +312,9 @@ export function buildModel(u, look, pend) {
       flag.position.y += 0.36 * (flag.scale.y - oldY);
     }
     if (look.flag === 'hachisuka' || look.flag === 'yose_hachisuka') flag.scale.x *= 0.65;
+    // 12/15 kaito「旗が小さい」：足軽の指物の布は長さ一〜一・五m（『雑兵物語』・各地の博物館の伝来の指物の寸法の幅）。布の長さが 1m に届かない兵（侍・弓・騎馬の小旗で 0.5〜0.7m）は
+    //   1m まで縦横そろえて大きくする（下の端の高さは変えない・形は増やさない）。?k1215fl=0 で前
+    if (K1215FL && !look.hero && flag.scale.y * 0.72 < 1) { const k = 1 / (flag.scale.y * 0.72), oy = flag.scale.y; flag.scale.x *= k; flag.scale.y *= k; flag.position.y += 0.36 * (flag.scale.y - oy); }
     // 本人の指物：旗の上に横手（横の竿）と竿の先の飾り
     if (look.hero) {
       const bar = fixedPart(new THREE.Mesh(heroFlagBar(), mat));

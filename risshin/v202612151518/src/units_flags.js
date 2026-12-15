@@ -605,9 +605,13 @@ function umaGeometry(kind) {
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; parts.push(paint(at(new THREE.BoxGeometry(0.03, 0.22, 0.02), Math.sin(a) * 0.5, 3.5 + Math.cos(a) * 0.5, 0, 0, 0, -a), gold)); }
   }
   const g = merge(parts);
+  // 12/15 kaito「旗が小さい」：馬印の竿は 5〜6m（背の据えから竿頭まで。『御馬印』の図・彦根城博物館の井伊家の馬印の朱塗竿）。前は竿頭が 3.3m で人の背丈の倍に届かなかった。
+  //   竿の下端（背の据え 0.9m）は残し、上の飾りごと竿頭を 5.4m へ上げる（形は増やさない）。?k1215fl=0 で前
+  if (K1215FL) { const lift = Math.max(0, 5.4 - poleTop), P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) > poleBottom + 0.2) P.setY(i, P.getY(i) + lift); P.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); }
   geoCache.set(k, g);
   return g;
 }
+export const K1215FL = typeof location === 'undefined' || !/[?&]k1215fl=0(&|$)/.test(location.search);
 
 // 近い兵だけ細かい形で描く（描く直前にカメラとの距離で形を入れ替える）
 export const LOD = { near: 16, on: true, low: false };

@@ -504,6 +504,7 @@ function detachReal(h) {
   HR.pool.push(R);
 }
 // 毎コマ（updateHumans から）：近い馬を選んで、骨の入った馬に入れ替える
+const K1215HN = typeof location === 'undefined' || !/[?&]k1215hn=0(&|$)/.test(location.search);
 const horsesOn = new Set();
 HINST.horses = horsesOn;
 const horseCandidates = [];
@@ -561,7 +562,9 @@ function updateHorses(rt) {
       if (d < lim || pri < 0) {
         let entry = h.userData.horseCandidate;
         if (!entry) entry = h.userData.horseCandidate = { h, u: null, d: 0, dist: 0 };
-        entry.u = u; entry.d = pri === -2 ? -1e9 : pri < 0 ? -1 + d * 0.001 : d * pri; entry.dist = d; cand.push(entry);
+        // 12/15 kaito（関ヶ原・井伊の赤備え「低い作りの馬の頭」）：90m 内の名のある将の馬（騎馬の多い備で十頭あまり）が先に枠を取り切り、
+        //   カメラのすぐ前（数 m）の名の無い騎馬が低い作りの馬のまま残った。カメラの 14m 内の馬は、遠い将の馬より先に骨の入った馬に。?k1215hn=0 で前
+        entry.u = u; entry.d = pri === -2 ? -1e9 : K1215HN && d < 14 ? -2 + d * 0.001 : pri < 0 ? -1 + d * 0.001 : d * pri; entry.dist = d; cand.push(entry);
       }
     };
     for (const u of rt.army.units) {

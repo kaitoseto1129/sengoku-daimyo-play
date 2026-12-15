@@ -8,9 +8,6 @@ import { isTouch } from './touch.js';
 import { _meleeResult, _horseBox } from './player.js';
 import { bladeBloodHit, bladeBloodSwing, spearBloodHit, spearBloodSwing, screenEdgeBlood } from './blade_blood.js';
 
-// ?swordold=1 で 12/15 より前の刀（押した時に当たる・間合い 2m）
-const SWORD_OLD = typeof location !== 'undefined' && /[?&]swordold=1\b/.test(location.search || '');
-
 export class PlayerMelee {
 
   // 刀の斬り：一太刀目は袈裟、続けて押せば逆袈裟で切り返し、三つ目は踏み込んだ重い袈裟（押した時に決める。技の名と振りを合わせる）
@@ -93,8 +90,6 @@ export class PlayerMelee {
     if (this.weapon === 'spear') return spearReach(this.u, kind);
     if (this.rt.world.def.closeCombatAssist && this.weapon === 'sword' && kind === 'slash') return 2.4;
     const extra = ITEMS[this.G.equip.weapon].reach || 0, ride = this.mounted ? 0.7 : 0;
-    // 12/15：刀は腕と刃の長さ（手元から切先まで約 1.5m）＋相手の胴の厚み。馬上は鞍の高さと身の乗り出しで 0.6m 伸びる
-    if (this.weapon === 'sword' && !SWORD_OLD && (kind === 'slash' || kind === 'nagi' || kind === 'kara')) return (kind === 'slash' ? 1.3 : 1.4) + (this.mounted ? 0.6 : 0);   // 当たりは体の太さ（0.3m）と切先の掛かり（0.35m）を足して測る（units.js enemiesInArc）＝中心から 1.95m
     return kind === 'kthrust' ? 2.3 : kind === 'nagi' || kind === 'kara' ? 2.2 : kind === 'slash' ? 2 : kind === 'butt' ? 1.7 : kind === 'sweep' ? (this.jumonji ? 2.8 + extra : 2.6) + ride : kind === 'spin' ? 2.9 + ride : (kind === 'charged' ? 3.2 : kind === 'slam' || kind === 'hook' ? 3 : 2.9) + extra + ride;
   }
   // 当たりの本体と予告で同じ柵越しの長さを使う。箱は既存の物を使い回す。
@@ -158,16 +153,14 @@ export class PlayerMelee {
     if (this.assistImpact && !assisted) return;
     // 押した時に前の一番近い敵を狙いに決め、倒すまでその相手へ向き直る。
     const focus = !impact && !assisted && !this.mounted && this.rt.def.autoTargetCamera && this.weapon !== 'gun' && this.weapon !== 'bow' ? this.pickStrikeTarget() : null;
-    // 12/15：刀・槍の届く所にいる少し横の敵へは、補助の設定が無くても体ごと向き直って振る（踏み込みは補助の時だけ）
-    if (!impact && !assisted && kind !== 'butt' && kind !== 'spin' && !this.mounted && (S.aimAssist || isTouch || focus || !SWORD_OLD)) {
+    if (!impact && !assisted && kind !== 'butt' && kind !== 'spin' && !this.mounted && (S.aimAssist || isTouch || focus)) {
       const reach = this.meleeReach(kind), half = this.meleeHalf(kind), clear = this.meleeFenceClear(reach), over = this.weapon === 'spear';
       // 刃の前に敵がいれば今まで通りその敵を突く。いない時だけ狙いの相手へ向き直る。
       if (!army.enemiesInArc(u.pos, u.heading, reach, half, u.team, over, !(over && kind === 'sweep'), clear, this.lock).length) {
         // 頭上の届く予告と同じ判定で選ぶ。視点の相手が遠くても、
         // 踏み込める長さを超えて狙わず、近くの届く本人へ振る。
-        const pcNoAssist = !(S.aimAssist || isTouch || focus);
-        const target = this.meleeAssistTarget(kind, u.heading), stepTo = pcNoAssist ? 0 : this.meleeAssistStep;
-        if (target && !(pcNoAssist && Math.hypot(target.pos.x - u.pos.x, target.pos.z - u.pos.z) > reach)) {
+        const target = this.meleeAssistTarget(kind, u.heading), stepTo = this.meleeAssistStep;
+        if (target) {
           const dx = target.pos.x - u.pos.x, dz = target.pos.z - u.pos.z, d = Math.hypot(dx, dz) || 1, h = Math.atan2(dx, dz);
           this.assist = { h, t: 0.65 };
           const step = Math.max(0, Math.min(stepTo, d - (reach - 0.2)));
@@ -180,17 +173,9 @@ export class PlayerMelee {
     const swKind = kind === 'thrust' || kind === 'charged' ? 'thrust' : kind === 'sweep' ? 'sweep' : kind === 'spin' ? 'spin' : kind === 'slam' ? 'slam' : kind === 'butt' ? 'butt' : kind === 'hook' ? 'hook' : kind === 'kthrust' ? 'tsuki' : kind === 'nagi' ? 'yoko' : kind === 'kara' ? 'kara' : this.nextSlash();
     // 足の押し出しと穂先が伸び切る時に当てる。押した瞬間から振りは始まる。
     const spearThrust = this.weapon === 'spear' && !this.mounted && (kind === 'thrust' || kind === 'charged');
-    // 12/15 kaito「刀を振って敵に攻撃しても、刀がそっちに届いている感じがしない」：刀の斬りは押した瞬間に当たりを決め、
-    //   刃が相手に届く前に血・よろけが出ていた。刃が体の前を通る時（振りの四割・約 0.09 秒）に当て、空振りは振り抜ける。
-//   届く相手が少し横なら、振りながら体ごとその相手へ向く（刃筋が相手の体を通る）
-    const swordCut = this.weapon === 'sword' && !SWORD_OLD && (kind === 'slash' || kind === 'nagi' || kind === 'kara');
-    if (!impact && (kind === 'sweep' || kind === 'slam' || spearThrust || swordCut)) {
-      const swing = this.u.swing = { kind: swKind, t: 0, dur: swordCut ? (kind === 'kara' ? 0.3 : kind === 'nagi' ? 0.28 : 0.22) : spearThrust ? 0.22 : 0.3, at: swordCut ? 0.4 : spearThrust ? 0.5 : kind === 'slam' ? 0.45 : 0.4, dir: this.pendDir || 1, done: false, res: null, target: this.lock || this.aimed, d: 0, side: Math.random() < 0.5 ? -1 : 1 };
+    if (!impact && (kind === 'sweep' || kind === 'slam' || spearThrust)) {
+      const swing = this.u.swing = { kind: swKind, t: 0, dur: spearThrust ? 0.22 : 0.3, at: spearThrust ? 0.5 : kind === 'slam' ? 0.45 : 0.4, dir: this.pendDir || 1, done: false, res: null, target: this.lock || this.aimed, d: 0, side: Math.random() < 0.5 ? -1 : 1 };
       this.swingImpact = { kind, third, swing };
-      if (swordCut && !this.mounted) {
-        const r = this.meleeReach(kind), f = army.enemiesInArc(u.pos, u.heading, r, this.meleeHalf(kind), u.team, false, true, this.meleeFenceClear(r), this.lock)[0];
-        if (f) { const h = Math.atan2(f.u.pos.x - u.pos.x, f.u.pos.z - u.pos.z); if (Math.abs(angleDiff(u.heading, h)) > 0.12) this.assist = { h, t: swing.dur * swing.at + 0.05 }; }
-      }
       return;
     }
     if (kind === 'slash') this.slashN++;

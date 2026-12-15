@@ -1602,6 +1602,10 @@ function nearNoboriMaterial(base) {
 }
 
 // 高さごとの竿・乳・布を使い回す。波は材質で動かし、毎コマ形を作らない。
+// 12/15 kaito「旗が小さい」：幟は幅一尺五寸〜二尺（45〜60cm）・長さ一丈（3m）〜一丈三尺（4m）・竿 4〜5m（『雑兵物語』の旗差・東京国立博物館ほかの伝来の幟の寸法の幅）。
+//   前は幅 75cm・長さ 2.8m で、太く短い布だった。布は幅 60cm・長さ 3.3m に、竿は 4.5m より短くしない（下の nobori）。?k1215fl=0 で前
+const K1215NB = typeof location === 'undefined' || !/[?&]k1215fl=0(&|$)/.test(location.search);
+const NB_W = K1215NB ? 0.6 : 0.75, NB_H = K1215NB ? 3.3 : 2.8;
 const noboriGeos = new Map();
 const NB_CANON = 6;
 const noboriStaffMat = lazy(() => nearNoboriMaterial(liteMat({ vertexColors: true, roughness: 0.9 })));
@@ -1609,8 +1613,8 @@ function noboriGeometry(h) {
   if (noboriGeos.has(h)) return noboriGeos.get(h);
   const pole = new THREE.CylinderGeometry(0.065, 0.08, h, 6);
   pole.translate(0, h / 2, 0);
-  const bar = new THREE.CylinderGeometry(0.035, 0.035, 0.86, 4);
-  bar.rotateZ(Math.PI / 2); bar.translate(0.4, h - 0.1, 0);
+  const bar = new THREE.CylinderGeometry(0.035, 0.035, NB_W + 0.11, 4);
+  bar.rotateZ(Math.PI / 2); bar.translate(0.025 + NB_W / 2, h - 0.1, 0);
   // 木の大きな凹凸用の材質を避け、細い竿にも竹の茶色を残す。
   const parts = [paint(pole, 0x806344), paint(bar, 0x806344)];
   for (let i = 0; i < 5; i++) {
@@ -1630,13 +1634,13 @@ function noboriGeometry(h) {
   return geos;
 }
 function noboriCloth(h, sx, sy, va = 0) {
-  const cloth = new THREE.PlaneGeometry(0.75, 2.8, sx, sy);
-  cloth.translate(0.4, h - 1.5, 0);
+  const cloth = new THREE.PlaneGeometry(NB_W, NB_H, sx, sy);
+  cloth.translate(0.025 + NB_W / 2, h - 0.1 - NB_H / 2, 0);
   const p = cloth.attributes.position, fold = new Float32Array(p.count);
   // 形の三通り（一本ごとに選ぶ）：襞の位相・風に孕む膨らみ・裾の流れ・乳の間のたるみを変え、同じ形の繰り返しに見せない。
   const ph = va * 2.1, belly = [.07, .12, .045][va % 3], lift = [.05, .1, .02][va % 3], bend = [.03, -.02, .05][va % 3];
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), free = Math.max(0, (x - .025) / .75), v = 1 - cloth.attributes.uv.getY(i);
+    const x = p.getX(i), y = p.getY(i), free = Math.max(0, (x - .025) / NB_W), v = 1 - cloth.attributes.uv.getY(i);
     // なびきは止めた（kaito 10/24）。風の無い布として、竿と横木から垂れた不揃いな縦の襞と、裾ほど深い膨らみを形で持つ。
     const f = (Math.sin(free * Math.PI * 3.3 + v * 1.4 + ph) * .09 + Math.sin(free * Math.PI * 5.3 + 1.7 - v * 2.2 + ph * 1.7) * .028) * Math.min(1, free * 2.2) * (.25 + v * .75);
     fold[i] = f;
@@ -2211,6 +2215,7 @@ export function nobori(world, x, z, kind, h = 5) {
   // 11/22 クラウド天王寺砦の持ち主（K564・iPhone 高 206秒の描く回数 301）：幟の束（noboriBatch）は形（高さ）ごとに割れ、
   //   天王寺砦では 4.6・4.8・5・5.2・6・6.2 の六つの高さで束が二十三に割れていた。形の高さを半メートル刻みに丸め、
   //   元の高さは組の縦の伸び縮みで写す（見た目の高さは今まで通り・布の縦の伸びは五分以内＝下の一本ごとの揺れ一割の内）
+  if (K1215NB) h = Math.max(4.5, h);   // 竿は 4.5m より短くしない（長さ 3.3m の布の裾が人の肩より下へ垂れないよう）
   const h0 = h; h = Math.max(0.5, Math.round(h * 2) / 2);
   const grp = new THREE.Group(), geos = noboriGeometry(h);
   const y = world.heightAt(x, z);

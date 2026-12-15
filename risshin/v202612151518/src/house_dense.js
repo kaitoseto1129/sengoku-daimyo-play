@@ -106,15 +106,46 @@ function layout(rt, S, D) {
   for (const a of S.allies || []) addL(a.list);
   for (const s of S.steps) for (const f of foesOf(s)) addL(f.list);
   const names = new Set(base.map((r) => r.name));
+  const inBase = (n) => !!n && base.some((r) => r.name && r.name.startsWith(n));
   const L1 = (n) => (n && !have.has(n) ? (have.add(n), n) : null);
+  const baseHon = [];
+  // 12/15 kaito「置き場所は地形の外に置かない」：表の備が動ける端（moveLim）の外に有ると、兵は端に押し付けられて塊が崩れる。端の内（ml−8）へ寄せて、空いた所に置き直す
+  const noClamp = typeof location !== 'undefined' && /[?&]hdcl=0(&|$)/.test(location.search);
+  for (const r of noClamp ? [] : base) {
+    if (Math.abs(r.x) <= ml - 8 && Math.abs(r.z) <= ml - 8) continue;
+    const c = { x: Math.max(-(ml - 8), Math.min(ml - 8, r.x)), z: Math.max(-(ml - 8), Math.min(ml - 8, r.z)) };
+    const p = find(c) || c;
+    r.x = p.x; r.z = p.z; placed.push(p);
+  }
+  // 12/15 kaito「自分の組は味方の列の中から始める」：始まりの所から一番近い味方の備が遠い（110m 超）か、敵の備の方が近い戦は、
+  //   近い味方の備（本陣・旗本でない）を二つ、始まりの所の左右 80m へ寄せる（本人はその備の者として列の中に立つ）
+  {
+    const sp = S.spawn, dd = (r) => Math.hypot(r.x - sp.x, r.z - sp.z);
+    const own = base.filter((r) => !r.side).sort((a, b) => dd(a) - dd(b)), foe = base.filter((r) => r.side === 1);
+    const a0 = own.length ? dd(own[0]) : Infinity, e0 = foe.length ? Math.min(...foe.map(dd)) : Infinity;
+    if (own.length && (a0 > 110 || e0 < a0) && !D.noSpawnMove && !(typeof location !== 'undefined' && /[?&]hdmv=0(&|$)/.test(location.search))) {
+      const mv = own.filter((r) => !/本陣|旗本/.test(r.name || '')).slice(0, 2);
+      mv.forEach((r, k) => {
+        const s = k ? -1 : 1, c = { x: sp.x + vx * s * 80 - ux * 10, z: sp.z + vz * s * 80 - uz * 10 };
+        const p = find(c); if (!p) return;
+        r.x = p.x; r.z = p.z; r.facing = faceA; placed.push(p);
+      });
+    }
+  }
+  // 12/15 kaito「大将の本陣は空っぽにしない（大将・旗本・幟・馬印）」：表の本陣・旗本の行にも陣幕・馬印・幟を立てる（足す本陣と同じ形）
+  for (const r of base) if (/本陣|旗本/.test(r.name || '')) {
+    const b = r.side ? -1 : 1;
+    const p = find({ x: r.x - ux * b * 18, z: r.z - uz * b * 18 });   // 道・水・崖・任務の所を避けた空いた所だけ（陣幕で道を塞がない）
+    if (p && Math.hypot(p.x - r.x, p.z - r.z) < 60) { placed.push(p); baseHon.push({ x: p.x, z: p.z, side: r.side, flag: r.flag, face: r.side ? faceB : faceA, base: true }); }
+  }
   // 豊臣編の大軍の場をそのまま使う戦（山中・八王子・小田原・手取川）は、携帯で本物の兵が始めから上限に近いので、携帯では備を足さない（本陣と掛け合いだけ）
   if (D.touchNoRows) {   // 12/15 手取川：パソコンでも足した備が最初の道を塞いだので、大軍の型の戦は端末を問わず備を足さない
     for (let k = T.rows.length - 1; k >= 0; k--) if (T.rows[k]._hd) T.rows.splice(k, 1);
     const out = [];
     for (const q of D.u || []) if (q[0] === 'hon') { const p = find(P(q[1] ? E : A, q[1] ? 0.42 : -0.42, 0)); if (p) { placed.push(p); out.push({ x: p.x, z: p.z, side: q[1], flag: q[4], face: q[1] ? faceB : faceA }); } }
-    return out;
+    return out.concat(baseHon);
   }
-  const used = {}, rows = [], hon = [];
+  const used = {}, rows = [], hon = baseHon;
   let i = 0;
   for (const q of D.u || []) {
     const [role, side, name, lead, flag, nb = 2] = q;
@@ -123,6 +154,8 @@ function layout(rt, S, D) {
     i++;
     if (role === 'clash' && base.length >= 8) continue;   // 12/15 高天神（二）：表に斬り合う備（K781 の blkF）が既に有る戦は、斬り合いの組を重ねない
     if (role === 'clash') {
+      // 12/15 kaito「同じ武将の備を二重にしない」：表に同じ将の備が有れば、その斬り合いの組は足さない
+      if (inBase(lead) || inBase(q[7])) continue;
       // 前線の真ん中が城や崖で置けない戦は、両軍の間の線に沿って前後・左右の別の所を試す
       farR = 60;   // 12/15：斬り合う二つの組も任務の所・味方から離す（任務の敵と味方を吸い寄せない）
       let c = find(P(M, sl[0], sl[1]), true);
@@ -137,7 +170,7 @@ function layout(rt, S, D) {
     if (names.has(name) || names.has(name.replace(/（.*$/, ''))) continue;
     // 12/15 高天神（二）：12/07 の布陣の表（K781）が既に八つ以上の備を持つ戦は、本陣だけを足す（重ねると本物の上限を埋め、段の味方が立てず任務が終わらなかった）
     if (role !== 'hon' && base.length >= 8) continue;
-    if (lead && base.some((r) => r.name && r.name.startsWith(lead))) continue;   // 同じ将の備が表に有れば足さない（一人の将は一つの隊）
+    if (inBase(lead)) continue;   // 同じ将の備が表に有れば足さない（一人の将は一つの隊）
     const o = side ? E : A, f = side ? -sl[0] : sl[0];   // 敵は前と奥が逆
     farR = side ? 70 : 0;
     const p = find(P(o, f, sl[1])); farR = 0;

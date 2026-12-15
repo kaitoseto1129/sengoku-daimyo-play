@@ -119,7 +119,8 @@ export async function ensureServer(port = PORT) {
     }
     return null;
   }
-  const p = spawn('python3', [join(HERE, '..', 'serve.py'), String(port)], { stdio: 'ignore', detached: true });
+  // 12/15 iMac は python3 が Xcode の許しの札で起きないので、RS_NODE_SERVE=1 なら node の同じサーバーを使う
+  const p = process.env.RS_NODE_SERVE ? spawn(process.execPath, [join(HERE, 'serve_node.mjs'), String(port)], { stdio: 'ignore', detached: true }) : spawn('python3', [join(HERE, '..', 'serve.py'), String(port)], { stdio: 'ignore', detached: true });
   p.unref();
   for (let i = 0; i < 30; i++) { await sleep(200); try { await fetch(`http://localhost:${port}/`); return p; } catch (e) { /* 待つ */ } }
   throw new Error('開発用サーバーが起きませんでした');
