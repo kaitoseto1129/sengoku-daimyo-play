@@ -27,6 +27,35 @@ const FOLLOW1214 = typeof location === 'undefined' || !/[?&]k1214follow=0(&|$)/.
 // 12/15 kaito「関ヶ原どう」（本陣が近くから三万の厚みに見えない）：幕のまわりの三つの塊（近づくと本物に替わる）を、遊び手の来る西の斜面に密に寄せる（数は同じ・重さは増えない）。?k1214tight=0 で前
 const TIGHT = typeof location === 'undefined' || !/[?&]k1214tight=0(&|$)/.test(location.search);
 const ROAD1215 = typeof location === 'undefined' || !/[?&]k1215road=0(&|$)/.test(location.search);
+// 12/15 kaito 関ヶ原の全体の地図「この兵感がしない」（地図に並ぶ福島の足軽・藤堂の足軽などの備が、戦場では姿が無い＝印だけ）：
+//   布陣の表の行のうち、まだ本物で立っていない取っておきの行（F._fjPend・近づけば本物で立つ）に、その持ち場で軽い作りの姿を付ける（霧の手前は flat_rule で描かない）。
+//   本物で立ったら姿を隠す。兵力に数えない（host:false）・本物に替えない（noWake）。?k1215pend=0 で前
+const PEND1215 = typeof location === 'undefined' || !/[?&]k1215pend=0(&|$)/.test(location.search);
+function pendShapes(rt, st) {
+  const W = rt.world, pend = rt.flags._fjPend || [];
+  // 取っておきの列は毎秒作り直され、持ち場も少し動くので、行の名（一・二…の番号を除く）で一つの塊にまとめる（福島の足軽 一〜九＝一つの塊）
+  const base = (s) => String(s || '').replace(/[\s・]*(?:[一二三四五六七八九十]+|\d+)$/u, '').trim();
+  const fam = new Map();
+  for (const r of pend) {
+    if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.z)) continue;
+    const k = `${r.side ? 1 : 0}|${base(r.name)}`, f = fam.get(k);
+    if (f) { f.n++; f.x += r.x; f.z += r.z; } else fam.set(k, { r, n: 1, x: r.x, z: r.z });
+  }
+  const M = st.pendG || (st.pendG = new Map());
+  for (const [k, g] of M) if (g && g.visible !== fam.has(k)) g.visible = fam.has(k);
+  for (const [k, f] of fam) {
+    if (M.has(k)) continue;
+    const r = f.r, x = f.x / f.n, z = f.z / f.n, nb = Math.min(4, f.n);
+    let g = null;
+    if (M.size < 40) try {
+      g = W.addDistantArmy({ host: false, farFill: true, kind: 'mixed', flagRate: 0.4, x, z, w: 24 + nb * 10, d: 12 + nb * 2,
+        count: (isTouch ? 36 : 60) + nb * (isTouch ? 14 : 25), facing: r.facing ?? (r.side ? Wf : E), team: r.side ? 1 : 0, armor: r.armor ?? (r.side ? WS : TK), flag: r.flag, mon: r.flag,
+        flagTex: flagTexture(r.flag), sayu: true, fakeNear: 6, seed: 12190 + M.size });
+      if (g?.army) g.army.noWake = true;
+    } catch (e) { g = null; }
+    M.set(k, g);
+  }
+}
 const HNEAR = typeof location === 'undefined' || !/[?&]k1214hnear=0(&|$)/.test(location.search);
 export function install(rt, P) {
   if (!ZEN1214) return null;
@@ -125,6 +154,7 @@ export function install(rt, P) {
 export function tick(rt) {
   const F = rt.flags, st = F._zen;
   if (!st || rt.over) return;
+  if (PEND1215 && (rt.t || 0) >= (st.pendT || 0)) { st.pendT = (rt.t || 0) + 1; pendShapes(rt, st); }
   if (SAKON1214 && !st.sakonSwap && F.sakonG && F.depth?.B) {
     // gone だけでは描く側（army_depth_view の V.vis）が毎コマ見せ直す。描いた体・旗・後ろの列を隠し、描く側の表から外す（考えの数は表のまま）
     const V = F.depth, so = sonaeById(V.B, 'sakon');

@@ -67,7 +67,7 @@ const A4_HOLD = typeof location === 'undefined' || !/[?&]a4=0(&|$)/.test(locatio
 const K742FADE = typeof location === 'undefined' || !/[?&]k742fade=0(&|$)/.test(location.search);
 // 12/14 kaito「近くに行くと、味方の持ってる槍とかが消える」：味方の体・得物を避けるのはカメラが体（1m）・柄（0.5m）の中に入る時だけ。?k1214=0 で前
 export const K1214_GEAR = typeof location === 'undefined' || !/[?&]k1214=0(&|$)/.test(location.search);
-export const CAM_LENS_BODY = 1.0, CAM_LENS_SPEAR = 0.5;
+export const CAM_LENS_BODY = 1.0, CAM_LENS_SPEAR = 0.5, CAM_LENS_HELD = 0.6;
 const K830_PERCH_OFF = typeof location !== 'undefined' && /[?&]k830perch=0(&|$)/.test(location.search);   // K830：塀・櫓の上の撃ち手を地面の槍の的にしない。?k830perch=0 で前
 import { numberedFlag, FLAG_T, FLAG_W, FLAG_FOCUS, flagBlocksView, fadedWeapon, fadeViewFlag, IMP, BATCH, LOD, flagArrLayer, flagArrayMaterial, flagArrGeo, flagArrReset, F21SPLIT, f21Drain, HI_MADE, LAZY_HI, HI_BUDGET } from './units_flags.js';
 import { ArmyCombat } from './army_combat.js';

@@ -12,7 +12,7 @@ import { LANE2, SOLD_FAR, CAM_NEAR_SOLD, CAM_NEAR_SOLD_SIZE } from './camnear_ma
 import { ITEMS, equipDef, ladderStep, canRide, myHorse, scenario, rankLabel } from './state.js';
 import { footBattle } from './foot_battles.js';
 import { tegaraStep, tegaraSeed } from './merit.js';
-import { angleDiff, weaponMesh, buildHorse, animateHorse, RIDE, coatOf, bloodLv, K1214_GEAR, CAM_LENS_SPEAR } from './units.js';
+import { angleDiff, weaponMesh, buildHorse, animateHorse, RIDE, coatOf, bloodLv, K1214_GEAR, CAM_LENS_SPEAR, CAM_LENS_BODY } from './units.js';
 import { distToPolyline, WIND_STATE } from './world.js';
 import { POST, edgeDark, speedStreaks } from './post.js';
 import { sfx, deafen, setScene, k749On } from './audio.js';
@@ -1025,7 +1025,8 @@ export class Player {
       if (blocksGoal && !K823HIDE && (o.type === 'busho' || o.general || o.commander || o.named || o.isGeneral)) blocksGoal = false;
       if (blocksGoal) {
         // 全身を避ける戦では、行き先を塞ぐ味方にも半透明の残像を作らない。
-        if (K823HIDE ? this.rt.def.nearAllyWholeOcclusion !== false : this.rt.def.nearAllyWholeOcclusion === true) {
+        // 12/15 kaito「近づいたら、槍とか刀とか消える」：体ごと避けるのはカメラが体の中に入る近さ（1m）だけ。それより遠い味方は濃いまま描く（?k1214=0 で前）
+        if ((K823HIDE ? this.rt.def.nearAllyWholeOcclusion !== false : this.rt.def.nearAllyWholeOcclusion === true) && !(K1214_GEAR && dx * dx + dz * dz > CAM_LENS_BODY ** 2)) {
           this.hideNearFlag(o.mesh); this.hideNearFlag(o.human?.root); this.hideNearFlag(o.wpn);
           // 11/8 critic60 手取川 十5：騎手だけを避けて馬を残すと、乗り手のいない馬が陣に突っ立って見えた。馬上の者は馬ごと避ける
           if (o.mounted || this.rt.def.missionStyle === 'lesson' || this.rt.def.missionStyle === 'raid' || this.rt.def.missionStyle === 'ford') this.hideNearFlag(o.horse);
@@ -1037,15 +1038,18 @@ export class Player {
         if (!F12GOAL) { const body = o.human?.root.visible ? o.human.root : o.mesh; body.traverseVisible(this.nearSelfFadePart); }
         // 12/14 kaito「近くに行くと、味方の持ってる槍とかが消える」：行き先を覆う味方の得物は薄めない（体と同じく濃いまま）
         if (!K1214_GEAR) this.fadeNearFlag(o.wpn);
-        this.fadeNearFlag(o.flag); this.fadeNearFlag(o.standardFlag);
+        // 12/15 旗・幟も同じ：本人の間に居るだけでは避けない。布が本当に視線を塞ぐ時は player_view の flagObstructs が避ける（?k1214=0 で前）
+        if (!K1214_GEAR) { this.fadeNearFlag(o.flag); this.fadeNearFlag(o.standardFlag); }
         return;
       }
       // カメラと自分の間の奥行き（手前の帯）にいる味方は、視線の脇でも大写しで画面の端をふさぐ（11/3 桶狭間・雑賀・本能寺）。
       //   全60戦で描く間だけ避ける（束ねて描く兵は材質の差し替えが効かないので、視線を塞ぐ時と同じく全身を隠す）。
       //   当たり・隊列・人数はそのまま。敵は残す（構えを読む）。nearFrontSlab: false で止める
       const camD2 = dx * dx + dz * dz, isBusho = o.type === 'busho' || o.general || o.commander || o.named || o.isGeneral;
-      const inBody = K1212A1 ? (isBusho ? 1.44 : 3.24) : Infinity;
-      if (K1212A1 && blocksSelf && camD2 > (isBusho ? 1.44 : 10.24)) return;
+      // 12/15 kaito（関ヶ原 段1「近づいたら、槍とか刀とか消える」）：手前の帯は 1.8m、視線を塞ぐ味方は 3.2m の内で体ごと（槍・刀・馬ごと）消していた。
+      //   体ごと避けるのはカメラが体の中に入る近さ（1m）だけにする。?k1214=0 で前
+      const inBody = K1212A1 ? (isBusho ? 1.44 : K1214_GEAR ? CAM_LENS_BODY ** 2 : 3.24) : Infinity;
+      if (K1212A1 && blocksSelf && camD2 > (isBusho ? 1.44 : K1214_GEAR ? CAM_LENS_BODY ** 2 : 10.24)) return;
       if (!blocksSelf && this.fpK < .5 && o.team === u.team && len2 > 1 && this.rt.def.nearFrontSlab !== false && camD2 < inBody) {
         const sl = Math.sqrt(len2), depth = (dx * sx + dz * sz) / sl;
         if (depth > -.4 && depth < sl - 1 && Math.abs(o.pos.y + 1.2 + (o.mounted ? RIDE.y : 0) - cam.position.y) < 3) {
@@ -1070,7 +1074,7 @@ export class Player {
         // 頭・胴・手足は同じ濃さで残し、浮いた首や脚に見せない。
         const body = o.human?.root.visible ? o.human.root : o.mesh;
         body.traverseVisible(this.nearSelfFadePart);
-        this.fadeNearFlag(o.flag); this.fadeNearFlag(o.standardFlag);
+        if (!K1214_GEAR) { this.fadeNearFlag(o.flag); this.fadeNearFlag(o.standardFlag); }
         return;
       }
       // 指定した徒歩の戦では全身を濃く残す。目が体に入る時だけ描く間避ける。
