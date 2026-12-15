@@ -6,9 +6,10 @@
 // 作り（元の戦を使い回す・作り直さない）：織田編の本能寺（b_honnoji.js）の地面（京の碁盤の通り・寺の白砂の庭）を写し、
 //   町屋・本能寺の境内・二条御所は honnoSceneBuild で建てる。向きも同じ：南西（−x・+z）に本能寺、北東（+x・−z）に二条御所。
 //   要件書の「堀川」「鴨川」はこの戦場に無いので、寺の西の油小路から六角の通りを東へ、二条御所の西の門、東の町口へと、今ある通りで抜ける。12/08 クラウドし
+import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, uB, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
-import { honnoSceneBuild, honnoWorldLite } from './b_honnoji.js';
+import { honnoSceneBuild, honnoWorldLite, honnoGradeAt } from './b_honnoji.js';
 import { isEn, addEn } from './i18n.js';
 
 const ODA = { flag: 'oda', armor: 0x2c2c30 };
@@ -152,6 +153,17 @@ if06_honnoji.world.time = 'night';
   try { yield* honnoSceneBuild(rt); } catch (e) { console.warn('if06 寺と御所', e); }
   yield;
   if (s0) { const g = s0.call(this, rt); if (g && typeof g.next === 'function') yield* g; }
+  // 12/15 kaito の本能寺の手本：抜け出す背に燃える本堂（本堂の南の軒の火二つと煙の柱一本・形は共通の火）。?hg1215=0 で前
+  if (!(typeof location !== 'undefined' && /[?&]hg1215=0(&|$)/.test(location.search))) {
+    try { const W = rt.world; W.addFire(-58, 52.5, { size: 1.8, h: 0.4 }); W.addFire(-50, 52.5, { size: 1.5, h: 0.4 }); W.addSmokeColumn?.(-55, 7, 46, { size: 1.8 }); } catch (e) { /* 火を置けない時はそのまま */ }
+  }
+}; }
+{ const u1 = if06_honnoji.update; if06_honnoji.update = function (rt, dt) {
+  u1?.call(this, rt, dt);
+  // 寺に居る間は燃える本堂の橙の照り返し、寺から離れるほど夜明け前の青へ（本能寺の築地 x −151〜−31・z −16〜104）
+  const p = rt.player?.u?.pos; if (!p) return;
+  const dx = Math.max(0, -151 - p.x, p.x + 31), dz = Math.max(0, -16 - p.z, p.z - 104);
+  honnoGradeAt(rt.world, Math.max(0.15, 0.7 - Math.hypot(dx, dz) / 160));
 }; }
 // 12/08 act bot：裏手の庭の段の後、本人が表門の内に残った前の段の寄せ（表庭へ入る明智勢）と築地ぎわで斬り合い続け、方丈の脇へ行けずに
 //   「持ち場の務めを果たせず」で負けた → 段が進んだら、今の段に無い段の寄せの残りを崩して退かせる（if15 と同じ手。表の備〔fujin_layout〕と数・強さは変えない）
@@ -171,4 +183,6 @@ if06_honnoji.world.time = 'night';
     }
   };
 }
+// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
+addMeisho(if06_honnoji, [['本能寺の本堂', HONDO], ['裏門', URA], ['六角の通り', ROKKAKU], ['二条御所', NIJO_W], ['東の町口', MACHIGUCHI]]);
 export default if06_honnoji;

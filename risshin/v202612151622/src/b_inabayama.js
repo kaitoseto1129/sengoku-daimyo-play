@@ -8,6 +8,7 @@ import { depthTick, depthBot } from './b_depth.js';
 import * as k15Machi from './inabayama/machi_deguchi.js';
 const K26X = !/[?&]k265=0(&|$)/.test(typeof location === 'undefined' ? '' : location.search || '');   // おかしい所 264・265・267 の台詞
 import * as k15Nino from './inabayama/ninomon.js';
+const K1212IN_OFF = typeof location !== 'undefined' && /[?&]k1212in=0/.test(location.search);   // 物差し12/12① の前
 const K262_OFF = typeof location !== 'undefined' && /[?&]k262=0/.test(location.search);   // おかしい所 262 の前
 // 12/12 17 UTC クラウドわ（重さ）：付け入りの始め（段3）に大手の木戸の守り 14人を一コマで組んでいた（その一コマ 77ms）→ 将と侍はその場・足軽と鉄砲は一コマ二人ずつ（enemyGroup の queue 'foot'・?k1212ioq=0 で前）
 const INABA_OTE_Q = !(typeof location !== 'undefined' && /[?&]k1212ioq=0(&|$)/.test(location.search));
@@ -5124,9 +5125,12 @@ const inabayama = {
         count: (rt) => F(rt).step === 1 && F(rt).lit < NEED && !rt.G.lord ? [F(rt).lit || 0, NEED] : null,
         countUnit: '軒', check: (rt) => won(rt) || (F(rt).step || 0) >= 2 },
       { kind: 'stage', k: 1, text: '鹿垣で城兵を退ける', noun: '麓の鹿垣', check: (rt) => won(rt) || (F(rt).step || 0) >= 3, groups: (rt) => [F(rt).ote, F(rt).ote2].filter(Boolean) },
+      // 物差し12/12①（t65）：七曲りと木戸の二行を一行に（右上の目標 7→6・?k1212in=0 で前）
+      ...(K1212IN_OFF ? [
       { kind: 'stage', k: 2, text: '七曲りを登り、大手の木戸へ進む', noun: '七曲り', check: (rt) => won(rt) || !!F(rt).tsukeGate || (F(rt).step || 0) >= 4 },
       // 11/18 クラウドせ：木戸を抜けた後の入口曲輪・中枢曲輪の段（ninomon.js）は段番号が三のまま。木戸の行が「13/14」で四分近く残り、右上の一行が今の戦いと食い違った
-      { kind: 'stage', k: 2, text: '大手の木戸の守りを破る', noun: '大手の木戸', check: (rt) => won(rt) || !!F(rt).k15Nino || (F(rt).step || 0) >= 4, groups: (rt) => (F(rt).oteGate ? [F(rt).oteGate] : []) },
+      { kind: 'stage', k: 2, text: '大手の木戸の守りを破る', noun: '大手の木戸', check: (rt) => won(rt) || !!F(rt).k15Nino || (F(rt).step || 0) >= 4, groups: (rt) => (F(rt).oteGate ? [F(rt).oteGate] : []) },] : [
+      { kind: 'stage', k: 2, text: '七曲りを登り、大手の木戸を破る', noun: '大手の木戸', check: (rt) => won(rt) || !!F(rt).k15Nino || (F(rt).step || 0) >= 4, groups: (rt) => (F(rt).tsukeGate && F(rt).oteGate ? [F(rt).oteGate] : []) }]),
       // おかしい所 262（12/10 クラウドさ）：一つの行の字が「入口曲輪へ登る」→「中枢曲輪の守りを崩す」と替わり、番号が5のまま二度出た→二つの行に分け 5→6 と進める（?k262=0 で前）
       ...(K262_OFF ? [{ kind: 'stage', k: 3, text: '上の曲輪を一つずつ取る', noun: '入口曲輪',
         textOf: (rt) => F(rt).dp?.cur?.s?.kind === 'fight' ? '中枢曲輪の守りを崩す' : '入口曲輪へ登る',

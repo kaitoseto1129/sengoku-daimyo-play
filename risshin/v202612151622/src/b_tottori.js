@@ -4538,4 +4538,21 @@ function ttMobileCap(rt, dt) {
       try { rt.army.despawn(u); left--; keep--; } catch (e) { /* そのまま */ }
     }
   }
+  // 12/15 クラウドか（重さ・m14 鳥取の始め 30秒 生きた兵 266・敵 141）：毛利家編 m14 は側が入れ替わり、羽柴の布陣の備がみな敵になる＝
+  //   上の味方の間引きでは足りない。なお越える時は、開戦の時から居た羽柴の布陣の備（段の波の組は除く）の名無しで、
+  //   誰とも狙い合わない待つ備の、画面の外で本人の八十m 外の者から外す（味方の間引きと同じ距離・一組六人は残す＝見渡すと備が見える）。織田家編の鳥取は変えない・?k1215tt=0 で前
+  if (left <= 0 || !rt.def?.sideFlip || (typeof location !== 'undefined' && /[?&]k1215tt=0(&|$)/.test(location.search))) return;
+  const form = rt._ttFormG || (rt._ttFormG = new WeakSet(rt.army.groups.filter((g) => g.team !== me.team)));
+  for (const g of rt.army.groups) {
+    if (left <= 0) break;
+    if (g.team === me.team || !form.has(g)) continue;
+    const live = g.units.filter((u) => u.alive && !u.gone);
+    if (live.some((u) => u.atk || u.target)) continue;   // 斬り合い・狙い合う備は丸ごと残す（待つ備だけ薄くする）
+    let keep = live.length;
+    for (const u of live.sort((a, b) => far(b) - far(a))) {
+      if (left <= 0 || keep <= 6) break;
+      if (u.name || u.type === 'busho' || u.type === 'porter' || u.isStruct || u.keepReal || u.atk || u.target || u.offscreen === false || far(u) < 80) continue;
+      try { rt.army.despawn(u); left--; keep--; } catch (e) { /* そのまま */ }
+    }
+  }
 }

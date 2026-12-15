@@ -628,14 +628,12 @@ function memResume(g) {
   // 11/25 K643 Sanae：読み直した直後は、前の頁の JS の物（戦の終わりで 1〜2GB）が同じ WebContent にまだ残っていて、
   //   WebKit の古い世代の片付けが走るまで約12秒返らない（WebKitGTK：桶狭間2分の後の読み直し 1213MB→直後 1435MB→12秒で 895MB）。
   //   すぐ次の戦を組むと前の戦の残りの上に積み、シミュレーターで 2051MB のまま稲葉山の支度に入って WebContent が落ちた。
-  //   触らない大きな ArrayBuffer を作ってすぐ捨て（本当の記憶は使わない）、片付けを先に走らせてから三秒後に続ける（同じ流しで約4秒で 920MB へ返った）。
-  //   自動の遊びの x_noresumegc で今まで通り（比べ用）
+  //   12/15 レビュー「すぐにホームに戻される」：片付けを促す256MB×四回の確保は、記憶が少ない時に更に山を作る。
+  //   巨大な配列で片付けを促さず、三秒の待ちだけを残す（docs/specs/perf_audit_1211.md 改修21）。
+  //   自動の遊びの x_noresumegc は待ち無しの比較用。
   //   12/04 K727 F24：戦のファイルの読みが返らない時も、八秒で先へ進む（始める時に loadBattleDefinition がもう一度待ち、止まれば支度の見張りが札を出す）
   const go = () => scenarioKey() === 'toyotomi' ? Promise.race([btLoad().then((m) => m.whenToyoReady()), new Promise((r) => setTimeout(r, 8000))]).then(run, run) : run();
   if ((MEM_TIGHT || RELOAD_BETWEEN) && !APX.noresumegc) {
-    let n = 0;
-    const nudge = () => { try { void new ArrayBuffer(256 * 1048576); } catch (e) { /* 取れなければそのまま */ } if (++n < 4) setTimeout(nudge, 50); };
-    nudge();
     const card = document.createElement('div');   // 待つ間も読み直す前と同じ札を出す（何も無い画面にしない）
     card.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#14110d;color:#f1e6cf;font-size:18px;letter-spacing:.1em';
     card.textContent = '支度をしています';

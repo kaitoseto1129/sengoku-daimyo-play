@@ -148,6 +148,7 @@ const IEYASU0 = p(130, 60);       // 家康の本陣（はじめ・桃配山）
 const MOMO = !/[?&]k1210momo=0\b/.test(globalThis.location?.search || '');
 // 12/15 kaito（段1「戦場が広いのはいいけど、その分兵がいない」・「開戦の時から霧の向こうに西軍の列が見えるように」）：口火までの霧を見通し五十二m→百五十m に薄め、
 //   霧の手前（K820・flat_rule）で描かない軽い備を、霧の奥の灰の影として見せる。?k1215fog=0 で前
+const K1215SP = !/[?&]k1215sp=0\b/.test(globalThis.location?.search || '');
 const K1215FOG = !/[?&]k1215fog=0\b/.test(globalThis.location?.search || '');
 // 12/12 JPjoy t59（kaito 12/12 C1〜C5・docs/specs/sekigahara_kaito_1212.md）：自分の組は直政・忠吉と騎馬6・鉄砲6だけ（槍の組を作らない）・組は一つの塊で進む・
 //   札は「松平忠吉・井伊直政公と前に出よう」・鉄砲は宇喜多の先手の四十m 手前まで寄って本当に撃ち、撃たれた兵が倒れる。?k1212c=0 で前
@@ -1235,6 +1236,9 @@ html:root body #hud:has(#h-prog[data-battle="k06_sekigahara"]) #center-call .cc 
     // 11/18 クラウド kaito2 K365：馬の本人が四十五秒で宇喜多の先手前へ着いても、井伊の手は歩きで遅れ、874×402 の写真で本人の40m 内の味方が12人・前が草原だけだった。
     //   抜け駆けの井伊の手は小走りで本人に付いて出る（着いた後は元の速さ）
 for (const g of K825 ? [F.ii] : [F.ii, F.iiGun]) if (alive(g)) { const sp = g.speed; g.speed = Math.max(sp || 0, 4.4); rt.after(70, () => { if (alive(g) && g.speed === 4.4) g.speed = sp; }); }
+    // 12/15 kaito「松平と井伊の進軍が遅い」（史実は福島より先に抜け駆けして宇喜多へ素早く撃ちかかった）：数騎の兵は徒の鉄砲の足（2.3m/秒）に合わせて
+    //   隊の要が待ち、桃配山の裾から 672m に 287 秒かかった。段1の間だけ数騎の兵を駆け足（追い付きの走り 5.2m/秒・小谷と同じ u._catchRun）にし、隊列のまま要に付かせる（段2で戻す）。?k1215sp=0 で前
+    if (K1215SP && alive(F.ii)) for (const u of F.ii.units) if (u.alive && !u.isPlayer) { if (u._run1215 === undefined) u._run1215 = u.run ?? null; u._catchRun = 5.2; u.run = Math.max(u.run || 0, 5.2); }
     // 11/8 critic60（二3・一5）：咎めは時刻でなく、主人公と井伊の手が福島の隊の脇へ来た時に（先に駆け抜けても聞こえる所で）
     F.kaniWait = true;
   },
@@ -1243,6 +1247,7 @@ for (const g of K825 ? [F.ii] : [F.ii, F.iiGun]) if (alive(g)) { const sp = g.sp
     const F = rt.flags;
     if (F.step >= 2) return;
     F.step = 2; F.s2t = rt.t; F.vol = 0;
+    if (F.ii?.units) for (const u of F.ii.units) if (u._run1215 !== undefined) { u._catchRun = 0; if (u._run1215 != null) u.run = u._run1215; delete u._run1215; }
     rt.objDone('main');
     rt.award((t) => t.side.push('井伊・松平の抜け駆けに加わった'), '抜け駆けに加わった');
     rt.obj('main', g15(1), 'main');
@@ -2582,6 +2587,11 @@ for (const g of K825 ? [F.ii] : [F.ii, F.iiGun]) if (alive(g)) { const sp = g.sp
     jindate.tick(rt);
     zensen.tick(rt);
     if (K1214MIX && F.fireT != null && (F.step || 0) >= 3 && (F.step || 0) <= 6 && !F.ending) mixGuard1214(rt, dt);
+    // 12/15 kaito「松平と井伊の進軍が遅い」：共通の隊列の歩み（徒の混じる組は兵の遅れ 4.5m 越えで 3m/秒以下）に、段1の数騎の要だけ一秒 2.2m を足す（兵は駆け足 5.2m/秒で付く）
+    if (K1215SP && F.step === 1 && alive(F.ii) && (F.ii.order === 'path' || F.ii.order === 'move') && (F.ii._mvLag || 0) < 12) {
+      const q = F.ii.order === 'path' ? F.ii.path?.[F.ii.pathIdx] : F.ii.dest && [F.ii.dest.x, F.ii.dest.z];
+      if (q) { const a = F.ii.anchor, dx = q[0] - a.x, dz = q[1] - a.z, d = Math.hypot(dx, dz); if (d > 3) { const s = Math.min(d - 2, 2.2 * dt); a.x += dx / d * s; a.z += dz / d * s; } }
+    }
     // 12/14 kaito（⑤の布陣図「この『わずか』が良くない」）：本物の兵は上限（250）で一つの備が数人に削られても、布陣図の札はその備が表す人数（三百を元に、減った割合で）を出す（gunbai.js の g.showMen）。?k1214men=0 で前
     if (K1214MEN && rt.t >= (F._menT || 0)) {
       F._menT = rt.t + 2;

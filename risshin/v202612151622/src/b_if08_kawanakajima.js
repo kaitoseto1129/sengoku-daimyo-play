@@ -6,6 +6,7 @@
 // 作り（元の戦を使い回す・作り直さない）：武田編 d01 と上杉編 u05 の八幡原の地面（HACHIMAN_LAND＝妻女山・千曲川・雨宮の渡し・犀川・道と森）をそのまま使い、
 //   置き場も u05 の妻女山の陣・麓・雨宮の渡し・信繁の手・信玄の本陣の所にそろえた（−z が妻女山の南、+z が八幡原の北と犀川）。
 //   分かれ目（上杉が山を下りるのに遅れる）から先の段だけを、この紙で書く。旅の紙 docs/journey/if08_kawanakajima.md。
+import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, uB, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { HACHIMAN_LAND, hachimanLand } from './b_u05_hachimanbara.js';
@@ -172,4 +173,6 @@ export const if08_kawanakajima = lightBattle(wideCfg(WK, {
 }));
 // K780 の終の逆寄せ（取って返す新手）は、上杉の退く南（−z・雨宮の渡しの方）の四十m 先から立てる（if01 と同じ手）
 if08_kawanakajima.k780WavePlace = (rt, p) => ({ x: p.x + 6, z: p.z - 40 * WK });
+// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
+addMeisho(if08_kawanakajima, [['妻女山', JIN], ['雨宮の渡し', AMEMIYA], ['八幡原', FIELD], ['八幡社', HONJIN], ['犀川の渡り', SAIWATARI]]);
 export default if08_kawanakajima;
