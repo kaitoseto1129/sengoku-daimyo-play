@@ -33,7 +33,7 @@ export function copyGrade(a) {
 // 既存の材質の最後の色計算を置き換える。描画領域・参照画像・描き直しは増やさない。
 const uniforms = {
   uGradeShadow: { value: new THREE.Vector3() }, uGradeLight: { value: new THREE.Vector3() },
-  uGradeSat: { value: 1 }, uGradeCon: { value: 1 }, uGradeFloor: { value: 0.8 }, uGradeLift: { value: 1 }, uGradeToe: { value: 0 }, uGradeWB: { value: new THREE.Vector3(1, 1, 1) },
+  uGradeSat: { value: 1 }, uGradeCon: { value: 1 }, uGradeFloor: { value: 0.8 }, uGradeLift: { value: 1 }, uGradeWB: { value: new THREE.Vector3(1, 1, 1) },
   uLitAmbCut: { value: 0 }, uLitSunAdd: { value: 0 },   // 掛け数から 1 を引いた形で渡す（掛けの仕組みを入れていない描き手では 0＝前のまま）
 };
 // 12/14 光の幅（docs/books/3dcg_gijutsu.md「日なたは日陰の 4〜8 倍」）：測ると晴れの戦でも日なた÷日陰が 1.1〜1.5 倍しか無かった
@@ -45,7 +45,7 @@ THREE.ShaderChunk.lights_fragment_end += `
  reflectedLight.indirectDiffuse *= 1.0 - uLitAmbCut; reflectedLight.indirectSpecular *= 1.0 - 0.5 * uLitAmbCut;
  reflectedLight.directDiffuse *= 1.0 + uLitSunAdd; reflectedLight.directSpecular *= 1.0 + uLitSunAdd;
 `;
-THREE.ShaderChunk.tonemapping_pars_fragment += '\nuniform vec3 uGradeShadow, uGradeLight, uGradeWB;\nuniform float uGradeSat, uGradeCon, uGradeFloor, uGradeLift, uGradeToe;\n';
+THREE.ShaderChunk.tonemapping_pars_fragment += '\nuniform vec3 uGradeShadow, uGradeLight, uGradeWB;\nuniform float uGradeSat, uGradeCon, uGradeFloor, uGradeLift;\n';
 // 写真の色：白の釣り合い → 明るい所ほど色を抜く（フィルムの肩）→ 日なたと日陰の色 → 明るさだけの S 字（色相を崩さない）→ 黒は締める
 THREE.ShaderChunk.tonemapping_fragment = `#if defined(TONE_MAPPING)
  gl_FragColor.rgb = toneMapping(gl_FragColor.rgb);
@@ -64,16 +64,12 @@ THREE.ShaderChunk.tonemapping_fragment = `#if defined(TONE_MAPPING)
   // 12/11 写真らしさ（docs/books/3dcg_gijutsu.md・reports/look_1211）：桶狭間・関ヶ原の画面の暗い 1% が 0.07 で黒が浮き、明暗の幅が 0.64 しか無かった
   //   （写真は 0.02〜0.9 ほど）。黒の下限を 8 割→7 割、底上げの足しを無くし、陰を締める。形が読める所（0.12 より上）は同じ。?look1211=0 で前
   l1 = clamp(max(l1, l0 * uGradeFloor), 0.0, max(0.97, l0));
-  // 12/15 kaito「足軽の色が黒い」：黒漆の具足・藍の布（色の絵で sRGB 35 ほど）が逆光で 23 まで沈み、影絵に見えた。
-  //   一番の黒（線形 0.001 より下）は締めたまま、暗い中ほど（0.002〜0.05）だけを、その画素の色のまま持ち上げる（灰色を足さないので藍・茶・朱が残る）。?k1215toe=0 で前
-  l1 *= 1.0 + uGradeToe * smoothstep(0.0008, 0.006, l1) * (1.0 - smoothstep(0.03, 0.12, l1)) / max(l1, 1e-4);
   gc = clamp(gc * (l1 / l0), 0.0, 1.0);
   gl_FragColor.rgb = gc * 0.985 + vec3(0.004, 0.0045, 0.006) * uGradeLift;
  }
 #endif`;
 
 const LOOK_OLD = typeof location !== 'undefined' && /[?&]look1211=0/.test(location.search);
-uniforms.uGradeToe.value = typeof location !== 'undefined' && /[?&]k1215toe=0/.test(location.search) ? 0 : +(/[?&]k1215toe=([\d.]+)/.exec(typeof location !== 'undefined' ? location.search : '') || [])[1] || 0.0045;
 uniforms.uGradeFloor.value = LOOK_OLD ? 0.8 : 0.7; uniforms.uGradeLift.value = LOOK_OLD ? 1 : 0;
 export function installGrade(renderer) {
   const installed = new WeakSet();

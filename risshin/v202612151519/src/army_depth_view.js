@@ -135,8 +135,7 @@ function buildSide(rt, V, D) {
         kind, seed: 7100 + D.team * 97 + s.i * 7, host: false, farFill: true, flagRate: P.flagRate ?? 0.18,
         // 12/06 K781（関ヶ原の大谷・小西・宇喜多の二の備…）：表の sayuFar の戦は noFake でも軽い備を描く。本人の 80m の内は描かない（K781 の左右の翼と同じく霧の手前で見える。近い備の前の列は本物＝depth_real.js）。?k781jin=0 で前
         ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar, ...(V.plan.wake ? { fakeStag: 4 } : {}) } : {}) });
-      if (g?.army) { g.army.noWake = !V.plan.wake; if (V.plan.wake) g.army.wakeOn = true; }
-      if (g?.army) g.army.menShow = s.men;   // 12/15 見せの兵（ghost_depth.js）が近い備の箱を人数に見合う数で埋める   // 12/06 plan.wake：近づいた備は本物の兵へ替わる
+      if (g?.army) { g.army.noWake = !V.plan.wake; if (V.plan.wake) g.army.wakeOn = true; }   // 12/06 plan.wake：近づいた備は本物の兵へ替わる
       if (g && s.state === ST.AWAY) g.visible = false;
     }
     let flag = null;
@@ -230,7 +229,6 @@ function buildTail(rt, V, D, s) {
     ...(V.plan.sayuFar && !/[?&]k781jin=0\b/.test(globalThis.location?.search || '') ? { sayu: true, fakeNear: V.plan.sayuFar === true ? 80 : V.plan.sayuFar, ...(V.plan.wake ? { fakeStag: 4 } : {}) } : {}) });
   if (!g) return;
   if (g.army) { g.army.noWake = !V.plan.wake; if (V.plan.wake) g.army.wakeOn = true; }
-  if (g.army) g.army.menShow = Math.round(s.men * TAIL_SHARE);   // 12/15 見せの兵（ghost_depth.js）
   g.visible = false;
   V.tails ||= [];
   V.tails.push({ s, g, face: D.facing, back: 10 + deep * 0.5 + (s.o.tailBack || 0), wide, deep, team: D.team, push: 0, lx: null, lz: null });
