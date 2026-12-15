@@ -4070,12 +4070,16 @@ if (typeof location === 'undefined' || !/[?&](k1214ifnm|ifkosa)=0(&|$)/.test(loc
     //   1582 年の島左近は筒井の家臣なので、単独の備の名にせず「筒井の二の手」に（段の敵の島左近は筒井の先手の一人として残す）。
     //   名も 1582 年にその家に居たかで改めた（三沢秀次は溝尾茂朝と同じ人・妻木範賢と布施左京は出所が弱い→明智の旗本の脇・妻木広忠・明智の後備え）。?k1215yz=0 で前
     if (typeof location === 'undefined' || !/[?&]k1215yz=0(&|$)/.test(location.search)) {
-      const SEN = { '中川清秀の手': [-96, 96], '高山右近の手': [-36, 84], '池田恒興の手': [30, 84] };
+      // 12/15 kaito（全戦の見直し「自軍の奥に敵が入らない」）：細川・筒井は羽柴の先手と本陣の間（z 150〜235）に居た。
+      //   先手の並び（z 80〜100）の左右の外へ出し、天王山の側（西）に細川、淀川の側（東）に筒井が羽柴の脇を突く形にする（段の寄せは元のまま）
+      const SEN = { '中川清秀の手': [-96, 96], '高山右近の手': [-36, 84], '池田恒興の手': [30, 84],
+        '細川藤孝の手': [-235, 55], '細川忠興の手': [-245, 105], '細川の後備え': [-285, 80], '筒井順慶の手': [125, 55], '島左近の手': [135, 105], '松倉重信の手': [170, 80] };
+      const SIDE_F = { '細川藤孝の手': Math.PI / 2, '細川忠興の手': Math.PI / 2, '細川の後備え': Math.PI / 2, '筒井順慶の手': -Math.PI / 2, '島左近の手': -Math.PI / 2, '松倉重信の手': -Math.PI / 2 };
       T.rows = T.rows.map((r) => {
-        if (r.name === '島左近の手') return reName(r, '筒井の二の手');
         const at = SEN[r.name]; if (!at) return r;
-        const dx = at[0] - r.x, dz = at[1] - r.z;
-        return { ...r, x: at[0], z: at[1], facing: Math.PI, blocks: r.blocks && r.blocks.map((b) => (b.x != null ? { ...b, x: b.x + dx, z: b.z + dz } : b)) };
+        const dx = at[0] - r.x, dz = at[1] - r.z, nm = r.name;
+        if (nm === '島左近の手') r = reName(r, '筒井の二の手');
+        return { ...r, x: at[0], z: at[1], facing: SIDE_F[nm] ?? Math.PI, blocks: r.blocks && r.blocks.map((b) => (b.x != null ? { ...b, x: b.x + dx, z: b.z + dz } : b)) };
       });
     }
     FUJIN.if09_yamazaki = T;
