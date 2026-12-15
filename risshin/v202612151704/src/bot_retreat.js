@@ -50,7 +50,10 @@ export function retreatThroughGap(b, inp, allowed, distance = 1.5, avoidBlades =
       if (o === u || !o.alive || o.gone || o.downed || o.noTarget || o.isStruct || o.group?.hidden ||
           Math.abs(o.pos.y - u.pos.y) > 2) continue;
       const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z;
-      if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue;
+      // 六歩の外の長槍も、一歩退いた先へ届く。体の検査の広さを保ち、
+      // 刃から離れる時だけ槍の長さと歩幅まで拾う。
+      const radius = avoidBlades ? Math.max(6, (o.reach || 2.8) + .8 + stride) : 6;
+      if (Math.abs(dx) > radius || Math.abs(dz) > radius) continue;
       // 行き先だけでなく一歩の途中も調べ、兵を突き抜ける道を選ばない。
       const along = Math.max(0, Math.min(stride, dx * sx + dz * sz));
       const gap = Math.hypot(dx - sx * along, dz - sz * along);
@@ -70,7 +73,8 @@ export function retreatThroughGap(b, inp, allowed, distance = 1.5, avoidBlades =
       if (avoidBlades && o.team !== u.team && !o.fleeing && !o.woundOut &&
           (striking || pursuing && !o.playerQueue && (o.sidearm || o.type !== 'gun' && o.type !== 'bow')) &&
           gap < (o.reach || 2.8) + .6 && gap + .01 < Math.hypot(dx, dz) &&
-          !b.army.wallBetween(u.pos, -1, o.pos)) { unsafe = true; break; }
+          // 柵が体を止めても槍は届く。打ち手から本人への刃の通り道で調べる。
+          !b.army.wallBetween(o.pos, -1, u.pos, (o.wpnKind || o.lookWeapon) === 'spear')) { unsafe = true; break; }
       if (o.team !== u.team && pursuing && !o.playerQueue && !o.fleeing && !o.group?.routed &&
           !o.woundOut && !o.rearWound && (o.sidearm || o.type !== 'gun' && o.type !== 'bow')) {
         const reach = (o.reach || 2.8) + 0.8;

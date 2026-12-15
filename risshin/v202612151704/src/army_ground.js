@@ -311,7 +311,22 @@ function* bendFallenSliced(src, direction) {
     if ((i & 2047) === 2047) yield;
   }
   nrm.needsUpdate = true;
-  g.computeBoundingBox(); g.computeBoundingSphere();
+  // 最後の囲みも刻む。ここだけ全頂点を三巡すると、法線を刻んでも一コマに山が残る。
+  // 保存済みの位置を読むため、浮動小数点への丸めも従来の囲み計算と同じになる。
+  const box = g.boundingBox = new THREE.Box3();
+  for (let i = 0; i < p.count; i++) {
+    _sA.fromBufferAttribute(p, i); box.expandByPoint(_sA);
+    if ((i & 1023) === 1023) yield;
+  }
+  const sphere = g.boundingSphere = new THREE.Sphere();
+  box.getCenter(sphere.center);
+  let radiusSq = 0;
+  for (let i = 0; i < p.count; i++) {
+    _sA.fromBufferAttribute(p, i);
+    radiusSq = Math.max(radiusSq, sphere.center.distanceToSquared(_sA));
+    if ((i & 1023) === 1023) yield;
+  }
+  sphere.radius = Math.sqrt(radiusSq);
   return g;
 }
 export async function fallenPrebake(army, alive, pause) {

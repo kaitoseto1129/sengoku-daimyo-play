@@ -38,14 +38,23 @@ class TreeWalk {
   }
 }
 function* snapTree(root) {
-  const nodes = [], vals = [], offs = [], children = [], parents = [];
+  const nodes = [], vals = [], offs = [], children = [], parents = [], orders = [];
   let count = 0;
   const walk = new TreeWalk(root);
   for (let o; (o = walk.next());) {
-    nodes.push(o); parents.push(o.parent); children.push(o.children.slice()); offs.push(vals.length); snapNode(o, vals);
+    const childList = o.children.slice();
+    nodes.push(o); parents.push(o.parent); children.push(childList); offs.push(vals.length); snapNode(o, vals);
+    // 復帰用の並び順も支度中に分けて作る。末端には表が不要。
+    // 子が多い城も32節ずつ譲り、固定する一瞬に表と子ごとの配列をまとめて作らない。
+    const order = childList.length ? new Map() : null;
+    orders.push(order);
+    for (let i = 0; i < childList.length; i++) {
+      order.set(childList[i], i);
+      if (++count % 32 === 0) yield;
+    }
     if (++count % 32 === 0) yield;
   }
-  return { nodes, vals, offs, children, parents };
+  return { nodes, vals, offs, children, parents, orders };
 }
 
 // 12/01 K738 stall_kick 係 Mac：設楽原 alloc_prof の上位（same 30コマ 1.2MB）。snapNode で控えの配列へ積み直さず、控えと直に比べる（同じ並び・同じ !==・同じ答え）
@@ -195,7 +204,9 @@ export class StaticFreezer {
     const orig = THREE.Object3D.prototype.updateMatrixWorld;
     c.updateMatrixWorld = function (force) { if (force === true) orig.call(this, true); };
     c._sf = true;
-    for (const o of snap.nodes) this.orders.set(o, new Map(o.children.map((child, i) => [child, i])));
+    for (let i = 0; i < snap.nodes.length; i++) {
+      if (snap.orders[i]) this.orders.set(snap.nodes[i], snap.orders[i]);
+    }
     // 復帰時に元の自動更新へ戻せるよう、固定前の指定を控える。
     const automatic = snap.nodes.map(o => o.matrixAutoUpdate);
     for (const o of snap.nodes) { if (o.matrixAutoUpdate) { o.updateMatrix(); frozenAutomatic.add(o); } o.matrixAutoUpdate = false; }
@@ -251,6 +262,8 @@ export class StaticFreezer {
         // 束の容量は頂点数で取る。兵ごとの値や長さの違う属性を写すと配列をはみ出す。
         // 対応しない形は元の網で描き続け、場面から外さない。
         if (geo.isInstancedBufferGeometry) continue item;
+        // three r160 の束が内部で使う属性は、元の形から持ち込めない。
+        if (!MEM_TIGHT && geo.attributes.batchId) continue item;
         for (const k in geo.attributes) {
           const a = geo.attributes[k];
           if (a.isInstancedBufferAttribute || a.isInterleavedBufferAttribute || a.count !== geo.attributes.position.count) continue item;
@@ -276,7 +289,14 @@ export class StaticFreezer {
       let valid = true;
       for (const r of g.roots) if (!this.frozen.includes(r) || r.root.parent !== this.scene || !same(r.root, r.snap)) { valid = false; break; }
       if (!valid) continue;
-      const m = yield* (MEM_TIGHT ? staticPropInstances(g.items, g.mat) : staticPropBatch(g.items, g.mat));
+      let m;
+      try {
+        m = yield* (MEM_TIGHT ? staticPropInstances(g.items, g.mat) : staticPropBatch(g.items, g.mat));
+      } catch (e) {
+        // 描画済みの形は配列の保持状態も変わる。束作成が失敗しても元の網は隠さず、戦を続ける。
+        console.warn('景物の束を作れないため元の形で描きます', e);
+        continue;
+      }
       for (const r of g.roots) if (!this.frozen.includes(r) || r.root.parent !== this.scene || !same(r.root, r.snap)) { valid = false; break; }
       if (!valid) { m.dispose(); continue; }
       m.castShadow = g.cast; m.receiveShadow = g.recv; m.updateMatrix(); m.matrixAutoUpdate = false; m.matrixWorldNeedsUpdate = false;
@@ -288,10 +308,19 @@ export class StaticFreezer {
       // 12/12 mini JPjoy t72（ぬるぬる）：束は戦の途中（六秒ごとの見回り）で出来る。束の形（Instanced/Batched）と見通しの抜き（camNear）は
       //   新しい描き方なので、場に出した最初のコマで組んで止まっていた（稲葉山 100 秒前後 getProgramParameter 311ms・一コマ 230〜470ms）。
       //   場に出す前に見通しの抜きを付け、裏（KHR_parallel_shader_compile）で組み上がるのを待ってから元と入れ替える。?sfprep=0 で前
-      const prep = globalThis.__sfPrep && globalThis.__sfPrep(m, this.scene);
+      let prep;
+      try { prep = globalThis.__sfPrep && globalThis.__sfPrep(m, this.scene); }
+      catch (e) { m.dispose(); console.warn('景物の描画準備に失敗したため元の形で描きます', e); continue; }
       if (prep && typeof prep.then === 'function') {
-        let fin = false; prep.then(() => { fin = true; }, () => { fin = true; });
-        while (!fin) yield;
+        let fin = false, failed = false;
+        prep.then((ready) => { failed = ready === false; fin = true; }, (e) => {
+          failed = fin = true;
+          console.warn('景物の描画準備に失敗したため元の形で描きます', e);
+        });
+        // 戦を片付けて待ちを中止した時も、まだ場面へ出していない束を返す。
+        try { while (!fin) yield; }
+        finally { if (!fin) m.dispose(); }
+        if (failed) { m.dispose(); continue; }
         for (const r of g.roots) if (!this.frozen.includes(r) || r.root.parent !== this.scene || !same(r.root, r.snap)) { valid = false; break; }
         if (!valid) { m.dispose(); continue; }
       }

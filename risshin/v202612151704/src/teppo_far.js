@@ -22,14 +22,15 @@ export function teppoFarTick(rt, dt) {
   const V = F._tpFar || (F._tpFar = { t: 0, next: new Map(), L: [] });
   V.t -= dt; if (V.t > 0) return; V.t = 0.5;
   const now = rt.t || 0;
-  const cam = rt.camera?.position || rt.player?.u?.pos;
+  const me = rt.player?.u?.pos;
+  const cam = rt.camera?.position || me;
   const L = V.L; L.length = 0;
   // 軽い描きは取っておきの行（_fjPend・_fjNext・表の行を写した物）の名札で引く（fujin_light.js と同じ）。同じ名札は一度だけ
   const seen = V.seen || (V.seen = new Set()); seen.clear();
   for (const r of [...(F._fjPend || []), ...(F._fjNext || [])]) {
     const k = rowKey(r); if (seen.has(k)) continue;
     const m = S.m.get(k);
-    if (m && m.visible !== false && m._fjAt) { seen.add(k); L.push({ r, k, x: m._fjAt.x, z: m._fjAt.z }); }
+    if (m && m.visible !== false && m._fjAt) { seen.add(k); L.push({ r, k, x: m._fjAt.x, z: m._fjAt.z, near: m.army?.U?.uFakeNear?.value || 0 }); }
   }
   if (!L.length) return;
   const pt = rt.player?.u?.team ?? 0;
@@ -59,6 +60,10 @@ export function teppoFarTick(rt, dt) {
     for (let i = 0; i < n; i++) {
       const s = (i / Math.max(1, n - 1) - 0.5) * w + (Math.random() - 0.5) * 1.5;
       const x = a.x + fx * fr + fz * s, z = a.z + fz * fr - fx * s;
+      // 軽い兵は本人かカメラの輪の内では描かれない（world_army_shader.js）。
+      // 根の visible だけでは分からず、姿のない鉄砲から近景の火・長く残る煙を足していた。
+      // 列の端が輪の外ならそこは撃つ。号令・音・次の斉射の時刻はそのまま。
+      if (a.near > 0 && (cam && hyp(x - cam.x, z - cam.z) < a.near || me && hyp(x - me.x, z - me.z) < a.near)) continue;
       const y = (rt.world.heightAt ? rt.world.heightAt(x, z) : 0) + 1.4;
       A.flash(x, y, z, 1.4);
       if (i % 2 === 0 && fill < 0.6) A.smoke(x, y, z, fx, fz, 1);

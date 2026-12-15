@@ -189,6 +189,8 @@ export class StaticLight {
       prepared = step.value;
     }
     const w = this.world, { scene, bounds, meshes, instances } = prepared;
+    // 深度画像は投影までの一時領域。支度後の人物・材質の準備へ持ち越さない。
+    // 地形の配列は下で使い回し、焼き直し時の再送信は減らしたままにする。
     const sun = new THREE.DirectionalLight();
     const source = w.terrain.geometry;
     // 地面は画面外の面を省く前の格子で焼く。元の描画用の索引は触らない。
@@ -196,7 +198,7 @@ export class StaticLight {
     const index = source.userData.terrainViewIndex || source.index?.array;
     // 12/12 クラウドさ（重さ・perf_audit_1211）：戦の中の焼き直し（門・柵が倒れた二秒後・時刻の段）のたびに、地形の頂点の写し・索引の写し・
     //   面の向き（computeVertexNormals）を一コマで作り直し、高遠で一回の焼きが一コマを長く止めていた。地形が同じ間は写しを取っておき使い回す
-    //   （作り直した地形・頂点を書き換えた時は作り直す。GPU の持ち物は今まで通り焼く度に返す。?k1212sl=0 で前）
+    //   （作り直した地形・頂点を書き換えた時は作り直す。?k1212sl=0 で前）
     const KEEP = !(typeof location !== 'undefined' && /[?&]k1212sl=0/.test(location.search));
     const pv = source.attributes.position, gc = this._ground;
     let ground = KEEP && gc && gc.src === source && gc.pos === pv && gc.ver === pv.version && gc.idx === index ? gc.geo : null;
@@ -297,7 +299,11 @@ export class StaticLight {
       renderer.setRenderTarget(saved.target, saved.face, saved.mip);
       renderer.setViewport(saved.viewport); renderer.setScissor(saved.scissor); renderer.setScissorTest(saved.scissorTest);
       renderer.setClearColor(saved.clear, saved.alpha);
-      shadow.dispose(); if (!KM) { depthMaterial.dispose(); depthOnly?.dispose(); material?.dispose(); } ground.dispose();   // 取っておく写しも GPU の持ち物だけ返す（次の焼きで載せ直す）
+      shadow.dispose();
+      if (MC.bake) MC.bake.uniforms.depthMap.value = null;
+      if (!KM) { depthMaterial.dispose(); depthOnly?.dispose(); material?.dispose(); }
+      // 同じ地形のGPU配列を返して再送信する往復も止める。変更時と戦の終了時に返す。
+      if (!KEEP) ground.dispose();
       // 形と材質は本体と共用。網自身の描画用の持ち物だけ返す。
       // 焼き直し直後に全ての網の描画資源を返さず、次のコマから少しずつ返す。
       // 形と材質は共有なので触らない。開戦前の返却は支度中に終える。

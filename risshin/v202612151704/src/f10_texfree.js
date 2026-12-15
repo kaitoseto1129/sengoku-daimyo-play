@@ -33,11 +33,32 @@ function bytesOf(d) {
 //   canvas と ImageData は後から描き直して needsUpdate する絵がある（絵札・紋など）ので外し、中身の変わらない ImageBitmap と img だけにする（画素は必ず同じ）
 function freeable(d) { return !!d && ((globalThis.ImageBitmap && d instanceof globalThis.ImageBitmap) || (globalThis.HTMLImageElement && d instanceof globalThis.HTMLImageElement)) && bytesOf(d) > 0; }
 
+// 処理待ちの表が絵や元画像の持ち主にならないようにする。戦を片付けた後、
+// 送り終わりの版が合わない物も回収できる（版が合うまで強い Map に残すと返せない）。
+function weakQueue() {
+  const keys = new WeakMap(), entries = new Map();
+  return {
+    has(key) { return keys.has(key); },
+    get(key) { return entries.get(keys.get(key)); },
+    set(key, value) { let ref = keys.get(key); if (!ref) { ref = new WeakRef(key); keys.set(key, ref); } entries.set(ref, value); },
+    delete(key) { const ref = keys.get(key); keys.delete(key); return entries.delete(ref); },
+    *[Symbol.iterator]() {
+      for (const [ref, value] of entries) {
+        const key = ref.deref();
+        if (key) yield [key, value]; else entries.delete(ref);
+      }
+    },
+  };
+}
+
 // needReload：手放した元を送り直さなければならない時（文脈を失って戻った・片付けた絵をもう一度使う）に呼ぶ。main.js は描く力を失った時と同じ道（段の記録から頁を読み直す）
 export function installTexFree(THREE, renderer, needReload = null) {
   if (!(ON || CF || IF) || !THREE || !renderer) return false;
+  // 弱い参照の無い実行環境では、描く直前や転送後に例外を出さない。
+  // 強い参照で代用すると戦場が残るので、この手放しだけを取り付けない。
+  if (typeof WeakRef !== 'function') return false;
   const P = renderer.properties;
-  const cand = new Map();   // Source → { at, ver, texs:Set<WeakRef> }
+  const cand = weakQueue();   // Source は弱い参照 → { at, ver, texs:Set<WeakRef> }
   // three は送り終えた直後に texture.onUpdate(texture) を呼ぶ。既にある口（fileDrop の既定の口・絵ごとの口）を包んで、送った時刻を覚える
   const TP = THREE.Texture.prototype;
   let mine = null;
@@ -52,22 +73,20 @@ export function installTexFree(THREE, renderer, needReload = null) {
     };
     Object.defineProperty(TP, 'onUpdate', mine);
   };
-  const ccand = new Map();   // 圧縮の絵 → { at, ver }
+  const ccand = weakQueue();   // 圧縮の絵は弱い参照 → { at, ver }
   const imgStub = (d) => !!d && !(globalThis.HTMLCanvasElement && d instanceof globalThis.HTMLCanvasElement) && !(globalThis.HTMLImageElement && d instanceof globalThis.HTMLImageElement) && !(globalThis.ImageBitmap && d instanceof globalThis.ImageBitmap) && !d.data;
   const ownMips = (t) => { const d = Object.getOwnPropertyDescriptor(t, 'mipmaps'); return d && 'value' in d && Array.isArray(d.value) ? d.value : null; };
   // astcReady は「裏で作った段を送る」印だが、元を返した絵（astcStatic）は送る時に下ろす道（convert）を通らず立ったまま残る。送り終えたかは下の sweep で GL の版を見て決める
   const cEligible = (t) => { const u = t.userData || {}; if (!t.isCompressedTexture || u.bin || u.astcCanvas || u.astcBusy || u.astcAgain || u.astcDropped || u.astcKeptDrop || u.f10cDropped || u.keepImage || !imgStub(t.image)) return false; const m = ownMips(t); return !!(m && m.length && m[0] && m[0].data && m[0].width >= 16); };
   const iEligible = (t) => !!(IF && t && t.isCompressedTexture && t.userData && t.userData.astcImg && t.userData.astcKeptDrop && !t.userData.keepImage && t.source && freeable(t.source.data));
-  const addCand = (t) => { const s = t.source; let e = cand.get(s); if (!e) { e = { at: 0, ver: -1, texs: new Set() }; cand.set(s, e); F10TF.seen++; } e.at = performance.now(); e.ver = s.version; e.texs.add(new WeakRef(t)); };
+  const addCand = (t) => { const s = t.source; let e = cand.get(s); if (!e) { e = { at: 0, ver: -1, texs: new Set(), seen: new WeakSet() }; cand.set(s, e); F10TF.seen++; } e.at = performance.now(); e.ver = s.version; if (!e.seen.has(t)) { e.seen.add(t); e.texs.add(new WeakRef(t)); } };
   const note = (t) => {
     if (iEligible(t)) { addCand(t); return; }
     if (CF && t && t.isCompressedTexture) { if (cEligible(t) && !ccand.has(t)) { ccand.set(t, { at: performance.now(), ver: t.version }); F10TF.cseen++; } else if (ccand.has(t)) { const e = ccand.get(t); e.at = performance.now(); e.ver = t.version; } return; }
     if (!ON) return;
     if (!t || t.isCompressedTexture || t.isRenderTargetTexture || t.isVideoTexture || t.isDataTexture || t.isDataArrayTexture || t.isData3DTexture || t.isCubeTexture || t.userData?.keepImage) return;
     const s = t.source; if (!s || !freeable(s.data)) return;
-    let e = cand.get(s);
-    if (!e) { e = { at: 0, ver: -1, texs: new Set() }; cand.set(s, e); F10TF.seen++; }
-    e.at = performance.now(); e.ver = s.version; e.texs.add(new WeakRef(t));
+    addCand(t);
   };
   // 印に替えた後の needsUpdate を止める（Texture と Source の両方。差し替えた元が本物なら通す）
   const guard = (t) => {
@@ -128,13 +147,14 @@ export function installTexFree(THREE, renderer, needReload = null) {
   // 自分の onUpdate を持つ絵（兵の束の絵など）は上の口を通らないので、十秒に一度、描いた場面の材質を見回して圧縮の絵を拾う
   let lastScene = null, lastScan = 0;
   const scan = () => {
-    if (!(CF || IF) || !lastScene) return; const mats = new Set();
+    const scene = lastScene?.deref();
+    if (!(CF || IF) || !scene || scene.userData?.battleDisposed) return; const mats = new Set();
     const one = (t) => { if (!t || !t.isTexture) return; if (iEligible(t) && !cand.has(t.source)) addCand(t); if (CF && t.isCompressedTexture && !ccand.has(t) && cEligible(t)) { ccand.set(t, { at: performance.now(), ver: t.version }); F10TF.cseen++; } };
-    lastScene.traverse((o) => { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (!m || mats.has(m)) continue; mats.add(m); for (const k in m) { const v = m[k]; if (v && v.isTexture) one(v); } if (m.uniforms) for (const k in m.uniforms) one(m.uniforms[k] && m.uniforms[k].value); } });
+    scene.traverse((o) => { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (!m || mats.has(m)) continue; mats.add(m); for (const k in m) { const v = m[k]; if (v && v.isTexture) one(v); } if (m.uniforms) for (const k in m.uniforms) one(m.uniforms[k] && m.uniforms[k].value); } });
   };
   F10TF.scan = () => { try { scan(); } catch (e) { /* 確かめ用 */ } return F10TF.cseen; };
   let last = 0;
-  const tick = (scene) => { wrap(); const now = performance.now(); if (scene && scene.isScene && (!lastScene || scene.children.length > 8)) lastScene = scene; if (now - last < 2000) return; last = now; try { if (now - lastScan > 10000) { lastScan = now; scan(); } sweep(); } catch (e) { /* 手放せなければ持ったまま */ } };
+  const tick = (scene) => { wrap(); const now = performance.now(); if (scene && scene.isScene && scene !== lastScene?.deref() && (!lastScene?.deref() || scene.children.length > 8)) lastScene = new WeakRef(scene); if (now - last < 2000) return; last = now; try { if (now - lastScan > 10000) { lastScan = now; scan(); } sweep(); } catch (e) { /* 手放せなければ持ったまま */ } };
   const rd = renderer.render;
   renderer.render = function (...a) { tick(a[0]); return rd.apply(this, a); };
   return true;

@@ -17,6 +17,9 @@ function workerMain() {
   // 兵250人が全員別の区画へ移っても、前と次の区画を同時に持てる数。
   const free = Array.from({ length: 512 }, () => []);
   let active = [], next = [];
+  // 騎馬の向きは一人につき一度だけ求める。密集時も相手の数だけ三角関数を繰り返さない。
+  // 計算の精度を保つため倍精度で持ち、入れ物は次の返事にも使い回す。
+  let directions = new Float64Array(512 * 2);
   self.onmessage = (e) => {
     const { buf, outBuf, n, cell, space, hf } = e.data;
     const A = new Float32Array(buf);
@@ -24,9 +27,13 @@ function workerMain() {
     // 再利用した答えには前の兵が残る。今回飛ばす兵の分も先に消す。
     out.fill(0, 0, n * 2);
     const F = 8;
+    if (directions.length < n * 2) directions = new Float64Array(Math.max(n * 2, directions.length * 2));
     for (let i = 0; i < active.length; i++) active[i].length = 0;
     next.length = 0;
     for (let i = 0; i < n; i++) {
+      const b = i * F, d = i * 2;
+      directions[d] = A[b + 4] > 0 ? Math.sin(A[b + 3]) : 0;
+      directions[d + 1] = A[b + 4] > 0 ? Math.cos(A[b + 3]) : 0;
       const k = (Math.floor(A[i * F] / cell) + 20000) * 40000 + Math.floor(A[i * F + 2] / cell) + 20000;
       let a = grid.get(k);
       if (!a) { a = free.pop() || []; a.gridKey = k; grid.set(k, a); }
@@ -43,7 +50,7 @@ function workerMain() {
       if (A[b + 7] < 0 || A[b + 5]) continue;   // 飛ばす印・遊び手は主の糸
       const x = A[b], y = A[b + 1], z = A[b + 2], mounted = A[b + 4] > 0, team = A[b + 6], id = i;
       const ra = mounted ? .55 : .4, r = mounted ? 2.4 : 1.8;
-      const fx = mounted ? Math.sin(A[b + 3]) : 0, fz = mounted ? Math.cos(A[b + 3]) : 0;
+      const fx = directions[i * 2], fz = directions[i * 2 + 1];
       let tx = 0, tz = 0;
       const x0 = Math.floor((x - r) / cell), x1 = Math.floor((x + r) / cell), z0 = Math.floor((z - r) / cell), z1 = Math.floor((z + r) / cell);
       for (let gi = x0; gi <= x1; gi++) for (let gj = z0; gj <= z1; gj++) {
@@ -56,7 +63,7 @@ function workerMain() {
           const om = A[c + 4] > 0, oPlayer = A[c + 5] > 0, oTeam = A[c + 6], porter = A[c + 7] === 1;
           if (hf && mounted !== om && !oPlayer) continue;   // ?f44bw：騎馬と徒歩の組は主の糸で毎コマ求める（army_move.js horseFootPass）
           const min = !mounted && !om && !oPlayer ? Math.max(oTeam === team ? .9 : ra + .4, space) : ra + (om ? .55 : .4);   // 味方の徒歩どうしは 0.9m（army_move.js の ALLY_SPACE_HARD）
-          const ofx = om ? Math.sin(A[c + 3]) : 0, ofz = om ? Math.cos(A[c + 3]) : 0;
+          const ofx = directions[j * 2], ofz = directions[j * 2 + 1];
           let bx = 0, bz = 0, best2 = min * min, found = false;
           for (let ii = 0; ii < (mounted ? 2 : 1); ii++) {
             const aa = mounted ? (ii ? -.5 : .6) : 0;

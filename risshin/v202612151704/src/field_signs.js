@@ -1133,6 +1133,20 @@ export function fieldSignsTick(rt, root) {
 
 // 名のある武将全員の名。候補と壁の見通しは四分の一秒ごとに選び直し、毎コマは投影と transform だけ。
 // 一人に一枚を貼り続け、近い順に付け替えない（字が入れ替わってちらつかない。kaito 10/23）。
+// 名札ごと・置き場の候補ごとに配列や判定関数を作らない。共有の順と判定は元と同じ。
+const NAME_SIDE = [0], NAME_SIDE_OVERHEAD = [0, .55, -.55, 1, -1];
+const NAME_DIR = [1], NAME_DIR_OVERHEAD = [1, -1];
+function nameRectHit(it, rects) {
+  if (!rects) return null;
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    if (it.x + it.w * .6 > r.left - 8 && it.x - it.w * .6 < r.right + 8 && it.y + 12 > r.top && it.y - it.h < r.bottom) return r;
+  }
+  return null;
+}
+function nameFits(it, W, H, items, shown, rects) {
+  return it.y >= it.h + 6 && it.y <= H - 10 && it.x - it.w / 2 >= 6 && it.x + it.w / 2 <= W - 6 && !nameHit(items, shown, it) && !nameRectHit(it, rects);
+}
 function drawNames(rt, s, me, cam, commander, special, rects, skip, alliesOnly = false) {
   if (s.box.hidden) return;
   const W = VIEW.w, H = VIEW.h, P = cam.position;
@@ -1183,7 +1197,7 @@ function drawNames(rt, s, me, cam, commander, special, rects, skip, alliesOnly =
       list.push(u);
     }
     list.sort((a, c) => a._fsNameD - c._fsNameD);
-    if (overhead) { const seen = new Set(); for (let i = 0; i < list.length; i++) { const nm = list[i].name; if (seen.has(nm)) { list.splice(i, 1); i--; } else seen.add(nm); } }   // 11/14 クラウドる（K287）：真上の図では同じ名の二人を一枚に（秋田・松平が二つずつ出ていた）。枠も 16 枚へ
+    if (overhead) { const seen = s.nameSeen || (s.nameSeen = new Set()); seen.clear(); for (let i = 0; i < list.length; i++) { const nm = list[i].name; if (seen.has(nm)) { list.splice(i, 1); i--; } else seen.add(nm); } }   // 11/14 クラウドる（K287）：真上の図では同じ名の二人を一枚に（秋田・松平が二つずつ出ていた）。枠も 16 枚へ
     if (!overhead) { let n = 0; for (let i = 0; i < list.length; i++) { const u = list[i]; if (u.team === me.team && ++n > 3) { list.splice(i, 1); i--; } } }   // 味方の名は近い三人まで（有名な将が先。桶狭間の行軍は将が四人とも 35m の内にいて左端に縦に並んだ）
     // 外れた人の札を空け、新しい人を空いた札へ入れる。
     for (let i = 0; i < NAMES; i++) if (bound[i] && (!list.includes(bound[i]) || list.indexOf(bound[i]) >= NAMES)) bound[i] = null;
@@ -1275,25 +1289,24 @@ function drawNames(rt, s, me, cam, commander, special, rects, skip, alliesOnly =
     //   真上の時だけ、重なったら札一枚分ずつ左右へずらして並べる（遊ぶ時の肩越しの視点は今までどおり）
     // 11/14 クラウドさ（K287）：札二枚分（200 点）までずらすと、250m の真上で浅野長重の名が秋田の東の別の備の上に出て、布陣図を読み違えた。
     //   ずらしは札一枚分までにし、代わりに上下（本人の体の上へも）へ積む。真上は空に浮かないので上へも逃がしてよい
-    const ov = P.y - me.pos.y > 30, x0 = it.x, side = ov ? [0, .55, -.55, 1, -1] : [0];
+    const ov = P.y - me.pos.y > 30, x0 = it.x, side = ov ? NAME_SIDE_OVERHEAD : NAME_SIDE;
     // 11/19 kaito「名前が上下に揺れる」：前のコマで一段下げた札は、その段がまだ空いていればそのまま使う（重なり避けで段を行き来して上下に跳ねない）
     const keep = it.e._step | 0;
-    const fits = (yy) => { it.y = yy; return it.y >= it.h + 6 && it.y <= H - 10 && it.x - it.w / 2 >= 6 && it.x + it.w / 2 <= W - 6 && !nameHit(items, shown, it) && !(rects && rects.some((r) => it.x + it.w * .6 > r.left - 8 && it.x - it.w * .6 < r.right + 8 && it.y + 12 > r.top && it.y - it.h < r.bottom)); };
     const nowT = rt.t || 0;
-    if (!ov && keep > 0 && !it.e.hidden && fits(y0)) { if (it.e._freeAt == null) it.e._freeAt = nowT; } else it.e._freeAt = null;
+    if (!ov && keep > 0 && !it.e.hidden && nameFits(it, W, H, items, shown, rects)) { if (it.e._freeAt == null) it.e._freeAt = nowT; } else it.e._freeAt = null;
     it.y = y0;
     if (!ov && keep > 0 && !it.e.hidden && !(it.e._freeAt != null && nowT - it.e._freeAt > 1)) {   // 元の段が一秒空き続けたら戻す
       it.y = y0 + keep * 27;
-      if (it.y <= H - 10 && it.x - it.w / 2 >= 6 && it.x + it.w / 2 <= W - 6 && !nameHit(items, shown, it) && !(rects && rects.some((r) => it.x + it.w * .6 > r.left - 8 && it.x - it.w * .6 < r.right + 8 && it.y + 12 > r.top && it.y - it.h < r.bottom))) ok = true;
+      if (it.y <= H - 10 && it.x - it.w / 2 >= 6 && it.x + it.w / 2 <= W - 6 && !nameHit(items, shown, it) && !nameRectHit(it, rects)) ok = true;
       else it.y = y0;
     }
-    for (const sx of side) { if (ok) break; for (const dir of ov ? [1, -1] : [1]) {
+    for (const sx of side) { if (ok) break; for (const dir of ov ? NAME_DIR_OVERHEAD : NAME_DIR) {
       it.y = y0; it.x = x0 + sx * (it.w + 10);
       // 11/2：頭から二段（54点）より離して置かない。遠くへずらすと別の兵の名に見える（手取川で旗を避けた名が四段下の兵に付いた）
       for (let n = 0; n < (rt.def.nameTagsAtHead ? 1 : ov ? 4 : 3); n++) {   // 11/14 クラウドぬ（K287）：真上は重なったら諦めず上下へ四段まで積む（岡山口の前田・井伊・細川の札が片桐・本多の列に当たって落ちていた）
         // 11/2：先に置いた名札と重なる所へは積まない（金ヶ崎で二枚が縦に積まれ、字の札の塊に見えた）。遠い方を隠す
         if (!ov && shown && nameHit(items, shown, it, 1.5)) break;   // 真上の布陣図では列の間が狭いので、重ならなければ並べる
-        if (it.y >= it.h + 6 && it.y <= H - 10 && it.x - it.w / 2 >= 6 && it.x + it.w / 2 <= W - 6 && !nameHit(items, shown, it) && !(rects && rects.some((r) => it.x + it.w * .6 > r.left - 8 && it.x - it.w * .6 < r.right + 8 && it.y + 12 > r.top && it.y - it.h < r.bottom))) { ok = true; break; }
+        if (it.y >= it.h + 6 && it.y <= H - 10 && it.x - it.w / 2 >= 6 && it.x + it.w / 2 <= W - 6 && !nameHit(items, shown, it) && !nameRectHit(it, rects)) { ok = true; break; }
         it.y += dir * 27;
       }
       if (ok) break;
@@ -1305,18 +1318,18 @@ function drawNames(rt, s, me, cam, commander, special, rects, skip, alliesOnly =
       it.y = y0; ok = y0 >= it.h + 6 && y0 <= H - 10 && it.x - it.w / 2 >= 6 && it.x + it.w / 2 <= W - 6 && !nameHit(items, shown, it);
       // 11/14 K058 の写真（天王寺・八相の正面）：行き先の札「毛利の先鋒」の上に毛利勝永の名札が重なった。当たる札のすぐ下（本人の体の側）へ下げて並べる。下げ幅は 80 点まで
       if (ok && rects) {
-        const hit = rects.find((r) => it.x + it.w * .6 > r.left - 8 && it.x - it.w * .6 < r.right + 8 && it.y + 12 > r.top && it.y - it.h < r.bottom);
+        const hit = nameRectHit(it, rects);
         if (hit) { const y1 = hit.bottom + it.h + 4; if (y1 > y0 && y1 - y0 <= 80 && y1 <= H - 10) { it.y = y1; if (nameHit(items, shown, it)) it.y = y0; } }
         // 近いだけの将（有名でない）は、下げても任務の札・地図に重なるなら出さない（岩村城 874×402 で毛利長秀の名が右上の札に重なった）
         // 11/17 クラウド kaito2（K365 道明寺 874×402）：討死の札（灰）が有名な将の扱いで弓の釦・右上の兵の数の帯に重なった。討死の札も重なるなら出さない
-        if (ok && (it.nearOnly || !it.u.alive) && rects.some((r) => it.x + it.w * .6 > r.left - 8 && it.x - it.w * .6 < r.right + 8 && it.y + 12 > r.top && it.y - it.h < r.bottom)) ok = false;
+        if (ok && (it.nearOnly || !it.u.alive) && nameRectHit(it, rects)) ok = false;
       }
     }
     if (!ok) { if (!it.e.hidden) it.e.hidden = true; continue; }
     // 11/18 クラウド k365-cloud-07：有名な将の名札は札や釦に当たっても出す決まり。その時は薄くして、下の札・釦の字を読めるようにする
     // K360（天王寺・岡山の再検品：毛利勝永の名札が右上の任務札・地図に濃く、あるいは 0.3 の薄さで透けて重なった）：
     //   札・釦に当たる名札は薄くして出すのをやめ、出さない（離れればすぐ出る）。当たりの調べは上の置き場探しと同じ広さにそろえる
-    const under = !!(rects && rects.some((r) => it.x + it.w * .6 > r.left - 8 && it.x - it.w * .6 < r.right + 8 && it.y + 12 > r.top && it.y - it.h < r.bottom));
+    const under = !!nameRectHit(it, rects);
     if (under) { if (!it.e.hidden) it.e.hidden = true; continue; }
     if (it.e._fade) { it.e._fade = false; it.e.style.opacity = ''; }
     // 置けた札を前へ詰め、次の札はそれだけと比べる

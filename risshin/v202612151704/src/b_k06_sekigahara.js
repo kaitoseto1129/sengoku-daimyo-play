@@ -3533,14 +3533,16 @@ if (typeof location === 'undefined' || !/[?&]skfj1206=0(&|$)/.test(location.sear
 };
 export const SEKI_FIELD = {
   // 各家の本陣の幕（家康の桃配山・三成の笹尾山・秀家の南天満山・吉継の藤川台）。返すのは床几の前
-  *camps(rt) {
+  *camps(rt, o = {}) {
     const seatI = camp(rt, IEYASU0.x + 4, IEYASU0.z, 'tokugawa', { wall: false });
     // 12/15 kaito「これが石田の本陣？」：三成の馬印（金の吹貫に九曜紋の金団扇・出所は docs/fujin/sekigahara.md）を幕の後ろに、大一大万大吉の幟を幕の回りに八本
-    const seatM = camp(rt, SASAO.x - 4, SASAO.z - 2, 'ishida', SASAO1215 ? { uma: 'ishidaUchiwa' } : {});
+    // o.west：西軍の側で遊ぶ戦（立花編 if14）は、西軍の幕の当たりを味方の物に（敵の物だと旗本が幕の外に締め出された）
+    const wt = o.west != null ? { team: o.west } : {};
+    const seatM = camp(rt, SASAO.x - 4, SASAO.z - 2, 'ishida', SASAO1215 ? { uma: 'ishidaUchiwa', ...wt } : wt);
     if (SASAO1215) for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.3, r = 13 + (k % 2) * 4; rt.scene.add(nobori(rt.world, SASAO.x - 4 + Math.sin(a) * r, SASAO.z - 2 + Math.cos(a) * r, 'ishida')); }
     yield;   // K626：読み込みの一続きの止まりを割る（描く支度はここで一コマ返す・K112 の段分け）
-    const seatU = camp(rt, UKITA_H.x - 4, UKITA_H.z, 'ukita');
-    const seatO = camp(rt, OTANI.x, OTANI.z, 'otani', { w: 12, d: 10 });
+    const seatU = camp(rt, UKITA_H.x - 4, UKITA_H.z, 'ukita', wt);
+    const seatO = camp(rt, OTANI.x, OTANI.z, 'otani', { w: 12, d: 10, ...wt });
     return { seatI, seatM, seatU, seatO };
   },
   // 西軍の陣（小西・島津・小早川の幕と篝火・三成の陣小屋）
@@ -3564,9 +3566,9 @@ export const SEKI_FIELD = {
 };
 export const SEKI_WORLD = k06_sekigahara.world;
 export const SEKI_TIMESLIP = k06_sekigahara.timeslip;
-export function* sekiField(rt) {
+export function* sekiField(rt, o = {}) {
   timeslipField(rt);
-  const seats = yield* SEKI_FIELD.camps(rt);
+  const seats = yield* SEKI_FIELD.camps(rt, o);
   SEKI_FIELD.jin(rt);
   const fence = SEKI_FIELD.fence(rt);
   SEKI_FIELD.flags(rt);

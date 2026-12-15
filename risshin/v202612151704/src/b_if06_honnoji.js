@@ -6,6 +6,7 @@
 // 作り（元の戦を使い回す・作り直さない）：織田編の本能寺（b_honnoji.js）の地面（京の碁盤の通り・寺の白砂の庭）を写し、
 //   町屋・本能寺の境内・二条御所は honnoSceneBuild で建てる。向きも同じ：南西（−x・+z）に本能寺、北東（+x・−z）に二条御所。
 //   要件書の「堀川」「鴨川」はこの戦場に無いので、寺の西の油小路から六角の通りを東へ、二条御所の西の門、東の町口へと、今ある通りで抜ける。12/08 クラウドし
+import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, uB, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { honnoSceneBuild, honnoWorldLite } from './b_honnoji.js';
@@ -171,4 +172,6 @@ if06_honnoji.world.time = 'night';
     }
   };
 }
+// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
+addMeisho(if06_honnoji, [['本能寺の本堂', HONDO], ['裏門', URA], ['六角の通り', ROKKAKU], ['二条御所', NIJO_W], ['東の町口', MACHIGUCHI]]);
 export default if06_honnoji;

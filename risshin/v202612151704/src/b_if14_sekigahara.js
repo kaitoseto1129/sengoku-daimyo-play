@@ -94,7 +94,7 @@ export const if14_sekigahara = lightBattle({
     { name: '立花の鉄砲衆', at: off(SPAWN, 4, 8), list: [busho('小野鎮幸', { horse: false }), uG(10)] },
     { name: '由布惟信の手', at: off(SPAWN, -8, 4), list: [busho('由布惟信'), uS(2), uA(8)] },
     // 12/15 kaito「これが石田の本陣？本陣ですかこれ」（幕の中が空の床几だけ）：床几に座る三成と、旗本・近習・使番の十二人（本物の兵。持ち場を離れない）
-    ...(SASAO1215 ? [{ name: '石田三成の本陣', at: { x: AT.sasao.x - 4, z: AT.sasao.z - 5.4 }, face: Math.PI / 2, stay: true, flag: 'ishida', list: [busho('石田三成', { horse: false }), uS(6), uA(6)] }] : []),
+    ...(SASAO1215 ? [{ name: '石田三成の本陣', at: { x: AT.sasao.x - 4, z: AT.sasao.z + 9 }, face: Math.PI / 2, stay: true, flag: 'ishida', list: [busho('石田三成', { horse: false }), uS(6), uA(6)] }] : []),
   ],
   steps: [
     // M01 夜の雨の急行（筋書きの出来事①）
@@ -172,11 +172,17 @@ const flipDepth = (d) => d && { ...d, A: { ...d.A, team: 1 }, ...(d.B ? { B: { .
 if14_sekigahara.depth = flipDepth(K06_DEPTH);   // 東軍 team 1・西軍 team 0
 if14_sekigahara.timeslip = SEKI_TIMESLIP;
 if14_sekigahara.moshimo = true;
-{ const s0 = if14_sekigahara.setup; if14_sekigahara.setup = function* (rt) { yield* sekiField(rt); if (SASAO1215) jinSaku.install(rt, SEKI_AT); s0?.call(this, rt); }; }
+{ const s0 = if14_sekigahara.setup; if14_sekigahara.setup = function* (rt) { yield* sekiField(rt, SASAO1215 ? { west: 0 } : {}); if (SASAO1215) jinSaku.install(rt, SEKI_AT); s0?.call(this, rt); }; }
 // 12/15：三成は床几に座ったまま（旗本は本陣の守り〔honjin_guard〕で寄る敵を受ける）
 { const u0 = if14_sekigahara.update; if14_sekigahara.update = function (rt, dt, ...a) {
   const r = u0?.call(this, rt, dt, ...a);
-  if (SASAO1215) { const F = rt.flags; if (F._mitsu === undefined) F._mitsu = rt.army?.units.find((u) => u.name === '石田三成') || null; const u = F._mitsu; if (u?.alive) { u._crouch = true; u.noTarget = true; } }
+  if (SASAO1215) {
+    const F = rt.flags; if (F._mitsu === undefined) F._mitsu = rt.army?.units.find((u) => u.name === '石田三成') || null;
+    const u = F._mitsu, SEAT = { x: AT.sasao.x - 4, z: AT.sasao.z - 5.4 };
+    // 床几の上に座らせたまま（隊の並びは大将を列の後ろへ置くので、幕の西の外へ十七m 出ていた）。旗本の組の要も幕の前に留める
+    if (u?.alive) { u._crouch = true; u.noTarget = true; if (Math.hypot(u.pos.x - SEAT.x, u.pos.z - SEAT.z) > 1.2) { u.pos.x = SEAT.x; u.pos.z = SEAT.z; u.pos.y = rt.world.heightAt(SEAT.x, SEAT.z); } u.heading = Math.PI / 2; }
+    const g = u?.group; if (g && !g.routed && g.order !== 'attack') { g.anchor.x = SEAT.x + 9; g.anchor.z = SEAT.z + 2; g.order = 'hold'; g.width = 4; }
+  }
   return r;
 }; }
 // K781：北天満山の前（小西と田中・筒井）と、大谷の陣の前（平塚・戸田と藤堂・京極）で、左右にも組み合う軍勢を

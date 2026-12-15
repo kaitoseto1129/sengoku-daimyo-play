@@ -272,17 +272,19 @@ function shSmokeBlind(rt) {
   const F = rt.flags;
   if (rt.t < (F.shBlindAt ?? 0)) return;
   F.shBlindAt = rt.t + 0.5;
-  const bands = [...(F.smokeBands || []), ...(F.smokePool || [])], guns = F.guns || [], off = F.ending || F.pursuit;
+  // 二つの煙の枠を直接読む。半秒ごとの配列の結合をしない。
+  const bands = F.smokeBands, pool = F.smokePool, guns = F.guns;
+  const bandN = bands?.length || 0, smokeN = bandN + (pool?.length || 0), off = F.ending || F.pursuit;
   for (const g of rt.army.groups) {
     if (g.team !== SH.tak) continue;
     let blind = false;
     if (!off && !g.rout && g.order !== 'retreat' && g.units.length) {
       const c = g.center();
       if (c.x > SB.x0 - 2 && c.x < SB.x0 + 30) {
-        for (let i = 0; i < bands.length && !blind; i++) {
-          const s = bands[i], t0 = Math.max(s.lastShot ?? -99, s.shotAt ?? -99);
+        for (let i = 0; i < smokeN && !blind; i++) {
+          const s = i < bandN ? bands[i] : pool[i - bandN], t0 = Math.max(s.lastShot ?? -99, s.shotAt ?? -99);
           if (rt.t - t0 > SH_BLIND_LIFE) continue;
-          const gz = s.z ?? guns[i]?.center?.().z;
+          const gz = s.z ?? guns?.[i]?.center?.().z;
           if (gz != null && Math.abs(c.z - gz) < 24) blind = true;
         }
       }
@@ -294,7 +296,7 @@ function shSmokeBlind(rt) {
       g.dmgMult = (g.dmgMult ?? 1) * SH_BLIND_DMG; g.shBlindDmgSet = g.dmgMult;
       if (!F.shBlindSaid) {
         F.shBlindSaid = true;
-        rt.say('使番', '煙で武田は柵が見えておらぬ！　そのまま撃ち続けよ！', 3.5);
+        rt.say('使番', '煙で敵が見えにくいぞ！　柵の前をよく狙え！', 3.5);
       }
     } else if (!blind && g.shBlind) {
       g.shBlind = false;
@@ -309,27 +311,38 @@ function shSmokeBlind(rt) {
 function shSmokeFence(rt, field) {
   const F = rt.flags, pool = F.smokePool;
   if (!pool?.length || F.ending || F.pursuit) return;
-  for (const list of [F.denseGuns, F.lineGuns]) for (const g of list || []) for (const u of g.units) {
-    if (!(u.fireT > 0)) { u.shSmokeSeen = false; continue; }
-    if (u.shSmokeSeen) continue;
-    u.shSmokeSeen = true; F.shFenceShots = (F.shFenceShots || 0) + 1;
-    const mx = field ? u.shMuzzleX ?? u.pos.x + 2 : u.pos.x + 2;
-    const my = field ? u.shMuzzleY ?? u.pos.y + 1.5 : u.pos.y + 1.5;
-    const mz = field ? u.shMuzzleZ ?? u.pos.z : u.pos.z;
-    let s = null;
-    for (const b of [...F.smokeBands, ...pool]) {
-      if (rt.t - Math.max(b.lastShot ?? -99, b.shotAt ?? -99) < 28 && Math.abs(b.z - mz) < 18) { s = b; break; }
+  const bands = F.smokeBands, bandN = bands.length, smokeN = bandN + pool.length;
+  // 鉄砲の二列と煙の二枠を、発砲順を変えずに直接読む。
+  for (let li = 0; li < 2; li++) {
+    const list = li === 0 ? F.denseGuns : F.lineGuns;
+    if (!list) continue;
+    for (let gi = 0; gi < list.length; gi++) {
+      const units = list[gi].units;
+      for (let ui = 0; ui < units.length; ui++) {
+        const u = units[ui];
+        if (!(u.fireT > 0)) { u.shSmokeSeen = false; continue; }
+        if (u.shSmokeSeen) continue;
+        u.shSmokeSeen = true; F.shFenceShots = (F.shFenceShots || 0) + 1;
+        const mx = field ? u.shMuzzleX ?? u.pos.x + 2 : u.pos.x + 2;
+        const my = field ? u.shMuzzleY ?? u.pos.y + 1.5 : u.pos.y + 1.5;
+        const mz = field ? u.shMuzzleZ ?? u.pos.z : u.pos.z;
+        let s = null;
+        for (let bi = 0; bi < smokeN; bi++) {
+          const b = bi < bandN ? bands[bi] : pool[bi - bandN];
+          if (rt.t - Math.max(b.lastShot ?? -99, b.shotAt ?? -99) < 28 && Math.abs(b.z - mz) < 18) { s = b; break; }
+        }
+        if (!s) {
+          s = pool[0]; F.shFenceNew = (F.shFenceNew || 0) + 1;
+          for (const b of pool) if (Math.max(b.lastShot, b.shotAt) < Math.max(s.lastShot, s.shotAt)) s = b;
+          s.shotN = 0; s.shotAt = rt.t;
+          s.x = mx; s.y = my; s.z = mz;
+          s.vx = WIND_STATE.dirX * WIND_STATE.gust * 0.6;
+          s.vz = WIND_STATE.dirZ * WIND_STATE.gust * 0.6;
+        }
+        if (s.pool) { s.shotN = (s.shotN || 0) + 1; s.lastShot = rt.t; if (!field) s.shotAt = rt.t; }
+        else if (rt.t - s.lastShot > 2) { s.shotN = (s.shotN || 0) + 1; s.lastShot = rt.t; }
+      }
     }
-    if (!s) {
-      s = pool[0]; F.shFenceNew = (F.shFenceNew || 0) + 1;
-      for (const b of pool) if (Math.max(b.lastShot, b.shotAt) < Math.max(s.lastShot, s.shotAt)) s = b;
-      s.shotN = 0; s.shotAt = rt.t;
-      s.x = mx; s.y = my; s.z = mz;
-      s.vx = WIND_STATE.dirX * WIND_STATE.gust * 0.6;
-      s.vz = WIND_STATE.dirZ * WIND_STATE.gust * 0.6;
-    }
-    if (s.pool) { s.shotN = (s.shotN || 0) + 1; s.lastShot = rt.t; if (!field) s.shotAt = rt.t; }
-    else if (rt.t - s.lastShot > 2) { s.shotN = (s.shotN || 0) + 1; s.lastShot = rt.t; }
   }
 }
 // 実際に続けて撃った組だけ硝煙を厚くする。共通の煙の枠を使い回す。
@@ -1008,7 +1021,14 @@ function shTlTick(rt, N) {
   const F = rt.flags, B = F.shBreach, S = F.shSoko, H = F.shHara, g1 = F.waveGroups?.[1];
   // 11/18 クラウド（持ち主）：段ごとの本人の討ち取りも残す（『斬り合う相手が少ない』がどの段かを見る）＝刻/討ち取り
   const tl = (k, on, t) => { if (on && SH_TL[k] == null) SH_TL[k] = Math.round(t ?? rt.t) + '/' + (rt.stats?.kills ?? 0); };
-  if (!N.step && !N.t0) { for (const k in SH_TL) delete SH_TL[k]; SH_TRAIL.a = []; SH_TRAIL.b = []; SH_TRAIL.c = []; SH_TRAIL.d = []; SH_TRAIL.lastD = -99; SH_TRAIL.last = -99; SH_TRAIL.lastB = -99; SH_TRAIL.lastC = -99; }
+  // 導入中の毎コマで記録を作り直さず、この戦の初回にだけ空にする。
+  if (!N.step && !N.t0 && !N.shTraceStarted) {
+    N.shTraceStarted = true;
+    for (const k in SH_TL) delete SH_TL[k];
+    SH_TRAIL.a.length = 0;
+    for (const k of ['b', 'c', 'd']) { if (SH_TRAIL[k]) SH_TRAIL[k].length = 0; else SH_TRAIL[k] = []; }
+    SH_TRAIL.lastD = -99; SH_TRAIL.last = -99; SH_TRAIL.lastB = -99; SH_TRAIL.lastC = -99;
+  }
   // 破れ目の段で本人が破れ目へ着くまでの跡（十五秒ごとの位置・破れ目までの距離・討ち取り）
   if (N.step === 2 && B && !B.there && !B.done && rt.t - (SH_TRAIL.last ?? -99) >= 15) {
     SH_TRAIL.last = rt.t; const pp = rt.player.u.pos;
@@ -2025,12 +2045,24 @@ function k334Flank(rt) {
 function k334Volley(rt) {
   const F = rt.flags, cav = F.south?.cavalry;
   if (!cav || F.k334Shot || rt.over || F.ending) return;
-  const end = { x: SB.x0 - 6, z: SB.z1 + 12 };
-  const cv = cav.units.filter((u) => u.alive && !u.fleeing && !u.gone);
-  const guns0 = (F.lineGuns || []).filter((q) => q.anchor.z > 400);
+  const endX = SB.x0 - 6, endZ = SB.z1 + 12;
   // 騎馬が柵の端へ来ないまま三十秒経ったら、引き付けをやめて常の撃ち合いに戻す（撃たずに立ち尽くさない）
-  if (F.k334HoldT != null && !F.k334Free && rt.t - F.k334HoldT > 30) { F.k334Free = true; for (const q of guns0) { q.fire = true; q.holdFire = false; } }
-  if (!cv.some((u) => Math.hypot(u.pos.x - end.x, u.pos.z - end.z) < 18)) return;
+  if (F.k334HoldT != null && !F.k334Free && rt.t - F.k334HoldT > 30) {
+    F.k334Free = true;
+    const line = F.lineGuns;
+    if (line) for (let i = 0; i < line.length; i++) {
+      const q = line[i];
+      if (q.anchor.z > 400) { q.fire = true; q.holdFire = false; }
+    }
+  }
+  let near = false;
+  for (let i = 0; i < cav.units.length; i++) {
+    const u = cav.units[i];
+    if (u.alive && !u.fleeing && !u.gone && Math.hypot(u.pos.x - endX, u.pos.z - endZ) < 18) { near = true; break; }
+  }
+  if (!near) return;
+  // 遅れて撃つ処理で使う物は、一度だけの斉射が決まってから作る。
+  const end = { x: endX, z: endZ };
   F.k334Shot = rt.t;
   const guns = (F.lineGuns || []).filter((q) => q.anchor.z > 400);
   for (const q of guns) { q.fire = true; q.holdFire = false; }
@@ -2594,7 +2626,7 @@ function nfTick(rt, dt) {
       N.step = 1; N.at = rt.t;
       rt.after(10, () => { if (rt.flags.nf?.step <= 2) nfSurge(rt); });   // K467：真田の後ろの備も一度に寄せる（K691：真田はもう寄せているので20→10）
       nfSanadaGo(rt); nfGuns(rt, MOUTHS[0].z);
-      rt.say('組頭', '真田の旗が段丘を下りて来る！　柵の内で槍を揃えよ。鉄砲衆、引き付けて放て！', 4);
+      rt.say('組頭', '真田隊が来る！　柵の内で槍を揃えよ！　鉄砲衆、引き付けて放て！', 4);
     }
     return;
   }
@@ -3543,7 +3575,7 @@ function nfEnd(rt) {
   rt.banner('武田勢、退却', '馬場信春は殿にて討死。勝頼は逃れた');
   rt.say('組頭', '勝ちじゃ。追うのはここまで。組と槍を揃えよ！', 4);
   F.epilogue = true;
-  rt.after(4, () => rt.say('語り', '武田は山県・内藤・真田・馬場ら多くの宿将を失った。勝頼は生きて戦場を離れた。', 3.5));
+  rt.after(4, () => rt.say('語り', '山県、内藤、真田、馬場。武田の多くの将が、この戦で討たれた。', 3.5));
   sfx('horagai', 0.8);
   rt.finish({ scriptedEnd: true }, ST_YOIN.LEN);
 }

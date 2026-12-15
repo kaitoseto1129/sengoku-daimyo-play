@@ -4,6 +4,8 @@
 //   仕組み：毛利が「負ける側」の戦（第二次木津川口・第一次月山と同じ）。海から着いて城へ荷駄を通そうとする→羽柴の囲みに阻まれ→荷駄を守り→退く。勝ちは「生きて退く」。字・札・ボタンは足さない
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { lightBattle, uS, uA, uB, busho } from './light_battle.js';
+import { isTouch } from './touch.js';
+import { realCapOf } from './device_tier.js';
 import { tottoriField, TOTTORI_WORLD, TOTTORI_TIMESLIP, TOTTORI_AT, TOTTORI_HF, TOTTORI_ARMY, tottoriSide, tottoriMobileCap, tottori } from './b_tottori.js';   // K651：織田家編の鳥取城の戦場をそのまま使う（素材は写さない）
 
 // 11/25 K651（kaito「立場を入れ替えるだけでできる戦は全部の家でそうする」）：前の別の戦場（手書きの丘と柵一本）をやめ、織田家編の鳥取城
@@ -121,6 +123,7 @@ m14_tottori.nakaPre = [[-6, -7], [-20, -16], [-30, 20]];
 { const u0 = m14_tottori.update; m14_tottori.update = function (rt, dt) {
   u0?.call(this, rt, dt);
   try { tottoriMobileCap(rt, dt); } catch (e) { /* そのまま */ }   // K659：携帯で本物の兵が上限を越える間だけ、遠い名の無い味方から外す（織田家編と同じ手）
+  try { m14FoeCap(rt, dt); } catch (e) { /* そのまま */ }
   const F = rt.flags, W = rt.world;
   if (F.m14Burnt || !F.m14Boats || (F.step || 0) < 2) return;
   F.m14Burnt = true;
@@ -130,4 +133,32 @@ m14_tottori.nakaPre = [[-6, -7], [-20, -16], [-30, 20]];
     W.addSmokeColumn(p.x, p.y + 3, p.z, { size: 3.8 });
   }
 }; }
+// 12/15 07 UTC クラウドわ（Opus・重さ・か 06 UTC の【未】m14 の始め 30秒の上限越え 16人）：側を入れ替えた鳥取では羽柴が敵（team 1）で、
+//   tottoriMobileCap は味方（毛利）しか外さず、栗谷の囲みの備（五組 計62・本人から百三十m より遠く立つだけ）が残って 30秒 266／上限 250。
+//   携帯でなお越える間だけ、敵の立って待つ（hold）組の名無しで、斬り合わず画面の外で本人から百三十m 外の者を遠い順に外す（一組六人は残す＝備は見える）。
+//   名のある将・供回り・keepReal・段の波（行軍中）・パソコンは変えない（?k1215m14=0 で前）
+const M14_CAP_ON = !(typeof location !== 'undefined' && /[?&]k1215m14=0\b/.test(location.search));
+function m14FoeCap(rt, dt) {
+  const F = rt.flags, me = rt.player?.u;
+  if (!M14_CAP_ON || !isTouch || !me) return;
+  if ((F._m14CapT = (F._m14CapT || 0) - dt) > 0) return;
+  F._m14CapT = 1;
+  let n = 0; for (const u of rt.army.units) if (u.alive && !u.gone && u.type !== 'porter') n++;
+  let left = n - realCapOf(rt.def);
+  if (left <= 0) return;
+  F._m14CapT = 0.5;
+  const mx = me.pos.x, mz = me.pos.z, far = (u) => Math.hypot(u.pos.x - mx, u.pos.z - mz);
+  for (const g of rt.army.groups) {
+    if (left <= 0) break;
+    if (g.team === me.team || g.isPlayerSquad || g.order !== 'hold') continue;
+    const live = g.units.filter((u) => u.alive && !u.gone);
+    let keep = live.length;
+    if (keep <= 6) continue;
+    for (const u of live.sort((a, b) => far(b) - far(a))) {
+      if (left <= 0 || keep <= 6) break;
+      if (u.name || u.isPlayer || u.type === 'busho' || u.type === 'porter' || u.keepReal || u.officerGuard || u.atk || u.target || u.offscreen === false || far(u) < 130) continue;
+      try { rt.army.despawn(u); left--; keep--; } catch (e) { /* そのまま */ }
+    }
+  }
+}
 export default m14_tottori;
