@@ -6,7 +6,6 @@
 // 作り（元の戦を使い回す・作り直さない）：織田編の手取川（b_tedorigawa.js）の地面・増水の川・浅瀬（渡り口 x≈2）・刈田・在所・上杉の篝火の列を
 //   TEDO_WORLD と TEDO_FIELD でそのまま建てる（上杉編 u12 と同じ手）。向きも同じ：北（−z）が上杉の寄せる側、南（+z）が織田の岸。
 //   雨夜の見た目（look3）だけは使わず、春の雨上がりの朝にする。分かれ目（謙信が生きて再び来る）から先の段だけをこの紙で書く。
-import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, uB, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { uView } from './u_view.js';
@@ -142,6 +141,4 @@ if05_kenshin.timeslip = TEDO_TIMESLIP;
   yield;
   s0.call(this, rt);
 }; }
-// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
-addMeisho(if05_kenshin, [['浅瀬', FORD], ['南の岸の槍列', LINE]]);
 export default if05_kenshin;

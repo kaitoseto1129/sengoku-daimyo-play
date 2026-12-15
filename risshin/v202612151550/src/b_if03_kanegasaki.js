@@ -6,7 +6,6 @@
 // 作り（元の戦を使い回す・作り直さない）：織田編の金ヶ崎（b_kanegasaki.js）の world（国土地理院の標高・笙の川・退き道・林）をそのまま写し、
 //   金ヶ崎城の曲輪・木戸・物見は kgCastleBuild で建てる。向きも同じ：北（−z）が金ヶ崎城と朝倉の追手、南（+z）が退き道と朽木への谷。
 //   夕方から夜へ（dusk）。12/08 クラウドす
-import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, uB, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { kanegasaki, kgCastleBuild } from './b_kanegasaki.js';
@@ -134,6 +133,4 @@ if03_kanegasaki.timeslip = kanegasaki.timeslip;
   yield;
   if (s0) { const g = s0.call(this, rt); if (g && typeof g.next === 'function') yield* g; }
 }; }
-// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
-addMeisho(if03_kanegasaki, [['金ヶ崎の木戸', GATE], ['疋田の道', HIKIDA], ['笙の川の砦', TORIDE], ['朽木谷の口', TANI], ['峠', TOGE]]);
 export default if03_kanegasaki;

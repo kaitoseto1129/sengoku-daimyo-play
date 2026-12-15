@@ -47,9 +47,17 @@ export const B3_HITO = { '徳川家康': 'b3_ieyasu', '羽柴秀吉': 'b3_hideyo
   '福島正則': 'b3_masanori', '黒田長政': 'b3_nagamasa_k', '井伊直政': 'b3_naomasa', '島左近': 'b3_sakon', '島清興': 'b3_sakon', '石田三成': 'b3_mitsunari' };
 // 12/11 関ヶ原の残り（kaito 12/11「関ヶ原の武将たちの甲冑はできたのかな」）：同じ b3_hito.py で Blender の塗り。手本と出所 docs/status/k705/b3_hito_1211.md
 //   形（.bin）は同じ立物の人の物を使い回し（B3_KATA）、絵（_s_col・_s_orm・_y_col）だけを人ごとに持つ。塗り直した絵だけなので ?b3shiro=0 では前の姿
+// 12/15 kaito「時代によって甲冑変えないとね。秀吉の甲冑が時代によって変わったり、徳川家康もそうだし」：武将の具足を戦の年で替える（b3Key の ERA）。
+//   家康：大高城の兵糧入れ・桶狭間の頃（1572 より前）は金陀美具足（久能山東照宮・重文）、それより後は歯朶具足。
+//   秀吉：組頭の頃（1573 より前）は織田の部将の共通の姿、長浜城主から賤ヶ岳・小牧（1573〜1584）は馬藺の後立の具足、関白より後（1585〜）は銀伊予札白糸威胴丸具足と一の谷形の兜。
+//   表と出所は docs/busho_nendai_1215.md。?b3era2=0 で前
+const B3ERA2 = typeof location === 'undefined' || !/[?&]b3era2=0/.test(location.search);
+const ERA = { '徳川家康': [[0, 1572, '@金陀美']], '羽柴秀吉': [[1585, 9999, '@天下']], '豊臣秀吉': [[1585, 9999, '@天下']] };
 export const B3_KATA = { b3_hideie: 'b3_yoshimoto', b3_hideaki: 'b3_yoshimoto', b3_yukinaga: 'b3_yoshimoto', b3_tadayoshi: 'b3_yoshimoto',
   b3_toyohisa: 'b3_motonari', b3_yasuharu: 'b3_motonari', b3_takatomo: 'b3_yoshimoto', b3_hirotaka: 'b3_yoshimoto', b3_tamehiro: 'b3_yoshimoto', b3_katsushige: 'b3_yoshimoto', b3_yorikatsu: 'b3_yoshimoto',
-  b3_mitsuhide: 'b3_sakon', b3_nobutsuna: 'b3_yoshimoto', b3_toshimasu: 'b3_yoshimoto', b3_tsuneoki: 'b3_yoshimoto', b3_nagayoshi: 'b3_yoshimoto' };   // 12/14 光秀：伝光秀所用 紅糸縅本小札二枚胴具足（井伊美術館）の塗り・三鈷剣の前立は左近と同じ形
+  b3_mitsuhide: 'b3_sakon', b3_nobutsuna: 'b3_yoshimoto', b3_toshimasu: 'b3_yoshimoto', b3_tsuneoki: 'b3_yoshimoto', b3_nagayoshi: 'b3_yoshimoto',
+  b3_ieyasu_kinda: 'b3_yoshimoto', b3_hideyoshi_tenka: 'b3_nagamasa_k' };   // 12/15 年代の具足（docs/busho_nendai_1215.md）   // 12/14 光秀：伝光秀所用 紅糸縅本小札二枚胴具足（井伊美術館）の塗り・三鈷剣の前立は左近と同じ形
+if (B3SHIRO && B3ERA2) Object.assign(B3_HITO, { '徳川家康@金陀美': 'b3_ieyasu_kinda', '松平元康': 'b3_ieyasu_kinda', '松平家康': 'b3_ieyasu_kinda', '羽柴秀吉@天下': 'b3_hideyoshi_tenka', '豊臣秀吉@天下': 'b3_hideyoshi_tenka' });
 if (B3SHIRO) Object.assign(B3_HITO, { '本多忠勝': 'b3_tadakatsu', '明智光秀': 'b3_mitsuhide', '黒田官兵衛': 'b3_kanbei', '黒田孝高': 'b3_kanbei', '黒田如水': 'b3_kanbei', '蒲生氏郷': 'b3_ujisato', '蒲生賦秀': 'b3_ujisato', '高山右近': 'b3_ukon', '高山重友': 'b3_ukon', '真田信綱': 'b3_nobutsuna', '前田利益': 'b3_toshimasu', '前田慶次': 'b3_toshimasu', '池田恒興': 'b3_tsuneoki', '森長可': 'b3_nagayoshi', '島津義弘': 'b3_yoshihiro', '宇喜多秀家': 'b3_hideie', '大谷吉継': 'b3_yoshitsugu', '小早川秀秋': 'b3_hideaki',
   '小西行長': 'b3_yukinaga', '藤堂高虎': 'b3_takatora', '細川忠興': 'b3_tadaoki', '加藤嘉明': 'b3_yoshiaki', '松平忠吉': 'b3_tadayoshi',
   // 12/11 二の手：関ヶ原の定義に出る残りの七人（同じ家・同じ時代の型で推した。docs/status/k705/b3_hito_1211.md）
@@ -166,9 +174,11 @@ export function loadB3() {
 const B3ERA = typeof location === 'undefined' || !/[?&]b3era=0/.test(location.search);
 // kaito_play_1211 二十六（桶狭間の前田が金ぴか）：b3_toshiie は後の金小札の具足。桶狭間（1560）は勘当の身の若武者なので、本能寺より前は秀吉と同じ織田の部将の姿に
 const B3_YOUNG = { '羽柴秀吉': 1582, '豊臣秀吉': 1582, '前田利家': 1582 };
+if (B3ERA2) B3_YOUNG['羽柴秀吉'] = B3_YOUNG['豊臣秀吉'] = 1573;   // 12/15：長浜城主（1573）からは大将の馬藺の後立の具足（豊臣の銀の具足は 1585 から）
 export function b3Key(nm) {
   const y = globalThis.__battleYear || 0;
   if (B3ERA && y && B3_YOUNG[nm] && y < B3_YOUNG[nm]) return nm + '@若';
+  if (B3ERA2 && y && ERA[nm]) for (const [a, b, sfx] of ERA[nm]) if (y >= a && y < b && B3_ARMOR[nm + sfx]) return nm + sfx;
   return nm === '織田信長' && y >= 1568 ? nm + '@南蛮' : nm;
 }
 // 12/06：その武将に自分の具足（B3_ARMOR）があれば裏で読む。読めるまでは共通の kacchu4 を着せ、読めたら k705_bushou.js の onBeforeRender が替える

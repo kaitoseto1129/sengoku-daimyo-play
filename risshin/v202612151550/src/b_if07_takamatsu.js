@@ -6,7 +6,6 @@
 // 作り（元の戦を使い回す・作り直さない）：毛利編 m10 の戦場（TAKAMATSU_LAND＝水攻めの湖・水に浮く城・土俵の堤・足守川）と、湖と城と堤の形（takamatsuFlood）をそのまま使う。
 //   側は入れ替える（m10 は毛利の側から見た。ここは羽柴の側＝堤の上から南東の毛利の陣を見る）。分かれ目（信長が来る）から先の段だけをこの紙で書く。
 //   旅の紙 docs/journey/if07_takamatsu.md。
-import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, uB, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { TAKAMATSU_LAND, TAKAMATSU_AT, takamatsuFlood, takamatsuLandK } from './b_m10_takamatsu.js';
@@ -215,6 +214,4 @@ const IF07_ROUT = [[2, /^清水の城兵の舟手|^城兵の二艘目/], [4, /^�
     }
   }
 }; }
-// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
-addMeisho(if07_takamatsu, [['蛙ヶ鼻の秀吉の陣', SPAWN], ['堤', TSUTSUMI], ['足守川の口', HIGASHI]]);
 export default if07_takamatsu;

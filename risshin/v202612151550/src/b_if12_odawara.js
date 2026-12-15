@@ -7,7 +7,6 @@
 //   段は docs/requirements/小田原、政宗の参陣（もしも）_15分設計.md の十任務の数と長さに、kaito の筋書きの六つの出来事
 //   （石垣山の普請場を夜襲から守る→早川口の押し返し→伊達の旗→土手で食い止める→秀吉の本陣で固める→木を倒して城を見せる）を当てた。
 //   酒匂川は戦場の東の端（180）の外なので、伊達の旗は伝令と遠景で知らせ、奥州の騎馬と鉄砲は箱根の側から回って早川の土手へ寄せる形にした（旅の紙 docs/journey/if12_odawara.md）。
-import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { tedoMemCap } from './tedorigawa/yasumi.js';   // K659：携帯の本物の兵の間引き（h10 と同じ・上限を越える時だけ）
@@ -200,6 +199,4 @@ if12_odawara.lateUpdate = t12_odawara.lateUpdate;   // 小田原の標高（dem_
   try { ODAWARA_FIELD.view(rt); } catch (e) { /* なし */ }
 }; }
 const K1214OSC0 = typeof location !== 'undefined' && /[?&]k1214osc=0\b/.test(location.search);
-// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
-addMeisho(if12_odawara, [['石垣山', HONJIN], ['早川口', OUT]]);
 export default if12_odawara;

@@ -7,7 +7,6 @@
 //   段は docs/requirements/大坂夏の陣、秀頼の出馬（もしも）_15分設計.md の十任務の数と長さに、kaito の筋書きの六つの出来事
 //   （茶臼山で待つ→毛利と呼応して本多忠朝を押し返す→秀頼の馬印→松平忠直を突き崩す→家康の馬印へ→井伊・藤堂を防いで最後の突撃）を当てた。
 //   旅の紙 docs/journey/if15_osaka.md。
-import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
 import { allyGroup } from './bhelp.js';
@@ -201,8 +200,6 @@ if15_osaka.moshimo = true;
   sideClash(rt, { x: 40, z: 40, facing: 0, w: 56, seed: 1501 }, { flag: 'toyotomi', armor: 0x2a2620, count: 600, guns: true }, { flag: 'maeda', armor: 0x22201e, count: 900, guns: true });
   sideClash(rt, { x: 40, z: 130, facing: 0, w: 54, seed: 1502 }, { flag: 'toyotomi', armor: 0x2a2620, count: 520 }, { flag: 'tokugawa', armor: 0x22201e, count: 820, bows: true });
 }; }
-// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
-addMeisho(if15_osaka, [['茶臼山', CHAUSU], ['四天王寺', SHITENNO], ['家康の本陣', HON]]);
 export default if15_osaka;
 // 12/14 23 UTC クラウドか（重さ・か 22 UTC 厳島の隆景と同じ型）：休みの段の fn で出す豊臣秀頼（七手組）は段の list に無く、支度で温まっていなかった
 //   →出る時と同じ指定（味方・豊臣・TOYO・busho の既定）で def.namedLater に並べ、支度で作り置く（army_reserve.js warmNamedLater）。姿・数・出る刻は同じ。?k1214hy=0 で前
