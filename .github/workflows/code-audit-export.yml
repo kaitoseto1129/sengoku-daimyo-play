@@ -1,0 +1,69 @@
+name: code-audit-export
+
+on:
+  push:
+    branches:
+      - audit/full-code-review-20261216
+    paths:
+      - .github/workflows/code-audit-export.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: audit/full-code-review-20261216
+          filter: blob:none
+          sparse-checkout: |
+            risshin/v202612151706/src
+            risshin/v202612151706/screens.css
+            risshin/v202612151706/web_only
+            risshin/index.html
+            risshin-bot
+            .github/workflows
+            package.json
+            package-lock.json
+          sparse-checkout-cone-mode: false
+
+      - name: Build source inventory
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          roots = [
+              Path('risshin/v202612151706/src'),
+              Path('risshin/v202612151706/web_only'),
+              Path('risshin-bot'),
+          ]
+          rows = []
+          for root in roots:
+              if not root.exists():
+                  continue
+              for p in root.rglob('*'):
+                  if p.is_file():
+                      rows.append({'path': str(p), 'size': p.stat().st_size, 'suffix': p.suffix.lower()})
+          Path('code-inventory.json').write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf-8')
+          print('files', len(rows), 'bytes', sum(x['size'] for x in rows))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: risshin-code-audit
+          path: |
+            risshin/v202612151706/src
+            risshin/v202612151706/screens.css
+            risshin/v202612151706/web_only
+            risshin/index.html
+            risshin-bot
+            .github/workflows
+            package.json
+            package-lock.json
+            code-inventory.json
+          retention-days: 1
+          if-no-files-found: warn
