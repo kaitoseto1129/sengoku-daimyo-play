@@ -1,0 +1,237 @@
+name: risshin-all-battles-once
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/risshin-all-battles-once.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: risshin-all-battles-once
+  cancel-in-progress: true
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            risshin
+            risshin-bot
+          filter: blob:none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Japanese fonts
+        run: |
+          sudo apt-get update -qq >/dev/null
+          sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk >/dev/null
+          google-chrome --version
+
+      - name: Prepare latest public build
+        run: |
+          set -e
+          V=$(ls -d risshin/v*/ | sort | tail -1)
+          V=${V%/}
+          echo "RISSHIN_VER=$(basename "$V")" >> "$GITHUB_ENV"
+          echo "VERSION_DIR=$V" >> "$GITHUB_ENV"
+          cp risshin-bot/playbot.js risshin-bot/audit.js "$V/src/"
+
+      - name: Start local game server
+        run: |
+          (cd risshin && nohup python3 -m http.server 8765 > /tmp/risshin-http.log 2>&1 &)
+          sleep 2
+
+      - name: Play assigned battles
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 20
+          RISSHIN_NOCHECK: "1"
+        run: |
+          set +e
+          mkdir -p "out/logs"
+
+          node --input-type=module <<'NODE' > /tmp/all-battle-ids.txt
+          import { pathToFileURL } from 'node:url';
+          const file = `${process.cwd()}/${process.env.VERSION_DIR}/src/battle_ids.js`;
+          const mod = await import(pathToFileURL(file).href + `?t=${Date.now()}`);
+          const ids = [...new Set(mod.BATTLE_IDS || [])];
+          for (const id of ids) console.log(id);
+          NODE
+
+          mapfile -t IDS < /tmp/all-battle-ids.txt
+          : > "out/results.tsv"
+          echo -e "index\tid\tresult\tmode\tseconds\tbrief" >> "out/results.tsv"
+
+          for i in "${!IDS[@]}"; do
+            if (( i % SHARDS != SHARD )); then continue; fi
+            id="${IDS[$i]}"
+            safe=$(printf '%s' "$id" | tr -cs 'A-Za-z0-9_.-' '_')
+            best_result="FAIL"
+            best_mode="none"
+            best_brief=""
+            best_seconds="0"
+
+            for mode in one lord tooshi; do
+              log="out/logs/${safe}-${mode}.log"
+              start=$(date +%s)
+              timeout -k 20 420 node risshin-bot/botrun.mjs 1 \
+                --only="$id" --brief --norender --speed=8 \
+                --q="mode=${mode}&prog=3&spd=3&view=tp&habit=kamae&pick=${i}" \
+                > "$log" 2>&1
+              rc=$?
+              sec=$(( $(date +%s) - start ))
+              brief=$(grep -E ' [0-9]+/[0-9]+ ' "$log" | tail -1 | tr '\t\r\n' '   ' | sed 's/  */ /g')
+
+              if printf '%s' "$brief" | grep -q ' 1/1 '; then
+                best_result="WIN"
+                best_mode="$mode"
+                best_brief="$brief"
+                best_seconds="$sec"
+                break
+              elif printf '%s' "$brief" | grep -q ' 0/1 '; then
+                best_result="LOSS"
+                best_mode="$mode"
+                best_brief="$brief"
+                best_seconds="$sec"
+                break
+              elif [ -n "$brief" ]; then
+                best_result="COMPLETE"
+                best_mode="$mode"
+                best_brief="$brief"
+                best_seconds="$sec"
+                break
+              else
+                best_result="FAIL"
+                best_mode="$mode"
+                best_brief="rc=${rc}; $(tail -5 "$log" | tr '\t\r\n' '   ' | sed 's/  */ /g')"
+                best_seconds="$sec"
+              fi
+            done
+
+            clean=$(printf '%s' "$best_brief" | tr '\t' ' ')
+            echo -e "${i}\t${id}\t${best_result}\t${best_mode}\t${best_seconds}\t${clean}" >> "out/results.tsv"
+            echo "[$((i+1))/${#IDS[@]}] $id => $best_result ($best_mode, ${best_seconds}s)"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all-battles-${{ matrix.shard }}
+          path: out/
+          retention-days: 3
+          if-no-files-found: warn
+
+  gather:
+    runs-on: ubuntu-latest
+    needs: play
+    if: always()
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: all-battles-*
+          path: in
+
+      - name: Build one report
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import csv, json, datetime, re
+
+          rows=[]
+          for p in Path('in').rglob('results.tsv'):
+              with p.open(encoding='utf-8', errors='replace') as f:
+                  for row in csv.DictReader(f, delimiter='\t'):
+                      try: row['index']=int(row['index'])
+                      except: continue
+                      rows.append(row)
+          rows.sort(key=lambda r:r['index'])
+
+          counts={k:sum(r['result']==k for r in rows) for k in ['WIN','LOSS','COMPLETE','FAIL']}
+          now=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+          version=sorted(Path('risshin').glob('v*'))[-1].name
+
+          lines=[
+              '# 戦国立身3D 全戦実試遊結果', '',
+              f'- 実行日時：{now}',
+              f'- 対象版：{version}',
+              f'- 対象戦数：{len(rows)}',
+              f"- 勝利終了：{counts['WIN']}",
+              f"- 敗北終了：{counts['LOSS']}",
+              f"- その他の正常終了：{counts['COMPLETE']}",
+              f"- 起動・進行失敗：{counts['FAIL']}", '',
+              '## 判定方法', '',
+              '- 各戦を個別指定して、実際の戦闘ロジックを開始から終了まで自動操作した。',
+              '- iPhone横画面相当の操作頭を使用し、描画を省略した8倍速で戦闘ロジックを進めた。',
+              '- 勝敗に到達したものをWINまたはLOSS、終了データを返したものをCOMPLETE、終了データを返せなかったものをFAILとした。',
+              '- FAILは別モードでも再試行した。', '',
+              '## 全戦一覧', '',
+              '| No. | 戦ID | 結果 | 起動モード | 実時間 | 記録 |',
+              '|---:|---|---|---|---:|---|'
+          ]
+          for r in rows:
+              brief=(r.get('brief') or '').replace('|','／')
+              if len(brief)>260: brief=brief[:257]+'…'
+              lines.append(f"| {r['index']+1} | `{r['id']}` | {r['result']} | {r['mode']} | {r['seconds']}秒 | {brief} |")
+
+          failed=[r for r in rows if r['result']=='FAIL']
+          lost=[r for r in rows if r['result']=='LOSS']
+          lines += ['', '## 起動・進行失敗戦', '']
+          if failed:
+              for r in failed: lines.append(f"- `{r['id']}`：{r.get('brief','')}")
+          else: lines.append('- なし')
+          lines += ['', '## 敗北終了戦', '']
+          if lost:
+              for r in lost: lines.append(f"- `{r['id']}`：{r.get('brief','')}")
+          else: lines.append('- なし')
+
+          report='\n'.join(lines)+'\n'
+          Path('risshin-players').mkdir(exist_ok=True)
+          Path('risshin-players/all-battles-latest.md').write_text(report, encoding='utf-8')
+          Path('risshin-players/all-battles-latest.json').write_text(json.dumps({'made':now,'version':version,'counts':counts,'rows':rows},ensure_ascii=False,indent=2),encoding='utf-8')
+          print(report[:5000])
+          PY
+
+      - name: Commit report
+        run: |
+          git config user.name "risshin-all-battles-bot"
+          git config user.email "risshin-all-battles-bot@users.noreply.github.com"
+          git add risshin-players/all-battles-latest.md risshin-players/all-battles-latest.json
+          git diff --cached --quiet && exit 0
+          git commit -m "risshin: record all-battle play result"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $(( i * 10 ))
+          done
+          exit 1
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all-battles-report
+          path: |
+            risshin-players/all-battles-latest.md
+            risshin-players/all-battles-latest.json
+          retention-days: 3
+          if-no-files-found: warn
