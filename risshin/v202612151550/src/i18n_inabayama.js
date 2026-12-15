@@ -62,7 +62,7 @@ export default [
   ['藤吉郎の列について登ろう', "Climb with Tokichiro's column"], ['藤吉郎の列と槍をそろえよ', "Line up spears with Tokichiro's column"], ['道の印をたどれ。藤吉郎の列で登れ', "Follow the path marks. Climb with Tokichiro's column"],
   ['道の印へ。藤吉郎の列で木戸前まで登れ', "To the path mark. Climb with Tokichiro's column to the gate"], ['七曲りの道の印をたどり、大手の木戸へ', 'Follow the Nanamagari marks to the front gate'],
   ['坂を上り、大手の木戸へ進め', 'Climb the slope to the front gate'], ['坂を上り、門へ行く', 'Climb to the gate'], ['入口曲輪へ登る', 'Climb to the entrance bailey'], ['入口曲輪へ登れ。上からの矢に気を付けよ', 'Climb to the entrance bailey. Watch for arrows from above'],
-  ['大手の木戸の守りを破る', 'Break the front gate guard'], ['大手の木戸の守りを、仲間と追い払う', 'Drive off the front gate guard with comrades'], ['大手の木戸の守りを、仲間と追い払おう', 'Drive off the front gate guard with comrades'],
+  ['大手の木戸の守りを破る', 'Break the front gate guard'], ['七曲りを登り、大手の木戸を破る', 'Climb the Nanamagari path and break the front gate'], ['大手の木戸の守りを、仲間と追い払う', 'Drive off the front gate guard with comrades'], ['大手の木戸の守りを、仲間と追い払おう', 'Drive off the front gate guard with comrades'],
   ['仲間と木戸の守りを追い払え', 'Drive off the gate guard with comrades'], ['仲間と 木戸の敵を退けよう', 'Repel the gate enemies with comrades'], ['仲間と 本丸の敵を退けよう', 'Repel the keep enemies with comrades'],
   ['中枢曲輪の守りを崩す', 'Break the central bailey guard'], ['中枢曲輪の守りを崩せ', 'Break the central bailey guard'], ['本丸の守りを仲間と退ける', 'Repel the keep guard with comrades'], ['本丸を挟む', 'Trap the keep from both sides'],
   ['大手の衆と挟め', 'Trap them with the front gate men'], ['東の尾根道から脇を突く', 'Strike the flank from the east ridge'],

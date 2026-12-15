@@ -9,7 +9,7 @@
 //   使い方（戦のファイルの末）：deepDef('m03_itsukushima', m03_itsukushima);
 //   重さ：形は始めに一度だけ。掛け合いは半秒に一度だけ距離を見る。?deep=0 で入れない（見比べ用）
 // ======================================================================
-import { DEEP } from './house_deep.js';
+import { DEEP, ringRows } from './house_deep.js';
 import { FUJIN } from './fujin_layout.js';
 import { jinmaku, nobori, umajirushi, kobune } from './props.js';
 import { funeJirushi } from './house_gear.js';
@@ -77,6 +77,7 @@ export function deepDef(id, def) {
   // 12/15 00 UTC クラウドか（重さ・伊達編 e13 須賀川 138〜143秒『白石宗実の手』が寄って立つ時の白石宗実の一人目 88〜97ms）：家の編の表の大将の温め（def.fujinWarm＝2・
   //   army_reserve.js warmNamedLater）は house_dense.js の DENSE（武田・上杉・今川・北条）の戦にだけ付き、この表（毛利・島津・長宗我部・伊達）の戦には付いていなかった→同じ狭い版を付ける。?k1215dw=0 で前
   if (D.rows?.length && def.fujinWarm == null && !(typeof location !== 'undefined' && /[?&]k1215dw=0(&|$)/.test(location.search))) def.fujinWarm = 2;
+  try { if (D.rows?.length && def._lbS) ringRows(id, def._lbS); } catch (e) { /* 足せなくても戦は続ける */ }
   const setup0 = def.setup, update0 = def.update;
   def.setup = function (rt, ...a) {
     if (!OFF()) { if (D.honjin) honjin(rt, D.honjin); if (D.fleet) fleet(rt, D.fleet); }
