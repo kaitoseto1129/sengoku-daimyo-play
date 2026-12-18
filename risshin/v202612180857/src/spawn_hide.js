@@ -1,0 +1,258 @@
+// 12/14 二つ目（kaito「突然敵が生まれるのはやめて、ちゃんと布陣図通りに布陣」「後から来る援軍は開戦の時から戦場の端にいて歩いて来る」）：
+//   見えない所で湧かせて隠す作りはやめ、各側の後詰の群れ（軽い作り・開戦の時から自陣の奥の戦場の端に立つ）を置く。戦の途中で新しく組まれた備
+//   （筋書きの波・援軍・補充）は、見える・見えないに関わらず、その群れの所から出て持ち場へ歩く（軽い群れから本物が抜け出る入れ替え＝g._swapIn）。
+//   軽い描きとの入れ替え（布陣の表の行・陣立ての備）と、前から居る備への足し（供回り）、塀・櫓の上の撃ち手、本人の組はそのまま。?k1214edge=0 で前（隠す形）
+// 一つ目 12/14 kaito（関ヶ原の指摘を全戦に・「急な湧き」「小出し」）：戦の途中（20 秒の後）に、本人の 120m 内のカメラに見えている所へ新しく出た敵の兵は、
+//   どの作り（筋書きの enemyGroup・布陣の表・城の打って出る組・逆寄せ）から出ても、同じコマの描く前に、画面の外（横・奥）の歩ける所へ組ごと移し、
+//   元の持ち場へ歩かせる（援軍は画面の外から歩いて来る）。units.js が新しい兵を army._born に積み、battle.js の update の終わりにここで見る。
+//   外すもの：伏兵（ambush・屈み）・軽い描きとの入れ替え（g._swapIn）・本人の組・g.popOk・塀の向こうでカメラから見えない兵・置き場の無い時（元のまま）。
+//   ?k1214hide=0 で前
+import { seenSpot, hiddenSpot } from './spawn_sight.js';
+import { fujinFor } from './fujin_place.js';
+
+const OFF = typeof location !== 'undefined' && /[?&]k1214hide=0\b/.test(location.search);
+
+function seenNow(rt, A, u) {
+  if (!seenSpot(rt, u.pos.x, u.pos.z, 1)) return false;
+  const cp = rt.camera?.position;
+  try { if (cp && A.wallBetween?.({ x: cp.x, z: cp.z }, -1, u.pos)) return false; } catch (e) { /* 塀の測りが無ければ見えるとする */ }
+  return true;
+}
+
+function moveUnit(u, dx, dz) {
+  u.pos.x += dx; u.pos.z += dz;
+  if (u.mesh) { u.mesh.position.x = u.pos.x; u.mesh.position.z = u.pos.z; }
+  if (u.vel) { u.vel.x = 0; u.vel.z = 0; }
+}
+
+// 移した組を持ち場へ歩かせ、着いた（20m）・本人の 70m 内・九十秒（端の群れからは百八十秒）のどれかで元の下知へ戻す（筋書きの onArrive・path は預かって返す）
+function walk(rt, g, to) {
+  const keep = { order: g.order, dest: g.dest, onArrive: g.onArrive, path: g.path, speed: g.speed };
+  g._hideWalk = { keep, to, t0: rt.t || 0 };
+  g.order = 'move'; g.dest = { x: to.x, z: to.z }; g.onArrive = null;
+  if (!g.noRun && g.speed >= 1.6 && g.speed < 3.4) g.speed = 3.4;   // 戦場では兵は走る（bhelp.js k712March と同じ）
+}
+function walkTick(rt, g) {
+  const W = g._hideWalk; if (!W) return;
+  const P = rt.player?.u?.pos, c = g.center ? g.center() : g.anchor;
+  const done = !g.count || g.routed || (rt.t || 0) - W.t0 > (g._edgeIn ? 180 : 90) || (c && Math.hypot(c.x - W.to.x, c.z - W.to.z) < 20) || (P && c && Math.hypot(c.x - P.x, c.z - P.z) < 70);
+  // 筋書きが歩きの間に下知を替えた時は、その下知に任せる
+  if (!done && g.order === 'move' && g.dest && Math.hypot(g.dest.x - W.to.x, g.dest.z - W.to.z) < 1) return;
+  if (g.order === 'move' && g.dest && Math.hypot(g.dest.x - W.to.x, g.dest.z - W.to.z) < 1) {
+    g.order = W.keep.order; g.dest = W.keep.dest; g.path = W.keep.path; g.onArrive = W.keep.onArrive;
+    if (g.speed === 3.4 && W.keep.speed !== 3.4) g.speed = W.keep.speed;
+  }
+  g._hideWalk = null; g._hideD = null;
+}
+
+const EDGE_OFF = typeof location !== 'undefined' && /[?&]k1214edge=0\b/.test(location.search);
+const WALLMAN = /塀の上|塀の裏|櫓|石垣の上|狭間|枡形の上|井楼|土塁の上|門の上/;   // 12/15：持ち場に据える備（fixed）も端の群れから歩かせる。塀・櫓の上に据える撃ち手だけは外す
+
+// 12/15 kaito（西軍の関ヶ原「敵は開戦から東軍の陣に並べ、歩いて来させる」）：新手は、その側の布陣の表の備（陣）のうち本人から 90m 外で、
+//   持ち場に一番近い所から出て歩く（遠い端の群れからだと受けの段の刻限に届かなかった）。表の無い戦・置けない時は端の群れ。?k1215camp=0 で前
+const CAMP_OFF = typeof location !== 'undefined' && /[?&]k1215camp=0\b/.test(location.search);
+function campSpot(rt, A, team, c, me) {
+  if (CAMP_OFF) return null;
+  let T = null; try { T = fujinFor(rt); } catch (e) { T = null; }
+  if (!T?.rows?.length) return null;
+  let best = null, bd = Infinity;
+  for (const r of T.rows) {
+    if ((r.side || 0) !== team || !Number.isFinite(r.x) || !Number.isFinite(r.z)) continue;
+    if (Math.hypot(r.x - me.pos.x, r.z - me.pos.z) < 90) continue;
+    const d = Math.hypot(r.x - c.x, r.z - c.z);
+    if (d < bd) { bd = d; best = r; }
+  }
+  if (!best) return null;
+  if (rt.world?.walkable?.(best.x, best.z) === false) return null;
+  let w = true; try { w = !!A.wallBetween?.({ x: best.x, z: best.z }, -1, c); } catch (e) { w = true; }
+  return w ? null : { x: best.x, z: best.z };
+}
+// 12/16 Kaito（全217戦の報告「兵が戦場の外に出た」「一息で飛んだ」：墨俣の斎藤の二陣が (253,-58) に移され端 226 へ引き戻された）：戦場の端は地の def（world.def.moveLim）に書く戦が多い。そちらを先に見る
+// 各側の後詰の群れの所：自陣の兵の真ん中から、敵の真ん中と逆の向きへ、戦場の端（moveLim の 30m 手前）まで寄せた歩ける所
+function edgeSpot(rt, team) {
+  const H = rt._edgeHost || (rt._edgeHost = {});
+  if (H[team] !== undefined) return H[team];
+  let ox = 0, oz = 0, on = 0, ex = 0, ez = 0, en = 0;
+  for (const u of rt.army.units) { if (!u.alive || u.isStruct || u.civ) continue; if (u.team === team) { ox += u.pos.x; oz += u.pos.z; on++; } else { ex += u.pos.x; ez += u.pos.z; en++; } }
+  if (!on && !en) return (H[team] = null);
+  // 12/15：開戦の時に片方の側がまだ一人も居ない戦（段の寄せで敵が後から組まれる武田・上杉編など）は、居る側の備の向きの先 250m を居ない側の真ん中とみる
+  //   （前は群れを置けず、後から組まれた敵は持ち場にそのまま生まれていた：天目山・御館で開戦の後に百人）
+  if (!on || !en) {
+    const has = on ? team : 1 - team; let fx = 0, fz = 0;
+    for (const g of rt.army.groups) if (g.team === has && Number.isFinite(g.facing) && g.count) { fx += Math.sin(g.facing); fz += Math.cos(g.facing); }
+    const fl = Math.hypot(fx, fz); if (!fl) return (H[team] = null);
+    const cx = on ? ox / on : ex / en, cz = on ? oz / on : ez / en, px = cx + fx / fl * 250, pz = cz + fz / fl * 250;
+    if (on) { ex = px; ez = pz; en = 1; ox = cx * 1; oz = cz * 1; on = 1; } else { ox = px; oz = pz; on = 1; ex = cx; ez = cz; en = 1; }
+  }
+  ox /= on; oz /= on; ex /= en; ez /= en;
+  let dx = ox - ex, dz = oz - ez; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+  const W = rt.world, lim = Math.min(W?.def?.moveLim || rt.def?.moveLim || 1e9, (W?.half || 400) - 4) - 30;
+  let best = null;
+  for (let k = 20; k <= 600; k += 10) {
+    const q = { x: ox + dx * k, z: oz + dz * k };
+    if (Math.abs(q.x) > lim || Math.abs(q.z) > lim) break;
+    if (W?.walkable?.(q.x, q.z) === false || W?.waterDepthAt?.(q.x, q.z) > 0.25) continue;
+    best = q;
+  }
+  if (!best) best = { x: Math.max(-lim, Math.min(lim, ox)), z: Math.max(-lim, Math.min(lim, oz)) };
+  best.facing = Math.atan2(-dx, -dz);
+  H[team] = best;
+  // 群れの見た目：軽い作り（本物に替えない・後詰めを付けない）。両側に一つずつ・携帯は少なく
+  try {
+    const mon = team === (rt.player?.u?.team ?? 0) ? rt.def?.sides?.a?.mon : rt.def?.sides?.b?.mon;
+    const tight = typeof navigator !== 'undefined' && /iPhone|iPad|Android/.test(navigator.userAgent || '');
+    const L2 = W?.addDistantArmy?.({ x: best.x, z: best.z, w: 44, d: 18, count: tight ? 36 : 80, facing: best.facing, kind: 'mixed', flag: mon, mon, flagRate: 0.6, seed: 7700 + team * 31, host: false, near: false, team, farFill: true, sayu: true });
+    if (L2) { L2.noWake = true; if (L2.army) L2.army.noWake = true; best.light = L2; }
+  } catch (e) { /* 群れが描けなくても、援軍の出所はここ */ }
+  return best;
+}
+
+// 塀の内の後詰の群れ：持ち場 c から、本人の側の真ん中と逆の向きへ、c から塀を越えずに行ける一番奥（40〜160m）の歩ける所。
+//   同じ側に二つまで（先に立てた群れが塀を越えずに c へ行ければ使い回す）。群れは軽い作りで、立てた時からそこに居る
+function innerHost(rt, A, team, c) {
+  const L = rt._innerHost || (rt._innerHost = { 0: [], 1: [] }), have = L[team];
+  for (const h of have) { if (Math.hypot(h.x - c.x, h.z - c.z) < 24) continue; let w = true; try { w = !!A.wallBetween?.(h, -1, c); } catch (e) { w = true; } if (!w) return h; }
+  if (have.length >= 2) return null;
+  const P = rt.player?.u?.pos; if (!P) return null;
+  const W = rt.world, lim = Math.min(W?.def?.moveLim || rt.def?.moveLim || 1e9, (W?.half || 400) - 4) - 20;
+  // 本人と逆の向きを先に、だめなら八方を見て、塀を越えずに行ける一番奥（本人から遠い所）を取る（12/15：城の内の狭い曲輪でも置けるように）
+  const a0 = Math.atan2(c.x - P.x, c.z - P.z);
+  let best = null, bs = -1, dx = 0, dz = 0;
+  for (let j = 0; j < 8 && !(best && j > 2); j++) {
+    const a = a0 + [0, 0.5, -0.5, 1.1, -1.1, 1.8, -1.8, Math.PI][j], ux = Math.sin(a), uz = Math.cos(a);
+    let pick = null;
+    for (let k = 24; k <= 160; k += 8) {
+      const q = { x: c.x + ux * k, z: c.z + uz * k };
+      if (Math.abs(q.x) > lim || Math.abs(q.z) > lim) break;
+      let w = true; try { w = !!A.wallBetween?.(q, -1, c); } catch (e) { w = true; }
+      if (w) break;
+      if (W?.walkable?.(q.x, q.z) === false || W?.waterDepthAt?.(q.x, q.z) > 0.25) continue;
+      pick = q;
+    }
+    if (!pick) continue;
+    const sc = Math.hypot(pick.x - P.x, pick.z - P.z);
+    if (sc > bs) { bs = sc; best = pick; dx = ux; dz = uz; }
+  }
+  if (!best) return null;
+  best.facing = Math.atan2(-dx, -dz);
+  have.push(best);
+  try {
+    const mon = team === (rt.player?.u?.team ?? 0) ? rt.def?.sides?.a?.mon : rt.def?.sides?.b?.mon;
+    const tight = typeof navigator !== 'undefined' && /iPhone|iPad|Android/.test(navigator.userAgent || '');
+    const L2 = W?.addDistantArmy?.({ x: best.x, z: best.z, w: 24, d: 12, count: tight ? 20 : 40, facing: best.facing, kind: 'mixed', flag: mon, mon, flagRate: 0.6, seed: 7800 + team * 31 + have.length, host: false, near: false, team, farFill: true, sayu: true });
+    if (L2) { L2.noWake = true; if (L2.army) L2.army.noWake = true; best.light = L2; }
+  } catch (e) { /* 群れが描けなくても出所はここ */ }
+  return best;
+}
+
+export function spawnHide(rt) {
+  const A = rt.army;
+  if (!A) return;
+  if (A._hideG) for (const g of A._hideG) walkTick(rt, g);
+  if (A._hideG && A._hideG.size) for (const g of A._hideG) if (!g._hideWalk) A._hideG.delete(g);
+  const me = rt.player?.u;
+  // 群れは戦が始まってすぐ（一秒）に両側とも置く（開戦の時から端に居る）
+  if (!EDGE_OFF && me && !rt._edgeHost && (rt.t || 0) >= 1 && !rt.def?.dojo && !rt.def?.town && !rt.def?.noEdgeHost) { try { edgeSpot(rt, 0); edgeSpot(rt, 1); } catch (e) { rt._edgeHost = {}; } }
+  if (me && !rt._shP0 && (rt.t || 0) >= 1) rt._shP0 = { x: me.pos.x, z: me.pos.z };   // 開戦の所（本人が歩き出したかを見る）
+  const B = A._born;
+  if (!B || !B.length) return;
+  A._born = [];
+  if (OFF || !me || (rt.t || 0) <= 20 || rt.over || rt.def?.dojo || rt.def?.noSpawnHide) {
+    // 12/15：開戦の並び（二十秒まで）に組まれた備の続き（一コマ二人ずつ出す残り）は、端の群れから歩かせずその場（持ち場）に出す
+    for (const u of B) if (u.group && u.group._shEarly == null) u.group._shEarly = rt.t || 0;
+    return;
+  }
+  const newG = new Map();
+  for (const u of B) {
+    const g = u.group;
+    if (u._hidMoved) continue;
+    if (!u.alive || !g || u.isStruct || u.civ || u.isPlayer || g.isPlayerSquad || g._swapIn || g.popOk || g.ambush || u._crouch || u._btIn) { if (g) g._shWhy = 'flag'; continue; }
+    // 先に移した組の続きの兵（一コマ二人ずつ組む塊）は、同じだけずらす
+    if (g._hideD && g._hideWalk) { moveUnit(u, g._hideD.x, g._hideD.z); u._hidMoved = true; continue; }
+    // 12/15：まだどこも斬り合っていない間（開戦の前置き・all_out の _aoOpen 前）に組まれる備は開戦の並び：本人から見えない所ならその場（布陣の持ち場）に出す
+    //   12/15 kaito（西軍の関ヶ原「石田の本陣を出た直後、自分の前に敵の備が五つ急に生まれた」）：本人が歩き出した後（開戦の所から 15m 超）は前置きでない＝端の群れから歩かせる
+    if (!rt._shP0 && me) rt._shP0 = { x: me.pos.x, z: me.pos.z };
+    if (!EDGE_OFF && rt._aoOpen == null && (rt.t || 0) < 150 && Math.hypot(me.pos.x - rt._shP0.x, me.pos.z - rt._shP0.z) < 15 && !(Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) < 120 && seenNow(rt, A, u))) { if (g._shEarly == null) g._shEarly = rt.t || 0; g._shWhy = 'pre'; continue; }
+    if (EDGE_OFF) {
+      if (u.team === me.team) continue;
+      if (Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) >= 120 || !seenNow(rt, A, u)) continue;
+    } else {
+      // 前から居る備への足し（供回り・欠けの埋め）は動かさない。新しく組まれた備だけ
+      if (!newG.has(g)) newG.set(g, !g.units.some((v) => v.alive && !B.includes(v)));
+      if (g.garrison || g.interiorHold || WALLMAN.test(g.name || '') || u.perch || u.tower) { g._shWhy = 'post'; continue; }
+      // 12/15：前から居る備への足し（筋書きの継ぎ足し・供回り・欠けの埋め）も、その兵だけ端の群れから出して備へ歩かせる（備の持ち場へ自分で寄る）。
+      //   眠らせた兵を起こす（real_focus・g._rfAwake）・軽い描きとの入れ替え（u.wkFrom）はその場のまま
+      if (!newG.get(g)) {
+        if (g._shEarly != null && (rt.t || 0) - g._shEarly < 45 || u.wkFrom || u._btIn || (g._rfAwake && g._rfAwake > (rt.t || 0)) || u.keep && u.name) continue;
+        const gc = g.center ? g.center() : g.anchor; if (!gc || !Number.isFinite(gc.x)) continue;
+        const E1 = campSpot(rt, A, u.team, gc, me) || (rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team));
+        if (!E1) continue;
+        let bl = true; try { bl = !!A.wallBetween?.(E1, -1, gc); } catch (e) { bl = true; }
+        const I1 = bl ? innerHost(rt, A, u.team, gc) : null;
+        if (bl && !I1) continue;
+        const h = bl ? I1 : E1;
+        const k7 = (A._hideAdd || 0) % 9; moveUnit(u, h.x + (k7 % 3 - 1) * 3 - u.pos.x, h.z + ((k7 / 3 | 0) - 1) * 3 - u.pos.z);
+        u._hidMoved = true; u._edgeIn = true;
+        A._hideAdd = (A._hideAdd || 0) + 1;
+        continue;
+      }
+    }
+    const c = g.anchor && Number.isFinite(g.anchor.x) ? { x: g.anchor.x, z: g.anchor.z } : { x: u.pos.x, z: u.pos.z };
+    let q = null;
+    if (!EDGE_OFF) {
+      const E = campSpot(rt, A, u.team, c, me) || (rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team));
+      if (!E) { g._shWhy = 'noE'; continue; }   // 12/15：群れの 60m 内の持ち場（本陣の旗本の輪など）も群れの所から出て歩く
+      let blocked = true; try { blocked = !!A.wallBetween?.(E, -1, c); } catch (e) { blocked = true; }
+      // 12/15：城の内（塀の向こう）の持ち場へ組まれる備は、城の奥の後詰の群れ（塀の内・本人の側と逆の奥）から出る（天目山・本庄・七尾・八王子などの城の新手）
+      const I = blocked ? innerHost(rt, A, u.team, c) : null;
+      if (blocked && !I) { g._shWhy = 'wall'; continue; }
+      q = blocked ? { x: I.x, z: I.z } : { x: E.x, z: E.z };
+    } else {
+      const ok = (p) => rt.world?.walkable?.(p.x, p.z) !== false && !(rt.world?.waterDepthAt?.(p.x, p.z) > 0.25);
+      try { q = hiddenSpot(rt, c, ok, true); if (!q || q === c) q = hiddenSpot(rt, c, ok, false); } catch (e) { q = null; }
+      if (!q || q === c) continue;
+    }
+    const dx = q.x - c.x, dz = q.z - c.z;
+    // この組の今いる兵のうち、このコマに出た者だけ移す（前から居た兵は動かさない）
+    for (const v of B) if (v.group === g && v.alive && !v._hidMoved) { moveUnit(v, dx, dz); v._hidMoved = true; }
+    g._hideD = { x: dx, z: dz };
+    if (!EDGE_OFF) { g._swapIn = true; g._edgeIn = true; }
+    walk(rt, g, c);
+    (A._hideG || (A._hideG = new Set())).add(g);
+    A._hideN = (A._hideN || 0) + 1;
+  }
+  if (!LAST_OFF && !EDGE_OFF) lastGate(rt, A, B, me);
+}
+
+// 12/16 Kaito（kaito「急にスポーン、目の前にスポーンとかされるのは本当に良くない。多分全ての戦においてそう」・二度目）：最後の関所。
+//   上の選り分けを抜けて、本人から見える所（60m 内か、120m 内で画面に入る所）にそのまま出た兵は、どの作りから出ても一人ずつ、
+//   その側の陣（布陣の表の 90m 外）か端の後詰の群れ（塀の内なら城の奥の群れ）へ移し、備へ歩かせる。
+//   そのままにする物：本人と本人の組・伏兵・塀や櫓の上の撃ち手・城の守り・動かない備（noAI・段の寄せ〔k712here〕でない fixed）・軽い描きが立っていた所の入れ替え（g._swapIn が 'rest' 以外・u.wkFrom）・
+//   開戦の並びの続き（_shEarly から45秒）・眠らせた兵を起こす（_rfAwake）・名のある将の足し（keep）。?k1216gate=0 で前
+const LAST_OFF = typeof location !== 'undefined' && /[?&]k1216gate=0\b/.test(location.search);
+function lastGate(rt, A, B, me) {
+  const t = rt.t || 0;
+  for (const u of B) {
+    if (u._hidMoved || !u.alive || u.isPlayer || u.isStruct || u.civ || u.wkFrom || u._crouch || u.perch || u.tower || u._btIn || (u.keep && u.name)) continue;
+    const g = u.group;
+    if (!g || g.isPlayerSquad || g.ambush || g.popOk || g.noAI || (g.fixed && !g.k712here) || g.garrison || g.interiorHold || WALLMAN.test(g.name || '')) continue;
+    if (g._swapIn && g._swapIn !== 'rest') continue;
+    if (g._shEarly != null && t - g._shEarly < 45 || (g._rfAwake && g._rfAwake > t)) continue;
+    const d = Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z);
+    if (d >= 60 && !(d < 120 && seenNow(rt, A, u))) continue;
+    const gc = g.center ? g.center() : g.anchor;
+    if (!gc || !Number.isFinite(gc.x)) continue;
+    const E1 = campSpot(rt, A, u.team, gc, me) || (rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team));
+    if (!E1) continue;
+    let bl = true; try { bl = !!A.wallBetween?.(E1, -1, gc); } catch (e) { bl = true; }
+    const h = bl ? innerHost(rt, A, u.team, gc) : E1;
+    if (!h) continue;
+    // 移す先も本人から見える所なら移さない（見える所から見える所へ飛ばさない）
+    if (Math.hypot(h.x - me.pos.x, h.z - me.pos.z) < 60) continue;
+    const k7 = (A._hideAdd || 0) % 9;
+    moveUnit(u, h.x + (k7 % 3 - 1) * 3 - u.pos.x, h.z + ((k7 / 3 | 0) - 1) * 3 - u.pos.z);
+    u._hidMoved = true; u._edgeIn = true;
+    A._hideAdd = (A._hideAdd || 0) + 1;
+    A._lastGate = (A._lastGate || 0) + 1;
+  }
+}

@@ -19,6 +19,7 @@ import { retreatDodge } from './bot_retreat.js';
 import { stageNow } from './stages.js';
 import { stackWatch } from './bot_stack.js';
 import { idleWatch } from './bot_idle.js';
+import { popStats } from './pop_watch.js';
 
 const Q = new URLSearchParams(location.search);
 const ONLY = Q.get('only') ? new Set(Q.get('only').split(',')) : null;
@@ -211,21 +212,9 @@ function survive(b, inp) {
     // 11/17 K360⑦（長の許し・n-map）：退く間も三歩の内で自分を打っている敵には打ち返す。手加減を外した後、孤立の退きのまま
     //   打ち返さず追手に打たれ続けて倒れた（金ヶ崎の始まりの段で三度）。刃が届く直前は構え（guardHold）を先にし、その合間だけ突く。人が遊ぶ時の手本
     if (attacker && ad <= 3 && !inp.guardHold && !(p.cd > 0)) inp.leftPressed = true;
-    // 11/21 cloud-41（武田編の章の通し・司令塔「囲まれた時に味方の方へ退く・槍衆の陰に入る」）：深手（三割五分以下）で味方の列が五歩より遠い時、
-    //   敵を向いたまま後ずさると追手の槍が届き続け、十数秒で倒れた（d12〜d15 の受けの段）。人は背を向けて走り、味方の槍衆の後ろ（列の四歩後ろ）へ駆け込む。
-    //   --q=sprintfall=0 で前の型
-    if (retreating && critical && mate && md > 5 && !p.mounted && p.sta > 8 && !/[?&]sprintfall=0/.test(location.search)) {
-      const cx = close ? ex / close : foe ? foe.pos.x : u.pos.x, cz = close ? ez / close : foe ? foe.pos.z : u.pos.z;
-      const ax = mate.pos.x - cx, az = mate.pos.z - cz, al = Math.hypot(ax, az) || 1;
-      const tx = mate.pos.x + ax / al * 4, tz = mate.pos.z + az / al * 4;
-      if (!army.wallBetween(u.pos, -1, { x: tx, z: tz })) {
-        if (p.lock) inp.e.add('KeyQ');
-        p.yaw = Math.atan2(tx - u.pos.x, tz - u.pos.z);
-        inp.guardHold = false; inp.leftPressed = false; inp.runHeld = true; inp.k.add('KeyW');
-        b._sprintFallN = (b._sprintFallN || 0) + 1;
-        return true;
-      }
-    }
+    // 深手でも下の退路探索を通す。味方への直進だけで早く返すと、
+    // 志賀の曲がった道・三方ヶ原の途中の切岸や横槍を見落とす。
+    // 傷や気力にかかわらず、検査した一歩を最後に駆け足へ替える。
     if (retreating && foe && (fd < 8 || md > 6)) {
       // 退避中も実際の打ち手を受ける。近いだけの敵へ向くと、横からの一撃が構えを抜ける。
       const face = attacker || pursuer || foe;
@@ -329,9 +318,16 @@ function survive(b, inp) {
       //   囲まれて全部塞がった時だけ、足場と壁が許せば味方へ戻る向きへそのまま押し出す（敵の数・強さは変えない）
       if (best === -Infinity && choose && moving && (u.mobbed || close >= 3)) {
         const sx = Math.sin(walk), sz = Math.cos(walk);
-        step.x = u.pos.x + sx * 1.5; step.z = u.pos.z + sz * 1.5;
-        if (!army.wallBetween(u.pos, -1, step) && b.world.walkable(step.x, step.z, u.pos.y) &&
-            Math.abs(b.world.heightAt(step.x, step.z) - u.pos.y) <= 1.5 && !(b.def.botRetreatStepAllowed && !b.def.botRetreatStepAllowed(b, step))) { bx = sx; bz = sz; }
+        // 志賀の坂と三方ヶ原の切岸は、向こう側が平らでも途中を横切れない。
+        // 包囲時の最後の候補も、普段の退路と同じ半歩ずつの検査を通す。
+        let clear = true;
+        for (let n = 1; clear && n <= 3; n++) {
+          step.x = u.pos.x + sx * n * .5; step.z = u.pos.z + sz * n * .5;
+          clear = !army.wallBetween(u.pos, -1, step) && b.world.walkable(step.x, step.z, u.pos.y) &&
+            Math.abs(b.world.heightAt(step.x, step.z) - u.pos.y) <= 1.5 &&
+            !(b.def.botRetreatStepAllowed && !b.def.botRetreatStepAllowed(b, step));
+        }
+        if (clear) { bx = sx; bz = sz; }
       }
       // 近い打ち手がなく、足場と道の向きが同じ間は四分の一秒ごと。
       if (choose) {
@@ -2187,6 +2183,9 @@ function watchStep(b, dt, c) {
   const per = c.per, p = b.player, u = p.u, t = b.t;
   c.acc = (c.acc || 0) + dt;
   const sec = c.acc >= 1; if (sec) c.acc = 0;
+  // 12/16 Kaito（全217戦の報告 8章「60秒以上敵と接触しない時間を作らない」）：本人の 18m 内に戦える敵がいない一番長い間（秒）を数える
+  if (sec && c.curRep && !b.over && b.phase !== 'brief' && t > 20 && u.alive) { const R = c.curRep, f = b.army.nearestEnemy(u, 18, (o) => !o.fleeing && !o.isStruct && !o.civ && !o.noTarget); if (f || R._gapT == null) R._gapT = t; R.maxGap = Math.max(R.maxGap || 0, Math.round(t - R._gapT)); }
+  if (sec && c.curRep && b._popW) { try { c.curRep.pop = popStats(b); } catch (e) { /* 数は終わりの札でも書く */ } }   // 12/16 Kaito：持ち時間で切れた戦も、見える所の湧き・消え・飛び・回りを残す
   // 号令の輪で選んだのに、号令が出ない
   if (c.radialWant && t - c.radialWant.t > 1) { if (!c.radialWant.ok && (!c.radialHandled || c.radialHandled.id !== c.radialWant.id || c.radialHandled.t < c.radialWant.t)) c.add(`radial-fail:${c.radialWant.id}`, '号令の輪で選んだのに、号令が出なかった', `「${c.radialWant.id}」を選んで放した（${c.where}）${radialTraceNote(c.b)}${c.radialWant.why ? '・' + c.radialWant.why : ''}`, 3, { shot: true, fix: 'touch.js の号令の丸の滑らせ方と player.js の radialSel を見直す' }); c.radialWant = null; }
   // 号令の効き目（出してから3秒で、組の何割が動き出したか）
@@ -3041,7 +3040,8 @@ async function playPersona(game, spec, aud, c) {
   rep.heads = b.meritBagCount || 0;   // 首袋に納めた数（K071 首取り）
   { const P = c.pinW; rep.pinReach = P ? `${P.reached}/${P.n}` : '—'; rep.pinBad = P && P.bad.length ? P.bad.slice(0, 5).join('／') : ''; }   // 行き先のピンへ歩けたか（K177）
   { const A = c.arr; rep.arrive = A ? `${A.n - A.empty}/${A.n}` : '—'; rep.arriveEmpty = A && A.list.length ? A.list.slice(0, 5).join('／') : ''; }   // 行き先に着いて何か起きた数（K175）
-  try { rep.botStat = b.def?.botStat ? String(b.def.botStat(b)) : ''; } catch (e) { rep.botStat = ''; }   // 戦ごとの数（K019 天王寺の一斉射撃など）
+  try { rep.botStat = b.def?.botStat ? String(b.def.botStat(b)) : ''; } catch (e) { rep.botStat = ''; }
+  { const L = b._lull; rep.lull = L ? { pushes: L.n || 0, arrive: L.nArr || 0 } : null; delete rep._gapT; } try { rep.pop = popStats(b, spec.id) || rep.pop || null; } catch (e) { rep.pop = rep.pop || null; }   // 12/16 Kaito：押し寄せた回数（lull_push.js）   // 戦ごとの数（K019 天王寺の一斉射撃など）
   rep.missile = b.army?.missile ? Object.assign({ allyN: b.army.missile.allyN }, b.army.missile.stats) : null;   // 弓・鉄砲の怖さの数（missile.js）
   rep.time = rep.decisionTime ?? Math.round(b.t);
   rep.afterDecision = Math.max(0, Math.round(b.t) - rep.time);

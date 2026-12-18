@@ -1,0 +1,301 @@
+// K836 待合（kaito 12/18「オンライン対戦は、こんな感じがいい」・手本 docs/kaito_refs_all/online_lobby_1218.png）。
+//   ?lobby の旗がある時だけ読む（main.js）。今の二人で遊ぶ仕組み（net_coop.js・net_transport.js）をそのまま使い、その前に待合を足しただけ。
+//   形：左上［戻る］と部屋の番号（4文字・押すと共有）／四つの席の札が横に並ぶ（番号・名前・武器の絵・待機中か準備完了・主の冠）／
+//       空いた席は大きな［＋］（押すと招く札：番号・共有・QR）／左下［強さを揃える］の切り替え／右下の大きな緑［準備完了］／右上に戦の名と人の数の絵。
+//   運び：部屋の番号 ABCD → 運び屋の部屋 'lb-ABCD'（rtc は PeerJS の名 risshin-room-lb-ABCD。主に皆が集まる星の形）。
+//   準備完了が二人以上そろう → 主が {t:'go'} を送り、皆が同じ戦を同じ部屋の Co-op（window.__coop）で始める。開戦の札は待合で揃えたので自分で押す。
+//   紹介の褒美（App Store 3.1.1・3.2.2：買わずにもらえる・共有するだけでは渡さない・回数に上限）：実際に一緒に出陣した時だけ、
+//     招いた人（主）は新しい友達ごとに一枚（五人まで）、招かれた人は初めての一度だけ一枚、「SR 以上の選択券」（登用の券・toyo_rules の sSelect）。
+import { isEn } from './i18n.js';
+import { myId, cleanName } from './net_invite.js';
+import { openTransport } from './net_transport.js';
+
+const T = (ja, en) => (isEn() ? en : ja);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 紛れる字（0/O・1/I）は外す
+export const SEATS = 4;
+const BEAT_MS = 1500, DROP_MS = 6000;
+// 招かれた人の武将（主は自分の名前）。net_coop.js の COOP_GENERALS と同じ並び
+const GENERALS = ['森可成', '河尻秀隆', '池田恒興', '丹羽長秀'];
+
+export function newCode(rand = Math.random) { let s = ''; for (let i = 0; i < 4; i++) s += ABC[Math.floor(rand() * ABC.length) % ABC.length]; return s; }
+export const cleanCode = (s) => String(s || '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/I/g, '1').split('').filter((c) => ABC.includes(c)).join('').slice(0, 4);
+const WEB_URL = 'https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/';
+export function lobbyUrl(code, bid) {
+  let base = WEB_URL;
+  try { if (/^https?:$/.test(location.protocol) && (/github\.io$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) base = location.origin + location.pathname; } catch (e) { /* 決まった URL */ }
+  return `${base}?lobby=${code}&battle=${encodeURIComponent(bid || '')}`;
+}
+
+// ---- 紹介の褒美 ----
+const REF_BY = 'risshin.referBy', REF_LIST = 'risshin.referred', REF_PEND = 'risshin.referPend', REF_MAX = 5;
+const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 覚えられない端末 */ } };
+// 一緒に出陣した時に呼ぶ。返す：もらった券の数
+export function referReward({ host, hostId, others }) {
+  let n = 0;
+  if (host) {
+    const list = lsGet(REF_LIST, []);
+    for (const o of others) if (o && !list.includes(o) && list.length < REF_MAX) { list.push(o); n++; }
+    if (n) lsSet(REF_LIST, list);
+  } else if (hostId && !lsGet(REF_BY, '')) { lsSet(REF_BY, hostId); n = 1; }
+  if (n) { lsSet(REF_PEND, (lsGet(REF_PEND, 0) | 0) + n); drainRefer(); }
+  return n;
+}
+// 預かりの券を登用の帳（オンラインの保存）へ入れる。保存がまだ無い人は、預かったまま（house.js の loadOnline が後で入れる）
+export async function drainRefer() {
+  const n = lsGet(REF_PEND, 0) | 0; if (!n) return 0;
+  try {
+    const H = await import('./online/house.js'); const o = H.loadOnline(); if (!o) return 0;
+    o.toyo = { ...(o.toyo || {}) }; o.toyo.tickets = { sSelect: 0, ssRandom: 0, ssSelect: 0, pickup: 0, ...(o.toyo.tickets || {}) };
+    o.toyo.tickets.sSelect += n; lsSet(REF_PEND, 0); H.saveOnline(o); return n;
+  } catch (e) { return 0; }
+}
+
+// ---- 絵 ----
+const SVG = (inner, w = 48, h = 48, vb = '0 0 48 48') => `<svg viewBox="${vb}" width="${w}" height="${h}" aria-hidden="true">${inner}</svg>`;
+const ART = {
+  back: SVG('<path d="M30 8 L12 24 L30 40" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>', 26, 26),
+  share: SVG('<circle cx="36" cy="10" r="6" fill="currentColor"/><circle cx="12" cy="24" r="6" fill="currentColor"/><circle cx="36" cy="38" r="6" fill="currentColor"/><path d="M36 10 L12 24 L36 38" fill="none" stroke="currentColor" stroke-width="4"/>', 22, 22),
+  plus: SVG('<path d="M24 6 V42 M6 24 H42" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>', 64, 64),
+  crown: SVG('<path d="M4 38 L8 12 L18 24 L24 6 L30 24 L40 12 L44 38 Z" fill="#f0c64a" stroke="#6b4b10" stroke-width="2"/>', 26, 26),
+  wait: SVG('<path d="M12 4 H36 M12 44 H36 M14 4 C14 18 34 18 34 24 C34 30 14 30 14 44 M34 4 C34 18 14 18 14 24 C14 30 34 30 34 44" fill="none" stroke="currentColor" stroke-width="4"/>', 20, 20),
+  check: SVG('<path d="M8 26 L20 38 L42 10" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>', 22, 22),
+  person: (on) => SVG(`<circle cx="24" cy="14" r="9" fill="${on ? '#f1e9d8' : 'none'}" stroke="#f1e9d8" stroke-width="3"/><path d="M8 44 C8 30 40 30 40 44 Z" fill="${on ? '#f1e9d8' : 'none'}" stroke="#f1e9d8" stroke-width="3"/>`, 18, 18),
+  ticket: SVG('<path d="M4 12 H44 V20 A4 4 0 0 0 44 28 V36 H4 V28 A4 4 0 0 0 4 20 Z" fill="#e8c43a" stroke="#6b4b10" stroke-width="2"/><path d="M16 14 V34" stroke="#6b4b10" stroke-width="2" stroke-dasharray="3 3"/>', 26, 26),
+  even: SVG('<path d="M24 6 V40 M10 40 H38 M6 16 H42" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M6 16 L2 28 H14 Z M42 16 L38 28 H46 Z" fill="currentColor"/>', 26, 26),
+  qr: SVG('<rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor" stroke-width="4"/><rect x="28" y="4" width="16" height="16" fill="none" stroke="currentColor" stroke-width="4"/><rect x="4" y="28" width="16" height="16" fill="none" stroke="currentColor" stroke-width="4"/><rect x="30" y="30" width="6" height="6" fill="currentColor"/><rect x="38" y="38" width="6" height="6" fill="currentColor"/>', 22, 22),
+  // 武器（G.equip.weapon の頭の字で選ぶ）
+  spear: SVG('<path d="M10 92 L56 8" stroke="#c9a46a" stroke-width="5" stroke-linecap="round"/><path d="M56 8 L64 2 L60 14 Z" fill="#dfe6ee" stroke="#8a96a4" stroke-width="1.5"/>', 72, 96, '0 0 72 96'),
+  katana: SVG('<path d="M14 86 C30 60 46 34 62 6" stroke="#dfe6ee" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M8 94 L20 76" stroke="#3a2a1a" stroke-width="7" stroke-linecap="round"/><path d="M12 78 L24 86" stroke="#c9a46a" stroke-width="4"/>', 72, 96, '0 0 72 96'),
+  bow: SVG('<path d="M20 6 C64 30 64 66 20 90" stroke="#7a4a22" stroke-width="5" fill="none"/><path d="M20 6 L20 90" stroke="#e8e0cc" stroke-width="1.5"/><path d="M8 48 L60 48" stroke="#c9a46a" stroke-width="3"/><path d="M60 48 L52 43 L52 53 Z" fill="#dfe6ee"/>', 72, 96, '0 0 72 96'),
+  gun: SVG('<path d="M6 70 L60 22" stroke="#3a3a3a" stroke-width="5" stroke-linecap="round"/><path d="M6 70 L22 74 L30 62 L20 58 Z" fill="#7a4a22"/>', 72, 96, '0 0 72 96'),
+};
+const weaponOf = (w) => (/^(katana|tachi|uchi|sword)/.test(w || '') ? 'katana' : /^(yumi|bow)/.test(w || '') ? 'bow' : /^(teppo|gun|tanegashima)/.test(w || '') ? 'gun' : 'spear');
+
+const CSS = `#lobby{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 30%,#2b2a26,#121110 75%);color:#f1e9d8;font:16px/1.3 system-ui,-apple-system,"Hiragino Sans",sans-serif;user-select:none;-webkit-user-select:none}
+#lobby button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#lobby .top,#lobby .bot{display:flex;align-items:center;gap:8px}
+#lobby .sp{flex:1}
+#lobby .bk{min-width:48px;min-height:48px;border-radius:24px;border:1px solid #8a7444;background:#2a241b;display:flex;align-items:center;justify-content:center;padding:0}
+#lobby .code{min-height:48px;padding:0 14px;border-radius:24px;border:1px solid #b8963e;background:#1d1a15;display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:.18em}
+#lobby .mode{min-height:44px;padding:0 12px;border-radius:22px;background:#1d1a15;border:1px solid #5a4a2e;display:flex;align-items:center;gap:8px;font-size:15px;max-width:46vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#lobby .mode i{display:flex;gap:1px}
+#lobby .seats{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;min-height:0}
+#lobby .seat{position:relative;border-radius:10px;border:1px solid #5a4a2e;background:linear-gradient(#2a251d,#1a1713);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 6px;min-height:0;overflow:hidden}
+#lobby .seat.me{border:2px solid #e8c43a;box-shadow:0 0 14px #e8c43a55}
+#lobby .seat .no{position:absolute;left:8px;top:6px;font-weight:800;font-size:18px;color:#e8c43a}
+#lobby .seat .cr{position:absolute;right:6px;top:4px}
+#lobby .seat .nm{font-weight:700;font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:18px}
+#lobby .seat .wp{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#lobby .seat .wp svg{max-height:100%}
+#lobby .seat .st{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 12px;border-radius:15px;background:#3a3328;font-size:14px}
+#lobby .seat .st.ok{background:#2f7d3a;color:#fff}
+#lobby .seat.empty{border-style:dashed;border-color:#8a7444;background:rgba(40,34,26,.55);justify-content:center;gap:6px;color:#e8d9b0;width:100%}
+#lobby .seat.empty .tk{position:absolute;right:6px;top:6px;display:flex;align-items:center;gap:2px;font-weight:800;color:#e8c43a;font-size:14px}
+#lobby .ev{min-height:48px;padding:0 14px;border-radius:24px;border:1px solid #8a7444;background:#2a241b;display:flex;align-items:center;gap:8px}
+#lobby .ev .sw{width:44px;height:26px;border-radius:13px;background:#555;position:relative;transition:background .2s}
+#lobby .ev .sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:10px;background:#fff;transition:left .2s}
+#lobby .ev[aria-pressed="true"] .sw{background:#2f9d44}
+#lobby .ev[aria-pressed="true"] .sw::after{left:21px}
+#lobby .ev:disabled{opacity:.75;cursor:default}
+#lobby .rd{min-width:220px;min-height:56px;border-radius:12px;border:0;background:#2fa046;color:#fff;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 4px 0 #1d6a2c}
+#lobby .rd[aria-pressed="true"]{background:#1f5f2c;box-shadow:inset 0 2px 0 #0d3a17}
+#lobby .msg{min-height:20px;font-size:14px;color:#ffcf8a;text-align:center}
+#lobby .go{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);font-size:84px;font-weight:900;color:#fff}
+#lobby-inv{position:fixed;inset:0;z-index:9995;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+#lobby-inv .bx{display:flex;gap:16px;align-items:center;padding:16px;border-radius:12px;background:#1b1813;border:1px solid #b8963e;color:#f1e9d8;max-width:calc(100vw - 24px);box-sizing:border-box}
+#lobby-inv .q{background:#fff;padding:8px;border-radius:6px;line-height:0}
+#lobby-inv .q svg{width:min(42vh,180px);height:auto}
+#lobby-inv .cl{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+#lobby-inv .big{font-size:34px;font-weight:900;letter-spacing:.2em;text-align:center}
+#lobby-inv button{min-height:48px;border-radius:10px;border:1px solid #b8963e;background:#2a241b;color:#f1e9d8;font:700 16px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;cursor:pointer}
+#lobby-inv button.ln{background:#06c755;border-color:#06c755;color:#fff}
+#lobby-join .cd{display:flex;gap:8px;justify-content:center;margin:0 0 12px}
+#lobby-join .cd input{width:52px;height:60px;text-align:center;font:800 30px system-ui,sans-serif;text-transform:uppercase;background:#1d1a15;color:#f1e9d8;border:2px solid #8a7444;border-radius:8px;padding:0}
+@media (max-height:360px){#lobby .rd{min-height:48px}#lobby .seat .nm{margin-top:14px}}`;
+
+function loadScript(rel) {
+  return new Promise((ok, ng) => {
+    if (rel.includes('qrcode') && window.qrcode) return ok();
+    const s = document.createElement('script'); s.src = new URL(rel, import.meta.url).href; s.onload = ok; s.onerror = () => ng(new Error(rel)); document.head.appendChild(s);
+  });
+}
+// 押した手の中で呼ぶ（iPhone の共有は押した直後でないと開かない）。端末の共有が無い時は写す
+function shareLink(code, battle) {
+  const url = lobbyUrl(code, battle?.id), text = T(`戦国立身3D「${battle?.name || ''}」で一緒に出陣しよう。部屋 ${code}`, `Join me in Sengoku Risshin 3D "${battle?.name || ''}". Room ${code}`);
+  const copy = async () => { try { await navigator.clipboard.writeText(`${text}\n${url}`); return 'copied'; } catch (e) { return ''; } };
+  try { if (navigator.share) return navigator.share({ title: T('戦国立身3D', 'Sengoku Risshin 3D'), text, url }).then(() => 'shared', (e) => (e && e.name === 'AbortError' ? '' : copy())); } catch (e) { /* 共有が無い */ }
+  return copy();
+}
+const lineUrl = (code, battle) => 'https://line.me/R/share?text=' + encodeURIComponent(`${T('戦国立身3Dで一緒に出陣しよう', 'Play Sengoku Risshin 3D with me')} ${lobbyUrl(code, battle?.id)}`);
+
+// 招く札：大きな番号・QR・共有・LINE
+function inviteSheet(code, battle) {
+  document.getElementById('lobby-inv')?.remove();
+  const el = document.createElement('div'); el.id = 'lobby-inv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="bx"><div class="q" aria-label="QR"></div><div class="cl">
+    <div class="big" aria-label="${T('部屋の番号', 'Room code')}">${code}</div>
+    <button type="button" data-k="share">${ART.share}${T('送る', 'Share')}</button>
+    <button type="button" class="ln" data-k="line">LINE</button>
+    <button type="button" data-k="x" aria-label="${T('閉じる', 'Close')}">${ART.back}</button></div></div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  el.querySelector('[data-k=x]').onclick = () => el.remove();
+  el.querySelector('[data-k=share]').onclick = () => shareLink(code, battle);
+  el.querySelector('[data-k=line]').onclick = () => { try { window.open(lineUrl(code, battle), '_blank', 'noopener'); } catch (e) { /* 開けない */ } };
+  loadScript('./vendor/qrcode.js').then(() => { const q = window.qrcode(0, 'M'); q.addData(lobbyUrl(code, battle?.id)); q.make(); const box = el.querySelector('.q'); if (box) box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }).catch(() => el.querySelector('.q')?.remove());
+  return el;
+}
+
+// ---- 待合 ----
+//   o：{ battle:{id,name,index}, code?（入る時）, host（作る時 true）, G, start(i, coop), back(), kind? }
+let cur = null;
+export function openLobby(o) {
+  cur?.close();
+  const host = !o.code;
+  const code = host ? newCode() : cleanCode(o.code);
+  const kind = o.kind || window.__lobbyKind || (/[?&]net=bc\b/.test(location.search) ? 'bc' : 'rtc');
+  const me = myId();
+  const weapon = weaponOf(o.G?.equip?.weapon);
+  const L = { code, host, kind, me, seats: [], even: false, ready: false, started: false, closed: false, bid: o.battle?.id, bname: o.battle?.name || '', hostRank: o.G?.rank | 0 };
+  const tp = openTransport(kind, 'lb-' + code, { host });
+  L.tp = tp;
+  if (!document.getElementById('lobby-css')) { const s = document.createElement('style'); s.id = 'lobby-css'; s.textContent = CSS; document.head.appendChild(s); }
+  const el = document.createElement('div'); el.id = 'lobby'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  document.body.appendChild(el); L.el = el;
+  const msg = (t) => { const m = el.querySelector('.msg'); if (m) m.textContent = t || ''; };
+  // 主の帳：席は入った順。0 は主
+  const seen = new Map();   // 客の id → 最後の脈の時刻
+  if (host) L.seats = [{ id: tp.id, name: me, wp: weapon, ready: false, host: true }];
+  const broadcast = () => { if (host) tp.send({ t: 'seats', seats: L.seats, even: L.even, bid: L.bid, bname: L.bname }); };
+  const mine = () => L.seats.findIndex((s) => s.id === tp.id);
+  let drawn = '';
+  const render = () => {
+    if (L.closed || L.started) return;
+    const key = JSON.stringify([L.seats, L.even, L.bname, mine()]);   // 変わった時だけ描き直す（押している最中に札が替わって押し損ねないように）
+    if (key === drawn) return; drawn = key;
+    const n = L.seats.length, my = mine(), meS = L.seats[my];
+    const people = Array.from({ length: SEATS }, (_, i) => ART.person(i < n)).join('');
+    const seats = Array.from({ length: SEATS }, (_, i) => {
+      const s = L.seats[i];
+      if (!s) return `<button type="button" class="seat empty" data-k="inv" aria-label="${T('友達を招く', 'Invite a friend')}">${ART.plus}<span class="tk">${ART.ticket}+1</span></button>`;
+      return `<div class="seat${i === my ? ' me' : ''}"><span class="no">${i + 1}</span>${s.host ? `<span class="cr" aria-label="${T('主', 'Host')}">${ART.crown}</span>` : ''}
+        <span class="nm">${esc(s.name)}</span><span class="wp">${ART[s.wp] || ART.spear}</span>
+        <span class="st${s.ready ? ' ok' : ''}">${s.ready ? ART.check + T('準備完了', 'Ready') : ART.wait + T('待機中', 'Waiting')}</span></div>`;
+    }).join('');
+    el.innerHTML = `<div class="top"><button type="button" class="bk" data-k="back" aria-label="${T('戻る', 'Back')}">${ART.back}</button>
+      <button type="button" class="code" data-k="code" aria-label="${T('部屋の番号・押すと送る', 'Room code, tap to share')}">${code}${ART.share}</button>
+      <span class="sp"></span><span class="mode"><span>${esc(L.bname)}</span><i aria-label="${n}/${SEATS}">${people}</i></span></div>
+      <div class="seats">${seats}</div>
+      <div class="msg" aria-live="polite"></div>
+      <div class="bot"><button type="button" class="ev" data-k="even" aria-pressed="${L.even}" ${host ? '' : 'disabled'} aria-label="${T('強さを揃える', 'Even strength')}">${ART.even}<span>${T('強さを揃える', 'Even')}</span><span class="sw"></span></button>
+      <span class="sp"></span><button type="button" class="rd" data-k="ready" aria-pressed="${!!meS?.ready}" ${meS ? '' : 'disabled'}>${meS?.ready ? ART.check : ''}${T('準備完了', 'Ready')}</button></div>`;
+    if (!meS) msg(L.full ? T('この部屋は満員です。', 'This room is full.') : T('つないでいます…', 'Connecting...'));   // 満員の知らせの後に席の便りで描き直しても、満員のまま見せる
+    else if (n < 2) msg('');
+  };
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-k]'); if (!b || L.started) return;
+    const k = b.dataset.k;
+    if (k === 'back') { L.close(); o.back?.(); }
+    else if (k === 'code') shareLink(code, o.battle);
+    else if (k === 'inv') inviteSheet(code, o.battle);
+    else if (k === 'even' && host) { L.even = !L.even; broadcast(); render(); }
+    else if (k === 'ready') {
+      const i = mine(); if (i < 0) return;
+      L.ready = !L.seats[i].ready;
+      if (host) { L.seats[i].ready = L.ready; broadcast(); render(); tryGo(); }
+      else { L.seats[i].ready = L.ready; render(); tp.send({ t: 'rdy', v: L.ready }); }
+    }
+  });
+  // 主：皆が準備完了（二人以上）なら出陣を告げる
+  const tryGo = () => {
+    if (!host || L.started || L.seats.length < 2 || !L.seats.every((s) => s.ready)) return;
+    const room = 'lb' + code + Math.random().toString(36).slice(2, 8);
+    const go = { t: 'go', room, bid: L.bid, even: L.even, rank: L.hostRank, hostId: me, names: L.seats.map((s) => s.name), gens: L.seats.map((s, i) => (i === 0 ? '' : GENERALS[(i - 1) % GENERALS.length])) };
+    tp.send(go); setTimeout(() => tp.send(go), 300);   // 二度送る（取りこぼし）
+    launch(go, 0);
+  };
+  const launch = (go, seat) => {
+    if (L.started) return; L.started = true;
+    const ov = document.createElement('div'); ov.className = 'go'; ov.textContent = '3'; el.appendChild(ov);
+    let n = 3; const tick = setInterval(() => { n--; if (n > 0) ov.textContent = String(n); else { clearInterval(tick); begin(); } }, 600);
+    const begin = () => {
+      const others = go.names.filter((x, i) => i !== seat);
+      L.reward = referReward({ host: seat === 0, hostId: go.hostId, others });
+      if (go.even && seat !== 0 && o.G) o.G.rank = go.rank;
+      const coop = { role: seat === 0 ? 'host' : 'guest', room: go.room, kind, general: seat === 0 ? (o.G?.name || me) : go.gens[seat] || '', lobby: code };
+      L.close(); window.__lobbyGo = { code, seat, room: go.room, reward: L.reward, at: Date.now() };
+      const i = o.indexOf ? o.indexOf(go.bid) : o.battle?.index;
+      o.start(i, coop);
+    };
+  };
+  tp.onMessage((m) => {
+    if (L.closed) return;
+    if (host) {
+      if (m.t === 'hi') {
+        const known = L.seats.find((s) => s.id === m.from);
+        seen.set(m.from, performance.now());
+        if (!known) {
+          if (L.seats.length >= SEATS || L.started) { tp.send({ t: 'full' }, m.from); return; }
+          L.seats.push({ id: m.from, name: cleanName(m.name) || '?', wp: ART[m.wp] ? m.wp : 'spear', ready: false, host: false });
+          broadcast(); render();
+        } else if (known.ready !== !!m.rdy) { known.ready = !!m.rdy; broadcast(); render(); tryGo(); }
+      } else if (m.t === 'rdy') {
+        const s = L.seats.find((x) => x.id === m.from); if (s) { s.ready = !!m.v; seen.set(m.from, performance.now()); broadcast(); render(); tryGo(); }
+      } else if (m.t === 'bye') { L.seats = L.seats.filter((s) => s.id !== m.from); broadcast(); render(); }
+      return;
+    }
+    if (m.t === 'seats') {
+      L.seats = m.seats || []; L.even = !!m.even; L.bid = m.bid || L.bid; L.bname = m.bname || L.bname;
+      const i = mine(); if (i >= 0) L.ready = !!L.seats[i].ready;
+      L.lastSeats = performance.now(); render();
+    } else if (m.t === 'go') { const i = (m.names || []).length ? L.seats.findIndex((s) => s.id === tp.id) : -1; if (i > 0) launch(m, i); }
+    else if (m.t === 'full') { L.full = true; msg(T('この部屋は満員です。', 'This room is full.')); }
+  });
+  // 脈：客は一秒半ごとに「居る」を送る（主の帳に席を取る・取り直す）。主は六秒来ない客を外す
+  L.beat = setInterval(() => {
+    if (L.closed || L.started) return;
+    if (host) {
+      const now = performance.now(), before = L.seats.length;
+      L.seats = L.seats.filter((s) => s.host || now - (seen.get(s.id) || now) < DROP_MS);
+      if (L.seats.length !== before) render();
+      broadcast();
+    } else {
+      tp.send({ t: 'hi', name: me, wp: weapon, rdy: L.ready });
+      if (L.lastSeats && performance.now() - L.lastSeats > DROP_MS) { L.seats = []; L.lastSeats = 0; render(); }
+    }
+  }, BEAT_MS);
+  L.close = () => {
+    if (L.closed) return; L.closed = true; clearInterval(L.beat);
+    if (!host && !L.started) { try { tp.send({ t: 'bye' }); } catch (e) { /* 切れた */ } }
+    setTimeout(() => { try { tp.close(); } catch (e) { /* 片付け */ } }, L.started ? 1500 : 200);
+    el.remove(); document.getElementById('lobby-inv')?.remove();
+    if (cur === L) cur = null;
+  };
+  if (!host) tp.send({ t: 'hi', name: me, wp: weapon, rdy: false });
+  render();
+  cur = L; window.__lobby = L;
+  return L;
+}
+
+// 番号で入る札（ホームから）：四つの枠に番号を入れて［→］。［＋］で自分の部屋を作る
+export function joinScreen({ onJoin, onCreate, back }) {
+  document.getElementById('lobby-join')?.remove();
+  if (!document.getElementById('lobby-css')) { const s = document.createElement('style'); s.id = 'lobby-css'; s.textContent = CSS; document.head.appendChild(s); }
+  const el = document.createElement('div'); el.id = 'lobby-inv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="bx" id="lobby-join" style="flex-direction:column"><div class="cd">${[0, 1, 2, 3].map((i) => `<input data-i="${i}" maxlength="1" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${T('部屋の番号', 'Room code')} ${i + 1}">`).join('')}</div>
+    <div style="display:flex;gap:8px"><button type="button" data-k="x" aria-label="${T('戻る', 'Back')}">${ART.back}</button><button type="button" data-k="new" aria-label="${T('部屋を作る', 'Make a room')}">${SVG('<path d="M24 6 V42 M6 24 H42" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>', 22, 22)}</button><button type="button" data-k="go" style="background:#2fa046;border-color:#2fa046;color:#fff;flex:1" aria-label="${T('入る', 'Join')}">${SVG('<path d="M6 24 H38 M26 10 L40 24 L26 38" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>', 26, 26)}</button></div></div>`;
+  document.body.appendChild(el);
+  const ins = [...el.querySelectorAll('input')];
+  ins.forEach((inp, i) => {
+    inp.addEventListener('input', () => { const v = cleanCode(inp.value); if (v.length > 1) { v.split('').forEach((c, j) => { if (ins[i + j]) ins[i + j].value = c; }); } else inp.value = v; const nx = ins.find((x) => !x.value); (nx || ins[3]).focus(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Backspace' && !inp.value && i > 0) ins[i - 1].focus(); if (e.key === 'Enter') go(); });
+  });
+  const go = () => { const c = cleanCode(ins.map((x) => x.value).join('')); if (c.length !== 4) { (ins.find((x) => !x.value) || ins[0]).focus(); return; } el.remove(); onJoin(c); };
+  el.querySelector('[data-k=go]').onclick = go;
+  el.querySelector('[data-k=new]').onclick = () => { el.remove(); onCreate(); };
+  el.querySelector('[data-k=x]').onclick = () => { el.remove(); back?.(); };
+  ins[0].focus();
+  return el;
+}
