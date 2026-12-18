@@ -38,9 +38,13 @@ export function mountSignalRing({ kinds, colors, onPick, doc = document, hold = 
     let cx = Math.max(R + 30, Math.min(w - R - 30, x)), cy = Math.max(R + 30, Math.min(h - R - 30, y));
     // 12/18 kaito「何この右上の」（姉川・anegawa_wheel_1218.webp）：輪が右上の任務の札と小さな地図に重なった。札・地図・左上の釦に掛かる時は画面の真ん中へ置く（?k1218ring=0 で前）
     if (K1218RING) {
-      const box = { l: cx - R - 30, r: cx + R + 30, t: cy - R - 30, b: cy + R + 30 };
-      const hit = [...doc.querySelectorAll('#h-prog, #minimap, #mini-map, .minimap, #hud .tl, #tc-top')].some((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && q.left < box.r && q.right > box.l && q.top < box.b && q.bottom > box.t; });
-      if (hit) { cx = w / 2; cy = Math.max(R + 30, Math.min(h - R - 30, h * 0.55)); }
+      // 避ける所：右上の任務の札・小さな地図・左上の釦・左の合図の釦・下の操作の絵と、主人公（三人称で画面の真ん中の下・横 ±110px・高さ 35〜92%）
+      const av = [...doc.querySelectorAll('#h-prog, #minimap, #hud .tl, #tc-top, #net-ring-btn, #g18-keys, #hud .bl, #tc .tb')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.height > 0);
+      av.push({ left: w / 2 - 110, right: w / 2 + 110, top: h * .35, bottom: h * .92 });
+      const clear = (x0, y0) => { const l = x0 - R - 30, r = x0 + R + 30, t = y0 - R - 30, b = y0 + R + 30; return l >= 0 && r <= w && t >= 0 && b <= h && !av.some((q) => q.left < r && q.right > l && q.top < b && q.bottom > t); };
+      const cand = [[cx, cy], [w * .25, h * .5], [w * .75, h * .55], [w * .25, h * .62], [w * .75, h * .65], [w * .5, h * .3]];
+      const ok = cand.find(([x0, y0]) => clear(x0, y0));
+      if (ok) { cx = ok[0]; cy = ok[1]; } else { cx = w * .25; cy = Math.max(R + 30, Math.min(h - R - 30, h * .55)); }
       clearTimeout(idle); idle = setTimeout(() => close(), 5000);   // 選ばずに五秒で閉じる
     }
     btns.forEach((b, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / btns.length; b.style.left = (cx + Math.cos(a) * R - 26) + 'px'; b.style.top = (cy + Math.sin(a) * R - 26) + 'px'; });
