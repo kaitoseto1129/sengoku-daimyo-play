@@ -13,6 +13,7 @@ const ICON = {
   ordW: (c) => `<circle cx="10" cy="24" r="6" fill="${c}"/><circle cx="24" cy="24" r="6" fill="${c}"/><circle cx="38" cy="24" r="6" fill="${c}"/>`,
   retreat: (c) => `<polygon points="6,8 42,8 24,42" fill="${c}"/>`,
 };
+const K1218RING = typeof location === 'undefined' || !/[?&]k1218ring=0\b/.test(location.search);
 const svg = (inner, size = 48) => `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`;
 const css = (el, s) => { el.style.cssText = s; return el; };
 
@@ -30,14 +31,24 @@ export function mountSignalRing({ kinds, colors, onPick, doc = document, hold = 
   });
   const ring = { at: null, open: false };
   const R = Math.max(74, Math.ceil(kinds.length * 60 / (2 * Math.PI)));
+  let idle = null;
   const open = (x, y, at) => {
     // 画面の端で切れないよう、輪の中心を内へ寄せる
     const w = doc.documentElement.clientWidth || innerWidth, h = doc.documentElement.clientHeight || innerHeight;
-    const cx = Math.max(R + 30, Math.min(w - R - 30, x)), cy = Math.max(R + 30, Math.min(h - R - 30, y));
+    let cx = Math.max(R + 30, Math.min(w - R - 30, x)), cy = Math.max(R + 30, Math.min(h - R - 30, y));
+    // 12/18 kaito「何この右上の」（姉川・anegawa_wheel_1218.webp）：輪が右上の任務の札と小さな地図に重なった。札・地図・左上の釦に掛かる時は画面の真ん中へ置く（?k1218ring=0 で前）
+    if (K1218RING) {
+      const box = { l: cx - R - 30, r: cx + R + 30, t: cy - R - 30, b: cy + R + 30 };
+      const hit = [...doc.querySelectorAll('#h-prog, #minimap, #mini-map, .minimap, #hud .tl, #tc-top')].some((e) => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && q.left < box.r && q.right > box.l && q.top < box.b && q.bottom > box.t; });
+      if (hit) { cx = w / 2; cy = Math.max(R + 30, Math.min(h - R - 30, h * 0.55)); }
+      clearTimeout(idle); idle = setTimeout(() => close(), 5000);   // 選ばずに五秒で閉じる
+    }
     btns.forEach((b, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / btns.length; b.style.left = (cx + Math.cos(a) * R - 26) + 'px'; b.style.top = (cy + Math.sin(a) * R - 26) + 'px'; });
     ring.at = at || null; ring.open = true; root.style.display = 'block'; root.style.pointerEvents = 'auto';
   };
-  const close = () => { ring.open = false; root.style.display = 'none'; root.style.pointerEvents = 'none'; };
+  const close = () => { clearTimeout(idle); ring.open = false; root.style.display = 'none'; root.style.pointerEvents = 'none'; };
+  const onEsc = (e) => { if (ring.open && e.key === 'Escape') { e.preventDefault(); close(); } };
+  if (K1218RING) doc.addEventListener('keydown', onEsc, true);
   root.addEventListener('pointerdown', (e) => { if (e.target === root) close(); });   // 輪の外を押せば閉じる
   doc.body.appendChild(root);
 
@@ -45,6 +56,7 @@ export function mountSignalRing({ kinds, colors, onPick, doc = document, hold = 
   let timer = null, start = null;
   const down = (e) => {
     if (ring.open || (e.button && e.button !== 0)) return;
+    if (K1218RING && e.pointerType !== 'touch') return;   // マウスは左押しの溜め（突き）と同じ押し方なので、長押しで輪を開かない（左の釦か Alt＋数字で出す）
     const cv = e.target && e.target.closest && e.target.closest(canvasSel);
     if (!cv) return;
     start = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -63,7 +75,7 @@ export function mountSignalRing({ kinds, colors, onPick, doc = document, hold = 
   btn.innerHTML = svg('<circle cx="24" cy="24" r="14" fill="none" stroke="#e6f2ff" stroke-width="4"/><circle cx="24" cy="24" r="5" fill="#e6f2ff"/>', 30);
   btn.addEventListener('click', (e) => { e.stopPropagation(); if (ring.open) close(); else { const r = btn.getBoundingClientRect(); open(r.right + R + 12, r.top + 22, null); } });
   doc.body.appendChild(btn);
-  return { root, btn, open, close, ring, dispose() { close(); clearTimeout(timer); doc.removeEventListener('pointerdown', down, true); doc.removeEventListener('pointermove', move, true); doc.removeEventListener('pointerup', up, true); doc.removeEventListener('pointercancel', up, true); root.remove(); btn.remove(); } };
+  return { root, btn, open, close, ring, dispose() { close(); clearTimeout(timer); doc.removeEventListener('keydown', onEsc, true); doc.removeEventListener('pointerdown', down, true); doc.removeEventListener('pointermove', move, true); doc.removeEventListener('pointerup', up, true); doc.removeEventListener('pointercancel', up, true); root.remove(); btn.remove(); } };
 }
 
 // ---- 始める前の武将選び：候補の名前を並べ、取られた人は押せない ----
