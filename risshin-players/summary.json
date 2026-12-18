@@ -1,118 +1,142 @@
 {
- "made": "2026-12-18T01:29:01.487Z",
+ "made": "2026-12-18T07:21:59.727Z",
  "runs": 10000,
  "live": [
+  {
+   "key": "aud:使いづらい|HUD の札どうしが重なって読めない",
+   "title": "HUD の札どうしが重なって読めない",
+   "cat": "使いづらい",
+   "people": 4199,
+   "who": [
+    "chu",
+    "act",
+    "sen",
+    "sek"
+   ],
+   "sev": 3,
+   "times": 807588,
+   "lean": "iPhone3277人",
+   "battles": [
+    "小谷城の戦い",
+    "三木城",
+    "大河内城の戦い",
+    "越前"
+   ],
+   "fix": "置き場所をずらすか、片方を出している間はもう片方を隠す",
+   "what": "#h-prog と #k400-bubble（932×430） [572,12 240×112] [480,24 189×32]／.gs-tag と #k400-bubble（932×430） [472,23 42×74] [480,24 189×32]",
+   "shot": ""
+  },
   {
    "key": "aud:辻褄|行き先があるのに#秒動かない兵",
    "title": "行き先があるのに20秒動かない兵",
    "cat": "辻褄",
-   "people": 3687,
+   "people": 3641,
    "who": [
-    "act",
-    "sek",
-    "sen",
     "reki",
-    "chu"
+    "chu",
+    "act",
+    "sen",
+    "sek"
    ],
    "sev": 3,
-   "times": 57607,
-   "lean": "iPhone3225人",
+   "times": 56622,
+   "lean": "iPhone3180人",
    "battles": [
-    "鳶ヶ巣山砦夜襲（信長で出陣）",
-    "天正伊賀の乱",
-    "高遠城の戦い",
-    "野田"
+    "小谷城の戦い（信長で出陣）",
+    "大河内城の戦い",
+    "田野の戦い",
+    "越前"
    ],
    "fix": "道が塞がれていないか、行き先に着いたと見なせているかを見る",
-   "what": "味方の安藤守就：味方の安藤守就（号令：attack・再攻撃の二段目・頭：無/―・的あり・近い敵22m・本願寺の北の囲み 西 二attack・行き先(-29,-70)・塀あり・詰0・隊速0.00・整0・歩1.4/1回@0・馬1・近い味方8.6m・態[外・速0.28・考0.1]）at (3,-37)",
+   "what": "味方の足軽：味方の足軽（号令：attack・織田の槍組・頭：full/engage・近い敵14m・坂の登り口の守りmove・行き先(-2,9)・塀なし・詰0・隊速0.00・整0・歩4.1/0回@0・馬0・近い味方14.0m・態[外・速0.00・考0.2]）at (-17,12)／味方の足軽：味方の足軽（号令：attac",
    "shot": ""
   },
   {
    "key": "aud:辻褄|兵が一息で飛んだ（#m 超）",
    "title": "兵が一息で飛んだ（6m 超）",
    "cat": "辻褄",
-   "people": 1373,
+   "people": 1355,
    "who": [
     "reki",
     "sen",
     "act"
    ],
    "sev": 3,
-   "times": 81194,
-   "lean": "iPhone1038人",
+   "times": 80368,
+   "lean": "iPhone1026人",
    "battles": [
-    "桶狭間の戦い（信長で出陣）",
-    "姉川の戦い（信長で出陣）",
-    "長篠城籠城（信長で出陣）",
-    "刀根坂の戦い（信長で出陣）"
+    "小谷城の戦い（信長で出陣）",
+    "田野の戦い",
+    "姉川の戦い",
+    "稲生の戦い"
    ],
    "fix": "位置を直接書き換えている所を探す（出し直し・押し出し）",
-   "what": "味方の足軽：味方の足軽【組：丹羽長秀の後詰 二・号令：hold・使番：無】：(0,103) → (0,118)／味方の足軽：味方の足軽【組：丹羽長秀の後詰 一・号令：hold・使番：無】：(4,104) → (4,118)",
+   "what": "味方の小倉松寿：味方の小倉松寿【組：小倉松寿・号令：hold・使番：無】：(148,-38) → (-36,-11)／味方の足軽：味方の足軽【組：落ちる女房衆・号令：hold・使番：無】：(-58,-14) → (-68,89)",
    "shot": ""
   },
   {
    "key": "aud:辻褄|任務札が長く変わらないのに、何も起きない",
    "title": "任務札が長く変わらないのに、何も起きない",
    "cat": "辻褄",
-   "people": 688,
+   "people": 689,
    "who": [
-    "act",
-    "chu",
-    "sen",
     "reki",
-    "sek"
+    "act",
+    "sek",
+    "chu",
+    "sen"
    ],
    "sev": 3,
-   "times": 2326,
+   "times": 2330,
    "lean": "iPhone589人",
    "battles": [
-    "大河内城の戦い（信長で出陣）",
     "長島一向一揆（信長で出陣）",
-    "稲葉山城の戦い（信長で出陣）",
-    "長島一向一揆"
+    "長島一向一揆",
+    "大河内城の戦い（信長で出陣）",
+    "諏訪原城攻め（信長で出陣）"
    ],
    "fix": "この段で待たせるなら、飛ばせる（canSkip）か、進み具合（objProgress）や台詞で先を見せる",
-   "what": "211秒「隊のそばで林勢を自分で7人倒せ」のまま、46秒なにも起きない（段：―）／90秒「林美作守を討て」のまま、91秒なにも起きない（段：―）",
+   "what": "203秒「林美作守を討て」のまま、45秒なにも起きない（段：―）",
    "shot": ""
   },
   {
    "key": "aud:辻褄|戦う兵が遠景の大軍（影の兵）の中に埋もれている",
    "title": "戦う兵が遠景の大軍（影の兵）の中に埋もれている",
    "cat": "辻褄",
-   "people": 552,
+   "people": 534,
    "who": [
+    "reki",
     "sen",
-    "act",
-    "reki"
+    "act"
    ],
    "sev": 3,
-   "times": 25041,
-   "lean": "iPhone398人",
+   "times": 24536,
+   "lean": "iPhone383人",
    "battles": [
-    "姉川の戦い（信長で出陣）",
-    "鳶ヶ巣山砦夜襲（信長で出陣）",
+    "小谷城の戦い（信長で出陣）",
     "小谷城の戦い",
-    "信貴山城の戦い（信長で出陣）"
+    "姉川の戦い",
+    "信貴山城の戦い"
    ],
    "fix": "遠景の大軍を戦う場所から離す（addDistantArmy の x,z,w,d を見直す）か、兵の行き先を大軍の外にする",
-   "what": "敵の兵 5人が、遠景の大軍 #4（中心 -92,-133・102人）の中（-79, -123）／敵の兵 6人が、遠景の大軍 #4（中心 -93,-134・84人）の中（-79, -129）",
+   "what": "敵の兵 5人が、遠景の大軍 #53（中心 98,136・40人）の中（99, 136）／敵の兵 4人が、遠景の大軍 #54（中心 -4,-290・40人）の中（0, -291）",
    "shot": ""
   },
   {
    "key": "touch-none:KeyF",
    "title": "指の端末では「KeyF」ができない（押す丸が無い）",
    "cat": "使いづらい",
-   "people": 391,
+   "people": 401,
    "who": [
-    "sek",
     "reki",
     "sen",
     "act",
+    "sek",
     "chu"
    ],
    "sev": 2,
-   "times": 16065,
-   "lean": "iPhone343人・連打391人・信長で出陣202人",
+   "times": 16469,
+   "lean": "iPhone349人・連打401人・信長で出陣211人",
    "battles": [
     "稲生の戦い",
     "諏訪原城攻め（信長で出陣）",
@@ -120,24 +144,24 @@
     "鳶ヶ巣山砦夜襲（信長で出陣）"
    ],
    "fix": "touch.js に釦を足すか、戦の方で要らなくする",
-   "what": "bot の頭が KeyF を押したがった（鳥取城救援の戦い（信長で出陣）・101秒・）",
+   "what": "bot の頭が KeyF を押したがった（神流川の戦い（信長で出陣）・10秒・）",
    "shot": ""
   },
   {
    "key": "camp-notonya",
    "title": "城下に「問屋」が見つからない",
    "cat": "使いづらい",
-   "people": 310,
+   "people": 304,
    "who": [
-    "act",
-    "reki",
     "sen",
+    "act",
     "chu",
+    "reki",
     "sek"
    ],
    "sev": 1,
-   "times": 349,
-   "lean": "iPhone248人・新しく始める通し310人",
+   "times": 343,
+   "lean": "iPhone243人・新しく始める通し304人",
    "battles": [
     "城下"
    ],
@@ -149,7 +173,7 @@
    "key": "aud:使いづらい|押せる所が画面の外にある",
    "title": "押せる所が画面の外にある",
    "cat": "使いづらい",
-   "people": 274,
+   "people": 276,
    "who": [
     "act",
     "chu",
@@ -157,8 +181,8 @@
     "sek"
    ],
    "sev": 3,
-   "times": 1288,
-   "lean": "iPhone274人・新しく始める通し274人",
+   "times": 1292,
+   "lean": "iPhone276人・新しく始める通し276人",
    "battles": [
     "天正伊賀の乱",
     "信貴山城の戦いの前",
@@ -166,24 +190,47 @@
     "高遠城の戦いの前"
    ],
    "fix": "画面の内に収めるか、スクロールできるようにする",
-   "what": ".tabs.tw-tabg > .grp > #tw-tab-people「人物録」 at 792,134／.tabs.tw-tabg > .grp > #tw-tab-journal「日誌」 at 865,134",
+   "what": ".tabs.tw-tabg > .grp > #tw-tab-journal「日誌」 at 865,134",
+   "shot": ""
+  },
+  {
+   "key": "aud:辻褄|兵が戦場の外に出た",
+   "title": "兵が戦場の外に出た",
+   "cat": "辻褄",
+   "people": 255,
+   "who": [
+    "reki",
+    "sen",
+    "act"
+   ],
+   "sev": 3,
+   "times": 117255,
+   "lean": "iPhone191人",
+   "battles": [
+    "長篠城籠城（信長で出陣）",
+    "三方ヶ原の戦い",
+    "越前",
+    "姉川の戦い（信長で出陣）"
+   ],
+   "fix": "行き先を戦場の内側に収める",
+   "what": "味方の鉄砲：味方の鉄砲：(-46,227)／味方の鉄砲：味方の鉄砲：(-60,230)",
    "shot": ""
   },
   {
    "key": "camp-notown",
    "title": "戦のあと、城下へ進めなかった",
    "cat": "使いづらい",
-   "people": 268,
+   "people": 233,
    "who": [
-    "chu",
-    "sek",
     "sen",
-    "reki",
-    "act"
+    "sek",
+    "act",
+    "chu",
+    "reki"
    ],
    "sev": 3,
-   "times": 268,
-   "lean": "iPhone221人・新しく始める通し268人",
+   "times": 233,
+   "lean": "iPhone195人・新しく始める通し233人",
    "battles": [
     "城下"
    ],
@@ -192,38 +239,15 @@
    "shot": ""
   },
   {
-   "key": "aud:辻褄|兵が戦場の外に出た",
-   "title": "兵が戦場の外に出た",
-   "cat": "辻褄",
-   "people": 234,
-   "who": [
-    "reki",
-    "sen",
-    "act"
-   ],
-   "sev": 3,
-   "times": 116204,
-   "lean": "iPhone172人",
-   "battles": [
-    "長篠城籠城（信長で出陣）",
-    "金ヶ崎の退き口",
-    "三方ヶ原の戦い",
-    "越前"
-   ],
-   "fix": "行き先を戦場の内側に収める",
-   "what": "敵の足軽：敵の足軽：(-284,-14)／敵の足軽：敵の足軽：(-284,-12)",
-   "shot": ""
-  },
-  {
    "key": "sen-nosquad:inou",
    "title": "この戦では号令できる組が無い（指揮する所が無い）",
    "cat": "使いづらい",
-   "people": 200,
+   "people": 199,
    "who": [
     "sen"
    ],
    "sev": 1,
-   "times": 222,
+   "times": 223,
    "lean": "iPhone147人・新しく始める通し165人",
    "battles": [
     "稲生の戦い",
@@ -237,7 +261,7 @@
    "key": "down:inou",
    "title": "倒れて戦が終わった",
    "cat": "使いづらい",
-   "people": 188,
+   "people": 198,
    "who": [
     "act",
     "sen",
@@ -246,27 +270,27 @@
     "sek"
    ],
    "sev": 3,
-   "times": 233,
-   "lean": "iPhone134人・新しく始める通し163人",
+   "times": 251,
+   "lean": "iPhone142人・新しく始める通し172人",
    "battles": [
     "稲生の戦い（信長で出陣）",
     "稲生の戦い"
    ],
    "fix": "初めの戦は受ける傷を減らす・危ない時に字幕で構えを教える",
-   "what": "219秒で倒れた（受けた傷：侍 151・足軽 63・武将 28｜段 ―・最後の傷 201s侍18→46横囲距0.9見3.7[|林美作守] 208s侍1→37崩囲距0.9見1.7[|林美作守] 210s侍18→37背囲距1.6見1.7[|林美作守] 213s侍0→33崩囲退距1.5見0.7[|林美作守] 213s足軽15",
+   "what": "309秒で倒れた（受けた傷：侍 206・足軽 141・武将 72・弓 7｜段 ―・最後の傷 296s侍0→11囲退距1.1見0.8[|名無しnobukatsu4人] 303s侍0→22崩囲退距0.6見0.7[|林美作守] 304s侍17→21横囲退距1.8見0.7[|林美作守] 306s侍0→18崩囲退距1.0見1.0",
    "shot": ""
   },
   {
    "key": "aud:辻褄|信長で遊ぶ戦に、信長の居場所の目安（lordAt）が無い",
    "title": "信長で遊ぶ戦に、信長の居場所の目安（lordAt）が無い",
    "cat": "辻褄",
-   "people": 171,
+   "people": 178,
    "who": [
     "reki"
    ],
    "sev": 1,
-   "times": 171,
-   "lean": "iPhone130人・信長で出陣171人",
+   "times": 178,
+   "lean": "iPhone134人・信長で出陣178人",
    "battles": [
     "小谷城の戦い（信長で出陣）",
     "稲生の戦い（信長で出陣）",
@@ -274,39 +298,39 @@
     "高遠城の戦い（信長で出陣）"
    ],
    "fix": "戦の定義に lordAt { x, z, r, why } を書く。信長がいなかった戦なら lord.js の LORD_FIX に if（史実で率いた者）を書いて「もしも」の札に",
-   "what": "鳥取城救援の戦い（信長で出陣）：始まりは (9, 18)",
+   "what": "中富川の戦い（信長で出陣）：始まりは (0, -64)",
    "shot": ""
   },
   {
    "key": "cmd-unfit:follow",
-   "title": "号令「ついて来い」を出したが、組の多くが戦列を離れている",
+   "title": "号令「続け」を出したが、組の多くが戦列を離れている",
    "cat": "辻褄",
-   "people": 168,
+   "people": 169,
    "who": [
-    "sen",
-    "reki",
     "act",
     "chu",
+    "sen",
+    "reki",
     "sek"
    ],
    "sev": 1,
-   "times": 234,
-   "lean": "iPhone126人",
+   "times": 235,
+   "lean": "iPhone127人",
    "battles": [
-    "三方ヶ原の戦い（信長で出陣）",
-    "越前一向一揆・木ノ芽峠",
     "越前・大滝寺の夜討ち",
-    "越前・大滝寺の夜討ち（信長で出陣）"
+    "越前・大滝寺の夜討ち（信長で出陣）",
+    "高遠城の戦い（信長で出陣）",
+    "越前一向一揆・木ノ芽峠"
    ],
    "fix": "組が崩れた理由を確かめ、旗のそばで退避と立て直しを行う",
-   "what": "5人のうち逃亡・負傷で動けない兵は4人（逃4・傷0・後傷0・組t0:follow::73/t0:follow::1213）［逃の例：士気1280%・routed無・頭無・初5・敵との距離46m・出所不明］（桶狭間の戦い（信長で出陣）・240秒・assault）",
+   "what": "3人のうち逃亡・負傷で動けない兵は3人（逃3・傷0・後傷0・組t0:follow:R:38）［逃の例：士気250%・routed有・頭無・初20・敵との距離59m・出所不明］（金ヶ崎の退き口・444秒・flee）",
    "shot": ""
   },
   {
    "key": "arrive-empty:稲生の戦い:pin:#,#",
    "title": "行き先の印に着いても、6秒なにも起きない",
    "cat": "使いづらい",
-   "people": 141,
+   "people": 158,
    "who": [
     "act",
     "sen",
@@ -315,134 +339,68 @@
     "reki"
    ],
    "sev": 2,
-   "times": 201,
-   "lean": "iPhone111人・新しく始める通し120人",
+   "times": 220,
+   "lean": "iPhone126人・新しく始める通し135人",
    "battles": [
     "稲生の戦い"
    ],
    "fix": "着いたら台詞・段送り・敵の出現など、必ず一つ起こす（K175）",
-   "what": "317秒・印「行き先」・段「―」：任務札も段も台詞も変わらず、敵も寄って来ない",
+   "what": "72秒・印「行き先」・段「―」：任務札も段も台詞も変わらず、敵も寄って来ない",
+   "shot": ""
+  },
+  {
+   "key": "aud:辻褄|自分のすぐそばの敵が#秒以上なにもしない",
+   "title": "自分のすぐそばの敵が6秒以上なにもしない",
+   "cat": "辻褄",
+   "people": 155,
+   "who": [
+    "sen",
+    "reki",
+    "act",
+    "sek",
+    "chu"
+   ],
+   "sev": 3,
+   "times": 632,
+   "lean": "iPhone111人",
+   "battles": [
+    "長島一向一揆",
+    "稲生の戦い",
+    "本能寺の変",
+    "志賀の陣"
+   ],
+   "fix": "近くの敵（遊び手）を狙いに入れる",
+   "what": "敵の足軽：敵の足軽（遠くの備・号令：attack・訳[aiT0・行1m・見1・的外-・遠0・押1・組full/return・焦0・塀0]）／敵の足軽：敵の足軽（林美作守・号令：attack・訳[aiT0・行5m・見1・的外-・遠0・押0・組full/engage・焦0・塀0]）",
    "shot": ""
   },
   {
    "key": "stack:odani",
    "title": "隊が一点に重なって動かない",
    "cat": "辻褄",
-   "people": 138,
+   "people": 139,
    "who": [
-    "act",
     "reki",
+    "act",
     "sek",
     "sen",
     "chu"
    ],
    "sev": 2,
-   "times": 278,
-   "lean": "iPhone137人",
+   "times": 281,
+   "lean": "iPhone138人",
    "battles": [
-    "小谷城の戦い",
-    "小谷城の戦い（信長で出陣）"
+    "小谷城の戦い（信長で出陣）",
+    "小谷城の戦い"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "506秒：隊が一点に重なって止まる（蜂須賀正勝の後続 二・11人・重なり 6組・号令 move・samurai1ashigaru4gun3bow3・行き先無・段 kyogoku・-59, 23・旗 atk0 perch0 climb0 farSim0 qualityAbstract11・行き先の種類 11・持ち場 11",
-   "shot": ""
-  },
-  {
-   "key": "wait:稲生の戦い:",
-   "title": "何もする事が無いまま待たされた",
-   "cat": "使いづらい",
-   "people": 135,
-   "who": [
-    "sek"
-   ],
-   "sev": 2,
-   "times": 189,
-   "lean": "iPhone105人・新しく始める通し124人",
-   "battles": [
-    "稲生の戦い"
-   ],
-   "fix": "飛ばせる（canSkip）ようにするか、待つ間にする事を置く",
-   "what": "61秒、任務札が変わらず敵もいない（段 ―）",
-   "shot": ""
-  },
-  {
-   "key": "stack:shigisan",
-   "title": "隊が一点に重なって動かない",
-   "cat": "辻褄",
-   "people": 134,
-   "who": [
-    "reki",
-    "chu",
-    "sen",
-    "act",
-    "sek"
-   ],
-   "sev": 2,
-   "times": 409,
-   "lean": "iPhone133人",
-   "battles": [
-    "信貴山城の戦い（信長で出陣）",
-    "信貴山城の戦い"
-   ],
-   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "271秒：隊が一点に重なって止まる（松永の東の斜面の備 二 一・20人・重なり 21組・号令 hold・samurai1ashigaru16bow3・行き先無・段 honmaru・17, -122・旗 atk0 perch0 climb0 farSim0 qualityAbstract19・行き先の種類 20・持ち場 ",
-   "shot": ""
-  },
-  {
-   "key": "err:TypeError: Cannot read properties of undefined (re",
-   "title": "遊んでいる途中でゲームが落ちた（例外）",
-   "cat": "落ちた",
-   "people": 132,
-   "who": [
-    "chu",
-    "sek",
-    "reki",
-    "sen",
-    "act"
-   ],
-   "sev": 3,
-   "times": 132,
-   "lean": "iPhone108人・新しく始める通し70人",
-   "battles": [
-    "稲生の戦い",
-    "姉川の戦い",
-    "長島一向一揆",
-    "天正伊賀の乱・比自山城"
-   ],
-   "fix": "この行の前提（値が無い・死んだ兵など）を確かめる",
-   "what": "TypeError: Cannot read properties of undefined (reading 'steps')     at update (http://localhost:8765/v202612151706/src/b_d05_hanazawa.js:142:21)     at Object.",
-   "shot": ""
-  },
-  {
-   "key": "stack:echizen_ikko",
-   "title": "隊が一点に重なって動かない",
-   "cat": "辻褄",
-   "people": 129,
-   "who": [
-    "chu",
-    "act",
-    "reki",
-    "sek",
-    "sen"
-   ],
-   "sev": 2,
-   "times": 201,
-   "lean": "iPhone128人",
-   "battles": [
-    "越前・大滝寺の夜討ち",
-    "越前・大滝寺の夜討ち（信長で出陣）",
-    "越前・大滝寺の山狩り（伝承）",
-    "越前・大滝寺の山狩り（伝承）（信長で出陣）"
-   ],
-   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "521秒：隊が一点に重なって止まる（滝川一益の陣所と旗本・10人・重なり 10組・号令 move・busho1ashigaru5samurai4・行き先9m・段 oku・-27, -155・旗 atk0 perch0 climb0 farSim0 qualityAbstract7・行き先の種類 9・持ち場 10・散らし",
+   "what": "91秒：隊が一点に重なって止まる（浅野長吉の後続 一・10人・重なり 13組・号令 move・samurai1gun3ashigaru3bow3・行き先無・段 climb・-129, 120・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 10・持ち場 10・散",
    "shot": ""
   },
   {
    "key": "camp-nobuy",
    "title": "問屋に入っても、買える物が一つも無い（銭が足りない？）",
    "cat": "使いづらい",
-   "people": 125,
+   "people": 138,
    "who": [
     "sek",
     "act",
@@ -451,8 +409,8 @@
     "reki"
    ],
    "sev": 1,
-   "times": 140,
-   "lean": "iPhone97人・新しく始める通し125人",
+   "times": 155,
+   "lean": "iPhone108人・新しく始める通し138人",
    "battles": [
     "城下"
    ],
@@ -461,26 +419,69 @@
    "shot": ""
   },
   {
-   "key": "stack:inabayama",
-   "title": "隊が一点に重なって動かない",
-   "cat": "辻褄",
-   "people": 121,
+   "key": "wait:稲生の戦い:",
+   "title": "何もする事が無いまま待たされた",
+   "cat": "使いづらい",
+   "people": 136,
    "who": [
-    "sek",
-    "chu",
-    "sen",
-    "reki",
-    "act"
+    "sek"
    ],
    "sev": 2,
-   "times": 251,
-   "lean": "iPhone99人・信長で出陣67人",
+   "times": 190,
+   "lean": "iPhone106人・新しく始める通し125人",
    "battles": [
-    "稲葉山城の戦い",
-    "稲葉山城の戦い（信長で出陣）"
+    "稲生の戦い"
+   ],
+   "fix": "飛ばせる（canSkip）ようにするか、待つ間にする事を置く",
+   "what": "60秒、任務札が変わらず敵もいない（段 ―）",
+   "shot": ""
+  },
+  {
+   "key": "stack:shigisan",
+   "title": "隊が一点に重なって動かない",
+   "cat": "辻褄",
+   "people": 133,
+   "who": [
+    "reki",
+    "sen",
+    "chu",
+    "act",
+    "sek"
+   ],
+   "sev": 2,
+   "times": 395,
+   "lean": "iPhone132人",
+   "battles": [
+    "信貴山城の戦い",
+    "信貴山城の戦い（信長で出陣）"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "541秒：隊が一点に重なって止まる（木下藤吉郎の裏手の仕寄り・12人・重なり 8組・号令 path・busho1gun1samurai8ashigaru2・行き先56m・段 karamete・-66, -25・旗 atk0 perch0 climb0 farSim0 qualityAbstract10・行き先の種類 3",
+   "what": "261秒：隊が一点に重なって止まる（筒井の後詰 二・8人・重なり 11組・号令 move・ashigaru8・行き先53m・段 honmaru・33, -62・旗 atk0 perch0 climb0 farSim0 qualityAbstract7・行き先の種類 8・持ち場 8・散らし 1秒前）",
+   "shot": ""
+  },
+  {
+   "key": "stack:echizen_ikko",
+   "title": "隊が一点に重なって動かない",
+   "cat": "辻褄",
+   "people": 128,
+   "who": [
+    "act",
+    "reki",
+    "chu",
+    "sek",
+    "sen"
+   ],
+   "sev": 2,
+   "times": 199,
+   "lean": "iPhone127人",
+   "battles": [
+    "越前・大滝寺の夜討ち（信長で出陣）",
+    "越前・大滝寺の夜討ち",
+    "越前・大滝寺の山狩り（伝承）",
+    "越前・大滝寺の山狩り（伝承）（信長で出陣）"
+   ],
+   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
+   "what": "471秒：隊が一点に重なって止まる（衆徒 山の東 上 二・10人・重なり 21組・号令 hold・ashigaru6bow3samurai1・行き先無・段 sanmon・20, 42・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 10・持ち場 10・散らし 1",
    "shot": ""
   },
   {
@@ -489,59 +490,82 @@
    "cat": "辻褄",
    "people": 121,
    "who": [
-    "sen",
-    "act",
     "sek",
+    "act",
     "reki",
+    "sen",
     "chu"
    ],
    "sev": 2,
-   "times": 194,
+   "times": 191,
    "lean": "iPhone120人",
    "battles": [
-    "高遠城の戦い",
-    "高遠城の戦い（信長で出陣）"
+    "高遠城の戦い（信長で出陣）",
+    "高遠城の戦い"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "723秒：隊が一点に重なって止まる（取って返す新手・9人・重なり 9組・号令 attack・samurai3ashigaru5bow1・行き先33m・段 end・-22, 4・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 9・持ち場 9・散らし 8秒前）",
+   "what": "256秒：隊が一点に重なって止まる（二の丸の備え（小山田昌行）・12人・重なり 11組・号令 attack・busho1ashigaru4samurai7・行き先12m・段 assault・-40, -1・旗 atk0 perch0 climb0 farSim0 qualityAbstract10・行き先の種類 10・",
+   "shot": ""
+  },
+  {
+   "key": "stack:inabayama",
+   "title": "隊が一点に重なって動かない",
+   "cat": "辻褄",
+   "people": 120,
+   "who": [
+    "sek",
+    "chu",
+    "reki",
+    "act",
+    "sen"
+   ],
+   "sev": 2,
+   "times": 239,
+   "lean": "iPhone98人・信長で出陣66人",
+   "battles": [
+    "稲葉山城の戦い",
+    "稲葉山城の戦い（信長で出陣）"
+   ],
+   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
+   "what": "231秒：隊が一点に重なって止まる（西美濃三人衆・16人・重なり 11組・号令 move・ashigaru7bow1samurai8・行き先2m・段 ote・-79, 74・旗 atk0 perch0 climb0 farSim0 qualityAbstract14・行き先の種類 16・持ち場 16・散らし 無）",
    "shot": ""
   },
   {
    "key": "bou:稲生の戦い:",
    "title": "敵が近いのに、まわりの兵の多くが棒立ち",
    "cat": "辻褄",
-   "people": 117,
+   "people": 116,
    "who": [
     "reki"
    ],
    "sev": 2,
-   "times": 613,
-   "lean": "iPhone106人・新しく始める通し105人",
+   "times": 608,
+   "lean": "iPhone105人・新しく始める通し104人",
    "battles": [
     "稲生の戦い"
    ],
    "fix": "敵が30m内に入ったら、構える・にじり寄る・槍を揃えるなど体を動かす",
-   "what": "95秒：まわり35mの27人のうち11人が止まったまま（段 ―）｜止まった隊：佐久間隊[move]7・柴田勢[attack]4",
+   "what": "30秒：まわり35mの32人のうち22人が止まったまま（段 ―）｜止まった隊：味方の足軽[move]19・佐久間隊[move]3",
    "shot": ""
   },
   {
    "key": "aud:辻褄|自分が遠景の大軍（影の兵）の中に立っている",
    "title": "自分が遠景の大軍（影の兵）の中に立っている",
    "cat": "辻褄",
-   "people": 111,
+   "people": 108,
    "who": [
-    "sen",
     "reki",
+    "sen",
     "act"
    ],
    "sev": 3,
-   "times": 465,
-   "lean": "iPhone71人",
+   "times": 460,
+   "lean": "iPhone69人",
    "battles": [
-    "三方ヶ原の戦い（信長で出陣）",
-    "小谷城の戦い",
+    "小谷城の戦い（信長で出陣）",
     "三方ヶ原の戦い",
-    "小谷城の戦い（信長で出陣）"
+    "三方ヶ原の戦い（信長で出陣）",
+    "小谷城の戦い"
    ],
    "fix": "遠景の大軍を戦う場所から離す（addDistantArmy の x,z,w,d を見直す）か、兵の行き先を大軍の外にする",
    "what": "味方の兵 16人が、遠景の大軍 #21（中心 201,4・80人）の中（195, 7）",
@@ -551,7 +575,7 @@
    "key": "down:odani",
    "title": "すぐに倒れてしまった",
    "cat": "使いづらい",
-   "people": 106,
+   "people": 107,
    "who": [
     "chu",
     "sen",
@@ -560,14 +584,37 @@
     "reki"
    ],
    "sev": 3,
-   "times": 106,
+   "times": 107,
    "lean": "iPhone87人",
    "battles": [
-    "小谷城の戦い（信長で出陣）",
-    "小谷城の戦い"
+    "小谷城の戦い",
+    "小谷城の戦い（信長で出陣）"
    ],
    "fix": "初めの戦は受ける傷を減らす・危ない時に字幕で構えを教える",
-   "what": "136秒で倒れた（受けた傷：鉄砲 85・足軽 21｜段 climb・最後の傷 52s鉄砲6→45退距30.8見-1.0[|塀の裏の城方の鉄砲衆] 53s鉄砲6→38退距31.1見-1.0[|塀の裏の城方の鉄砲衆] 80s鉄砲0→38横距18.7見9.8[|塀の裏の城方の鉄砲衆] 82s弓0→38距27.3見-1.0[|",
+   "what": "306秒で倒れた（受けた傷：? 21・鉄砲 17・弓 10・足軽 3・侍 1｜段 kyogoku・最後の傷 276s弓1→100崩横距11.0見-1.0[|京極丸の射手] 278s弓0→99横距10.8見-1.0[|京極丸の射手] 280s弓1→98距10.9見-1.0[|京極丸の射手] 285s?2→97[|組無し]",
+   "shot": ""
+  },
+  {
+   "key": "stack:honnoji",
+   "title": "隊が一点に重なって動かない",
+   "cat": "辻褄",
+   "people": 107,
+   "who": [
+    "sek",
+    "reki",
+    "chu",
+    "act",
+    "sen"
+   ],
+   "sev": 2,
+   "times": 236,
+   "lean": "iPhone107人",
+   "battles": [
+    "本能寺の変（信長で出陣）",
+    "本能寺の変"
+   ],
+   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
+   "what": "436秒：隊が一点に重なって止まる（蛸薬師の備 五・10人・重なり 9組・号令 move・samurai4ashigaru6・行き先無・段 kyoto・-176, 96・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 10・持ち場 10・散らし 無）",
    "shot": ""
   },
   {
@@ -593,78 +640,81 @@
    "shot": ""
   },
   {
-   "key": "stack:honnoji",
-   "title": "隊が一点に重なって動かない",
-   "cat": "辻褄",
-   "people": 105,
+   "key": "err:TypeError: Cannot read properties of null (reading",
+   "title": "遊んでいる途中でゲームが落ちた（例外）",
+   "cat": "落ちた",
+   "people": 100,
    "who": [
     "sek",
-    "reki",
     "chu",
-    "act",
-    "sen"
-   ],
-   "sev": 2,
-   "times": 233,
-   "lean": "iPhone105人",
-   "battles": [
-    "本能寺の変（信長で出陣）",
-    "本能寺の変"
-   ],
-   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "501秒：隊が一点に重なって止まる（溝尾茂朝の備・7人・重なり 5組・号令 move・samurai2ashigaru5・行き先無・段 hondo・-177, 99・旗 atk0 perch0 climb0 farSim0 qualityAbstract6・行き先の種類 7・持ち場 7・散らし 無）",
-   "shot": ""
-  },
-  {
-   "key": "tap-blocked:戦のあと：送る|ev-actbar",
-   "title": "「戦のあと：送る」を押そうとしたら、別の物に当たった",
-   "cat": "使いづらい",
-   "people": 97,
-   "who": [
-    "sek",
     "sen",
-    "chu",
     "reki",
     "act"
    ],
-   "sev": 2,
-   "times": 97,
-   "lean": "iPhone76人・新しく始める通し97人",
+   "sev": 3,
+   "times": 100,
+   "lean": "iPhone77人・信長で出陣94人",
    "battles": [
-    "城下"
+    "天王寺の戦い（信長で出陣）",
+    "手取川の戦い（信長で出陣）",
+    "岩村城の戦い・水晶山（信長で出陣）",
+    "岩村城の戦い・水晶山"
    ],
-   "fix": "重ねている札の置き場所をずらすか、pointer-events:none にする",
-   "what": "指の下にあったのは #screen.hz-has-28 > .eval.ev2 > .ev-actbar「#screen .bt-ta」",
+   "fix": "この行の前提（値が無い・死んだ兵など）を確かめる",
+   "what": "TypeError: Cannot read properties of null (reading 's')     at Object.missionPin (http://localhost:8765/v202612151706/src/b_tonezaka.js:1809:187)     at rawTarg",
+   "shot": ""
+  },
+  {
+   "key": "stack:hieizan",
+   "title": "隊が一点に重なって動かない",
+   "cat": "辻褄",
+   "people": 98,
+   "who": [
+    "chu",
+    "reki",
+    "sen",
+    "act",
+    "sek"
+   ],
+   "sev": 2,
+   "times": 177,
+   "lean": "iPhone98人",
+   "battles": [
+    "比叡山攻め",
+    "比叡山攻め（信長で出陣）"
+   ],
+   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
+   "what": "261秒：隊が一点に重なって止まる（新手・12人・重なり 15組・号令 attack・ashigaru10bow1samurai1・行き先7m・段 climb・76, -55・旗 atk0 perch0 climb0 farSim0 qualityAbstract11・行き先の種類 12・持ち場 12・散らし 6秒前）",
    "shot": ""
   },
   {
    "key": "down:kizugawa",
    "title": "倒れて戦が終わった",
    "cat": "使いづらい",
-   "people": 94,
+   "people": 95,
    "who": [
+    "act",
     "sek",
     "reki",
-    "act",
     "sen",
     "chu"
    ],
    "sev": 3,
-   "times": 94,
-   "lean": "iPhone63人・信長で出陣66人",
+   "times": 95,
+   "lean": "iPhone64人・信長で出陣63人",
    "battles": [
     "第二次木津川口の戦い（信長で出陣）",
     "第二次木津川口の戦い"
    ],
    "fix": "初めの戦は受ける傷を減らす・危ない時に字幕で構えを教える",
-   "what": "355秒で倒れた（受けた傷：鉄砲 121・侍 56・足軽 48・弓 11｜段 flagship・最後の傷 348s侍13→22崩囲退距1.1見1.1[|舟の毛利勢] 349s侍0→5崩横囲退距1.1見1.1[|舟の毛利勢] 351s足軽0→5囲退距2.6見1.1[|舟の毛利勢] 351s侍0→5崩退距1.3見1.3[|",
+   "what": "638秒で倒れた（受けた傷：鉄砲 139・侍 49・足軽 48・弓 27｜段 supply・最後の傷 630s侍0→35囲退距1.2見1.2[|舟の毛利勢] 632s侍0→35囲退距1.0見1.0[|舟の毛利勢] 632s鉄砲31→34横囲退距13.0見1.1[|舟の毛利勢] 633s侍0→2囲退距0.9見0.9[|舟",
    "shot": ""
   },
   {
    "key": "cmd-unfit:attack",
    "title": "号令「突撃」を出したが、組の多くが戦列を離れている",
    "cat": "辻褄",
-   "people": 94,
+   "people": 92,
    "who": [
     "sen",
     "act",
@@ -673,85 +723,85 @@
     "chu"
    ],
    "sev": 1,
-   "times": 105,
+   "times": 103,
    "lean": "iPhone72人",
    "battles": [
     "三方ヶ原の戦い（信長で出陣）",
-    "金ヶ崎の退き口",
     "三方ヶ原の戦い",
-    "高遠城の戦い（信長で出陣）"
+    "高遠城の戦い（信長で出陣）",
+    "長島一向一揆"
    ],
    "fix": "組が崩れた理由を確かめ、旗のそばで退避と立て直しを行う",
    "what": "6人のうち逃亡・負傷で動けない兵は5人（逃3・傷1・後傷1・組t0:flee:R:77/t0:attack::1559）［逃の例：士気250%・routed有・頭無・初15・敵との距離50m・出所不明］（稲葉山城の戦い・468秒・karamete）",
    "shot": ""
   },
   {
-   "key": "stack:hieizan",
-   "title": "隊が一点に重なって動かない",
-   "cat": "辻褄",
-   "people": 93,
-   "who": [
-    "sek",
-    "reki",
-    "chu",
-    "sen",
-    "act"
-   ],
-   "sev": 2,
-   "times": 164,
-   "lean": "iPhone93人",
-   "battles": [
-    "比叡山攻め",
-    "比叡山攻め（信長で出陣）"
-   ],
-   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "622秒：隊が一点に重なって止まる（織田の囲み 2 一・10人・重なり 6組・号令 move・samurai1ashigaru3gun3bow3・行き先46m・段 climb・79, -40・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 10・持ち場 10・散",
-   "shot": ""
-  },
-  {
    "key": "stack:iwamura",
    "title": "隊が一点に重なって動かない",
    "cat": "辻褄",
-   "people": 80,
+   "people": 78,
    "who": [
-    "sen",
-    "reki",
     "chu",
     "act",
+    "reki",
+    "sen",
     "sek"
    ],
    "sev": 2,
-   "times": 108,
-   "lean": "iPhone77人",
+   "times": 105,
+   "lean": "iPhone75人",
    "battles": [
-    "岩村城の戦い・水晶山",
-    "岩村城の戦い・水晶山（信長で出陣）"
+    "岩村城の戦い・水晶山（信長で出陣）",
+    "岩村城の戦い・水晶山"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "511秒：隊が一点に重なって止まる（秋山の配下 三の丸の東 一・9人・重なり 22組・号令 move・samurai1ashigaru5gun3・行き先無・段 chase・-40, -173・旗 atk0 perch0 climb0 farSim0 qualityAbstract8・行き先の種類 9・持ち場 9・散らし",
+   "what": "171秒：隊が一点に重なって止まる（秋山の配下 三の丸の西 一・10人・重なり 11組・号令 move・samurai1ashigaru9・行き先無・段 brief・2, -155・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 10・持ち場 10・散らし 無）",
+   "shot": ""
+  },
+  {
+   "key": "down:honnoji",
+   "title": "倒れて戦が終わった",
+   "cat": "使いづらい",
+   "people": 76,
+   "who": [
+    "sek",
+    "sen",
+    "act",
+    "reki",
+    "chu"
+   ],
+   "sev": 2,
+   "times": 76,
+   "lean": "iPhone58人",
+   "battles": [
+    "本能寺の変（信長で出陣）",
+    "本能寺の変"
+   ],
+   "fix": "初めの戦は受ける傷を減らす・危ない時に字幕で構えを教える",
+   "what": "123秒で倒れた（受けた傷：鉄砲 130｜段 end・最後の傷 119s鉄砲48→117背囲退距0.9見1.3[|西洞院の備 二] 120s鉄砲48→66背囲退距1.0見1.3[|西洞院の備 二] 123s鉄砲34→15囲退距13.0見1.0[|六角の備 五]｜誰 西洞院の備 二96 六角の備 五34｜跡 84::-3",
    "shot": ""
   },
   {
    "key": "stack:okawachi",
    "title": "隊が一点に重なって動かない",
    "cat": "辻褄",
-   "people": 76,
+   "people": 75,
    "who": [
-    "sen",
-    "reki",
     "chu",
     "act",
-    "sek"
+    "reki",
+    "sek",
+    "sen"
    ],
    "sev": 2,
    "times": 131,
-   "lean": "iPhone68人・織田家編の戦を一つ54人",
+   "lean": "iPhone67人・織田家編の戦を一つ54人",
    "battles": [
     "大河内城の戦い",
     "大河内城の戦い（信長で出陣）"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "25秒：隊が一点に重なって止まる（封鎖へ寄せる城兵・20人・重なり 29組・号令 move・samurai1cavalry1ashigaru12gun3bow3・行き先無・段 brief・-11, -86・旗 atk0 perch0 climb0 farSim17 qualityAbstract0・行き先の種類 18・",
+   "what": "25秒：隊が一点に重なって止まる（封鎖へ寄せる城兵・16人・重なり 14組・号令 move・samurai1cavalry1ashigaru8gun3bow3・行き先無・段 brief・-12, -85・旗 atk0 perch0 climb0 farSim10 qualityAbstract0・行き先の種類 14・持",
    "shot": ""
   },
   {
@@ -777,98 +827,10 @@
    "shot": ""
   },
   {
-   "key": "down:honnoji",
-   "title": "すぐに倒れてしまった",
-   "cat": "使いづらい",
-   "people": 74,
-   "who": [
-    "chu",
-    "sek",
-    "sen",
-    "act",
-    "reki"
-   ],
-   "sev": 2,
-   "times": 74,
-   "lean": "iPhone58人・信長で出陣39人",
-   "battles": [
-    "本能寺の変（信長で出陣）",
-    "本能寺の変"
-   ],
-   "fix": "初めの戦は受ける傷を減らす・危ない時に字幕で構えを教える",
-   "what": "545秒で倒れた（受けた傷：足軽 116・侍 35・鉄砲 31・武将 8｜段 hondo・最後の傷 532s侍0→26囲距1.1見4.2[|押し寄せる明智勢] 534s侍0→23囲距0.9見4.2[|押し寄せる明智勢] 535s侍0→21囲距1.1見4.2[|油小路の備 一] 537s足軽0→17囲距1.3見4.2[|",
-   "shot": ""
-  },
-  {
-   "key": "stack:shiga",
-   "title": "隊が一点に重なって動かない",
-   "cat": "辻褄",
-   "people": 71,
-   "who": [
-    "sen",
-    "act",
-    "sek",
-    "chu",
-    "reki"
-   ],
-   "sev": 2,
-   "times": 100,
-   "lean": "iPhone71人",
-   "battles": [
-    "志賀の陣・宇佐山城（信長で出陣）",
-    "志賀の陣・宇佐山城"
-   ],
-   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "261秒：隊が一点に重なって止まる（味方の新手・10人・重なり 22組・号令 move・ashigaru4bow6・行き先1m・段 first・12, -34・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 10・持ち場 10・散らし 無）",
-   "shot": ""
-  },
-  {
-   "key": "down:mikatagahara",
-   "title": "倒れて戦が終わった",
-   "cat": "使いづらい",
-   "people": 67,
-   "who": [
-    "sek",
-    "reki",
-    "chu",
-    "sen",
-    "act"
-   ],
-   "sev": 2,
-   "times": 67,
-   "lean": "iPhone50人",
-   "battles": [
-    "三方ヶ原の戦い",
-    "三方ヶ原の戦い（信長で出陣）"
-   ],
-   "fix": "初めの戦は受ける傷を減らす・危ない時に字幕で構えを教える",
-   "what": "301秒で倒れた（受けた傷：侍 60・弓 51・騎馬 37・足軽 22・武将 10｜段 crash・最後の傷 275s騎馬1→110退距3.0見3.0[|武田の後備え 4 二] 280s足軽1→110距3.7見3.7[|武田の後備え 7 二] 289s騎馬10→110距10.0見5.9[|武田の後備え 7 二] 291",
-   "shot": ""
-  },
-  {
-   "key": "lostsum:inou",
-   "title": "この戦のあいだ、迷っていた時間が長い",
-   "cat": "使いづらい",
-   "people": 67,
-   "who": [
-    "chu"
-   ],
-   "sev": 2,
-   "times": 67,
-   "lean": "iPhone55人・新しく始める通し54人",
-   "battles": [
-    "稲生の戦い",
-    "稲生の戦い（信長で出陣）"
-   ],
-   "fix": "最初の任務の印を近くに・大きく。長い説明は戦の中で一つずつ",
-   "what": "稲生の戦い：合わせて80秒",
-   "shot": ""
-  },
-  {
    "key": "camp-retry:inou",
    "title": "負けたので同じ戦をもう一度",
    "cat": "辻褄",
-   "people": 67,
+   "people": 74,
    "who": [
     "sen",
     "chu",
@@ -877,8 +839,8 @@
     "act"
    ],
    "sev": 1,
-   "times": 78,
-   "lean": "iPhone51人・新しく始める通し67人",
+   "times": 87,
+   "lean": "iPhone57人・新しく始める通し74人",
    "battles": [
     "城下"
    ],
@@ -887,33 +849,56 @@
    "shot": ""
   },
   {
-   "key": "down:takato",
-   "title": "倒れて戦が終わった",
-   "cat": "使いづらい",
-   "people": 62,
+   "key": "stack:shiga",
+   "title": "隊が一点に重なって動かない",
+   "cat": "辻褄",
+   "people": 70,
    "who": [
     "sek",
-    "sen",
+    "act",
+    "chu",
+    "reki",
+    "sen"
+   ],
+   "sev": 2,
+   "times": 99,
+   "lean": "iPhone70人",
+   "battles": [
+    "志賀の陣・宇佐山城",
+    "志賀の陣・宇佐山城（信長で出陣）"
+   ],
+   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
+   "what": "794秒：隊が一点に重なって止まる（遠くの備・5人・重なり 6組・号令 attack・ashigaru2bow3・行き先無・段 end・-1, 43・旗 atk0 perch0 climb0 farSim0 qualityAbstract5・行き先の種類 5・持ち場 5・散らし 1秒前）",
+   "shot": ""
+  },
+  {
+   "key": "down:mikatagahara",
+   "title": "倒れて戦が終わった",
+   "cat": "使いづらい",
+   "people": 68,
+   "who": [
     "reki",
     "chu",
-    "act"
+    "sen",
+    "act",
+    "sek"
    ],
-   "sev": 3,
-   "times": 62,
-   "lean": "iPhone47人",
+   "sev": 2,
+   "times": 68,
+   "lean": "iPhone51人",
    "battles": [
-    "高遠城の戦い",
-    "高遠城の戦い（信長で出陣）"
+    "三方ヶ原の戦い",
+    "三方ヶ原の戦い（信長で出陣）"
    ],
    "fix": "初めの戦は受ける傷を減らす・危ない時に字幕で構えを教える",
-   "what": "235秒で倒れた（受けた傷：足軽 113・武将 18・侍 1・鉄砲 1｜段 assault・最後の傷 220s足軽7→42背囲退距11.5見3.5[|三の丸の備え（諏訪勝右衛門）] 221s足軽6→32横囲退距8.8見3.0[|三の丸の備え（諏訪勝右衛門）] 223s足軽6→23退距8.8見2.0[|三の丸の備え（諏訪",
+   "what": "537秒で倒れた（受けた傷：弓 189・侍 33・騎馬 26・足軽 7・武将 4｜段 crash・最後の傷 520s弓12→107背囲距12.1見2.1[|武田の後備え 1 一] 521s弓1→90囲距1.3見2.1[|武田信豊の旗本衆] 523s弓1→89囲距1.0見2.1[|武田信豊の旗本衆] 524s弓21→89",
    "shot": ""
   },
   {
    "key": "stack:tottori",
    "title": "隊が一点に重なって動かない",
    "cat": "辻褄",
-   "people": 62,
+   "people": 66,
    "who": [
     "act",
     "chu",
@@ -922,21 +907,21 @@
     "sen"
    ],
    "sev": 2,
-   "times": 144,
-   "lean": "iPhone61人",
+   "times": 158,
+   "lean": "iPhone65人",
    "battles": [
     "鳥取城の戦い",
     "鳥取城の戦い（信長で出陣）"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "607秒：隊が一点に重なって止まる（行軍の列・18人・重なり 90組・号令 move・samurai1ashigaru11gun3bow3・行き先4m・段 boats・-3, -18・旗 atk0 perch0 climb0 farSim0 qualityAbstract17・行き先の種類 3・持ち場 18・散らし 4",
+   "what": "276秒：隊が一点に重なって止まる（羽柴の栗谷の囲み 備 2 二・24人・重なり 90組・号令 move・samurai1ashigaru17gun3bow3・行き先無・段 boats・40, 14・旗 atk0 perch0 climb0 farSim0 qualityAbstract23・行き先の種類 24・持ち場",
    "shot": ""
   },
   {
    "key": "stack:arioka",
    "title": "隊が一点に重なって動かない",
    "cat": "辻褄",
-   "people": 62,
+   "people": 65,
    "who": [
     "act",
     "sen",
@@ -945,21 +930,43 @@
     "reki"
    ],
    "sev": 2,
-   "times": 88,
-   "lean": "iPhone62人",
+   "times": 93,
+   "lean": "iPhone65人",
    "battles": [
     "有岡城の戦い",
     "有岡城の戦い（信長で出陣）"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "201秒：隊が一点に重なって止まる（荒木の城兵 侍町の北寄り 一・5人・重なり 3組・号令 move・samurai1ashigaru1gun2bow1・行き先無・段 open・-347, -166・旗 atk0 perch0 climb0 farSim0 qualityAbstract5・行き先の種類 5・持ち場 5",
+   "what": "186秒：隊が一点に重なって止まる（町屋の陰の鉄砲・5人・重なり 6組・号令 move・gun5・行き先無・段 open・-332, -19・旗 atk0 perch0 climb0 farSim0 qualityAbstract5・行き先の種類 1・持ち場 5・散らし 1秒前）",
+   "shot": ""
+  },
+  {
+   "key": "tap-blocked:戦のあと：送る|ev-actbar",
+   "title": "「戦のあと：送る」を押そうとしたら、別の物に当たった",
+   "cat": "使いづらい",
+   "people": 63,
+   "who": [
+    "sen",
+    "sek",
+    "act",
+    "chu",
+    "reki"
+   ],
+   "sev": 2,
+   "times": 63,
+   "lean": "iPhone51人・新しく始める通し63人",
+   "battles": [
+    "城下"
+   ],
+   "fix": "重ねている札の置き場所をずらすか、pointer-events:none にする",
+   "what": "指の下にあったのは #screen.hz-has-28 > .eval.ev2 > .ev-actbar「#screen .bt-ta」",
    "shot": ""
   },
   {
    "key": "aud:辻褄|門・柵を破れと言うのに、#秒だれも傷つけていない",
    "title": "門・柵を破れと言うのに、90秒だれも傷つけていない",
    "cat": "辻褄",
-   "people": 59,
+   "people": 61,
    "who": [
     "reki",
     "act",
@@ -967,64 +974,46 @@
     "sek"
    ],
    "sev": 2,
-   "times": 121,
-   "lean": "iPhone45人・信長で出陣31人",
+   "times": 123,
+   "lean": "iPhone46人・信長で出陣31人",
    "battles": [
-    "信貴山城の戦い（信長で出陣）",
     "高遠城の戦い（信長で出陣）",
     "諏訪原城攻め（信長で出陣）",
-    "信貴山城の戦い"
+    "信貴山城の戦い",
+    "信貴山城の戦い（信長で出陣）"
    ],
    "fix": "門を打つ組（g.assault）が門まで行けているか、遊び手が E で打てる所に印があるかを見る",
    "what": "「⑤　本丸門を破り、主殿の奥の間へ進め」（assault）",
    "shot": ""
   },
   {
-   "key": "lost:稲生の戦い:",
-   "title": "次に何をすればいいか分からない時間が続いた",
-   "cat": "使いづらい",
-   "people": 59,
-   "who": [
-    "chu"
-   ],
-   "sev": 2,
-   "times": 92,
-   "lean": "iPhone48人・新しく始める通し50人",
-   "battles": [
-    "稲生の戦い"
-   ],
-   "fix": "印を近くに出す・台詞で次の行き先を言う・進み具合を見せる",
-   "what": "427秒ごろ、段「―」。任務「林美作守を討て」のまま30秒、印も無い、近くに敵もいない",
-   "shot": ""
-  },
-  {
    "key": "stack:kanegasaki",
    "title": "隊が一点に重なって動かない",
    "cat": "辻褄",
-   "people": 58,
+   "people": 59,
    "who": [
-    "sek",
     "sen",
+    "sek",
     "chu",
     "reki",
     "act"
    ],
    "sev": 2,
-   "times": 204,
-   "lean": "iPhone58人・織田家編の戦を一つ51人",
+   "times": 207,
+   "lean": "iPhone59人・織田家編の戦を一つ51人",
    "battles": [
     "金ヶ崎の退き口",
     "金ヶ崎の退き口（信長で出陣）"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "55秒：隊が一点に重なって止まる（朝倉の追手 東の尾根 2 一・10人・重なり 6組・号令 move・samurai1ashigaru6bow3・行き先無・段 brief・6, -164・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 10・持ち場 10・散らし",
+   "what": "201秒：隊が一点に重なって止まる（織田の後備え 西 二・8人・重なり 6組・号令 move・samurai1ashigaru5gun2・行き先無・段 l1・-90, 87・旗 atk0 perch0 climb0 farSim0 qualityAbstract7・行き先の種類 8・持ち場 8・散らし 4秒前）",
    "shot": ""
   },
   {
    "key": "stack:nodafukushima",
    "title": "隊が一点に重なって動かない",
    "cat": "辻褄",
-   "people": 58,
+   "people": 59,
    "who": [
     "reki",
     "chu",
@@ -1033,89 +1022,67 @@
     "sen"
    ],
    "sev": 2,
-   "times": 134,
-   "lean": "iPhone58人",
+   "times": 136,
+   "lean": "iPhone59人",
    "battles": [
     "野田・福島の戦い（信長で出陣）",
     "野田・福島の戦い"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "151秒：隊が一点に重なって止まる（織田の後備え 西 一・10人・重なり 11組・号令 hold・ashigaru4gun6・行き先20m・段 climb・36, -26・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 10・持ち場 10・散らし 4秒前）",
+   "what": "106秒：隊が一点に重なって止まる（佐久間の後ろの備え 一・10人・重なり 6組・号令 hold・samurai1ashigaru3gun6・行き先32m・段 fire・38, -25・旗 atk0 perch0 climb0 farSim2 qualityAbstract9・行き先の種類 10・持ち場 10・散らし ",
    "shot": ""
   },
   {
-   "key": "stack:tano",
-   "title": "隊が一点に重なって動かない",
-   "cat": "辻褄",
+   "key": "form:hieizan",
+   "title": "隊列が崩れた組・目当ての無い行軍・逆を向いた兵がいる",
+   "cat": "見た目",
    "people": 58,
    "who": [
-    "act",
-    "chu",
     "sek",
+    "reki",
+    "chu",
     "sen",
-    "reki"
+    "act"
    ],
    "sev": 2,
-   "times": 132,
-   "lean": "iPhone58人",
+   "times": 58,
+   "lean": "iPhone44人・新しく始める通し29人",
    "battles": [
-    "田野の戦い・天目山（信長で出陣）",
-    "田野の戦い・天目山"
+    "比叡山攻め",
+    "比叡山攻め（信長で出陣）"
    ],
-   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "366秒：隊が一点に重なって止まる（滝川の後備え 6 一・12人・重なり 10組・号令 move・samurai3ashigaru6gun3・行き先無・段 tano・-141, -12・旗 atk0 perch0 climb0 farSim0 qualityAbstract12・行き先の種類 12・持ち場 12・散らし",
+   "fix": "army_groups.js の marchPace・glideHold・faceFoe を見る",
+   "what": "隊列の崩れ 3930（t0 味方の新手 1358・t1 新手 448・t0 明智光秀と供の衆 328）・目当て無し 6（t0 ・t0 織田の囲み 12 一・t1 新手）・後ろ向きに進む兵 16（ashigaru 明智の先手（hold））・敵に背の組 252（t0 味方の新手 72・t0 明智の鉄砲組 49・t0 織田の",
    "shot": ""
   },
   {
    "key": "stack:mitsukuri",
    "title": "隊が一点に重なって動かない",
    "cat": "辻褄",
-   "people": 58,
+   "people": 57,
    "who": [
-    "sek",
-    "reki",
     "sen",
     "chu",
-    "act"
+    "act",
+    "reki",
+    "sek"
    ],
    "sev": 2,
-   "times": 114,
-   "lean": "iPhone58人・織田家編の戦を一つ38人",
+   "times": 112,
+   "lean": "iPhone57人・織田家編の戦を一つ37人",
    "battles": [
     "箕作城の戦い",
     "箕作城の戦い（信長で出陣）"
    ],
    "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
-   "what": "216秒：隊が一点に重なって止まる（六角の東曲輪の脇 一・18人・重なり 66組・号令 attack・samurai1ashigaru11bow6・行き先無・段 inside・-23, -118・旗 atk0 perch0 climb0 farSim0 qualityAbstract17・行き先の種類 18・持ち場 1",
-   "shot": ""
-  },
-  {
-   "key": "stuck:nagashinojo:#,-#",
-   "title": "前へ進もうとしても進めない所があった",
-   "cat": "辻褄",
-   "people": 53,
-   "who": [
-    "reki",
-    "sek",
-    "act",
-    "sen",
-    "chu"
-   ],
-   "sev": 2,
-   "times": 99,
-   "lean": "iPhone40人・信長で出陣53人",
-   "battles": [
-    "長篠城籠城（信長で出陣）"
-   ],
-   "fix": "当たり（柵・建物・地形）と道のつながりを見直す",
-   "what": "(1, -22)・段 news",
+   "what": "231秒：隊が一点に重なって止まる（六角の二の丸の脇 西 二・12人・重なり 36組・号令 move・ashigaru7bow5・行き先58m・段 gate・-39, -105・旗 atk0 perch0 climb0 farSim0 qualityAbstract9・行き先の種類 11・持ち場 12・散らし 無）",
    "shot": ""
   },
   {
    "key": "down:tedorigawa",
    "title": "倒れて戦が終わった",
    "cat": "使いづらい",
-   "people": 52,
+   "people": 55,
    "who": [
     "sek",
     "sen",
@@ -1124,14 +1091,60 @@
     "reki"
    ],
    "sev": 3,
-   "times": 52,
-   "lean": "iPhone41人・織田家編の戦を一つ26人",
+   "times": 55,
+   "lean": "iPhone44人・織田家編の戦を一つ28人",
    "battles": [
     "手取川の戦い",
     "手取川の戦い（信長で出陣）"
    ],
    "fix": "初めの戦は受ける傷を減らす・危ない時に字幕で構えを教える",
-   "what": "438秒で倒れた（受けた傷：足軽 187・侍 127・弓 31・武将 27・騎馬 1｜段 south・最後の傷 411s足軽10→38横囲距2.8見1.4[|土手を越える上杉勢] 420s侍12→37背囲距1.1見1.7[|土手を越える上杉勢] 421s足軽10→34横囲距0.9見1.7[|土手を越える上杉勢] 429",
+   "what": "266秒で倒れた（受けた傷：足軽 130｜段 cross・最後の傷 237s足軽18→74距2.9見-1.0[|上杉の先手] 239s足軽18→51疲囲距2.4見-1.0[|上杉の先手] 247s足軽4→41疲距3.5見-1.0[|浅瀬を渡る上杉の新手] 250s足軽0→35崩囲距3.1見-1.0[|上杉の後備え] 2",
+   "shot": ""
+  },
+  {
+   "key": "form:echizen_ikko",
+   "title": "隊列が崩れた組・目当ての無い行軍・逆を向いた兵がいる",
+   "cat": "見た目",
+   "people": 55,
+   "who": [
+    "reki",
+    "chu",
+    "act",
+    "sen",
+    "sek"
+   ],
+   "sev": 2,
+   "times": 55,
+   "lean": "iPhone37人・織田家編の戦を一つ29人",
+   "battles": [
+    "越前・大滝寺の山狩り（伝承）",
+    "越前・大滝寺の山狩り（伝承）（信長で出陣）"
+   ],
+   "fix": "army_groups.js の marchPace・glideHold・faceFoe を見る",
+   "what": "隊列の崩れ 1852（t0 谷筋へ回る手（槍） 170・t1 衆徒 山の東 上 二 139・t0 谷筋へ回る手（弓） 120）・目当て無し 2（t0 滝川の手 麓の西 二・t0 谷筋へ回る手（槍））・後ろ向きに進む兵 8（gun 滝川の手 麓の西 一（hold））・敵に背の組 117（t1 奥の院の衆徒 23・t1 衆",
+   "shot": ""
+  },
+  {
+   "key": "stack:tano",
+   "title": "隊が一点に重なって動かない",
+   "cat": "辻褄",
+   "people": 54,
+   "who": [
+    "reki",
+    "sek",
+    "sen",
+    "act",
+    "chu"
+   ],
+   "sev": 2,
+   "times": 125,
+   "lean": "iPhone54人",
+   "battles": [
+    "田野の戦い・天目山",
+    "田野の戦い・天目山（信長で出陣）"
+   ],
+   "fix": "兵の行き先が同じ一点になっていないか・押し合いが効いているかを見る（bot_stack.js）",
+   "what": "774秒：隊が一点に重なって止まる（滝川の後備え 14 二・6人・重なり 4組・号令 attack・samurai3gun2ashigaru1・行き先無・段 tano・-174, -32・旗 atk0 perch0 climb0 farSim0 qualityAbstract6・行き先の種類 5・持ち場 6・散らし 1",
    "shot": ""
   },
   {
@@ -1150,7 +1163,26 @@
     "高遠城の戦い（信長で出陣）"
    ],
    "fix": "",
-   "what": "9分で8人",
+   "what": "11分で11人",
+   "shot": ""
+  },
+  {
+   "key": "act-dull:odani",
+   "title": "斬り合う相手が少なくて退屈",
+   "cat": "使いづらい",
+   "people": 51,
+   "who": [
+    "act"
+   ],
+   "sev": 1,
+   "times": 51,
+   "lean": "iPhone40人",
+   "battles": [
+    "小谷城の戦い（信長で出陣）",
+    "小谷城の戦い"
+   ],
+   "fix": "",
+   "what": "13分で12人",
    "shot": ""
   },
   {
@@ -1176,30 +1208,52 @@
    "shot": ""
   },
   {
-   "key": "form:echizen_ikko",
+   "key": "stuck:nagashinojo:#,-#",
+   "title": "前へ進もうとしても進めない所があった",
+   "cat": "辻褄",
+   "people": 50,
+   "who": [
+    "sek",
+    "reki",
+    "act",
+    "sen",
+    "chu"
+   ],
+   "sev": 2,
+   "times": 95,
+   "lean": "iPhone38人・信長で出陣50人",
+   "battles": [
+    "長篠城籠城（信長で出陣）"
+   ],
+   "fix": "当たり（柵・建物・地形）と道のつながりを見直す",
+   "what": "(1, -22)・段 news",
+   "shot": ""
+  },
+  {
+   "key": "form:shitaragahara",
    "title": "隊列が崩れた組・目当ての無い行軍・逆を向いた兵がいる",
    "cat": "見た目",
    "people": 50,
    "who": [
     "reki",
-    "chu",
+    "sek",
     "act",
-    "sen",
-    "sek"
+    "chu",
+    "sen"
    ],
    "sev": 2,
    "times": 50,
-   "lean": "iPhone32人・織田家編の戦を一つ27人",
+   "lean": "iPhone39人・織田家編の戦を一つ26人",
    "battles": [
-    "越前・大滝寺の山狩り（伝承）",
-    "越前・大滝寺の山狩り（伝承）（信長で出陣）"
+    "長篠・設楽原の戦い",
+    "長篠・設楽原の戦い（信長で出陣）"
    ],
    "fix": "army_groups.js の marchPace・glideHold・faceFoe を見る",
-   "what": "隊列の崩れ 2031（t0 谷筋へ回る手（弓） 232・t0 谷筋へ回る手（槍） 185・t1 衆徒 山の東 上 一 137）・目当て無し 2（t0 滝川の手 麓の西 一・t0 滝川の手 麓の西 二）・後ろ向きに進む兵 8（ashigaru 前田の手 二（attack））・敵に背の組 20（t0 麓の後備え 4・t0 ",
+   "what": "隊列の崩れ 1114（t1 馬場隊 765・t1 真田の控えの備 115・t1 土屋の控えの備 106）・目当て無し 0（）・後ろ向きに進む兵 9（gun 野々村の鉄砲衆（hold））・敵に背の組 0（）",
    "shot": ""
   },
   {
-   "key": "act-dull:odani",
+   "key": "act-dull:shitaragahara",
    "title": "斬り合う相手が少なくて退屈",
    "cat": "使いづらい",
    "people": 50,
@@ -1210,15 +1264,17 @@
    "times": 50,
    "lean": "iPhone39人",
    "battles": [
-    "小谷城の戦い（信長で出陣）",
-    "小谷城の戦い"
+    "設楽原の決戦",
+    "設楽原の決戦（信長で出陣）",
+    "長篠・設楽原の戦い",
+    "長篠・設楽原の戦い（信長で出陣）"
    ],
    "fix": "",
-   "what": "12分で10人",
+   "what": "20分で0人",
    "shot": ""
   },
   {
-   "key": "act-dull:shitaragahara",
+   "key": "act-dull:shiga",
    "title": "斬り合う相手が少なくて退屈",
    "cat": "使いづらい",
    "people": 49,
@@ -1229,13 +1285,11 @@
    "times": 49,
    "lean": "iPhone38人",
    "battles": [
-    "設楽原の決戦",
-    "設楽原の決戦（信長で出陣）",
-    "長篠・設楽原の戦い",
-    "長篠・設楽原の戦い（信長で出陣）"
+    "志賀の陣・宇佐山城（信長で出陣）",
+    "志賀の陣・宇佐山城"
    ],
    "fix": "",
-   "what": "10分で0人",
+   "what": "14分で9人",
    "shot": ""
   },
   {
@@ -1283,116 +1337,78 @@
    "shot": ""
   },
   {
-   "key": "form:hieizan",
-   "title": "隊列が崩れた組・目当ての無い行軍・逆を向いた兵がいる",
-   "cat": "見た目",
-   "people": 48,
-   "who": [
-    "sek",
-    "reki",
-    "chu",
-    "sen",
-    "act"
-   ],
-   "sev": 2,
-   "times": 48,
-   "lean": "iPhone36人・新しく始める通し24人",
-   "battles": [
-    "比叡山攻め",
-    "比叡山攻め（信長で出陣）"
-   ],
-   "fix": "army_groups.js の marchPace・glideHold・faceFoe を見る",
-   "what": "隊列の崩れ 912（t0 明智光秀と供の衆 157・t0 行軍の列 87・t0 織田の囲み 13 二 71）・目当て無し 0（）・後ろ向きに進む兵 9（samurai 明智光秀と供の衆（hold））・敵に背の組 61（t0 織田の囲み 12 一 22・t0 織田の囲み 12 二 14・t1 山道を下る僧兵 7）",
-   "shot": ""
-  },
-  {
-   "key": "act-dull:shiga",
-   "title": "斬り合う相手が少なくて退屈",
-   "cat": "使いづらい",
-   "people": 48,
-   "who": [
-    "act"
-   ],
-   "sev": 1,
-   "times": 48,
-   "lean": "iPhone37人",
-   "battles": [
-    "志賀の陣・宇佐山城（信長で出陣）",
-    "志賀の陣・宇佐山城"
-   ],
-   "fix": "",
-   "what": "12分で1人",
-   "shot": ""
-  },
-  {
    "key": "act-dull:nodafukushima",
    "title": "斬り合う相手が少なくて退屈",
    "cat": "使いづらい",
-   "people": 47,
+   "people": 48,
    "who": [
     "act"
    ],
    "sev": 1,
-   "times": 47,
-   "lean": "iPhone37人",
+   "times": 48,
+   "lean": "iPhone38人",
    "battles": [
     "野田・福島の戦い",
     "野田・福島の戦い（信長で出陣）"
    ],
    "fix": "",
-   "what": "4分で0人",
+   "what": "12分で0人",
    "shot": ""
   }
  ],
- "liveN": 1223,
+ "liveN": 1228,
  "gone": [
   {
    "title": "戦が始まるまでの読み込みが長い",
-   "why": "最後に出たあと、同じ戦を51人が遊んで出ていない"
-  },
-  {
-   "title": "HUD の札どうしが重なって読めない",
-   "why": "最後に出たあと、同じ戦を27人が遊んで出ていない"
-  },
-  {
-   "title": "自分のすぐそばの敵が6秒以上なにもしない",
-   "why": "最後に出たあと、同じ戦を118人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を20人が遊んで出ていない"
   },
   {
    "title": "遊んでいる途中でゲームが落ちた（例外）",
-   "why": "最後に出たあと、同じ戦を85人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を108人が遊んで出ていない"
+  },
+  {
+   "title": "次に何をすればいいか分からない時間が続いた",
+   "why": "最後に出たあと、同じ戦を57人が遊んで出ていない"
+  },
+  {
+   "title": "この戦のあいだ、迷っていた時間が長い",
+   "why": "最後に出たあと、同じ戦を66人が遊んで出ていない"
   },
   {
    "title": "号令「続け」から3秒たっても、組の7割が動かない",
-   "why": "最後に出たあと、同じ戦を287人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を361人が遊んで出ていない"
   },
   {
    "title": "戦場が札に食われている（画面の3分の1超）",
-   "why": "最後に出たあと、同じ戦を349人が遊んで出ていない"
-  },
-  {
-   "title": "敵に会うまでが長い",
-   "why": "最後に出たあと、同じ戦を125人が遊んで出ていない"
-  },
-  {
-   "title": "斬り合う相手が少なくて退屈",
-   "why": "最後に出たあと、同じ戦を25人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を439人が遊んで出ていない"
   },
   {
    "title": "倒れて戦が終わった",
-   "why": "最後に出たあと、同じ戦を26人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を25人が遊んで出ていない"
+  },
+  {
+   "title": "敵に会うまでが長い",
+   "why": "最後に出たあと、同じ戦を151人が遊んで出ていない"
   },
   {
    "title": "斬り合う相手が少なくて退屈",
-   "why": "最後に出たあと、同じ戦を32人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を27人が遊んで出ていない"
+  },
+  {
+   "title": "倒れて戦が終わった",
+   "why": "最後に出たあと、同じ戦を30人が遊んで出ていない"
   },
   {
    "title": "斬り合う相手が少なくて退屈",
-   "why": "最後に出たあと、同じ戦を199人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を35人が遊んで出ていない"
+  },
+  {
+   "title": "斬り合う相手が少なくて退屈",
+   "why": "最後に出たあと、同じ戦を225人が遊んで出ていない"
   },
   {
    "title": "号令「突撃」から3秒たっても、組の7割が動かない",
-   "why": "最後に出たあと、同じ戦を661人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を737人が遊んで出ていない"
   },
   {
    "title": "名のある武将なのに、顔も装束も並の侍と同じ",
@@ -1400,39 +1416,19 @@
   },
   {
    "title": "この戦では号令できる組が無い（指揮する所が無い）",
-   "why": "最後に出たあと、同じ戦を59人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を63人が遊んで出ていない"
   },
   {
    "title": "名のある武将なのに、顔も装束も並の侍と同じ",
    "why": "最後に出たあと、同じ戦を26人が遊んで出ていない"
   },
   {
+   "title": "斬り合う相手が少なくて退屈",
+   "why": "最後に出たあと、同じ戦を47人が遊んで出ていない"
+  },
+  {
    "title": "遊び手を責める言い回し",
-   "why": "最後に出たあと、同じ戦を228人が遊んで出ていない"
-  },
-  {
-   "title": "一つの戦が長い（7分を超えた）",
-   "why": "最後に出たあと、同じ戦を42人が遊んで出ていない"
-  },
-  {
-   "title": "一つの戦が長い（7分を超えた）",
-   "why": "最後に出たあと、同じ戦を46人が遊んで出ていない"
-  },
-  {
-   "title": "一つの戦が長い（7分を超えた）",
-   "why": "最後に出たあと、同じ戦を40人が遊んで出ていない"
-  },
-  {
-   "title": "飛ばせない台詞が長く続いた",
-   "why": "最後に出たあと、同じ戦を30人が遊んで出ていない"
-  },
-  {
-   "title": "一つの戦が長い（7分を超えた）",
-   "why": "最後に出たあと、同じ戦を55人が遊んで出ていない"
-  },
-  {
-   "title": "一つの戦が長い（7分を超えた）",
-   "why": "最後に出たあと、同じ戦を263人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を252人が遊んで出ていない"
   },
   {
    "title": "一つの戦が長い（7分を超えた）",
@@ -1440,11 +1436,11 @@
   },
   {
    "title": "一つの戦が長い（7分を超えた）",
-   "why": "最後に出たあと、同じ戦を40人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を46人が遊んで出ていない"
   },
   {
-   "title": "倒れて戦が終わった",
-   "why": "最後に出たあと、同じ戦を35人が遊んで出ていない"
+   "title": "一つの戦が長い（7分を超えた）",
+   "why": "最後に出たあと、同じ戦を51人が遊んで出ていない"
   },
   {
    "title": "一つの戦が長い（7分を超えた）",
@@ -1452,19 +1448,35 @@
   },
   {
    "title": "一つの戦が長い（7分を超えた）",
-   "why": "最後に出たあと、同じ戦を36人が遊んで出ていない"
+   "why": "最後に出たあと、同じ戦を43人が遊んで出ていない"
   },
   {
-   "title": "この戦では号令できる組が無い（指揮する所が無い）",
-   "why": "最後に出たあと、同じ戦を49人が遊んで出ていない"
+   "title": "飛ばせない台詞が長く続いた",
+   "why": "最後に出たあと、同じ戦を30人が遊んで出ていない"
   },
   {
-   "title": "この戦では号令できる組が無い（指揮する所が無い）",
-   "why": "最後に出たあと、同じ戦を26人が遊んで出ていない"
+   "title": "一つの戦が長い（7分を超えた）",
+   "why": "最後に出たあと、同じ戦を62人が遊んで出ていない"
   },
   {
-   "title": "この戦では号令できる組が無い（指揮する所が無い）",
-   "why": "最後に出たあと、同じ戦を82人が遊んで出ていない"
+   "title": "一つの戦が長い（7分を超えた）",
+   "why": "最後に出たあと、同じ戦を23人が遊んで出ていない"
+  },
+  {
+   "title": "一つの戦が長い（7分を超えた）",
+   "why": "最後に出たあと、同じ戦を289人が遊んで出ていない"
+  },
+  {
+   "title": "一つの戦が長い（7分を超えた）",
+   "why": "最後に出たあと、同じ戦を37人が遊んで出ていない"
+  },
+  {
+   "title": "一つの戦が長い（7分を超えた）",
+   "why": "最後に出たあと、同じ戦を41人が遊んで出ていない"
+  },
+  {
+   "title": "一つの戦が長い（7分を超えた）",
+   "why": "最後に出たあと、同じ戦を48人が遊んで出ていない"
   }
  ]
 }
