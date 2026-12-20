@@ -1,0 +1,268 @@
+// もしも編 六戦目「本能寺、信長の脱出」（天正十年〔1582〕六月二日・もしも）。軽い型（light_battle.js）。K664・K781・docs/chapter_if.md の頭の 6
+//   史実：明智光秀の軍およそ一万三千が本能寺を囲み、信長は火の中で自害したとされる。信忠も二条御所で自害した。
+//   もしも：信長が本能寺の裏手から抜け、二条御所の信忠と会い、京がふさがれる前に親子で東へ抜けようとする。
+//   自分：信長の小姓の組の足軽（裏手の路地の案内）。光秀の動機は作中で決めつけない。勝ち負けは前もって決めない（遊び手の戦いぶりで決まる）。
+//   出所：docs/requirements/本能寺、信長の脱出（もしも）_15分設計.md（布陣図 p-07・任務 M01〜M10）・prototype/tools/fujin_sat_if.py の if06。
+// 作り（元の戦を使い回す・作り直さない）：織田編の本能寺（b_honnoji.js）の地面（京の碁盤の通り・寺の白砂の庭）を写し、
+//   町屋・本能寺の境内・二条御所は honnoSceneBuild で建てる。向きも同じ：南西（−x・+z）に本能寺、北東（+x・−z）に二条御所。
+//   要件書の「堀川」「鴨川」はこの戦場に無いので、寺の西の油小路から六角の通りを東へ、二条御所の西の門、東の町口へと、今ある通りで抜ける。12/08 クラウドし
+import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
+import { uS, uA, uG, uB, busho } from './light_battle.js';
+import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
+import { honnoSceneBuild, honnoWorldLite, honnoArm } from './b_honnoji.js';
+import { makeWeapon } from './units.js';
+import { isEn, addEn } from './i18n.js';
+import { allyGroup } from './bhelp.js';
+import { dress } from './b_k_help.js';
+import { isTouch } from './touch.js';
+
+const ODA = { flag: 'oda', armor: 0x2c2c30 };
+// 12/14 もしも編の係（act bot 二本とも〔直す前の版も〕表門の段で百秒の負け）：一番乗りの手は表門の外 (−20,50) から出て築地（x −31）の内へ入れず、本人は門の内で
+//   二十秒より長く待つと「段の場に居た」に数えられず刻限で負けた → 門を破って入った所（築地の内 x −33）から出す。数・強さは同じ。?k1214if06=0 で前
+const IFK06 = typeof location === 'undefined' || !/[?&]k1214if06=0\b/.test(location.search);
+const AKECHI = { flag: 'akechi', armor: 0x24221f };
+// 置き場（織田編の本能寺の物差し：寺の築地 x −151〜−31・z −16〜104、表門 (−31,50)、裏門 (−151,76)、
+//   本堂 x −63〜−47 z 40〜52、二条御所 (54,−54) 半幅26・西の門 (28,−54)、通り x −164・−81・−22・27・81／z −27・27・81・117）
+const SPAWN = { x: -40.5, z: 50.8 };       // 表庭（表門の内の西）
+const GATE_IN = { x: -36, z: 50 };         // 表門の内
+const HONDO = { x: -44, z: 46 };           // 本堂の東の縁
+const URANIWA = { x: -78, z: 30 };         // 本堂の北西の裏手の庭（内塀 x −84 の東）
+const UCHIBEI = { x: -80, z: 79 };         // 内塀の口（x −84・z 74〜84 の切れ目の東）
+const URA = { x: -156, z: 76 };            // 裏門の外の土橋
+const ABURA = { x: -164, z: -27 };         // 油小路と六角の辻
+const ROKKAKU = { x: -60, z: -27 };        // 六角の通り
+const TSUJI = { x: 27, z: -30 };           // 二条御所の南西の辻
+const NIJO_W = { x: 25, z: -50 };          // 二条御所の西の門の前
+// 12/16 Kaito（kaito「本能寺 if も普通の本能寺と一緒。信忠・摂津の衆が駆けつけて 3000 対 明智の 1万3000 に」「目の前にスポーンは本当に良くない」）：
+//   前半（表門・本堂・裏手・裏門・六角）は今の段を使い回し、後半を「二条の西の門で信忠と合わさる → 六角の通りで明智の本隊と大合戦（摂津の衆が南から横を突く）
+//   → 押し返して斎藤利三の手を崩す」に替えた。調べと出所は docs/journey/if06_honnoji.md・並びは docs/fujin/if06_honnoji.md。
+//   援軍（信忠の手・京の馬廻・摂津の衆）は京の外れの通りの端（本人から百五十m より先）に立て、通りを駆けて来させる（arriveAlly）。
+//   段の敵の出所も、寺の内の段は築地の向こう・塀の陰、町の段は通りの先の百二十m より遠くにした。?k1216if06=0 で前の段の出所（比べる時だけ）
+const K16 = typeof location === 'undefined' || !/[?&]k1216if06=0\b/.test(location.search);
+const FAR = (now, old) => (K16 ? now : old);
+// 12/16 Kaito（kaito 12/16 の本能寺の信長の手本 docs/kaito_refs_all/honnoji_nobunaga_1216_187〜190）：信長と蘭丸は甲冑でなく寝間着の小袖（織田編の本能寺と同じ色・形）。
+//   信長は縁で鉄砲を構え（一番乗り）、本堂で槍を取り、火が回って堂の内を抜ける時から刀を下げる。?k1216nb=0 で前（具足の武将）
+const NB16 = typeof location === 'undefined' || !/[?&]k1216nb=0\b/.test(location.search);
+const NB_LOOK = NB16 ? { horse: false, kosode: 1, kosodeCol: 0xebe5d6, obi: 0x2e3448, flag: null, hat: 'none', horo: 0 } : {};
+const RAN_LOOK = NB16 ? { horse: false, kosode: 1, kosodeCol: 0x5a3a2e, obi: 0x6a2a24, flag: null, hat: 'none', horo: 0 } : {};
+function nbArm(rt, kind) {
+  if (!NB16) return true;
+  try {
+    const u = (rt.army?.units || []).find((q) => q.name === '織田信長' && q.alive && q.team === rt.player?.u?.team);
+    if (u && u.wpnKind !== kind) honnoArm(u, kind, makeWeapon(kind));
+  } catch (e) { console.warn('if06 信長の得物', e); }
+  return true;
+}
+const BIG = { x: 2, z: -27 };              // 六角の通り（x −22 と 27 の間）：大合戦の持ち場
+const OSHI = { x: -81, z: -27 };           // 六角と西の通りの辻：押し返しの先
+// 援軍を京の外れの通りの端に立てて、通りの曲がり（via）を順に駆けさせる（目の前に湧かせない）。立てる所が本人から百五十m より近い時は、来る道の先へ下げる。
+//   町屋の並び（寺の南東の碁盤・寺の北の家並み）を真っ直ぐ突っ切らせると家に掛かって止まった（12/16 の試し：高山の手が z 95 で止まった）ので、開けた筋を曲がり角で継ぐ
+function arriveAlly(rt, o) {
+  try {
+    const P = rt.player?.u?.pos, legs = [...(o.via || []), o.to]; let f = { ...o.from };
+    if (P) for (let k = 0; k < 8 && Math.hypot(f.x - P.x, f.z - P.z) < 150; k++) {
+      const dx = f.x - legs[0].x, dz = f.z - legs[0].z, L = Math.hypot(dx, dz) || 1;
+      f = { x: Math.max(-220, Math.min(220, f.x + dx / L * 20)), z: Math.max(-220, Math.min(220, f.z + dz / L * 20)) };
+    }
+    const n = isTouch ? o.n[0] : o.n[1];
+    const list = [...(o.busho ? [{ type: 'busho', n: 1, o: { name: o.busho, horse: !!o.horse, invuln: true, mustLive: true } }] : []), uS(Math.max(2, Math.round(n / 6))), uA(n), ...(o.gun ? [uG(o.gun)] : [])];
+    const g = allyGroup(rt, { name: o.name, flag: ODA.flag, anchor: f, fixed: true, noGuard: true, facing: Math.atan2(legs[0].x - f.x, legs[0].z - f.z),
+      fullStrength: true, noRout: true, aggro: 30, seekRange: 45, morale: 95, order: 'move', dmgMult: 0.32, queue: 'rest' }, dress(list, ODA));
+    if (!g) return true;
+    const sp0 = g.speed; g.speed = Math.max(sp0 || 0, 4); g._if06Walk = true;
+    let i = 0; const t0 = rt.t || 0, P0 = () => rt.player?.u?.pos;
+    const go = () => { const q = legs[i]; g.order = 'move'; g.dest = { x: q.x, z: q.z }; };   // 持ち場（anchor）は替えない：列の残りの兵は持ち場に湧く
+    const done = () => { g._if06Walk = false; g.speed = sp0; g.order = 'attack'; g.dest = null; g.anchor = { ...o.to }; g.aggro = 30; g.seekRange = 50; if (o.arrive && !rt.flags.ending) rt.say(o.arrive[0], o.arrive[1], o.arrive[2] || 3.2); };
+    const tick = () => {
+      if (!g.count || rt.flags.ending) return;
+      const c = g.center ? g.center() : g.anchor, q = legs[i];
+      if (o.near && !g._if06Near && P0() && c && Math.hypot(c.x - P0().x, c.z - P0().z) < 90) { g._if06Near = true; rt.say(o.near[0], o.near[1], o.near[2] || 3.2); }
+      if (c && Math.hypot(c.x - q.x, c.z - q.z) < (i < legs.length - 1 ? 14 : 18)) { i++; if (i >= legs.length) return done(); go(); }
+      else if ((rt.t || 0) - t0 > 160) return done();
+      rt.after(1, tick);
+    };
+    go(); rt.after(1, tick);
+    (rt.flags._if06A || (rt.flags._if06A = [])).push(g);
+    if (o.say) rt.after(0.2, () => rt.say(o.say[0], o.say[1], o.say[2] || 3.2));
+  } catch (e) { console.warn('if06 援軍', e); }
+  return true;
+}
+const OBJ = ['表門の内へ急ぎ、門の異変を確かめよ', '表門で明智の一番乗りを止めよ', '本堂で上様のそばにつき、信忠様の手が来るまで防げ', '内塀の口へ上様を導け',
+  '裏手の庭で、北の脇門から入った明智の手を払え', '方丈の脇を抜け、裏門を潜れ', '裏門の外の路地で、明智の追手を切り開け', '油小路を北へ抜けよ',
+  '六角の通りで、行く手を塞ぐ明智の手を払え', '二条御所への辻を守り、明智の手を退けよ', '二条御所の西の門で信忠様の本隊と合わされ', '六角の通りで明智の本隊の押し寄せを受け止めよ',
+  '西の辻へ押し返し、斎藤利三の手を崩せ'];
+if (isEn()) addEn([
+  ['本能寺、信長の脱出', 'Honno-ji: Nobunaga Escapes'], ['山城国 京 本能寺（もしも）', 'Honno-ji, Kyoto (What if)'],
+  ['天正十年（1582）六月二日　夜明け前　山城国 京 本能寺（もしも）', 'Tensho 10 (1582), 6th month, 2nd day. Before dawn. Honno-ji, Kyoto (What if)'],
+  ['織田の軍', 'Oda army'], ['明智の軍', 'Akechi army'],
+  ...OBJ.map((t, i) => [t, ['Hurry to the main gate and see what is wrong', 'Stop the first Akechi men at the main gate', 'Stay by the lord in the main hall until Nobutada\'s men come', 'Lead the lord to the gap in the inner wall',
+    'Drive off the Akechi who came in by the north gate', 'Pass the abbot\'s hall and go out the back gate', 'Cut through the pursuers in the lane outside the back gate', 'Go north along Aburanokoji',
+    'Clear the Akechi blocking Rokkaku street', 'Hold the crossing to the Nijo palace', 'Join Nobutada\'s main force at the west gate of Nijo', 'Hold Rokkaku street against the Akechi main army',
+    'Push west to the crossing and break Saito Toshimitsu\'s men'][i]]),
+]);
+
+export const if06_honnoji = lightBattle({
+  id: 'if06_honnoji',
+  date: '天正十年（1582）六月二日　夜明け前　山城国 京 本能寺（もしも）',
+  intro: '夜明け前の本能寺。門の外で鬨の声が上がる。桔梗の旗。上様のそばには百五十ほどの供だけ。早馬が妙覚寺の信忠様へ、東寺口に泊まる摂津の衆へ走った。',
+  history: '史実では、明智光秀の軍およそ一万三千が本能寺を囲み、信長は火の中で自害したとされる。妙覚寺の信忠も二条御所で自害した。摂津の衆も大坂の信孝・丹羽も、その日は間に合わなかった。もしも信長が持ちこたえ、信忠と京の馬廻、前の夜に東寺口まで上っていた摂津の衆の先手が駆けつけたら。織田およそ三千が、明智の一万三千に当たる。',
+  sides: { a: { name: '織田の軍', mon: 'oda', faction: 'oda' }, b: { name: '明智の軍', mon: 'akechi', faction: 'akechi' } },
+  force: { a: 3000, b: 13000 },   // 12/16 布陣図：信長の供 150・信忠 1000・京の馬廻と村井 500・摂津の先手 1300／明智およそ 13,000（docs/journey/if06_honnoji.md）
+  allyLook: ODA, foeLook: AKECHI,
+  thick: false,   // 型の厚み（三の手・新手）は +z から湧く。この戦の追手は段ごとに違う向きから来るので、波は段ごとに書く（if03・if05 と同じ）
+  allyDmg: 0.3,
+  friendsSend: 1,
+  minutes: 14,
+  playerTaken: 0.35,
+  restHp: 0.8,
+  stepLimit: 100,
+  spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI / 2 },   // 東（+x）の表門を向く
+  world: { seed: 1588 },   // 下で織田編の本能寺の地面に置き換える（if03 と同じ）
+  allies: [
+    { name: '織田信長の小姓衆', at: { x: HONDO.x - 2, z: HONDO.z + 2 }, list: [busho('織田信長', NB_LOOK), busho('森蘭丸', RAN_LOOK), uS(3), uA(8)] },
+    { name: '小姓の弓', at: { x: HONDO.x + 2, z: HONDO.z - 4 }, list: [uS(1), uB(5)] },
+  ],
+  steps: [
+    { kind: 'rest', dur: 10, heal: 0, fn: (r) => { r.after(2, () => r.banner('本能寺', '夜明け前。門の外に桔梗の旗')); r.after(4, () => nbArm(r, 'gun')); }, say: [
+      ['森蘭丸', '門の外が騒がしい。喧嘩か……いや、鬨の声じゃ', 3.4],
+      ['織田信長', '早馬を出せ。妙覚寺の信忠へ、東寺口の摂津の衆へ', 3.4],
+      ['組頭', '表門へ走れ。何が来たか確かめよ', 3]] },
+    // M01
+    { kind: 'move', at: GATE_IN, label: '表門の内', obj: OBJ[0], r: 8, max: 60,
+      say: [['見張り', '水色の桔梗……明智の旗じゃ！', 3]] },
+    // M02（12/16：一番乗りは築地の南と北の角を越えて入る。本人の前の門の内に湧かせない）
+    { kind: 'fight', at: GATE_IN, obj: OBJ[1], title: '一番乗り', sub: '明智の先手が築地を越えて来る', limit: 90,
+      say: [['森蘭丸', '門を通すな！　上様のお支度の間を作れ！', 3.2], ['織田信長', '鉄砲を寄越せ。縁から撃つ', 2.8], ['見張り', '北の築地を越えて来る！', 3]],
+      foes: [{ name: '安田作兵衛の手', from: FAR({ x: -40, z: -8 }, IFK06 ? { x: -33, z: 57 } : { x: -20, z: 50 }), list: [uS(3), uA(12)] },
+        { name: '明智の弓', from: FAR({ x: -50, z: -8 }, IFK06 ? { x: -33, z: 63 } : { x: -18, z: 60 }), list: [uS(1), uB(5)] }],
+      later: [{ t: 40, say: ['見張り', '北の築地からも二の手！'], foes: [{ name: '明智の先手の二の手', from: FAR({ x: -36, z: -12 }, IFK06 ? { x: -33, z: 42 } : { x: -18, z: 42 }), list: [uS(2), uA(10)] }] }],
+      reward: '表門で一番乗りを止めた' },
+    // M03（見せ場：燃える本堂で、信長に槍を手渡す。信忠の先手が妙覚寺から北の通りを駆けて来て、門の外の明智を突く）
+    { kind: 'hold', at: HONDO, label: '本堂の縁', obj: OBJ[2], r: 12, dur: 55, limit: 85, title: '本堂', sub: '明智勢が表庭へなだれ込む',
+      say: [['織田信長', '是非に及ばず。槍を持て', 3], ['組頭', '槍じゃ！　上様に槍をお渡しせよ！', 3], ['森蘭丸', '上様のおそばを離れるな！', 3]],
+      waves: [
+        { t: 0, if: (rt) => nbArm(rt, 'spear'), foes: [] },
+        { t: 6, say: ['見張り', '門が破られた！'], foes: [{ name: '表庭へ入る明智勢', from: { x: -26, z: 50 }, list: [uS(3), uA(12)] }] },
+        { t: 22, if: (rt) => K16 && arriveAlly(rt, { name: '斎藤利治の手', busho: '斎藤利治', from: { x: 200, z: 2 }, via: [{ x: 40, z: -6 }, { x: -22, z: 2 }], to: { x: -22, z: 36 }, n: [10, 14],
+          say: ['見張り', '東の通りに木瓜の旗！　妙覚寺の信忠様の手じゃ！'] }), foes: [] },
+        { t: 30, say: ['組頭', '鉄砲じゃ！　伏せよ！'], foes: [{ name: '明智の鉄砲', from: { x: -24, z: 58 }, list: [uS(1), uG(5)] }, { name: '明智の槍の二の手', from: { x: -24, z: 40 }, list: [uS(2), uA(8)] }] }],
+      reward: '本堂で明智勢を押し返した' },
+    { kind: 'rest', dur: 8, heal: 0.35, fn: (r) => { nbArm(r, 'sword'); if (NB16) try { r.flags.T?.fire?.ignite?.('hondo', '延焼'); r.flags.T?.fire?.ignite?.('kairo2', '延焼'); } catch (e) { /* 火が無くても進む */ } }, banner: ['火が回る', '表は信忠様の手が支える。上様を裏手から二条へ'], say: [
+      ['森蘭丸', '上様、裏へ！　表は斎藤利治殿が支えておりまする', 3.4],
+      ['織田信長', '……槍は梁に閊える。刀でよい。信忠と二条で一つになる', 3.2]] },
+    // M04・M05（12/08 act bot：本堂の北の脇へ寄る段は行き先へ着けず落ちた→裏手の庭の斬り合いの段に寄せた。OBJ[3] は後の内塀の口に使う）
+    { kind: 'fight', at: URANIWA, obj: OBJ[4], title: '裏手の庭', sub: '北の脇門から明智の手が入った', limit: 90,
+      say: [['見張り', '北の脇門からも来た！', 3], ['森蘭丸', '道を開け！　上様が通る！', 3]],
+      foes: [{ name: '北の脇門の明智の手', from: FAR({ x: -70, z: -24 }, { x: -70, z: 6 }), list: [uS(2), uA(12)] }],
+      later: [{ t: 36, say: ['組頭', '築地を越えて来る！'], foes: [{ name: '築地を越えた明智の兵', from: FAR({ x: -100, z: -24 }, { x: -66, z: -6 }), list: [uS(2), uA(8)] }] }],
+      reward: '裏手の庭の明智の手を払った' },
+    // M06
+    //   12/08 act bot：寺の中には内塀（x −84・口は z 74〜84）があり、裏手の庭から裏門へ真っ直ぐ向かうと塀に掛かって止まった→先に内塀の口へ寄る
+    { kind: 'move', at: UCHIBEI, label: '内塀の口', obj: OBJ[3], r: 6, max: 70,
+      say: [['組頭', '内塀の口じゃ。ここを抜ければ裏門は近い', 3]] },
+    //   12/08 act bot：方丈の脇で着いたと見ると、裏門の段を築地の内から斬り合って済ませ、油小路へ出られず寺の中を迷った→行き先は裏門の外の土橋（門を潜って着く）
+    { kind: 'move', at: URA, label: '裏門', obj: OBJ[5], r: 5, max: 90,
+      say: [['組頭', '方丈の脇を抜けて裏門へ。足を止めるな', 3]] },
+    // M07（12/16：路地の追手は油小路の南の先・西の野の奥から駆けて来る）
+    { kind: 'fight', at: URA, obj: OBJ[6], title: '裏門', sub: '裏門の外の路地にも追手', limit: 90,
+      say: [['見張り', '路地の南に明智の松明！', 3], ['織田信長', '斬り抜けよ', 2.6]],
+      foes: [{ name: '油小路の明智の手', from: FAR({ x: -164, z: 150 }, { x: -168, z: 92 }), list: [uS(2), uA(12)] },
+        { name: '路地の明智の鉄砲', from: FAR({ x: -164, z: 135 }, { x: -170, z: 62 }), list: [uS(1), uG(4)] }],
+      later: [{ t: 40, say: ['組頭', '南から斎藤の手が来る！'], foes: [{ name: '斎藤利三の追手', from: FAR({ x: -164, z: 170 }, { x: -166, z: 108 }), list: [uS(2), uA(10)] }] }],
+      reward: '裏門の外の路地を切り開いた' },
+    // M08
+    { kind: 'move', at: ABURA, label: '油小路と六角の辻', obj: OBJ[7], r: 12, max: 90,
+      say: [['組頭', '町家の軒の下を行け。松明を避けよ', 3.2], ['森蘭丸', '二条の御所はこの先、東じゃ', 3]] },
+    // M09
+    { kind: 'fight', at: ROKKAKU, obj: OBJ[8], title: '六角の通り', sub: '行く手に明智の手', limit: 90,
+      say: [['見張り', '東の通りの先に桔梗の旗！', 3], ['組頭', '待てば囲まれる。押し通れ！', 3]],
+      foes: [{ name: '六角の明智の手', from: FAR({ x: 200, z: -12 }, { x: -40, z: -30 }), list: [uS(3), uA(12)] }],
+      later: [{ t: 38, say: ['見張り', '後ろから追って来る！'], foes: [{ name: '後ろの追手', from: FAR({ x: -200, z: -27 }, { x: -100, z: -24 }), list: [uS(2), uA(10)] }] }],
+      reward: '六角の通りを押し通った' },
+    // M10
+    { kind: 'fight', at: TSUJI, obj: OBJ[9], title: '二条への辻', sub: '二条御所へ寄せる明智の手', limit: 90,
+      say: [['見張り', '東の野から明智の手が二条へ寄せる！', 3], ['森蘭丸', '辻を取れ！　御所へ入る道を開けよ', 3]],
+      foes: [{ name: '二条へ寄せる明智光忠の手', from: FAR({ x: 190, z: -2 }, { x: 40, z: -20 }), list: [uS(3), uA(12)] }],
+      later: [{ t: 36, say: ['組頭', '東の野からも来る！'], foes: [{ name: '明智の新手', from: FAR({ x: 190, z: 12 }, { x: 22, z: -8 }), list: [uS(2), uA(9), uB(2)] }] }],
+      reward: '二条御所への辻を守った' },
+    // M11（転換の山：親子の合流。信忠の本隊は北の室町の通りを、京の馬廻は東の通りを駆けて来る）
+    { kind: 'hold', at: NIJO_W, label: '二条御所の西の門', obj: OBJ[10], r: 14, dur: 55, limit: 90, title: '二条御所', sub: '信忠の本隊と京の馬廻が駆けつける',
+      say: [['織田信忠', '父上……！　ご無事で', 3], ['織田信長', '話は後じゃ。ここで明智を受け止める', 3], ['村井貞勝', '京の馬廻も集まりまする。隊列を組み直されよ', 3.2]],
+      waves: [
+        { t: 2, if: (rt) => K16 && arriveAlly(rt, { name: '織田信忠の本隊', busho: '織田信忠', horse: true, from: { x: 54, z: -178 }, via: [{ x: 54, z: -100 }, { x: 20, z: -88 }], to: { x: 22, z: -40 }, n: [14, 20], gun: 3,
+          say: ['見張り', '室町の通りに信忠様の旗！　本隊じゃ！'] }), foes: [] },
+        { t: 6, say: ['見張り', '追手が来た！'], foes: [{ name: '追ってきた明智勢', from: FAR({ x: -150, z: -27 }, { x: 26, z: -18 }), list: [uS(3), uA(14)] }] },
+        { t: 18, if: (rt) => K16 && arriveAlly(rt, { name: '菅屋長頼・福富秀勝の馬廻', busho: '菅屋長頼', from: { x: 200, z: -10 }, via: [{ x: 90, z: -12 }], to: { x: 34, z: -20 }, n: [10, 14],
+          say: ['組頭', '東から京の馬廻が駆けて来る！'] }), foes: [] },
+        { t: 32, say: ['組頭', '西の通りからも二の手が寄せる！'], foes: [{ name: '明智の寄せの二の手', from: FAR({ x: -200, z: -36 }, { x: 22, z: -90 }), list: [uS(2), uA(12)] }] }],
+      reward: '二条御所の西の門で信忠の本隊と合わさった' },
+    { kind: 'rest', dur: 8, heal: 0.4, banner: ['大合戦', '明智の本隊、一万が六角の通りを東へ'], say: [
+      ['織田信忠', '明智の本隊が来る。退けば京の東で追い詰められる。ここで受けるぞ', 3.4],
+      ['織田信長', '摂津の衆が東寺口から上って来る。それまで崩れるな', 3.4]] },
+    // M12（大合戦：明智の本隊が西と北から押し寄せ、半ばで摂津の衆〔高山右近・中川清秀・池田恒興の先手〕が南の通りから横を突く）
+    { kind: 'hold', at: BIG, label: '六角の通り', obj: OBJ[11], r: 22, dur: 140, limit: 190, title: '大合戦', sub: '明智の本隊 対 織田の軍',
+      say: [['見張り', '西の通りを桔梗の旗が埋めておる！', 3.2], ['組頭', '列を崩すな！　槍を揃えよ！', 3]],
+      waves: [
+        { t: 2, say: ['見張り', '斎藤利三の先手じゃ！'], foes: [
+          { name: '斎藤利三の先手', from: { x: -200, z: -27 }, list: [{ type: 'samurai', n: 1, o: { name: '斎藤利三の侍大将' } }, uS(3), uA(14)] },
+          { name: '明智秀満の手', from: { x: -200, z: -120 }, list: [{ type: 'samurai', n: 1, o: { name: '明智秀満の組頭' } }, uS(3), uA(12)] }] },
+        { t: 30, say: ['組頭', '北西からも来る！　右の手が押される！'], foes: [
+          { name: '明智光忠の手', from: { x: -205, z: -100 }, list: [uS(3), uA(14), uG(3)] }] },
+        { t: 0, if: (rt) => K16 && arriveAlly(rt, { name: '高山右近の手', busho: '高山右近', horse: true, from: { x: 122, z: 95 }, via: [{ x: 120, z: 0 }, { x: 60, z: -8 }], to: { x: -4, z: -14 }, n: [14, 20], near: ['見張り', '東の野に十字の旗！　高山右近殿の手じゃ！'], arrive: ['高山右近', '摂津の衆、着到！　明智の横を突け！'],
+          say: ['使番', '摂津の衆が東寺口を発った！　高山右近殿が先に駆けておる！'] }), foes: [] },
+        { t: 60, say: ['見張り', '鉄砲の列が前へ出た！'], foes: [
+          { name: '藤田伝五の手', from: { x: -200, z: -40 }, list: [{ type: 'samurai', n: 1, o: { name: '藤田伝五の侍大将' } }, uS(3), uA(12), uG(4)] }] },
+        { t: 14, if: (rt) => K16 && arriveAlly(rt, { name: '中川清秀の手', busho: '中川清秀', horse: true, from: { x: 135, z: 105 }, via: [{ x: 132, z: 4 }, { x: 60, z: -2 }], to: { x: -24, z: -10 }, n: [14, 20], near: ['組頭', '中川清秀殿の手が来た！'], arrive: ['中川清秀', '茨木の者ども、桔梗の旗を押し崩せ！'] }), foes: [] },
+        { t: 95, say: ['見張り', 'まだ来る！　明智の新手じゃ！'], foes: [
+          { name: '溝尾庄兵衛の手', from: { x: -200, z: -27 }, list: [{ type: 'samurai', n: 1, o: { name: '溝尾庄兵衛の侍大将' } }, uS(3), uA(14)] },
+          { name: '明智の騎馬', from: { x: -200, z: -120 }, list: [uS(4), uA(7)] }] },
+        { t: 34, if: (rt) => K16 && arriveAlly(rt, { name: '池田恒興の手', busho: '池田恒興', horse: true, from: { x: 148, z: 115 }, via: [{ x: 145, z: 8 }, { x: 60, z: 4 }], to: { x: 14, z: -6 }, n: [12, 18], near: ['見張り', '池田恒興殿の手も着いた！　押し返せ！'] }), foes: [] },
+        { t: 122, say: ['組頭', '旗本の旗が前へ出た！　ここが踏ん張り所じゃ！'], foes: [
+          { name: '明智の旗本の手', from: { x: -200, z: -20 }, list: [{ type: 'samurai', n: 1, o: { name: '明智の旗本の侍大将' } }, uS(4), uA(12)] }] }],
+      reward: '六角の通りで明智の本隊を受け止めた' },
+    // M13（締め：押し返し。西の辻に斎藤利三の手が踏みとどまる）
+    { kind: 'fight', at: OSHI, obj: OBJ[12], title: '押し返し', sub: '斎藤利三の手が西の辻に踏みとどまる', limit: 110,
+      say: [['織田信長', '押せ！　金柑頭の本陣まで押し返せ！', 3.2], ['明智の侍', '退くな！　ここで退けば明智は終わりじゃ！', 3]],
+      foes: [{ name: '斎藤利三の旗本', from: { x: -215, z: -27 }, list: [{ type: 'samurai', n: 1, o: { name: '斎藤利三' } }, uS(4), uA(14)] },
+        { name: '西の辻の明智の鉄砲', from: { x: -220, z: -14 }, list: [uS(1), uG(5)] }],
+      later: [{ t: 40, say: ['見張り', '西の奥から明智の後備えが来る！'], foes: [{ name: '明智の後備え', from: { x: -215, z: -36 }, list: [uS(2), uA(12)] }] }],
+      reward: '斎藤利三の手を崩した' },
+  ],
+  win: {
+    banner: '明智勢、退く', sub: '織田の軍は六角の通りで明智の本隊を押し返した。桔梗の旗は丹波口へ退いていく', award: '本能寺から上様を導き、明智の本隊を押し返した',
+    say: [['織田信長', '……生きておるか。ようやった', 3.2],
+      ['織田信忠', '大坂の信孝と丹羽が淀まで上ったと早馬が来た', 3.2],
+      ['組頭', '夜が明けた。京の火が消えていく', 3.0]],
+  },
+});
+// K780 の終の逆寄せ（取って返す新手）は、見えない所から歩かせる
+if06_honnoji.k780WavePlace = (rt, p) => (K16 ? null : { x: p.x - 40, z: p.z });   // 12/16：四十m 先は目の前に湧いた→共通の手（k780_jikan.js の k830WaveSpot：見えない 40〜95m から本人へ行軍）に任せる
+// 織田編の本能寺の地面・通り・寺の庭をそのまま使う（getter も写すため descriptor ごと・moveWay は写さない）
+if06_honnoji.world = honnoWorldLite();
+if06_honnoji.world.time = 'night';
+{ const s0 = if06_honnoji.setup; if06_honnoji.setup = function* (rt) {
+  try { yield* honnoSceneBuild(rt); } catch (e) { console.warn('if06 寺と御所', e); }
+  yield;
+  if (s0) { const g = s0.call(this, rt); if (g && typeof g.next === 'function') yield* g; }
+}; }
+// 12/08 act bot：裏手の庭の段の後、本人が表門の内に残った前の段の寄せ（表庭へ入る明智勢）と築地ぎわで斬り合い続け、方丈の脇へ行けずに
+//   「持ち場の務めを果たせず」で負けた → 段が進んだら、今の段に無い段の寄せの残りを崩して退かせる（if15 と同じ手。表の備〔fujin_layout〕と数・強さは変えない）
+{ const names = (st) => [...(st.foes || []), ...(st.waves || []).flatMap((w) => w.foes || []), ...(st.later || []).flatMap((w) => w.foes || [])].map((f) => f.name);
+  const ALL = new Set((if06_honnoji.lightSteps || []).flatMap(names));
+  const u0 = if06_honnoji.update; if06_honnoji.update = function (rt, dt) {
+    u0?.call(this, rt, dt);
+    const F = rt.flags;
+    if ((F._if06R = (F._if06R || 0) - dt) > 0 || F.ending) return;
+    F._if06R = 1;
+    const st = F.dp?.cur?.s; if (!st) return;
+    const now = new Set(names(st));
+    for (const g of rt.army?.groups || []) {
+      if (g.team === rt.player?.u?.team || !g.count || g.routed || !ALL.has(g.name) || now.has(g.name)) continue;
+      g.routed = true; g.morale = 0; g.order = 'retreat'; g.aggro = 0;
+      for (const u of g.units) if (u.alive) { u.fleeing = true; u.target = null; u.atk = null; u.bind = null; }
+    }
+  };
+}
+// 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
+addMeisho(if06_honnoji, [['本能寺の本堂', HONDO], ['裏門', URA], ['六角の通り', ROKKAKU], ['二条御所', NIJO_W], ['大合戦の辻', BIG]]);
+export default if06_honnoji;
