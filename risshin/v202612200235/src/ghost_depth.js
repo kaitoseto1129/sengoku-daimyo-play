@@ -1,0 +1,222 @@
+// 12/15 kaito（徳川編の関ヶ原）「なんで武将の所に、この数人くらいしかいないの」「布陣図だけしっかりしてて、実際の戦はその通りになってない」
+//   「一気に全部出す必要はない。見えている範囲で出す事が大事」。
+// 訳：陣立て表の備（army_depth_view.js）・左右の翼（sayu_army.js）・関ヶ原の陣（k06/jindate.js）は軽い大軍（addDistantArmy）で描くが、
+//   軽い兵は本人とカメラの 40m（K820）〜60m の内では描かない決まりで、その内は本物の兵（wake・枠 250）だけ。枠は近い前線の隊で埋まり、
+//   筒井（約 2,850）のような備は、近づくと騎馬一人と足軽数人と幟だけになった（地図には塊がある）。
+// 直し：オンライン対戦の「見せの兵」（crowd_vat.js VAT_GHOST・online/army4k.js ghostLight）を一人用の戦にも通す。
+//   軽い兵の一人ずつを見て、近さの決まりでその兵が消える時だけ、同じ場所・同じ向きに見せの兵（本物の兵の 3D の姿と焼いた動きを借りる・
+//   考え・当たり・骨は無い）を一人置く。画面の外（後ろ・横）には置かない（数えない）。本物の兵の立つ升（一 m）には置かない。
+//   板（平たい絵）は近くに出さない決まり（flat_rule.js）のまま。見せの兵は立体で動くので近くでもよい。?ghd=0 で前
+import { VAT_GHOST, vatGhostTpl, vatGhostVar } from './crowd_vat.js';
+import { onBattleExit } from './f63_leak.js';
+import { DIST_FAKE_NEAR, FAKE_STAG, ARMY_P, ARMY_REAL_P, ARMY_REAL_R, ARMY_NEAR } from './world_army_shader.js';
+import { MEM_TIGHT } from './settings.js';
+
+const qs = typeof location !== 'undefined' ? location.search : '';
+export const GHD = {
+  on: !/[?&]ghd=0(&|$)/.test(qs),
+  cap: +(/[?&]ghdcap=(\d+)/.exec(qs) || [])[1] || (MEM_TIGHT ? 700 : 1100),   // 一コマに置く見せの兵の上限（画面の中だけを数える）
+  inner: 2.5,   // 本人のすぐそば（二 m 半）には置かない
+  far: 75,      // 本人とカメラの近い方から、この先は軽い大軍が描く（見る所を狭めて重さを抑える）
+  n: 0, armies: 0, tickMs: 0, by4kT: -1e9,
+};
+const ghash = (k) => { const x = Math.sin(k * 12.9898) * 43758.5453; return x - Math.floor(x); };
+const cell0 = new Set();
+// 12/18 K365 F41（稲葉山の一番長いコマ＝ヒープ −264MB の大きな片付け）：本物の兵の立つ升を毎コマ Set に clear→add し直すと、
+//   Set の中の表が毎コマ作り直され、古い世代へ上がってから捨てられていた（稲葉山 30〜110秒 5.3MB・大きな片付けの元の上位）。
+//   使い回しの数の表（開いた番地・世代の印）で同じ答え（入っているか）を返す。?f41gc=1 で入（既定は切）
+const F41GC = /[?&]f41gc=1(&|$)/.test(qs);
+const cellH = { k: new Int32Array(8192), g: new Uint32Array(8192), gen: 1, n: 0, mask: 8191 };
+function cellHash(key) { let h = Math.imul(key, 0x9E3779B1); return (h ^ (h >>> 15)) & cellH.mask; }
+const cell = F41GC ? {
+  clear() { cellH.n = 0; if (++cellH.gen === 0xFFFFFFFF) { cellH.g.fill(0); cellH.gen = 1; } },
+  add(key) {
+    if (cellH.n * 2 >= cellH.k.length) {   // 半分を越えたら倍の表へ（入っている升を移す・まれ）
+      const ok = cellH.k, og = cellH.g, gen = cellH.gen, N = ok.length * 2;
+      cellH.k = new Int32Array(N); cellH.g = new Uint32Array(N); cellH.mask = N - 1; cellH.n = 0;
+      for (let i = 0; i < ok.length; i++) if (og[i] === gen) this.add(ok[i]);
+    }
+    const K = cellH.k, G = cellH.g, gen = cellH.gen, m = cellH.mask;
+    for (let i = cellHash(key); ; i = (i + 1) & m) {
+      if (G[i] !== gen) { G[i] = gen; K[i] = key; cellH.n++; return; }
+      if (K[i] === key) return;
+    }
+  },
+  has(key) {
+    const K = cellH.k, G = cellH.g, gen = cellH.gen, m = cellH.mask;
+    for (let i = cellHash(key); ; i = (i + 1) & m) { if (G[i] !== gen) return false; if (K[i] === key) return true; }
+  },
+} : cell0;
+const FILLED = new Set(), HIDDEN = new Set();
+// 12/19 クラウド F63（?f63gc=1・既定は切）：毎コマの全兵の for…of と二つの Set の for…of が、回し手の答えの物を作って捨てていた（e09 の割り当ての『next < ghostDepthTick』）。番号と forEach で同じ順に回す
+const F63GC = typeof location !== 'undefined' && /[?&]f63gc=1(&|$)/.test(location.search);
+const f63Unhide = (A) => { if (!FILLED.has(A)) { if (A.body) A.body.visible = true; HIDDEN.delete(A); } };
+const f63Hide = (A) => { if (!HIDDEN.has(A) && A.body) { A.body.visible = false; HIDDEN.add(A); } };
+// 備の箱を埋める見せの兵の数：人数の十分の一（二十四〜携帯 220・PC 320 人）
+const GRID_K = 1 / 10, GRID_MIN = 24, GRID_MAX = MEM_TIGHT ? 220 : 320;
+const GRID_NEAR = 42;   // 備の箱の一番近い端が、本人かカメラからこの内に入ったら埋める（軽い兵の消える輪 40m の外まで）
+function gridFill(rt, A, tp, G, cam, fx, fz, px, pz, dt, W, left, out) {
+  const grp = A.mesh, rc = Math.cos(grp.rotation.y), rs = Math.sin(grp.rotation.y), off = A.off || { x: 0, z: 0 };
+  const cx = grp.position.x + (A.cx || 0) + rc * off.x + rs * off.z, cz = grp.position.z + (A.cz || 0) - rs * off.x + rc * off.z;
+  const hw = Math.max(4, A.hw0 || 10), hd = Math.max(3, A.hd0 || 6), r = Math.hypot(hw, hd);
+  const dn = Math.max(0, Math.min(Math.hypot(cx - px, cz - pz), Math.hypot(cx - cam.x, cz - cam.z)) - r);
+  if (dn > GRID_NEAR) return false;
+  // 箱がまるごと画面の外（カメラの後ろ）なら埋めない（軽い兵のまま＝画面の外は軽く）
+  { const vx = cx - cam.x, vz = cz - cam.z, f = vx * fx + vz * fz, d = Math.hypot(vx, vz); if (d > r + 6 && f < -r * 0.2) return false; }
+  const want = Math.min(left, Math.max(GRID_MIN, Math.min(GRID_MAX, Math.round(A.menShow * GRID_K))));
+  if (want <= 0) return false;
+  // 向き：隊の向き（A.facing は描く向き＋束の回り）
+  const yaw = (A.facing || 0) + grp.rotation.y + (A.tw && A.tw.back ? Math.PI : 0), ffx = Math.sin(yaw), ffz = Math.cos(yaw), rx = ffz, rz = -ffx;
+  const sp = 1.25, cols = Math.max(4, Math.min(Math.ceil(want / 2), Math.round(hw * 2 / sp))), rows = Math.ceil(want / cols);
+  const dp = Math.max(1.15, Math.min(1.9, hd * 2 / Math.max(1, rows)));
+  const moving = A.tw && A.tw.t < 1;
+  let n = 0;
+  for (let i = 0; i < want; i++) {
+    const row = Math.floor(i / cols), col = i % cols - (cols - 1) / 2;
+    const s0 = (A.seed0 || 1) * 7919 + i;
+    const ox = col * sp + (ghash(s0 + 0.1) - 0.5) * 0.55 + (row % 2 ? sp * 0.5 : 0), oz = (rows - 1) / 2 * dp - row * dp + (ghash(s0 + 0.3) - 0.5) * 0.5;
+    const wx = cx + rx * ox + ffx * oz, wz = cz + rz * ox + ffz * oz;
+    const dp2 = Math.hypot(wx - px, wz - pz);
+    if (dp2 < GHD.inner) continue;
+    if (cell.has(Math.round(wx) * 4096 + Math.round(wz))) { W.cell++; continue; }
+    { const vx = wx - cam.x, vz = wz - cam.z, f = vx * fx + vz * fz, d2 = vx * vx + vz * vz; if (d2 > 36 && (f <= 0 || f * f < 0.15 * d2)) { W.off++; continue; } }
+    let q = G[i];
+    if (!q) { const seed = s0 + 1; q = G[i] = { x: wx, z: wz, y: rt.world.heightAt(wx, wz), sp: 0, ph: ghash(seed + 0.25), seed: ghash(seed + 0.75), var: vatGhostVar(seed), tpl: null, yaw, h: ghash(seed + 0.9) }; }
+    const dx = wx - q.x, dz = wz - q.z, d = Math.hypot(dx, dz);
+    if (d > 20 || !dt) { q.x = wx; q.z = wz; q.y = rt.world.heightAt(wx, wz); q.sp = 0; }
+    else { const stp = Math.min(d, (moving ? 4.5 : 2.5) * dt); if (d > 0.03) { q.x += dx / d * stp; q.z += dz / d * stp; q.y = rt.world.heightAt(q.x, q.z); } q.sp += ((d > 0.03 ? stp / dt : 0) - q.sp) * Math.min(1, dt * 6); }
+    q.yaw = q.sp > 0.5 ? Math.atan2(dx, dz) : yaw + (q.h - 0.5) * 0.25;
+    q.tpl = tp[i % tp.length];
+    out.push(q); n++;
+  }
+  A._ghdN = n;
+  return true;
+}
+const TPL = [{ t: -1e9, list: [] }, { t: -1e9, list: [] }];
+// 12/19 クラウド F63（?f63leak=1）：姿を借りる兵の並びが前の戦の兵を掴んでいた。戦の片付けで初めの形へ戻す（次の戦の初めに必ず選び直す）
+onBattleExit(() => { for (const T of TPL) if (T) { T.t = -1e9; T.list = []; } FILLED.clear(); HIDDEN.clear(); for (const o of ORDER) { o[0] = Infinity; o[1] = null; } });
+const WHY = { taken: 0, thin: 0, zero: 0, drawn: 0, far: 0, cell: 0, off: 0, noTpl: 0 }, ORDER = [], byFirst = (a, b) => a[0] - b[0];
+let CD = null;
+
+// 姿を借りる本物の兵（側ごとに八人まで。二秒ごとに選び直す。近い者から）
+function templates(rt, team, now) {
+  const T = TPL[team] || (TPL[team] = { t: -1e9, list: [] });
+  if (now - T.t < 2 && T.list.length >= 4) return T.list;
+  // 12/15 18 UTC クラウドか（重さ・桶狭間）：貸せる本物が四人に満たない間は軍勢ごと・毎コマ全兵を巡り [遠さ,兵] の組を作り捨てていた（一コマ 55KB）。
+  //   足りない間も選び直しは 0.25 秒に一度（同じ秒の二つ目の軍勢からは前の答え・?apx k1215ght=0 で前）
+  if (now - T.t < 0.25 && now >= T.t && globalThis.__apx?.k1215ght !== 0) return T.list;
+  T.t = now; T.list = [];
+  const me = rt.player?.u, p = me ? me.pos : rt.camera.position, cand = [], want = [];
+  for (const u of rt.army?.units || []) {
+    if (u.team !== team || u === me || !u.alive || u.gone || u.type === 'busho' || u.mounted || u.horse) continue;
+    const d = (u.pos.x - p.x) ** 2 + (u.pos.z - p.z) ** 2;
+    if (vatGhostTpl(u)) cand.push([d, u]); else if (u.look && !u.vatL && d < 150 * 150) want.push([d, u]);
+  }
+  cand.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < cand.length && T.list.length < 8; i++) T.list.push(cand[i][1]);
+  // 貸せる本物がまだ少ない時は、姿を作ってもらう（crowd_vat.js が一コマ一つずつ）
+  if (T.list.length < 4 && VAT_GHOST.want.length < 6) { want.sort((a, b) => a[0] - b[0]); for (let i = 0; i < want.length && i < 2; i++) VAT_GHOST.want.push(want[i][1]); }
+  return T.list;
+}
+
+export function ghostDepthTick(rt, dt) {
+  GHD.n = 0; GHD.armies = 0;
+  // 12/15 19 UTC クラウドか（重さ・GC・桶狭間 alloc_prof）：測りの訳の札・カメラの向き・近い軍勢の並べの組を毎コマ作り捨てていた→使い回す（?apx k1215ghr=0 で前）
+  const REUSE = globalThis.__apx?.k1215ghr !== 0;
+  let W;
+  if (REUSE) { W = GHD.why = WHY; W.taken = W.thin = W.zero = W.drawn = W.far = W.cell = W.off = W.noTpl = 0; }
+  else W = GHD.why = { taken: 0, thin: 0, zero: 0, drawn: 0, far: 0, cell: 0, off: 0, noTpl: 0 };   // 測り：置かなかった訳ごとの数
+  if (!GHD.on || !VAT_GHOST.on || !rt.world || !rt.camera) return;
+  if (performance.now() - GHD.by4kT < 1000) return;   // オンライン対戦（army4k.js）が見せの兵を置いている間は触らない
+  const t0 = performance.now();
+  const out = VAT_GHOST.list;
+  out.length = 0;
+  const L = rt.world.armies || [];
+  if (!L.length) return;
+  const cam = rt.camera.position, me = rt.player?.u, now = rt.time ?? t0 / 1000;
+  const cd = REUSE ? (CD || (CD = new cam.constructor())) : new cam.constructor(); rt.camera.getWorldDirection(cd);
+  const cl = Math.hypot(cd.x, cd.z) || 1, fx = cd.x / cl, fz = cd.z / cl;
+  const cpx = ARMY_P.value.x, cpz = ARMY_P.value.y, rpx = ARMY_REAL_P.value.x, rpz = ARMY_REAL_P.value.y, an = ARMY_NEAR.value, rr = ARMY_REAL_R.value;
+  const px = me ? me.pos.x : cam.x, pz = me ? me.pos.z : cam.z;
+  // 本物の兵の立つ升（一 m）：見せの兵を重ねない
+  cell.clear();
+  if (F63GC) { const UA = rt.army?.units || []; for (let i = 0; i < UA.length; i++) { const u = UA[i]; if (u.alive && !u.gone && !u.camHidden && Math.abs(u.pos.x - px) < GHD.far + 10 && Math.abs(u.pos.z - pz) < GHD.far + 10) cell.add(Math.round(u.pos.x) * 4096 + Math.round(u.pos.z)); } }
+  else for (const u of rt.army?.units || []) if (u.alive && !u.gone && !u.camHidden && Math.abs(u.pos.x - px) < GHD.far + 10 && Math.abs(u.pos.z - pz) < GHD.far + 10) cell.add(Math.round(u.pos.x) * 4096 + Math.round(u.pos.z));
+  // 近い軍勢から（カメラの後ろは四倍遠いと見る）
+  const order = REUSE ? ORDER : [];
+  let nOrd = 0;
+  for (const A of L) {
+    if (!A || !A.body || !A.mesh || A.empty || A.people || A.team == null || !A.mesh.visible || A.rout > 0.3) continue;
+    let par = A.mesh.parent, vis = true; while (par) { if (!par.visible) { vis = false; break; } par = par.parent; }
+    if (!vis) continue;
+    const x = A.mesh.position.x + (A.cx || 0), z = A.mesh.position.z + (A.cz || 0), r = Math.max(A.hw0 || 10, A.hd0 || 10) + 12;
+    const dx = x - px, dz = z - pz, d = Math.max(0, Math.hypot(dx, dz) - r);
+    if (d > GHD.far) continue;
+    const vx = x - cam.x, vz = z - cam.z;
+    const dk = d * (vx * fx + vz * fz < -r ? 4 : 1);
+    if (REUSE) { const o = order[nOrd] || (order[nOrd] = [0, null]); o[0] = dk; o[1] = A; nOrd++; } else order.push([dk, A]);
+  }
+  if (REUSE) { for (let i = nOrd; i < order.length; i++) { order[i][0] = Infinity; order[i][1] = null; } }
+  else nOrd = order.length;
+  order.sort(byFirst);
+  let left = GHD.cap;
+  FILLED.clear();
+  for (let oi = 0; oi < nOrd; oi++) {
+    const A = order[oi][1];
+    if (left <= 0) break;
+    const tp = templates(rt, A.team, now);
+    if (!tp.length) { W.noTpl++; continue; }
+    const U = A.U || {}, fk = (U.uFakeNear || DIST_FAKE_NEAR).value, stg = (U.uFakeStag || FAKE_STAG).value;
+    const body = A.body, grp = A.mesh, N = Math.max(body.count || 0, Math.min(A.n || 0, body.instanceMatrix.count));
+    const info = body.geometry.attributes.aInfo?.array;
+    if (!info) continue;
+    const M = body.instanceMatrix.array, base = A.base, hid = A.hid, taken = A.taken;
+    grp.updateWorldMatrix(true, false);
+    const e = grp.matrixWorld.elements, ox = A.off ? A.off.x : 0, oy = A.off ? A.off.y : 0, oz = A.off ? A.off.z : 0, ry = grp.rotation.y + (A.tw && A.tw.back ? Math.PI : 0);
+    const G = A._ghd || (A._ghd = []);
+    let used = 0;
+    GHD.armies++;
+    // 陣立て表の備（menShow＝備の人数）：近い備は、箱の中を人数に見合う数の見せの兵で埋め、その間は軽い兵の体を隠す
+    //   （軽い兵は人数の二十分の一ほどで、携帯ではその足軽の半分も省くので、軽い兵の所だけを埋めても数十人にしかならなかった）
+    if (A.menShow && gridFill(rt, A, tp, G, cam, fx, fz, px, pz, dt, W, left, out, used)) { const k = A._ghdN || 0; left -= k; FILLED.add(A); continue; }
+    for (let i = 0; i < N; i++) {
+      if (taken && taken[i]) { W.taken++; continue; }   // 本物の兵に替わった者
+      const x0 = info[i * 4];
+      if (MEM_TIGHT && info[i * 4 + 1] < 3 && x0 < 0.5) { W.thin++; continue; }   // 携帯で軽い大軍が描かない足軽（army_batch.js SOLID_THIN）は見せの兵にもしない
+      const k = i * 16, src = hid && hid[i] > 0 && base ? base : M;
+      if (src[k] === 0 && src[k + 5] === 0 && src[k + 10] === 0) { W.zero++; continue; }
+      const lx = src[k + 12] + ox, ly = src[k + 13] + oy, lz = src[k + 14] + oz;
+      const wx = e[0] * lx + e[4] * ly + e[8] * lz + e[12], wz = e[2] * lx + e[6] * ly + e[10] * lz + e[14];
+      const dd = Math.hypot(wx - cpx, wz - cpz), mn = Math.min(dd, Math.hypot(wx - rpx, wz - rpz));
+      // 軽い大軍が描く兵（描く式の外）は描かせたまま
+      if (!(dd < an || mn < rr - 5 * x0 || mn < fk + stg * x0)) { W.drawn++; continue; }
+      const dp = Math.hypot(wx - px, wz - pz);
+      if (dp < GHD.inner || Math.min(dp, Math.hypot(wx - cam.x, wz - cam.z)) > GHD.far) { W.far++; continue; }
+      const c0 = Math.round(wx) * 4096 + Math.round(wz);
+      if (cell.has(c0)) { W.cell++; continue; }
+      // 画面の外（カメラの後ろ・横の六十七度より外）は置かない
+      { const vx = wx - cam.x, vz = wz - cam.z, f = vx * fx + vz * fz, d2 = vx * vx + vz * vz; if (d2 > 36 && (f <= 0 || f * f < 0.15 * d2)) { const q = G[i]; if (q) { q.x = wx; q.z = wz; } W.off++; continue; } }
+      if (left <= 0) break;
+      let q = G[i];
+      if (!q) { const seed = (A.seed0 || (A.seed0 = 1 + Math.floor(ghash(L.indexOf(A) + 0.37) * 9000))) * 1000 + i + 1; q = G[i] = { x: wx, z: wz, y: rt.world.heightAt(wx, wz), sp: 0, ph: ghash(seed + 0.25), seed: ghash(seed + 0.75), var: vatGhostVar(seed), tpl: null, yaw: 0, h: x0 }; }
+      const dx = wx - q.x, dz = wz - q.z, d = Math.hypot(dx, dz);
+      if (d > 0.02 && dt > 0) { q.sp += (Math.min(6, d / dt) - q.sp) * Math.min(1, dt * 6); if (d > 0.05) q.y = rt.world.heightAt(wx, wz); }
+      else q.sp += (0 - q.sp) * Math.min(1, dt * 6);
+      if (d > 20) { q.y = rt.world.heightAt(wx, wz); q.sp = 0; }
+      q.x = wx; q.z = wz;
+      q.yaw = Math.atan2(src[k + 8], src[k + 10]) + ry;
+      q.tpl = tp[i % tp.length];
+      left--; used++;
+      out.push(q);
+    }
+  }
+  // 埋めなくなった備は、軽い兵の体を戻す
+  if (F63GC) { HIDDEN.forEach(f63Unhide); FILLED.forEach(f63Hide); }
+  else {
+  for (const A of HIDDEN) if (!FILLED.has(A)) { if (A.body) A.body.visible = true; HIDDEN.delete(A); }
+  for (const A of FILLED) if (!HIDDEN.has(A) && A.body) { A.body.visible = false; HIDDEN.add(A); }
+  }
+  GHD.n = out.length;
+  GHD.tickMs += performance.now() - t0;
+}
+if (typeof window !== 'undefined') window.__ghd = GHD;
