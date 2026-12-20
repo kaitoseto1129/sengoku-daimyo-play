@@ -26,7 +26,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flagTexture, drawMon, hasMon } from './textures.js';
 import { sfx, withPan } from './audio.js';
 import { S, MEM_TIGHT, CPU_LEAN } from './settings.js';
-import { TIER, MEM_BUDGET, memBudgetScale } from './device_tier.js';
+import { TIER, MEM_BUDGET, memBudgetScale, REALCAP_Q } from './device_tier.js';
 import { FLAT } from './flat_rule.js';
 import { WIND_STATE, isNoRender, hasMultiDraw } from './world.js';
 import { updateWaterBody, waterMaterial, waterBatchKey, refreshWaterMaterials } from './water_body.js';
@@ -1044,7 +1044,8 @@ function terrainHides(world, cam, p, u, topH = 3.6) {
     return (u._thR = terrainHides(world, cam, p, null, F15THK && u.mounted ? 4.8 : 3.6));
   }
   const dx = p.x - cam.x, dz = p.z - cam.z, d2 = dx * dx + dz * dz;
-  if (d2 < 625) return false;
+  // 12/21 遊び手の紙「急に敵が現れる」：坂の稜線の陰の兵が 22m で急に出た（稲葉山の坂の登り口）。カメラから 40m 内は地形の陰でも隠さない（陰なら地面が隠す）。?th1221=0 で前の 25m
+  if (d2 < (TH1221 ? 1600 : 625)) return false;
   const top = p.y + topH;
   for (let k = 1; k <= 8; k++) {
     const f = k / 9, x = cam.x + dx * f, z = cam.z + dz * f;
@@ -1053,6 +1054,7 @@ function terrainHides(world, cam, p, u, topH = 3.6) {
   return false;
 }
 
+const TH1221 = typeof location === 'undefined' || !/[?&]th1221=0(&|$)/.test(location.search);
 const K1219BORN_OFF = typeof location !== 'undefined' && /[?&]k1219born=0(&|$)/.test(location.search);
 export class Army extends ArmyShape {
   memShed(idle) { return memShedLazy(this, idle); }
@@ -1708,6 +1710,12 @@ export class Army extends ArmyShape {
   }
   *spawnSteps(g, list) {
     list = retinueList(this, g, list);
+    // 12/20 kaito「250の時と150の時の差を見たい」：?realcap=数 の時だけ、生きた本物の兵がその数を越えないよう、名の無い兵の人数を削って出す（名のある将・本人の組はそのまま）。既定は何もしない
+    if (REALCAP_Q && !g.isPlayerSquad) {
+      let alive = 0; for (const u of this.units) if (u.alive && !u.gone && !u.isPlayer) alive++;
+      let room = Math.max(0, REALCAP_Q - alive);
+      list = list.map((sp) => { if (sp.o?.name || sp.name) return sp; const k = Math.min(sp.n ?? 1, room); room -= k; return k === (sp.n ?? 1) ? sp : { ...sp, n: k }; }).filter((sp) => (sp.n ?? 1) > 0);
+    }
     // 戦が始まった後の敵は、見える所に湧かせない（battle.js の guardSpawn が出る所をずらす）
     if (this.spawnGuard) list = this.spawnGuard(g, list) || list;
     const n = list.reduce((a, s) => a + s.n, 0);

@@ -1,3 +1,4 @@
+import { REALCAP_Q } from './device_tier.js';
 // ======================================================================
 // 豊臣編 10　忍城攻め（天正十八年・1590　六月〜七月　梅雨から夏）　docs/chapter2_toyotomi.md の 10
 // 石田三成が忍城を囲み、長い堤（石田堤）を築いて水攻めにする。城は沼の中の浮き城で落ちず、
@@ -140,7 +141,7 @@ const ISLE_GAPS = [...BRIDGES.flatMap(([I, J]) => [rimPt(I, J, -1.6), rimPt(J, I
 const RIVER = [[-200, 64], [-130, 52], [-66, 36]];
 const LAKE_LO = -2.3, LAKE_MID = -1.45, LAKE_HI = -0.6, LAKE_AFTER = -0.95;   // 水位の段：沼（始め）→ 堰を切った日 → 一面の湖（浮き城）→ 堤が切れて少し引く            // 沼の水面（堰を切る前・後）。前は -3.1 で沼の底とほぼ同じ高さになり、始めに水が見えなかった
 const FLOOD_LO = -0.4, FLOOD_HI = 1.25;          // 11/7：前の 1.75 は胸まで浸かり、逃げる八十秒をのろのろ歩くだけになった（critic60）。膝から腿ほどに          // 堤が切れた後の陣の水面
-const REAL_CAP = 200;
+const REAL_CAP = Math.min(200, REALCAP_Q || Infinity);   // ?realcap（device_tier.js）
 const FRONT = { x: GATE.x + 7, z: GATE.z + 7 };     // 佐間口の門の前（浅瀬の土橋の端）
 const K1212WS = !(typeof location !== 'undefined' && /[?&]k1212ws=0\b/.test(location.search));   // 堰の段は命三割半で本人を狙う寄せを一人に
 const K1212RK = !(typeof location !== 'undefined' && /[?&]k1212rk=0\b/.test(location.search));   // 夜討ちの段は本人が三人討つまで時で進まない

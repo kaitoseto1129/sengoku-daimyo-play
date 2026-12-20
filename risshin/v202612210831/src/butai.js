@@ -9,6 +9,7 @@
 // 兵が消えたり増えたりしない（名目の数はいつも real.count + lightCount() に等しい）。
 
 import { MEM_BUDGET } from './device_tier.js';
+const SP1221 = typeof location === 'undefined' || !/[?&]sp1221=0(&|$)/.test(location.search);
 export const BUTAI_REAL_CAP = Math.min(235, MEM_BUDGET.real ?? 235);   // 11/20 記憶の予算（device_tier.js）
 
 // 部隊の兵科 → 軽い大軍（addDistantArmy）の種類
@@ -184,8 +185,14 @@ export class Butai {
         if (this._canSpawn(qx, qz)) { x = qx; z = qz; break; }
       }
       if (!this._canSpawn(x, z)) { const L = (rt.world.def.moveLim || 176) - 4; x = Math.max(-L, Math.min(L, x)); z = Math.max(-L, Math.min(L, z)); }
+      // 12/21 遊び手の紙「急に敵が現れる・急に味方や敵が現れるのをやめて」：軽い兵から替えずに新しく出す兵は、カメラの画面の内（90m 内）には出さない
+      //   （出さなかった分は次の見直しで、画面の外へ外れてから出す）。?sp1221=0 で前
+      //   六秒より長く待たされた時は出す（ずっと見ている隊が空のままにならない）
+      if (SP1221 && hidden && !hidden(x, z) && (this._spWait ??= rt.t || 0) > (rt.t || 0) - 6) continue;
       pts.push({ x, z, yaw: this.facing, i: -1 });
     }
+    if (!pts.length) return 0;
+    this._spWait = null;
     if (!this.real) {
       this.real = rt.army.addGroup({
         team: this.team, faction: this.faction, name: this.name, order: 'hold', formation: 'line',

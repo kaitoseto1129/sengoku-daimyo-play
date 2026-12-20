@@ -1,3 +1,4 @@
+import { REALCAP_Q } from './device_tier.js';
 // ======================================================================
 // 豊臣編　小牧の対陣（天正十二年三月十七日〜四月）。調べは docs/battle_refs/t03_komaki.md。
 // 長久手（四月九日）は別の戦（b_t03b_nagakute.js）。AR の 2（kaito 11/3）：小牧と長久手を分ける。
@@ -85,7 +86,7 @@ const GATE = { x: -70 * WD, z: -4 * WD };                        // 砦の南の
 const FIELD = { x: -70 * WD, z: 40 * WD };                       // 堀の前の野（徳川の鉄砲組が出る所）
 const KOMAKI = { x: -104 * WD, z: 125 * WD };                    // 小牧山（砦の南南西・壁の外。遠景が切れる百五十以内へ縮尺を合わせる）
 const HONJIN = { x: -100 * WD, z: 95 * WD };                     // 家康・信雄の本陣（小牧山の麓・壁の外）
-const REAL_CAP = 236;
+const REAL_CAP = Math.min(236, REALCAP_Q || Infinity);   // ?realcap（device_tier.js）
 // 11/29 08時 クラウド 小牧の持ち主（K564）：記憶の分からない・多い携帯（iPhone 16 Pro・iPad など MEM_BUDGET.real 無し）は予算が無く、
 //   描かずの数え（--mobile・本人は動かず）で 60〜165秒に本物の兵が 300〜329。携帯は 250 を上限に、遠くで待つ組だけを同じ手で減らす（パソコンは今まで通り）
 const TRIM_CAP = MEM_BUDGET.real || (TOUCH ? 250 : 0);

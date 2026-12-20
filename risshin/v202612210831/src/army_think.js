@@ -35,6 +35,13 @@ const K789 = typeof location === 'undefined' || !/[?&]k789=0(&|$)/.test(location
 const K789B = typeof location === 'undefined' || !/[?&]k789b=0(&|$)/.test(location.search);
 // 12/11 kaito_play_1211 の23「敵武将の攻撃が遅い」：本人の前の敵の武将は、構えて待つ・半歩下がる・二段の溜めを減らして続けて斬る（全戦共通・?k1211_23=0 で前）
 const K1211_23 = typeof location === 'undefined' || !/[?&]k1211_23=0(&|$)/.test(location.search);
+const AL1221 = typeof location === 'undefined' || !/[?&]al1221=0(&|$)/.test(location.search);
+const alOn = () => AL1221 && !globalThis.__al1221off;   // 確かめで同じ戦の中で前後を比べる
+// 加勢に寄せている遠い味方（alHelpUntil の内）の数。半秒に一度だけ数え直す
+function alHelpN(A) {
+  if (!(A._alHelpT > A.time - 0.5 && A._alHelpT <= A.time)) { A._alHelpT = A.time; let n = 0; for (const v of A.units) if (v.alHelpUntil > A.time && v.alive) n++; A._alHelpN = n; }
+  return A._alHelpN || 0;
+}
 const KUMI_DUR = 2.6, KUMI_HIT = 2.0, KUMI_MAX = 3;
 const KISHA_ANG = 1.1;   // 騎射の馬の向き：的の向きから右へ（＝的は馬の左前〜左横。正の向きは右回り）   // 組討ちの長さ・崩す時刻（Blender の動きの印と同じ）・同時に組む組の上限（要件書 54：2〜4組）
 // 組討ちに入れる人：徒歩・本人でない・倒れていない・近景（要件書 53 の A＝近くの質の対象）
@@ -789,13 +796,14 @@ export const ArmyThink = {
           (!PP.soloFor || PP.soloFor === u || !PP.soloFor.alive) &&
           !u.name && !u.isLord && !u.stdHeld && !u.banner && !u.fleeing && !g.guardOn && !g.noEngage && !g.hidden && !g.ambush && !g.peaceful && !g.people && !g.civ &&
           u.type !== 'busho' && u.type !== 'porter' && u.type !== 'dummy' && !u.civ && !u.noTarget && !u.mounted && !g.interiorHold &&
-          g.order !== 'retreat' && g.order !== 'assault' && g.order !== 'path' && g.order !== 'flee' && !g.routed && !g.retreatOnly &&
+          // 12/21 遊び手の紙「敵に近づいても寄って来ず、戦おうとせず、遠ざかる」：道を進む・攻め口へ向かう・退く隊の兵も、本人が六歩の内まで詰めたら向き直って斬る（?al1221=0 で前）
+          (g.order !== 'retreat' && g.order !== 'assault' && g.order !== 'path' || alOn() && hyp(PP.pos.x - u.pos.x, PP.pos.z - u.pos.z) < 6) && g.order !== 'flee' && !g.routed && !g.retreatOnly &&
           // 11/19 kaito「大軍の中にいるのに全然攻撃を食らわない」：持ち場の備（stay・fujin_layout と depth_reserve の厚い備）も、本人が八歩の内に来たら近い者から持ち場を離れて斬りかかる。
           //   呼ばれた者は十二歩までは追い、本人が離れれば呼びが切れて持ち場へ戻る（遠くの者は寄せない）
           (!g.stay || hyp(PP.pos.x - u.pos.x, PP.pos.z - u.pos.z) < (u.pullUntil > this.time ? 12 : 8)) &&
           // 11/18 ウ四・難（K362 真田丸 act bot：本人の四歩内で本人を狙わない敵の考えの九割が「隊が退き・立て直しの型」で、一歩先の味方とだけ斬り合い、すぐ横の本人には一度も振らなかった）
           //   退く隊・立て直す隊の兵も、三歩半の内（下の「槍の届く相手には応戦」と同じ間合い）に立つ本人には向き直って斬る。遠い本人は今まで通り追わない。
-          !g._ai?.ambushWait && (g._ai?.mode !== 'withdraw' && g._ai?.mode !== 'rally' || hyp(PP.pos.x - u.pos.x, PP.pos.z - u.pos.z) < 3.5) &&
+          !g._ai?.ambushWait && (g._ai?.mode !== 'withdraw' && g._ai?.mode !== 'rally' || hyp(PP.pos.x - u.pos.x, PP.pos.z - u.pos.z) < (alOn() ? 6 : 3.5)) &&
           (u.sidearm || u.type !== 'bow' && u.type !== 'gun') && !u.woundOut && !u.rearWound && !u.downed && !u.climb && !u.perch &&
           !(u.atk && u.atk.target !== PP) && !(u.swing && !u.swing.done) && !u.bind) {
         const pull = !(u.mwOffUntil > this.time) && (u.pullUntil > this.time || (this.playerPullN || 0) < (this.playerPullMax || 3));
@@ -853,13 +861,15 @@ export const ArmyThink = {
       if (!g.hidden && !g.noEngage && !g.ambush && !g._ai?.ambushWait && !g.people && !g.civ && !g.retreatOnly && !u.noTarget && !u.woundOut && !u.rearWound) {
         const ok = (o) => !o.fleeing && !o.civ && !o.isStruct && !o.noTarget && Math.abs(o.pos.y - u.pos.y) < 2 && !this.wallBetween(u.pos, u.team, o.pos);
         const P = this.playerUnit;
-        if (P?.alive && P.team === u.team && P !== u && hyp(P.pos.x - u.pos.x, P.pos.z - u.pos.z) < 25) {
+        // 12/21 遊び手の紙「味方も戦おうとせず、自分だけが戦っている」：本人が敵に掛かられている間は、手の空いた味方を 45m から八人まで加勢に寄せる（?al1221=0 で前の 25m）
+        const pd = P?.alive && P.team === u.team && P !== u ? hyp(P.pos.x - u.pos.x, P.pos.z - u.pos.z) : Infinity;
+        if (pd < 25 || alOn() && pd < 45 && (u.alHelpUntil > this.time || (this.playerPullN || 0) > 0 && !u.isPlayer && !u.name && u.type !== 'busho' && !g.stay && !g.march && !g.marching && alHelpN(this) < 8)) {
           // 本人の 7m の内の敵だけが候補なので、本人のまわりの升だけを調べる（30m の升を全部開かない。候補と順は同じ）。
           const c = this.cell, area = this._playerFoeArea || (this._playerFoeArea = { x0: 0, x1: 0, z0: 0, z1: 0 });
           area.x0 = Math.floor((P.pos.x - 7) / c); area.x1 = Math.floor((P.pos.x + 7) / c);
           area.z0 = Math.floor((P.pos.z - 7) / c); area.z1 = Math.floor((P.pos.z + 7) / c);
-          const foe = this.nearestEnemy(u, 30, (o) => ok(o) && hyp(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 7 && this.crowdOk(u, o), area);
-          if (foe) { if (foe !== u.target) foe._tgtN = (foe._tgtN || 0) + 1; u.target = foe; u.watch = null; u.moveTo = null; return; }
+          const foe = this.nearestEnemy(u, pd < 25 ? 30 : 50, (o) => ok(o) && hyp(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 7 && this.crowdOk(u, o), area);
+          if (foe) { if (foe !== u.target) foe._tgtN = (foe._tgtN || 0) + 1; if (pd >= 25) { if (!(u.alHelpUntil > this.time)) this._alHelpN = (this._alHelpN || 0) + 1; u.alHelpUntil = this.time + 3; } u.target = foe; u.watch = null; u.moveTo = null; return; }
         }
         if (curD > 6 && !g.guardOn && !g.stay && !g.march && !g.marching && !(g.regroupT > 0) && !u.name && u.type !== 'busho' && !u.mounted && !u.isPlayer) {
           // 11/9 全力：手の空いた敵が三人の枠で埋まっていても、10m 内の敵の前で突っ立たない（六人までは一緒に掛かる）

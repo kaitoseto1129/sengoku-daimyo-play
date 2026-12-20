@@ -74,6 +74,9 @@ export const MEM_BUDGET = MEM_GB == null || MEM_GB > 6 ? { real: null, skin: nul
   : MEM_GB <= 3 ? { real: 180, skin: 10, bones: 28, shadowDist: 8 }
   : MEM_GB <= 4 ? { real: 205, skin: 12, bones: 32, shadowDist: 10 }
   : { real: 225, skin: 16, bones: 40, shadowDist: 12 };
+// 12/20 kaito「250の時と150の時の差を見たい」：?realcap=150 で全部の戦の本物の兵の上限を一度に下げる（比べの写真・測り用。既定は無し＝今のまま）
+export const REALCAP_Q = typeof location !== 'undefined' ? +(/[?&]realcap=(\d+)/.exec(location.search) || [])[1] || null : null;
+if (REALCAP_Q) MEM_BUDGET.real = Math.min(MEM_BUDGET.real ?? Infinity, REALCAP_Q);
 // 戦の本物の兵の上限（def.realCap・既定 250）に記憶の予算を掛ける。筋書きの兵（台本の寄せ・名のある将）はこの外で、詰まるのは厚みの埋め（depth_*・布陣の後の備）だけ
 export const realCapOf = (def) => Math.min(def?.realCap ?? 250, MEM_BUDGET.real ?? Infinity);
 // GPU の名でも見る（WebGL ができた後に一度だけ。iPhone は名が出ないので変わらない）

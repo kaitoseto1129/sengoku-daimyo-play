@@ -1,6 +1,7 @@
 import './fast_hypot.js';   // 12/12 クラウドわ：Math.hypot を sqrt の小さな関数に（V8 で組み込めず箱を作る・一番先に読む・?k1212hy=0 で前）
 import './mat_f64.js';   // 12/12 クラウドわ：行列の中身を Float64Array に（V8 で数を書く度の箱の作り捨てを断つ・一番先に読む・?k1212f64=0 で前）
 import './geo_fast.js';   // 12/12 クラウドわ：形の囲みの箱・半径・法線を平らな属性では配列を直に読む（V8 で一点ごとの数の箱を断つ・答えは同じ・?k1212gf=0 で前）
+import './automute.js';   // 確かめの道具で開いた時は音を出さない（12/20）
 import './has_shim.js';   // CSS の :has() をクラスの付け外しへ（一番先に読む。10/24）
 import './dom_guard.js';   // 12/05 owner-2：同じ値の書き換えをしない（画面の札の並びの計算を減らす・④）
 import './gl_mem.js';   // 12/01 K564：WebGL の本当の持ち物（絵・束・描き先）をバイトで数える（文脈を作る前に入れる）
@@ -4853,18 +4854,20 @@ if (!memResumed && window.__crashResumeId) {
     } catch (e) { fail(); }
   });
 }
-// 暗転と「つづきから」の印（字はこの四文字だけ。戦が始まるか一分で消える）
+// 暗転と「つづきから」の印（字はこの四文字だけ。戦が始まるか十五秒で消える。押しても消える）
+//   12/20 遊んだ人の声 S9：押せないまま一分残り、「つづきから」を押しても画面を押しても何も起きなかった。裏の支度の札を見せる
 function crashVeil() {
   const el = document.createElement('div');
   el.id = 'crash-veil'; el.setAttribute('role', 'status');
-  el.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#000;display:flex;align-items:flex-end;justify-content:flex-end;padding:0 24px 20px 0;color:#e8dcc0;font:600 16px/1.4 serif;letter-spacing:.2em;pointer-events:none;transition:opacity .6s';
+  el.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#000;display:flex;align-items:flex-end;justify-content:flex-end;padding:0 24px 20px 0;color:#e8dcc0;font:600 16px/1.4 serif;letter-spacing:.2em;cursor:pointer;transition:opacity .6s';
   el.textContent = 'つづきから';
+  el.addEventListener('pointerdown', () => off(), { once: true });
   document.body.appendChild(el);
   let t0 = performance.now();
-  const off = () => { el.style.opacity = '0'; setTimeout(() => el.remove(), 700); };
+  const off = () => { el.style.opacity = '0'; el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 700); };
   return {
     remove: () => el.remove(),
-    until(ok) { t0 = performance.now(); const tick = () => { if (!el.isConnected) return; if (performance.now() - t0 > 60000 || ok()) return off(); setTimeout(tick, 250); }; tick(); },
+    until(ok) { t0 = performance.now(); const tick = () => { if (!el.isConnected) return; if (performance.now() - t0 > 15000 || ok()) return off(); setTimeout(tick, 250); }; tick(); },
   };
 }
 if (!memResumed && !crashBack) game.title();
