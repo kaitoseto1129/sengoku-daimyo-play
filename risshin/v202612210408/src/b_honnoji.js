@@ -4208,6 +4208,7 @@ function cleanTemple(rt) {
       }
     }
     templeGlow(rt);
+    honnoGrade(rt, dt);
   };
   rt.flags.fireGlow = fireGlow(0xff873c, 0, 18, 1.4);
   rt.scene.add(rt.flags.fireGlow);
@@ -4336,6 +4337,26 @@ function blaze(rt, id) {
   }
   const stop = b.stop;
   b.stop = () => { stop(); F.blazeCount--; for (const post of b.posts || []) rt.scene.remove(post); };
+}
+// 12/15 kaito の本能寺の手本の写真（docs 外・reports/ref_honnoji_1215）：夜明け前の青い暗がりで始まり、火が回るほど燃える本堂の橙の逆光と煙の茶に寄る。
+//   鬨の声の後だけ、火の段（fireSt 0〜5）に合わせて空の光・地の照り返し・低い日・霧の色をゆっくり移す（明るさの強さは変えない・形も兵も足さない）。?hg1215=0 で前
+const HG1215 = typeof location === 'undefined' || !/[?&]hg1215=0(&|$)/.test(location.search);
+const HG_C = { a: new THREE.Color(), b: new THREE.Color() };
+function honnoGrade(rt, dt) {
+  const F = rt.flags, W = rt.world;
+  if (!HG1215 || F.honnoShoutT == null || !W.hemi || !W.sun || F.k15stage === 'nijo' || F.hp >= 9) return;
+  const want = Math.min(1, (F.fireSt || 0) / 5), k0 = F._hgK ?? 0;
+  const k = F._hgK = k0 + Math.max(-dt * 0.08, Math.min(dt * 0.08, want - k0));
+  honnoGradeAt(W, k);
+}
+// もしも編の本能寺（b_if06_honnoji.js）も同じ色の移ろいを使う（k＝0 青い暗がり〜1 燃える本堂）
+export function honnoGradeAt(W, k) {
+  if (!HG1215 || !W.hemi || !W.sun) return;
+  const c = HG_C.b;
+  W.hemi.color.set(0x7c8ab2).lerp(c.set(0x6a6c88), k);
+  W.hemi.groundColor.set(0x3c3648).lerp(c.set(0xb05e2a), k);
+  W.sun.color.set(0xaab8da).lerp(c.set(0xffa25e), k);
+  W.scene.fog.color.set(0x414a66).lerp(c.set(0x5e4334), k * 0.85);
 }
 // 赤い光は火元に置く。壁の向こうで遊ぶ人の頭に明かりを付けない。
 function templeGlow(rt) {

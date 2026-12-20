@@ -109,7 +109,6 @@ function layout(rt, S, D) {
   const inBase = (n) => !!n && base.some((r) => r.name && r.name.startsWith(n));
   const L1 = (n) => (n && !have.has(n) ? (have.add(n), n) : null);
   const baseHon = [];
-  const lords = (rt.flags._hdLords = new Set());
   // 12/15 kaito「置き場所は地形の外に置かない」：表の備が動ける端（moveLim）の外に有ると、兵は端に押し付けられて塊が崩れる。端の内（ml−8）へ寄せて、空いた所に置き直す
   const noClamp = typeof location !== 'undefined' && /[?&]hdcl=0(&|$)/.test(location.search);
   for (const r of noClamp ? [] : base) {
@@ -135,9 +134,6 @@ function layout(rt, S, D) {
   }
   // 12/15 kaito「大将の本陣は空っぽにしない（大将・旗本・幟・馬印）」：表の本陣・旗本の行にも陣幕・馬印・幟を立てる（足す本陣と同じ形）
   for (const r of base) if (/本陣|旗本/.test(r.name || '')) {
-    // 12/20：表の本陣・旗本の将を敵の大将として覚える（lordTick）。遠く待ち（far）は外さない（外すと八幡原で一コマ +12%）
-    for (const n of r.leaders || []) lords.add(n);
-    for (const b of r.blocks || []) if (b.lead) lords.add(b.lead);
     const b = r.side ? -1 : 1;
     const p = find({ x: r.x - ux * b * 18, z: r.z - uz * b * 18 });   // 道・水・崖・任務の所を避けた空いた所だけ（陣幕で道を塞がない）
     if (p && Math.hypot(p.x - r.x, p.z - r.z) < 60) { placed.push(p); baseHon.push({ x: p.x, z: p.z, side: r.side, flag: r.flag, face: r.side ? faceB : faceA, base: true }); }
@@ -215,7 +211,6 @@ export function houseDense(S) {
     update(rt, dt) {
       update0?.call(this, rt, dt);   // 12/15 クラウドか：this を保つ（d05 花沢の update が this.steps を読み 258秒に落ちた）
       talkTick(rt, D);
-      lordTick(rt);
     },
   };
 }
@@ -225,18 +220,6 @@ function placeOf(rt, at) {
   for (const g of rt.army?.groups || []) if (g.count && g.name && g.name.startsWith(at)) return g.center?.() || g.anchor;
   for (const r of FUJIN[rt.def?.key]?.rows || FUJIN[rt.def?.id]?.rows || []) if (r.name && r.name.startsWith(at)) return r;
   return null;
-}
-// 12/20：家の編の敵の総大将（武田信玄・上杉謙信など）は taisho_guard の BIG に無いので、表の本陣の将に oTaisho を付け、
-//   足軽と斬り合わず本陣の後ろに構えさせる（大将が前へ出て本陣が空になるのを止める）。一秒に一度、まだ見ていない兵だけ
-function lordTick(rt) {
-  const L = rt.flags._hdLords;
-  if (!L || !L.size || (rt.t || 0) < (rt.flags._hdLT || 0)) return;
-  rt.flags._hdLT = (rt.t || 0) + 1;
-  for (const g of rt.army?.groups || []) for (const u of g.units || []) {
-    if (u._hdL) continue;
-    u._hdL = 1;
-    if (u.team !== rt.player?.u?.team && u.name && L.has(u.name) && !u.isLord && !u.isTaisho) u.oTaisho = true;
-  }
 }
 function talkTick(rt, D) {
   const T = rt.flags._hdT, me = rt.player?.u;
