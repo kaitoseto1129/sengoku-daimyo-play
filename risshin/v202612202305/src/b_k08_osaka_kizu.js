@@ -153,6 +153,7 @@ const KZ1219D = !/[?&]k1219kzd=0(&|$)/.test(globalThis.location?.search || ''); 
 const KZ1220B = !/[?&]k1220kzb=0(&|$)/.test(globalThis.location?.search || '');   // 12/20 ④も布陣の備を門の外の持ち場に留める（関所 ④の味方 100m 内が薄い）
 const KZ1220W = !/[?&]k1220kzw=0(&|$)/.test(globalThis.location?.search || '');   // 12/20 続きの段で行き先との間に塀があれば北の口を通す（試し役の頭）
 const KZ1220G = !/[?&]k1220kzg=0(&|$)/.test(globalThis.location?.search || '');   // 12/20 04 ②の門脇の槍組の継ぎを六人で・先手の寄せの間合いを三十四m（関所 ②の斬2〜4）
+const KZ1220O = !/[?&]k1220kzo=0(&|$)/.test(globalThis.location?.search || '');   // 12/20 06 ④で奥の新手が北の口の守兵に加わる・先手に大手門を抜ける道（関所 ④の斬が薄い）
 const KZ1220M = !/[?&]k1220kzm=0(&|$)/.test(globalThis.location?.search || '');   // 12/20 ①で岸の槍組十六人が入り江へ下りて先手を迎え撃つ（関所 ①の斬0・百m 内の敵が薄い）
 const KZ1220R = !/[?&]k1220kzr=0(&|$)/.test(globalThis.location?.search || '');   // 12/20 溜めの器の上限は部位の倍（頭・隙間 最大一・四倍）の後の傷で守る（③ 198秒 器があるのに 52→26→0 で倒れた）
 const KZ1219O = !/[?&]k1219kzo=0(&|$)/.test(globalThis.location?.search || '');   // 12/19 くぐり戸の組を湧きの関所に動かさせない（popOk）
@@ -1093,7 +1094,17 @@ const k08_osaka_kizu = {
     //   ④で守兵と共に逃げ、北の口から百五十m 先へ抜けて消えていた＝誰も討てない）。侍大将は退かず北の口の守兵に加わり、退き口を守って本人と斬り結ぶ（人数・強さは同じ）
     { const tai = F.garrison?.units.find((u) => u.k08taisho && u.alive && !u.gone);
       if (tai && alive(F.w3)) { F.garrison.units = F.garrison.units.filter((u) => u !== tai); tai.group = F.w3; F.w3.units.push(tai); F.w3.initial = Math.max(F.w3.initial || 0, F.w3.units.length); tai.fleeing = false; tai.moveTo = null; tai.target = null; } }
-    for (const g of [F.front, F.w1, ...F.s3, F.oku]) flee(g);
+    // 12/20 06:30 UTC 同じ持ち主（関所 ④の斬 1〜8。描かずの一秒ごとの写し：④の始めに奥の新手十一人が砦の西 (-45,-41) から北の口を抜けて
+    //   百m 先へ逃げ去り、北の口に残る敵は守兵と全延の組の十余人だけ。先手二十二人は大手門の南 (10,14) で口に詰まり④の四十五秒を門の外で過ごした）：
+    //   奥の新手は逃げず北の口の守兵に加わって退き口を守る（史実も守兵は北の口から博労淵へ退いた・数・強さは同じ）。
+    //   先手は大手門の中を通る道を渡し、一列で口を抜けて北の口の脇へ寄せる（?k1220kzo=0 で前）
+    const okuJoin = KZ1220O && alive(F.oku) && alive(F.w3);
+    if (okuJoin) {
+      for (const u of F.oku.units) if (u.alive && !u.gone && !u.fleeing) { u.group = F.w3; F.w3.units.push(u); u.moveTo = null; u.target = null; }
+      F.oku.units = F.oku.units.filter((u) => u.group === F.oku);
+      F.w3.initial = Math.max(F.w3.initial || 0, F.w3.units.length);
+    }
+    for (const g of [F.front, F.w1, ...F.s3, ...(okuJoin ? [] : [F.oku])]) flee(g);
     // 北の口の扉を内から開けて守兵が打って出る（それまで北の口は閉じている）
     if (F.ngate) { F.ngate.hp = 0; F.ngate.alive = false; F.ngate.opened = true; F.ngateMesh.userData.open?.(); }
     for (const g of F.towers.slice(0, 2)) flee(g);   // 南の櫓の兵は降りて逃げる
@@ -1105,6 +1116,10 @@ const k08_osaka_kizu = {
     F.zen.anchor.x = 2; F.zen.anchor.z = WALL_N + 22;   // 全延は北の口から砦の内へ押し出して指図する
     F.s4 = [F.w3, F.zen]; F.nN = northLeft(F);   // 北の櫓の上の兵は数えない（⑤で降りて逃げる）
     hold(F.saki, NGATE.x + 3, NGATE.z + 10); F.saki.aggro = 24;
+    if (KZ1220O && alive(F.saki) && F.saki.center().z > GATE.z - 4) {   // 門の外・口の中なら、口を一列で抜ける道を渡す（上の 06:30）
+      F.saki.order = 'path'; F.saki.path = [[GATE.x, GATE.z + 8], [GATE.x, GATE.z - 8], [NGATE.x + 3, NGATE.z + 10]]; F.saki.pathIdx = 0;
+      F.saki.onArrive = (g) => { if (F.step === 4) { g.order = 'attack'; g.aggro = 24; g.seekRange = 30; } };
+    }
     for (const g of F.allies) g.dmgMult = 0.3;   // 退き口を守る全延の組は死に物狂い（④が一息で済まない。11/6 描いた通しで 0.45 では三十七秒で済み、戦が三分で終わった）
     holdInside(F.asano, NGATE.x + 12, NGATE.z + 10); F.asano.aggro = 22;
     holdInside(F.ikeda, NGATE.x - 10, NGATE.z + 10); F.ikeda.aggro = 22;
