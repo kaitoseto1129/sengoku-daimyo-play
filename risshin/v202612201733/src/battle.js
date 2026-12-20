@@ -3298,7 +3298,6 @@ export class Battle extends BattleShape {
     if (FL.ladders.length || wallClimbing()) updateLadders(this.army, dt);   // 床の層：梯子を登っている兵を進める（docs/castle-design.md 4章）
     if (!this.over && !this._prologue && !(this.prelude && this.prelude !== 'done')) backTick(this);
     this.world.update(dt, this.player.u.pos);
-    nightNotice(this);
     this.updateCouriers(dt);
     this.missionFightTick(dt);
     this.goalsDoneTick(dt);
@@ -4422,18 +4421,4 @@ export class Battle extends BattleShape {
   }
 
   rankName() { return RANKS[this.G.rank].name; }
-}
-
-// 12/20 遊んだ人の声「急に画面が暗くなり夜になる。これで正しいのか分からない」：戦の途中で夜・夕へ移る時、
-//   戦がその時に見出しを出していなければ、時の移ろいを見出しで一度だけ知らせる（始まりの札の夜・夕は数えない）。?nn1220=0 で前
-const NN1220 = typeof location === 'undefined' || !/[?&]nn1220=0(&|$)/.test(location.search);
-function nightNotice(b) {
-  const k = b.world?.timeKey;
-  if (b._nnKey === undefined) { b._nnKey = k; return; }
-  if (k === b._nnKey) return;
-  const prev = b._nnKey; b._nnKey = k;
-  if (!NN1220 || b.over || b.t < 15 || (k !== 'night' && k !== 'dusk') || prev === 'night') return;
-  if (b._bannerT != null && b.t - b._bannerT < 6) return;
-  if (k === 'night') b.banner('日が暮れた', '夜の戦になる');
-  else b.banner('日が傾く', 'まもなく夜になる');
 }

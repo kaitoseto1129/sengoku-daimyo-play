@@ -1143,50 +1143,6 @@ const CIVILIAN_BANDS = [
 const MINE = 5;
 const NEED = 3;                            // 自分で火を放つ数
 const HOUSE_FIRE_R = 4.5;
-// 12/20 遊んだ人の声「火を付けるミッションで、どこにどう付けるか全く分からない」：火を放つ家の戸口（立てば火を付けられる所）の地面に、
-//   橙に脈打つ輪と、細い光の柱と、舞い上がる火の粉の点を出す。輪の内（HOUSE_FIRE_R）に入れば輪が明るく大きくなり、「火をつける」の操作が出る。
-//   形と材質は三軒で共用（毎コマ new しない）。焼けた家・信長で遊ぶ時は出さない。?fs1220=0 で前
-const FS1220 = typeof location === 'undefined' || !/[?&]fs1220=0(&|$)/.test(location.search);
-let FS_RES = null;
-function fireSpots(rt, dt) {
-  const F = rt.flags;
-  if (!FS1220 || rt.G.lord || !F.houses) return;
-  const on = F.step === 1 && F.lit < NEED && !F.ending && !rt.over;
-  if (!FS_RES) {
-    const ring = new THREE.RingGeometry(HOUSE_FIRE_R - 0.45, HOUSE_FIRE_R, 40); ring.rotateX(-Math.PI / 2);
-    const disc = new THREE.CircleGeometry(HOUSE_FIRE_R - 0.45, 32); disc.rotateX(-Math.PI / 2);
-    const beam = new THREE.CylinderGeometry(0.22, 0.6, 9, 10, 1, true); beam.translate(0, 4.5, 0);
-    const sparkG = new THREE.BufferGeometry(); const P = new Float32Array(24 * 3);
-    for (let i = 0; i < 24; i++) { P[i * 3] = (Math.random() - 0.5) * 1.6; P[i * 3 + 1] = Math.random() * 5; P[i * 3 + 2] = (Math.random() - 0.5) * 1.6; }
-    sparkG.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
-    FS_RES = { ring, disc, beam, sparkG,
-      ringM: new THREE.MeshBasicMaterial({ color: 0xff8a2a, opacity: 0.9, side: THREE.DoubleSide, ...add }),
-      discM: new THREE.MeshBasicMaterial({ color: 0xff6a1a, opacity: 0.16, side: THREE.DoubleSide, ...add }),
-      beamM: new THREE.MeshBasicMaterial({ color: 0xffa040, opacity: 0.35, side: THREE.DoubleSide, ...add }),
-      sparkM: new THREE.PointsMaterial({ color: 0xffb050, size: 0.22, opacity: 0.95, ...add }) };
-  }
-  const R = FS_RES, p = rt.player.u.pos, near = nearFireHouse(rt), t = rt.t;
-  for (const h of F.houses) {
-    const want = on && h.target && !h.burnt && h.approach;
-    if (!want) { if (h.fs) { rt.scene.remove(h.fs); h.fs = null; } continue; }
-    if (!h.fs) {
-      const g = new THREE.Group();
-      const m1 = new THREE.Mesh(R.ring, R.ringM), m2 = new THREE.Mesh(R.disc, R.discM), m3 = new THREE.Mesh(R.beam, R.beamM), m4 = new THREE.Points(R.sparkG, R.sparkM);
-      for (const m of [m1, m2, m3, m4]) { m.renderOrder = 5; m.frustumCulled = false; g.add(m); }
-      g.userData = { ring: m1, beam: m3, spark: m4 };
-      g.position.set(h.approach.x, rt.world.heightAt(h.approach.x, h.approach.z) + 0.06, h.approach.z);
-      rt.scene.add(g); h.fs = g;
-    }
-    const U = h.fs.userData, inside = near === h;
-    const pulse = reduceMotion() ? 1 : 1 + 0.06 * Math.sin(t * 4);
-    U.ring.scale.setScalar(inside ? 1.08 : pulse);
-    U.beam.visible = !inside;
-    U.spark.position.y = reduceMotion() ? 0 : (t * 0.8) % 1;
-    U.spark.rotation.y = t * 0.6;
-  }
-  if (R) R.ringM.opacity = near ? 1 : 0.85;
-}
 // 戸口の足場から届く家を一軒だけ選ぶ。体や視点の向き、長押しは問わない。
 function nearFireHouse(rt) {
   const F = rt.flags, p = rt.player.u.pos;
@@ -8658,7 +8614,6 @@ const inabayama = {
         this.guideTorchGuard(rt);
       }
       if (rt.t > (F.mhT || 0)) { F.mhT = rt.t + 1; if (F.lit < NEED) this.markHouses(rt); }
-      fireSpots(rt, dt);
       // 火を放ちに来ない時は、藤吉郎がやり方を言う（一度だけ）
       if (rt.t - F.stepT > 45 && F.lit < NEED && !F.burnCall) {
         F.burnCall = true;

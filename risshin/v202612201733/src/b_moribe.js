@@ -2,7 +2,6 @@ import { instLod } from './inst_lod.js';
 // 12/10 クラウドわ（おかしい所 185「任務8 墨俣への道で両将の殿を討ち破る が9分続き、12分を過ぎても終わらない」）：殿を破って勝ちで締めると、
 //   続きの段（oda_more3.js 川端の殿・稲葉山の新手・落人）と全戦共通の逆寄せ（k780_jikan.js）が続くが、右上の⑧と下知は「殿を討ち破る」「墨俣への殿を止めろ」のままだった。
 //   続きの段・逆寄せの間は、その段の任務の一行を出す（goals5.js の⑧も済にし、続きは表の続きの番号で出る）。?k185=0 で前
-const RG1220 = typeof location === 'undefined' || !/[?&]rg1220=0(&|$)/.test(location.search);
 const K185 = typeof location === 'undefined' || !/[?&]k185=0(&|$)/.test(location.search);
 function moribeAfterText(rt) {
   const F = rt.flags;
@@ -5090,8 +5089,6 @@ html body #hud.moribe-notices #battle-notices:not(.choosing) #objectives:not(.ex
       arrivals.sort((a, b) => a - b);
       const waitSeconds = Math.max(1, Math.ceil(arrivals[Math.ceil(alive * .6) - 1] || 0));
       F.pointReady = alive === 0 || near >= Math.ceil(alive * 0.6);
-      // 12/20 遊んだ人の声「輪に入っても次へ進まず、同じ所に輪がある」：仲間が川で遅れても、本人が輪に十五秒いれば進める。?rg1220=0 で前
-      if (RG1220 && F.pointInside) { F.pointIn0 ??= rt.t; if (rt.t - F.pointIn0 >= 15) F.pointReady = true; }
       if (F.pointInside) {
         F.fordWaitMax = Math.max(F.fordWaitMax || 1, waitSeconds);
         F.fordGatherProgress = F.pointReady ? 1 : Math.max(F.fordGatherProgress || 0, 1 - waitSeconds / F.fordWaitMax);
