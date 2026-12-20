@@ -30,7 +30,7 @@ import { enemyGroup, allyGroup, gauss, nm, wallLine } from './bhelp.js';
 import { depthReserve, frontFill } from './depth_reserve.js';
 import { realFocus, frontPush } from './real_focus.js';   // K749 本物の兵の枠を本人の周りへ（天王寺の物差し）
 import { isTouch as TOUCH } from './touch.js';
-import { realCapOf, MEM_BUDGET } from './device_tier.js';
+import { realCapOf, MEM_BUDGET, REALCAP_Q } from './device_tier.js';
 import { PC_WIDE } from './settings.js';
 import { wideOf } from './field_wide.js';   // K564 記憶の予算
 import { KIT } from './b_nagashinojo.js';
@@ -493,7 +493,7 @@ const nOf = (...gs) => gs.reduce((n, g) => n + (alive(g) ? (g._f21q ? Math.max(g
 // 笹尾山の旗本のうち、山（本陣）から七十歩の内で踏みとどまる兵だけ（遠くへ散った兵を追い回させない・11/8 流しで西の山奥まで追った）
 const nAt = (at, ...gs) => { let n = 0; for (const g of gs) if (alive(g)) for (const u of g.units) { if (!u.alive || u.gone || u.fleeing) continue; const dx = u.pos.x - at.x, dz = u.pos.z - at.z; if (dx * dx + dz * dz < 4900) n++; } return n; };   // 12/07 重さ：配列を作らずに数える
 // 本物の兵は同時に REAL_CAP まで。新手を出す前に、逃げた隊・遠い隊から遠くの姿へ戻す（近づけばまた本物）
-const REAL_CAP0 = +(/[?&]k06cap=(\d+)/.exec(globalThis.location?.search || '') || [])[1] || (PC_WIDE ? 340 : 250);
+const REAL_CAP0 = +(/[?&]k06cap=(\d+)/.exec(globalThis.location?.search || '') || [])[1] || Math.min(PC_WIDE ? 340 : 250, REALCAP_Q || Infinity);   // ?realcap（device_tier.js）の時だけ下げる（既定は今のまま）
 // 12/18 kaito「兵の密度は半分にしてよいので、その分を左右にも奥にも配って」：前線（k06/zenmen1218.js）の枠を先に取り分け、本人の周りの組はその残りで回す（合計は前と同じ）
 // 12/19 メイン（天王寺の関所が23→10）：本人のまわりの枠は前のまま。前線の枠は別に足す（記憶の少ない携帯 MEM_BUDGET.real の時だけ合計の上限から引く）
 //   重さの帳（12/19：合計が前の一割増しまで）：本人のまわりは携帯 184・パソコン 250（これより減らすと宇喜多の寄せが細る）。前線は携帯 92・パソコン 142（合計は前の一割増しの内）

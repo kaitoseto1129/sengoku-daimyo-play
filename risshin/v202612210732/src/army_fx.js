@@ -21,6 +21,9 @@ function stainAtlas() {
 }
 // youken B2（12/04 クラウドせ）：血の滴は 0.3〜0.6 秒で消え、弧を描く前に見えなくなっていた。地へ落ちるまで見せる。?b2blood=0 で前
 const B2F = typeof location === 'undefined' || !/[?&]b2blood=0(&|$)/.test(location.search);
+// 12/21 遊んだ人の声「刺されて出る血が不自然」（K1265・姉川の寄り reports/chi_1221）：明るい赤い丸が 2m 先まで撒かれて浮いた。
+//   粒を六割・暗く・小さく、散りを狭く（傷の前 1m ほど）。地面の血だまりと鎧の染みはそのまま。?k1221chi=0 で前
+const K1221CHI = typeof location === 'undefined' || !/[?&]k1221chi=0(&|$)/.test(location.search);
 const _stN = new THREE.Vector3(), _stUp = new THREE.Vector3(0, 1, 0), _stQ = new THREE.Quaternion();   // 血の跡を斜面へ倒す使い回し
 const _burnM = new THREE.Matrix4(), _burnR = new THREE.Matrix4(), _burnS = new THREE.Matrix4(), _burnT = new THREE.Matrix4();
 
@@ -876,7 +879,7 @@ export const ArmyFx = {
       shader.uniforms.fxLight = this.fxLight;
       shader.vertexShader = 'attribute float fxSpark; varying float vFxSpark;\n' + shader.vertexShader;
       // 11/2 夕 kaito「斬った時に血しぶきをちゃんと出す」：血の粒（印 2）は三倍の大きさ（6cm の点では iPad で見えなかった）
-      shader.vertexShader = shader.vertexShader.replace('gl_PointSize = size;', 'float fxB = step(1.5, fxSpark); vFxSpark = fxSpark * (1.0 - fxB); gl_PointSize = size * mix(mix(1.0, 0.8333333, vFxSpark), 1.0 + 1.7 * fract(fxSpark), fxB);');
+      shader.vertexShader = shader.vertexShader.replace('gl_PointSize = size;', 'float fxB = step(1.5, fxSpark); vFxSpark = fxSpark * (1.0 - fxB); gl_PointSize = size * mix(mix(1.0, 0.8333333, vFxSpark), ' + (K1221CHI ? '0.6 + 1.0' : '1.0 + 1.7') + ' * fract(fxSpark), fxB);');
       // K360（11/17 検品：佐和山・根白坂・岩石城で画面の真ん中に茶色のぼやけた丸い塊）：粒は近いほど大きく描くので、カメラのすぐ前の土ぼこり・血の粒が画面いっぱいの丸になった。粒の大きさは二十八点まで
       // 12/11 F12（比叡山 150 秒：本人の背と倒れた兵の脇に、薄茶の半透明の丸い板が浮いた）：上限の 28 点のままの粒が、カメラのすぐ前では縁のぼけた丸い板に見える。
       //   28 点を越える近さの粒は、近いほど小さく描く（28 点で今と同じ・その先は 784÷大きさ・下限 6 点）。遠い粒・粒の数・色は同じ。?f12tsubu=1 の時だけ（既定は前のまま）
@@ -940,6 +943,7 @@ export const ArmyFx = {
     if (type === 'dust' && !impact) return; // 命中した所の小さな粒だけ許す（血は倒した時の飛沫も出す。11/2 夕）
     if (type === 'blood' && (!bloodLv() || this.hideBlood)) return;
     if (!this.fxVisible(x, y, z)) return;
+    if (K1221CHI && type === 'blood') n *= 0.6;
     n = Math.min(this.pN, S.reduceMotion ? Math.min(3, Math.ceil(n * 0.25)) : Math.ceil(n));
     if (n <= 0) return;
     this.fxStats.burstEmitted++;
@@ -953,7 +957,7 @@ export const ArmyFx = {
     // 信貴山の尾根では、にじり足の土は低く、踏み込みと逃げ足は強く跳ねる（蹴る向きの強さを使う）。
     const soilLift = mud && this.world.def.ridgeCombatMotion ? Math.min(1, 0.35 + Math.hypot(nx, nz) * 1.3) : 1;
     const mudForce = mud ? force * soilLift : 1;
-    const scatter = mud && this.world.def.ridgeCombatMotion ? 0.24 * soilLift : blood ? 2.0 : 1.2;   // 11/7：血の滴は広く散る
+    const scatter = mud && this.world.def.ridgeCombatMotion ? 0.24 * soilLift : blood ? (K1221CHI ? 0.7 : 2.0) : 1.2;   // 11/7：血の滴は広く散る
     if (gy == null) gy = this.world.heightAt(x, z);
     for (let k = 0; k < n; k++) {
       const i = this.pIdx = (this.pIdx + 1) % this.pN;
@@ -961,17 +965,17 @@ export const ArmyFx = {
       // 11/7 共通：血は傷の幅に散らして出す（一点から出すと最初の数コマが赤い四角の塊に見えた）
       if (blood) { this.pPos[i * 3] += (Math.random() - 0.5) * 0.22; this.pPos[i * 3 + 1] += (Math.random() - 0.5) * 0.3; this.pPos[i * 3 + 2] += (Math.random() - 0.5) * 0.22; }
       if (this.pKind[i] !== (blood ? 2 : 0)) { this.pKind[i] = blood ? 2 : 0; this.points.geometry.attributes.fxSpark.needsUpdate = true; }
-      const sp = (blood ? 0.8 + Math.random() * 1.6 : 0.6 + Math.random() * 1.2) * (mud ? 0.55 : 1);
+      const sp = (blood ? (K1221CHI ? 0.5 + Math.random() * 0.9 : 0.8 + Math.random() * 1.6) : 0.6 + Math.random() * 1.2) * (mud ? 0.55 : 1);
       this.pVel[i * 3] = (nx * sp + (Math.random() - 0.5) * scatter) * mudForce;
       this.pVel[i * 3 + 1] = mud ? (0.35 + Math.random() * 0.65) * mudForce : (blood ? 0.3 : 0.8) + Math.random() * (blood ? 1.4 : 2);
       this.pVel[i * 3 + 2] = (nz * sp + (Math.random() - 0.5) * scatter) * mudForce;
-      const j = (0.85 + Math.random() * 0.3) * (mud ? 0.48 : 1);
+      const j = (0.85 + Math.random() * 0.3) * (mud ? 0.48 : blood && K1221CHI ? 0.55 : 1);
       this.pCol[i * 3] = C[0] * j; this.pCol[i * 3 + 1] = C[1] * j; this.pCol[i * 3 + 2] = C[2] * j;
       // 血は弧を描いて落ちるまで見せる（0.2 秒では一コマ二コマで消えた）
       this.pLife[i] = blood ? (B2F ? 0.5 + Math.random() * 0.4 : 0.32 + Math.random() * 0.25) : impact ? 0.18 + Math.random() * 0.14 : mud ? 0.22 + Math.random() * 0.15 : 0.5 + Math.random() * 0.4;
       this.pGround[i] = gy;
       // 斬った血の粒は大きく（2＝血。描く時に 2.6 倍。遠くからでも血と分かる）
-      this.pKind[i] = blood ? 2 + Math.random() * Math.random() * 0.5 : 0;   // 11/8 critic60 越前一向一揆（p21・p69）：大きな滴が宙に浮く赤い玉・頭の上の赤い塊に見えた。最大を小さく   // 大きな滴は少なく、細かい滴を多く（揃った丸の塊に見せない）
+      this.pKind[i] = blood ? 2 + Math.random() * Math.random() * (K1221CHI ? 0.15 : 0.5) : 0;   // 11/8 critic60 越前一向一揆（p21・p69）：大きな滴が宙に浮く赤い玉・頭の上の赤い塊に見えた。最大を小さく   // 大きな滴は少なく、細かい滴を多く（揃った丸の塊に見せない）
       // 血の筋：速い粒は後ろに二つ尾を引く（点が線に見える）。上限は枠の数のまま
       // 11/8 critic60 山中 30：赤い丸い点を撒いただけに見えた。遅い滴も筋を引かせ、尾を三つに（点でなく飛ぶ血の線に）
       if (blood && sp > 1.0 && k < n - 3) {

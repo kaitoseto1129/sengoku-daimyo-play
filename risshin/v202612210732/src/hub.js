@@ -21,6 +21,7 @@ addEn([['友達を招待する', 'Invite a friend'], ['ID（押すと写す）',
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 同じ戦の絵がある家の戦は、自前の絵ができるまでその絵を使う（K652・kaito 11/25 サムネが無い）
 const HOUSE_THUMB = {};   // K652（11/25）：家の編の全戦に自前のサムネ（assets/thumbs/<id>.webp）を入れたので、仮に当てる表は空
+const homeArt = (k) => new URL(`../assets/home/${k}.webp`, import.meta.url).href;
 export const thumbURL = (id) => new URL(`../assets/thumbs/${id}.webp`, import.meta.url).href;
 // あらすじ（二行・一文を短く）。screens.js の LORE に無い二戦だけここに
 const battleName = (b) => b.id === 'inou' ? '稲生の戦い' : b.name;
@@ -175,6 +176,9 @@ const CSS = `<style>
   .pk-c.done { border: 3px solid rgba(236,228,210,.28); }
   .pk-c.recommended .pk-no { color: #14120f; background: #e6c77a; border-color: #e6c77a; }
   .pk-ok { position: absolute; z-index: 1; left: 40px; top: 6px; padding: 2px 7px; border-radius: 3px; background: rgba(176,38,30,.92); color: #fff; font: 800 max(12px, calc(13px * var(--text-scale, 1))) var(--display); letter-spacing: .08em; text-shadow: 0 1px 2px #000; }
+  /* 12/20 遊んだ人の声 P32：攻略済みをもっと目立たせる（金の縁・札を大きく。字は今のまま） */
+  .pk-c.done { border-color: #d9b45a; }
+  .pk-c.done .pk-ok { font-size: max(14px, calc(15px * var(--text-scale, 1))); padding: 3px 9px; box-shadow: 0 0 0 2px #d9b45a; }
   .pk-c:not(.lock):active { transform: scale(.98); }
   .pk-c.lock { cursor: default; }
   /* 錠の戦もサムネは見せる。影は薄く、錠の印は小さく右下の端に（kaito 11/2） */
@@ -235,6 +239,28 @@ const CSS = `<style>
     .hub-me { min-height: 300px; order: -1; }
     .pk-row { grid-template-columns: repeat(2, 1fr); }
   }
+  /* 12/20 kaito（ホームの札の写真「おかしいでしょ」）：黒い札の真ん中に小さな線の絵と字だけで、中が空に見えた。札を絵で埋める。
+     登用・軍団・友達は武将の肖像、対戦は合戦の絵、問屋はゲームの 3D の具足と槍・鉄砲を撮った絵。名は絵の下に一行 */
+  .hub-c.art { overflow: hidden; padding: 0; flex-direction: column; justify-content: flex-end; align-items: stretch; border-color: rgba(230,199,122,.6); background: #14120f; }
+  .hub-col > .hub-c.art { flex-direction: column; justify-content: flex-end; align-items: stretch; padding: 0; gap: 0; }
+  .hub-c.art > svg { display: none; }
+  .hub-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+  .hub-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; transition: transform .25s; }
+  .hub-c.art[data-k="tonya"] .hub-art img { object-position: 50% 45%; }
+  .hub-c.art::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(10,8,6,0) 38%, rgba(10,8,6,.82)); }
+  .hub-c.art > span:not(.hub-art), .hub-col > .hub-c.art .tx { position: relative; z-index: 2; display: block; padding: 0 10px 6px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; letter-spacing: .08em; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.6); }
+  .hub-c.art .tx small { display: none; }
+  .hub-c.art .hub-free { z-index: 3; top: 4px; right: 4px; }
+  .hub-c.art.lock::after { z-index: 3; }
+  .hub-c.art:hover .hub-art img, .hub-c.art:focus-visible .hub-art img { transform: scale(1.04); }
+  /* 12/20 kaito「武将図鑑消して」「設定は右上に」：下の段（図鑑・設定）を外し、残りの札で詰める。設定は右上の銭・小判の横の歯車（44px） */
+  .hub-col { grid-template-rows: 2.2fr auto minmax(60px, 1fr) minmax(52px, .85fr); }
+  .hub.first .hub-col { grid-template-rows: 1fr; }
+  .hub-gear { display: grid; place-items: center; width: 44px; height: 44px; margin-top: -4px; padding: 0; border: 1px solid rgba(236,228,210,.28); border-radius: 4px; background: rgba(20,18,15,.82); color: var(--kin); cursor: pointer; }
+  .hub-gear svg { width: 26px; height: 26px; }
+  .hub-gear:hover, .hub-gear:focus-visible { border-color: #e6c77a; outline: none; }
+  @media (prefers-reduced-motion: reduce) { .hub-art img { transition: none; } }
+  @media (max-height: 500px) { .hub-col { grid-template-rows: 1.3fr auto minmax(48px, 1fr) minmax(44px, 1fr); } .hub.first .hub-col { grid-template-rows: 1fr; } .hub-c.art > span:not(.hub-art), .hub-col > .hub-c.art .tx { padding: 0 5px 3px; font-size: 13px; letter-spacing: 0; text-overflow: clip; } }
 </style>`;
 
 // 画面を出る時に、サムネの画像を手放す（記憶を増やさない）
@@ -351,16 +377,21 @@ export function hubScreen(G, game, o) {
       <button type="button" class="hub-c on2" data-k="gundan" aria-label="軍団・登用した武将を組み替えて布陣">${ICON.gundan}<span class="tx">軍団<small>組み替え・布陣</small></span></button>
       ${o.lobby ? card('tonya', 'toiya', '問屋').replace('class="hub-c"', 'class="hub-c wide"') : card('tonya', 'toiya', '問屋').replace('class="hub-c"', 'class="hub-c half"')}
       ${o.lobby ? '' : `<button type="button" class="hub-c half" data-k="tomo" aria-label="友達・足して一緒に出陣">${ICON.tomo}<span class="tx">友達<small>足して一緒に出陣</small></span></button>`}
-      ${[/* 12/08 kaito「城下町に入れるのを一旦消して」：'town' を外す（戻す時はここに足す） */ 'zukan', 'extra'].map((k) => card(k, { town: 'town', zukan: 'zukan', extra: 'set' }[k], { town: '城下町', zukan: '武将図鑑', extra: '設定' }[k]).replace('class="hub-c"', 'class="hub-c lowrow"')).join('')}
+      ${/* 12/08 kaito「城下町に入れるのを一旦消して」・12/20 kaito「武将図鑑消して」「設定は右上に」：下の段の札は出さない（設定は右上の歯車） */ ''}
     </div>
     <div class="hub-me"><canvas id="hub-pv" aria-hidden="true"></canvas><button type="button" class="hub-id" id="hub-id" aria-label="自分の ID・押すと写す">ID（押すと写す）<b>${esc(myId())}</b></button><div class="hub-rank"><small>${esc(rankLabel(G) || cur.name)}</small>${esc(G.name || '')}</div>
       <p class="hub-growth">${pointNext ? `<b>次の位「${esc(pointNext.name)}」まで あと${Math.max(0, pointNext.pt - points)}点</b>` : '<b>手柄の位は最高に到達</b>'}</p>
       <div class="hub-bar" aria-hidden="true">${ICON.merit}<i><b style="width:${fill * 100}%"></b></i></div>
       <div class="hub-stairs" role="img" aria-label="出世の階段。今は${esc(LADDER[st]?.name || '')}">${stairs}</div></div>
     </div>
-    <div class="hub-purse"><span class="zeni" aria-label="銭"><i aria-hidden="true"></i>銭 <b id="hub-zeni">${esc(zeniText(G))}</b></span><span class="koban" aria-label="小判"><i aria-hidden="true"></i>小判 <b id="hub-koban">0</b></span></div>
+    <div class="hub-purse"><span class="zeni" aria-label="銭"><i aria-hidden="true"></i>銭 <b id="hub-zeni">${esc(zeniText(G))}</b></span><span class="koban" aria-label="小判"><i aria-hidden="true"></i>小判 <b id="hub-koban">0</b></span><button type="button" class="hub-gear" id="hub-gear" aria-label="設定">${ICON.set}</button></div>
     ${offerNoAds() ? `<button type="button" class="hub-noads" id="hub-noads">広告を消す（${NOADS.price}）</button>` : ''}`);
   held = s.querySelector('.hub');
+  // 12/20 kaito：ホームの札を絵で埋める。絵は assets/home（肖像と 3D から作った小さな webp）
+  for (const [k, src] of [['toyo', homeArt('toyo')], ['match', thumbURL('k06_sekigahara')], ['gundan', homeArt('gundan')], ['tonya', homeArt('tonya')], ['tomo', homeArt('tomo')]]) {
+    const b = s.querySelector(`.hub-col > .hub-c[data-k="${k}"]:not(.hub-tomo)`); if (!b) continue;
+    b.classList.add('art'); b.insertAdjacentHTML('afterbegin', `<span class="hub-art" aria-hidden="true"><img src="${src}" alt="" decoding="async"></span>`);
+  }
   const out = (f) => () => { freePv(); leave(f)(); };
   topBack(out(o.onTitle), 'タイトルへ');
   // 初陣の絵を押したらその戦へ。合戦選びと確認を重ねない。
@@ -373,6 +404,7 @@ export function hubScreen(G, game, o) {
   if (hid) hid.onclick = () => { sfx('ui'); copyId(hid); };
   const noads = $q('#hub-noads');
   if (noads) noads.onclick = async () => { if (noads.disabled) return; noads.disabled = true; const ok = await buyNoAds(); if (ok) noads.remove(); else noads.disabled = false; };
+  const gear = $q('#hub-gear'); if (gear) gear.onclick = out(() => o.on.extra());
   for (const b of s.querySelectorAll('button.hub-c')) b.onclick = b.classList.contains('lock') ? () => sfx('ui') : out(() => o.on[b.dataset.k]());
   const cv = $q('#hub-pv');
   // 今の姿は骨の入った本物の人（実写の顔・胴丸・陣笠）で。素材がまだなら読んでから描き直す（読むまでは簡単な形）
@@ -555,7 +587,8 @@ export function preCard(G, game, o, r, scrollX) {
   if (pw) {
     const sw = pw.querySelector('#pc-sword'), cam = pw.querySelector('#pc-cam');
     if (sw) sw.onclick = () => { sfx('ui'); import('./phone_sword.js').then((m) => m.openSwordPair()).catch(() => {}); };
-    if (cam) cam.onclick = () => { sfx('ui'); import('./hand_cam.js').then((m) => m.startHandCam(() => {})).catch(() => {}); };
+    // 12/20 遊んだ人の声 P27：押しても何も起きないように見えた。用意の間と失敗を釦の字で見せる
+    if (cam) cam.onclick = () => { sfx('ui'); cam.disabled = true; const say = (t) => { cam.textContent = t; }; import('./hand_cam.js').then((m) => m.startHandCam(say)).then((ok) => { if (ok === false) cam.disabled = false; }).catch(() => { say('カメラを開けませんでした'); cam.disabled = false; }); };
   }
 }
 export { release as releaseThumbs };

@@ -1,6 +1,7 @@
 import { renewGunPowder } from './weapon_reality.js';
 import { horseGunshot } from './horse_reality.js';
 import { gunMisfireChance } from './weather_gameplay.js';
+const K1221YA = typeof location === 'undefined' || !/[?&]k1221ya=0(&|$)/.test(location.search);
 // Army の手法：鉄砲と弓（撃つ・込め直し・硝煙・矢の飛び・狭間・射界）
 // （units.js から分けた。中身は元のまま。外の係は今までどおり units.js から import してよい）
 import { RIDE, arrowGeometry, MAT, EMBER_GEO, EMBER_MAT, arrowStub } from './units_model.js';
@@ -986,7 +987,7 @@ export const ArmyRanged = {
       // 一人に残す矢は四本まで
       let count = 0, oldest = null;
       for (const o of this.arrows) if (o.parent === parent && o.life > 0) { count++; if (!oldest) oldest = o; }
-      if (count > 4) oldest.life = 0;
+      if (count > (K1221YA ? 2 : 4)) oldest.life = 0;   // 12/21 遊んだ人の声「矢が刺さりすぎて、どこに矢があるか分からない」（K1265）：一人に残すのは二本まで
     }
     return true;
   },
@@ -996,7 +997,7 @@ export const ArmyRanged = {
     if (!a.groundPinned || Math.abs(a.pos.y - projectileGroundHeight(this.world, a.pos.x, a.pos.z)) > .3) { a.life = 0; return; }
     // 本物の矢は別の束（二百本まで）に写す
     // 11/8 critic60（BL5・八1・山崎）：白い魚の骨のような矢が梯子の列に並んだ。地面に残すのは新しい百二十本（本物は八十本）までにして、古い物から片付ける
-    const R = a.real ? 'gArrowsR' : 'gArrows', N = a.real ? 80 : 120;
+    const R = a.real ? 'gArrowsR' : 'gArrows', N = K1221YA ? (a.real ? 24 : 36) : a.real ? 80 : 120;   // 12/21 K1265：地面に残す矢を三割に（飛んでくる矢が残った矢に紛れた）
     if (!this[R]) {
       const im = a.real ? new THREE.InstancedMesh(YUMI.ya, YUMI.arrowMat, N) : new THREE.InstancedMesh(arrowGeometry(), MAT, N);
       im.count = 0; im.frustumCulled = false; im.castShadow = false; im.userData.groundArrows = true;   // 12/12 F44：やり直しの掃きの印（battle_retry.js）

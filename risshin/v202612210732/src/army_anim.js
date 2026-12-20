@@ -39,6 +39,8 @@ const GUNR1208 = !(typeof location !== 'undefined' && /[?&]gunr1208=0\b/.test(lo
 //   構える（ready）のは、狙う相手が届き＋十m の内にいる時か、三十m の内に敵が来て身構えた（idl.low）時だけ。それより遠い・城や柵だけの時は担いで待つ。
 //   放つ・込め・火縄・雨よけ・勝鬨の姿と、撃つ時計・届き・威力には触れない（姿だけ）。本人は前のまま。?k1211_3=0 で前
 const GUNIDLE1211 = !(typeof location !== 'undefined' && /[?&]k1211_3=0\b/.test(location.search));
+// 12/21 K1264：撃つ姿を止めて撮る確かめ用の旗（?gunpose=aim で全ての鉄砲が狙いの姿のまま。遊びには使わない）
+const GUNPOSE_DBG = typeof location !== 'undefined' && /[?&]gunpose=aim\b/.test(location.search);
 const SAYA_OLD = typeof location !== 'undefined' && /[?&]saya1208=0\b/.test(location.search);
 const BAKESAYA_OLD = typeof location !== 'undefined' && /[?&]bakesaya=0\b/.test(location.search);
 const SAYA_HILT = [-0.1, 0.98, 0.2, 1.1, -0.6, 0];   // 左の腰の柄を握る手（刃は前の下へ＝鞘から抜き出す向き）
@@ -2860,6 +2862,7 @@ export const ArmyAnim = {
         for (let i = 0; i < RELOAD.length; i++) { const len = RELOAD[i][1]; if (f < len) { ph = RELOAD[i][0]; k = f / len; break; } f -= len; }
       }
     }
+    if (GUNPOSE_DBG && !u.isPlayer) { ph = 'aim'; k = 1; }
     // 待機中は火縄へ火を移し、火挟みに掛ける。装填や発射の時計は動かさない。
     const jc = u.jinchu, matchT = jc ? jc.t - (0.6 + (u.id % 5) * 0.35) : -1;
     if (jc && !jc.standing && !a && !u.reload && matchT >= 0 && matchT < 2.4) { ph = 'match'; k = matchT / 2.4; }
