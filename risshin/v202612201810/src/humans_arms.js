@@ -582,6 +582,10 @@ function straightWrist(fore, hand, mid, toward = null) {
 // ・鉄砲の込め直し：台尻を地面に着けて筒を立てる（筒先が胸の高さ。手が笠より上へ行かない）
 // 武器は見た目だけ（当たりの計算は units.js の数で行う）なので、人の時だけ置き直してよい
 const GUN_BUTT = 0.37;
+// 12/21 遊んだ人の声「銃を撃つ時の構えがおかしい」（K1264）：頬付けは台尻の端を頬へ当てるが、今の鉄砲の形の台尻は握りの 0.20m 後ろ（測った形の端）で、
+//   0.37 のままでは筒が顔の 17cm 前に浮き、両腕を前へ伸ばし切って持っていた（姉川の膝台・?gunpose=aim で止めて撮った）。頬付けだけ形の端へ。?k1221gun=0 で前
+const K1221GUN = typeof location === 'undefined' || !/[?&]k1221gun=0(&|$)/.test(location.search);
+const GUN_CHEEK = K1221GUN ? 0.2 : GUN_BUTT;
 const _fpA = new THREE.Vector3();
 const _fpB = new THREE.Vector3();
 const _fpC = new THREE.Vector3();
@@ -619,7 +623,7 @@ function cheekLock(h, u, hd, B, w, dt) {
   // 頬：頭の骨（首の上）から右へ・前へ・少し上。鉄砲は台木の上の縁、弓は矢筈の所
   B.Head.getWorldPosition(_ck);
   _ck.addScaledVector(_right, gun ? 0.07 : 0.06).addScaledVector(_fwd, gun ? 0.06 : 0.08); _ck.y += gun ? 0.03 : 0.02;
-  if (gun) { _ck2.set(0, 0.03, -GUN_BUTT); u.wpn.localToWorld(_ck2); }
+  if (gun) { _ck2.set(0, 0.03, -GUN_CHEEK); u.wpn.localToWorld(_ck2); }
   else _ck2.copy(u.bowR).applyMatrix4(hd.parent.matrixWorld);
   hd.parent.worldToLocal(_ck); hd.parent.worldToLocal(_ck2);
   _ck.sub(_ck2).multiplyScalar(k);

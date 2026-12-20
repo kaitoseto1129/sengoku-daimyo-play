@@ -834,7 +834,7 @@ export function offerRetry(rt, info, delay) {
   const first = rt.index === 0 && !rt.G.lord && !rt.def.dojo;
   const d = document.createElement('dialog');
   d.className = 'battle-retry';
-  d.style.cssText = 'position:fixed;margin:0;z-index:50;background:#14120f;color:#ece4d2;border:2px solid #c2a25a;border-radius:8px;box-sizing:border-box;width:min(304px,calc(100vw - 24px));padding:12px;max-height:calc(100dvh - 24px)';
+  d.style.cssText = 'position:fixed;inset:0;margin:auto;height:fit-content;z-index:50;background:#14120f;color:#ece4d2;border:2px solid #c2a25a;border-radius:8px;box-sizing:border-box;width:min(304px,calc(100vw - 24px));padding:12px;max-height:calc(100dvh - 24px)';
   d.setAttribute('aria-labelledby', 'battle-retry-title');
   const lost = (LOSSES.get(rt) || 0) + 1; LOSSES.set(rt, lost);
   d.style.overflowY = 'auto';

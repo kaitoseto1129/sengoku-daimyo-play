@@ -159,6 +159,8 @@ function cmdPose(h, B, dt, time, w, engaged) {
 }
 
 // 倒れた体の接地。調べる関節の表は使い回し、毎コマ配列を作らない。
+const K1221KAO = typeof location === 'undefined' || !/[?&]k1221kao=0(&|$)/.test(location.search);
+const K1221SHI = typeof location === 'undefined' || !/[?&]k1221shi=0(&|$)/.test(location.search);
 const FALL_SUPPORT = [['Hips', 0.16], ['Spine2', 0.2]];
 const LIMBS = [['LeftArm', 'LeftForeArm', 0.08], ['LeftForeArm', 'LeftHand', 0.06],
   ['RightArm', 'RightForeArm', 0.08], ['RightForeArm', 'RightHand', 0.06],
@@ -169,7 +171,10 @@ function groundLimbs(h) {
   const B = h.bones;
   // 回廊・上階では下の庭へ手足を引かない。救助中は体を下ろさない。
   const floor = h.u.corpseFloorY ?? (h.u.death?.floor ? h.u.pos.y : undefined);
-  const settle = (!h.far || floor !== undefined || WORLD.def.settleFallenLimbs) && !h.u.death?.aid
+  // 12/21 遊んだ人の声「死体がリアルでない」（K1265）：深手で倒れて救いを待つ者（death.aid・這っても担がれてもいない間）は地へ下ろさず、
+  //   腰が 0.3m 浮いて両腕・片脚を宙へ上げたまま伏せ、宙を泳ぐ亡骸に見えた（姉川で五人を倒して測った：手 0.6〜0.85m・足 0.45〜0.69m）。待つ間は亡骸と同じに下ろす。?k1221shi=0 で前
+  const D0 = h.u.death, waitAid = K1221SHI && D0?.aid && !(D0.crawl > 0) && !(D0.carry > 0) && !D0.helper && !(D0.throe > D0.th);
+  const settle = (!h.far || floor !== undefined || WORLD.def.settleFallenLimbs) && (!h.u.death?.aid || waitAid)
     ? ease(0.9, 2.2, h.u.death?.t || 0) : 0;
   // 鳥取は軽い姿も腰と胸で支える。手足だけを下ろして胴が浮くのを防ぐ。
   // 指定のない戦は従来どおり近景だけ。止まった亡骸の姿は既存の処理で使い回す。
@@ -1386,15 +1391,17 @@ function woundGait(h, B, wl, wIdle, wWalk, wRun, st) {
 function faceExpr(h, u, dt, engaged) {
   const E = h.expr, K = h.exK || (h.exK = 0.7 + ((h.seed * 41.3) % 1) * 0.5);
   let open = 0, pain = 0, anger = 0;
-  if (!u.alive) { open = 0.35; pain = 0.15; }
+  if (!u.alive) { open = K1221KAO ? 0.12 : 0.35; pain = K1221KAO ? 0.05 : 0.15; }
   else {
     const atk = (u.strikeT > 0) || (u.slamT > 0) || !!u.swing || (engaged && (h.spd || 0) > 3);
     h.shoutT = atk ? 0.9 : Math.max(0, (h.shoutT || 0) - dt);
-    if (h.shoutT > 0) open = 0.75 + 0.25 * Math.sin((h.clock || 0) * 9 + h.seed * 5);
+    // 12/21 遊んだ人の声「顔がリアルでなく怖い」（K1266）：敵と向き合う間ずっと怒り顔（0.5 以上）で、打つ度に口を開き切って歯を剥き、皆が同じ形相に見えた。
+    //   叫ぶ口は半分ほど・怒りは押し合う時だけ強く・亡骸の口は少し開くだけに（顔の形・絵は同じ）。?k1221kao=0 で前
+    if (h.shoutT > 0) open = K1221KAO ? 0.35 + 0.15 * Math.sin((h.clock || 0) * 9 + h.seed * 5) : 0.75 + 0.25 * Math.sin((h.clock || 0) * 9 + h.seed * 5);
     if (u.hit) { const q = clamp01(u.hit.t / Math.max(0.05, u.hit.dur || 0.4)); pain = Math.max(pain, (1 - q) * (u.hit.heavy ? 1 : 0.7)); open = Math.max(open, (1 - q) * 0.4); }
     if (h.hurt > 0.05) pain = Math.max(pain, h.hurt * 0.6);
     // 全員を同じ怒り顔に固定せず、受ける拍子の緊張を頬と眉へ渡す。
-    if (engaged) anger = Math.min(1, 0.5 + h.seed * 0.25 + (u.contactLoad || 0) * 0.2);
+    if (engaged) anger = K1221KAO ? Math.min(0.7, 0.12 + h.seed * 0.18 + (u.contactLoad || 0) * 0.4) : Math.min(1, 0.5 + h.seed * 0.25 + (u.contactLoad || 0) * 0.2);
     if (engaged && WORLD?.def.infantryWeight && !u.isPlayer && !u.mounted) {
       // 目前の打撃を受ける兵は、叫ぶ・歯を食いしばる・息を詰める顔へ分ける。
       // 既存の顔の差分だけを使い、個体ごとの絵や材質を増やさない。

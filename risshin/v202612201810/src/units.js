@@ -26,7 +26,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flagTexture, drawMon, hasMon } from './textures.js';
 import { sfx, withPan } from './audio.js';
 import { S, MEM_TIGHT, CPU_LEAN } from './settings.js';
-import { TIER, MEM_BUDGET, memBudgetScale } from './device_tier.js';
+import { TIER, MEM_BUDGET, memBudgetScale, REALCAP_Q } from './device_tier.js';
 import { FLAT } from './flat_rule.js';
 import { WIND_STATE, isNoRender, hasMultiDraw } from './world.js';
 import { updateWaterBody, waterMaterial, waterBatchKey, refreshWaterMaterials } from './water_body.js';
@@ -1708,6 +1708,12 @@ export class Army extends ArmyShape {
   }
   *spawnSteps(g, list) {
     list = retinueList(this, g, list);
+    // 12/20 kaito「250の時と150の時の差を見たい」：?realcap=数 の時だけ、生きた本物の兵がその数を越えないよう、名の無い兵の人数を削って出す（名のある将・本人の組はそのまま）。既定は何もしない
+    if (REALCAP_Q && !g.isPlayerSquad) {
+      let alive = 0; for (const u of this.units) if (u.alive && !u.gone && !u.isPlayer) alive++;
+      let room = Math.max(0, REALCAP_Q - alive);
+      list = list.map((sp) => { if (sp.o?.name || sp.name) return sp; const k = Math.min(sp.n ?? 1, room); room -= k; return k === (sp.n ?? 1) ? sp : { ...sp, n: k }; }).filter((sp) => (sp.n ?? 1) > 0);
+    }
     // 戦が始まった後の敵は、見える所に湧かせない（battle.js の guardSpawn が出る所をずらす）
     if (this.spawnGuard) list = this.spawnGuard(g, list) || list;
     const n = list.reduce((a, s) => a + s.n, 0);

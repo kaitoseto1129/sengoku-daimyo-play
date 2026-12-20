@@ -1,3 +1,4 @@
+import { REALCAP_Q } from './device_tier.js';
 // ======================================================================
 // 豊臣編　小牧・長久手 二（長久手の戦い・天正十二年四月九日）。調べは docs/battle_refs/t03_komaki.md。
 // 小牧の対陣（b_t03_komaki.js）の続き。AR の 2（kaito 11/3）：三河中入りの羽柴秀次隊が白山林で襲われ、
@@ -78,7 +79,7 @@ function paddy0(x, z) {
   return Math.max(0, Math.min(1, (Math.min(ex, ez) - 1.1) / 0.8)) * 0.7;
 }
 const paddy = (x, z) => paddy0(x / WD, z / WD);   // K834 広い戦場：田は引き伸ばす
-const REAL_CAP = 236;
+const REAL_CAP = Math.min(236, REALCAP_Q || Infinity);   // ?realcap（device_tier.js）
 // 本陣の三十二人も動きと当たり判定を持つ本物の兵。増援の枠から除くと二百六十八人まで増える。
 // 記憶4GB 以下の携帯（K564）では寄せの前に外す目安を記憶の予算に下げる（外せなくても寄せは REAL_CAP まで出す）
 const memCap = () => (TOUCH && MEM_BUDGET.real ? Math.min(REAL_CAP, MEM_BUDGET.real) : REAL_CAP);
