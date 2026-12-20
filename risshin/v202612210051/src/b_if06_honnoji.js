@@ -9,7 +9,7 @@
 import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, uB, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
-import { honnoSceneBuild, honnoWorldLite, honnoArm } from './b_honnoji.js';
+import { honnoSceneBuild, honnoWorldLite, honnoArm, honnoGradeAt } from './b_honnoji.js';
 import { makeWeapon } from './units.js';
 import { isEn, addEn } from './i18n.js';
 import { allyGroup } from './bhelp.js';
@@ -244,6 +244,14 @@ if06_honnoji.world.time = 'night';
   try { yield* honnoSceneBuild(rt); } catch (e) { console.warn('if06 寺と御所', e); }
   yield;
   if (s0) { const g = s0.call(this, rt); if (g && typeof g.next === 'function') yield* g; }
+  // 12/15 の本堂の火二つと煙の柱は 12/21 重さの帳（一コマ95% +14%）で外した。照りの色（下の honnoGradeAt）だけ残す
+}; }
+{ const u1 = if06_honnoji.update; if06_honnoji.update = function (rt, dt) {
+  u1?.call(this, rt, dt);
+  // 寺に居る間は燃える本堂の橙の照り返し、寺から離れるほど夜明け前の青へ（本能寺の築地 x −151〜−31・z −16〜104）
+  const p = rt.player?.u?.pos; if (!p) return;
+  const dx = Math.max(0, -151 - p.x, p.x + 31), dz = Math.max(0, -16 - p.z, p.z - 104);
+  honnoGradeAt(rt.world, Math.max(0.15, 0.7 - Math.hypot(dx, dz) / 160));
 }; }
 // 12/08 act bot：裏手の庭の段の後、本人が表門の内に残った前の段の寄せ（表庭へ入る明智勢）と築地ぎわで斬り合い続け、方丈の脇へ行けずに
 //   「持ち場の務めを果たせず」で負けた → 段が進んだら、今の段に無い段の寄せの残りを崩して退かせる（if15 と同じ手。表の備〔fujin_layout〕と数・強さは変えない）
