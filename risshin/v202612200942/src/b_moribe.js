@@ -57,6 +57,7 @@ import { fujinRealN } from './fujin_layout.js';
 import { realCapOf } from './device_tier.js';
 import { tedoMemCap } from './tedorigawa/yasumi.js';   // K659 携帯の本物の兵の間引き（共通・上限を越える時だけ）
 import { isEn, addEn } from './i18n.js';
+const K1220MB = !/[?&]k1220mb=old/.test(globalThis.location?.search || '');
 // K516 英語版：英語の時だけ森部の字の表を読む（日本語の時は読まない・重さ0）
 if (isEn()) import('./i18n_moribe.js').then((m) => addEn(m.default)).catch(() => {});
 
@@ -5040,7 +5041,9 @@ html body #hud.moribe-notices #battle-notices:not(.choosing) #objectives:not(.ex
       }
       st.reason = reason;
     }
-    if (F.signal && (F.friends.every(gone) || F.odaCamp.general?.woundOut)) {
+    // 12/20 全戦の改善候補（森部 19:22）：両将を討って墨俣への追い討ちが始まった十八秒後に「味方の備が崩れた」で負けになっていた。
+    //   追い討ち（F.pursuit）に入った後は、味方の備の崩れでは負けにしない（殿を破るか、殿が墨俣へ退けば勝ち。?k1220mb=old で前）
+    if (F.signal && !(F.pursuit && K1220MB) && (F.friends.every(gone) || F.odaCamp.general?.woundOut)) {
       if (!F.collapseWarn) { F.collapseWarn = rt.t; rt.bark('味方の備が崩れた。仲間を呼び、川の方へ下がれ', true); }
       if (rt.t >= 240 && rt.t - F.collapseWarn >= 30 && rt.canFailMission()) { this.endBattle(rt, false); return; }
     }

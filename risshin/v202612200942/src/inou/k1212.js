@@ -9,6 +9,7 @@ import { enemyGroup, allyGroup } from '../bhelp.js';
 import { nobori } from '../props.js';
 import { isTouch } from '../touch.js';
 
+const K1220PIN = !/[?&]k1220pin=old/.test(globalThis.location?.search || '');
 export const K1212 = !/[?&]k1212=0/.test(globalThis.location?.search || '');
 
 const GOAL = {
@@ -208,7 +209,10 @@ export function applyK1212(ino, H) {
       const F = rt.flags, S = F.sakumaU;
       if (F.ph === 'm1') return SAKUMA_TARGET;
       if (F.ph === 'tut' || F.ph === 'end') return null;
-      const e = this.missionSignTarget(rt, F.ph === 'm5' ? Infinity : 60);
+      // 12/20 全戦の改善候補（稲生 1:45）：④で佐久間隊の印に着くと、林勢が六十m の外にいて印が佐久間隊のまま六秒なにも起きなかった。
+      //   ④も⑤と同じく、遠くても一番近い林勢へ印を移す（残りの数は任務の札の 0／7 のまま。?k1220pin=old で前）
+      const far = F.ph === 'm5' || (F.ph === 'm4' && K1220PIN);
+      const e = this.missionSignTarget(rt, far ? Infinity : 60);
       if (!e && !S?.alive) return null;
       const target = F.k12pin || (F.k12pin = {});
       target.pos = e ? e.pos : S.pos; target.label = e ? '' : '佐久間隊';
