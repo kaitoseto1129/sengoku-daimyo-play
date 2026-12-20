@@ -5154,7 +5154,7 @@ html body #hud.moribe-notices #battle-notices:not(.choosing) #objectives:not(.ex
       }
     } else if (F.stage === 'hold') {
       const el = rt.t - F.holdStart;
-      if (el >= 12) nearbyVoice(rt, F.Y, '森可成', 'moriVoice', '脇は任せよ！　列を崩すな！');
+      if (el >= 12) nearbyVoice(rt, F.Y, '森可成', 'moriVoice', '脇はわしに任せよ！　列を崩すな！');
       let together = 0;
       for (const u of rt.squad) if (u.alive && !u.gone && !u.fleeing && !u.woundOut && !u.noTarget && !u.group?.routed && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 16) together++;
       const insideLine = !F.lineReturning;
@@ -5573,7 +5573,7 @@ html body #hud.moribe-notices #battle-notices:not(.choosing) #objectives:not(.ex
     F.stage = 'press'; F.pressStart = rt.t; rt.setPhase('press');
     rt.banner(enemyBroken ? '敵の槍列が退いた' : counterattack ? '組の働きで、反撃へ' : '大将の旗本へ', enemyBroken ? '深追いせず、列を保て' : counterattack ? '味方が両将の旗本へ進む' : '雨の向こうに長井・日比野の旗が残る');
     rt.obj('commanders', !F.ownHatamoto ? '長井・日比野の旗本の侍を討て' : '味方と長井・日比野の旗本を攻めよ', 'main');
-    orderSpeech(rt, enemyBroken ? '敵の槍列が退いた。仲間と旗本を攻めよ' : counterattack ? '両将の旗本を味方と囲め！' : '長井・日比野の旗本を攻めよ！', 5);
+    orderSpeech(rt, enemyBroken ? '敵の槍列が退いた。仲間と旗本を攻めよ' : counterattack ? '味方と両将の旗本を囲め！' : '長井・日比野の旗本を攻めよ！', 5);
     if (!enemyBroken) {
       moribeSignal(rt, 'kakari');
       // 長い押し合いで両将も手負い。旗本に守られても、囲めば討てる。
@@ -5765,7 +5765,7 @@ html body #hud.moribe-notices #battle-notices:not(.choosing) #objectives:not(.ex
     // 11/6 fixc：目標④「両将の旗本の侍を自分で討つ」。名の伝わらない侍なので名は呼ばない。
     if (v.moribeKiller?.isPlayer && (v.group === rt.flags.HM || v.group === rt.flags.HN) && (v.type === 'samurai' || v.type === 'busho') && !rt.flags.ownHatamoto) {
       rt.flags.ownHatamoto = rt.t;
-      rt.say('組頭 源八（げんぱち）', `${v.type === 'busho' ? v.name : `${v.group === rt.flags.HM ? '日比野' : '長井'}の旗本の侍`}を討ったな。首を取っておけ`, 4);
+      rt.say('組頭 源八（げんぱち）', `${v.type === 'busho' ? v.name : `${v.group === rt.flags.HM ? '日比野' : '長井'}の旗本の侍`}を討ったな。首を取れ`, 4);
       if (rt.flags.pursuit) {
         // ④を果たすまで殿が待った時間を、⑤の追い討ちの時間へ数えない。
         // 遅れて侍を討った直後に退却期限を迎え、殿との戦いを飛ばして勝つのを防ぐ。

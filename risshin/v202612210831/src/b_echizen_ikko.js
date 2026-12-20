@@ -1551,11 +1551,11 @@ function templeGateLabel(rt, label) {
 // 山門前でも、戸口を出る・応戦する・門を打つの順で同じ下知を出す。
 function templeSanmonTask(rt) {
   const P = rt.player.u.pos;
-  if (nakaRoomAt(P.x, P.z, P.y)) return '戸口から堂を出て、山門へ';
-  if (templeGateApproach(rt)?.returning) return '敵を追わず、参道から山門へ';
+  if (nakaRoomAt(P.x, P.z, P.y)) return '戸口から堂を出よ。山門へ進め';
+  if (templeGateApproach(rt)?.returning) return '敵を追うな。参道から山門へ進め';
   if (templeInMelee(rt)) return '味方のそばで構え、近くの敵を押し返せ';
   return Math.hypot(P.x - GATE_SANMON.x, P.z - GATE_SANMON.z) < 4
-    ? '「掛矢で山門を打つ」を長押し' : '石段の印をたどり、山門へ';
+    ? '「掛矢で山門を打つ」を長押し' : '石段を上り、山門へ寄れ';
 }
 // 門攻め中に追う相手は参道の上だけ。山腹の兵を追って列と竹束から離れない。
 // 門の向こうの守りは門を破ってから相手にする。配列は既存の道を使い回す。
@@ -5682,7 +5682,7 @@ const echizen_ikko = {
       else { const P = rt.player.u.pos, S = AS.still || (AS.still = { x: P.x, z: P.z, t: rt.t });
         if (Math.hypot(P.x - S.x, P.z - S.z) > 2) { S.x = P.x; S.z = P.z; S.t = rt.t; }
         const old = typeof window !== 'undefined' && window.__apx?.ikArrive0, tp = old || (rt.t - S.t >= 4 && rt.t - (AS.at || 0) >= 30) ? templeTaskPoint(rt) : null;
-        if (tp && Math.hypot(tp.x - P.x, tp.z - P.z) < 6 && rt.t - S.t >= 4 && rt.t - (AS.at || 0) >= 30 && !rt.army.nearestEnemy?.(rt.player.u, 12)) { AS.at = rt.t; templeSay(rt, '組頭', rt.flags.step === 1 ? '外堂の陰にまだ敵がおる。堂の脇から回り込め' : rt.flags.step === 2 ? '本堂の庭へ進め。残る衆徒を押し返せ' : '奥の院の森へ分け入れ。残党を狩り出せ', 4); } }
+        if (tp && Math.hypot(tp.x - P.x, tp.z - P.z) < 6 && rt.t - S.t >= 4 && rt.t - (AS.at || 0) >= 30 && !rt.army.nearestEnemy?.(rt.player.u, 12)) { AS.at = rt.t; templeSay(rt, '組頭', rt.flags.step === 1 ? '外堂の陰に敵がおる。脇へ回れ' : rt.flags.step === 2 ? '本堂の庭へ進め。残る衆徒を押し返せ' : '奥の院の森へ分け入れ。残党を狩り出せ', 4); } }
     }
     ikSquadSteady(rt, dt);
     ikSquadMend(rt, dt);
@@ -6231,7 +6231,7 @@ const echizen_ikko = {
         const gate = F.step === 1 ? F.gateSomon : F.step === 2 ? F.gateSanmon : null;
         const zone = F.SZ.byId[F.step === 1 ? 'gezan' : F.step === 2 ? 'hondo' : 'oku'];
         templeSay(rt, '組頭', gate?.struct.alive ? F.step === 2 ? templeSanmonTask(rt)
-          : nakaRoomAt(P.x, P.z, P.y) ? '戸口から堂を出て、惣門へ'
+          : nakaRoomAt(P.x, P.z, P.y) ? '戸口から堂を出よ。惣門へ寄れ'
           : templeInMelee(rt) ? '味方のそばで構え、近くの敵を押し返せ' : '惣門へ寄り、掛矢で打て'
           : F.step === 5 ? F.roadHall ? `${TEMPLE_HALL_NAMES[F.roadHall.id]}は別手が押さえる。先手は道を守れ` : F.roadContested ? '道の敵を押し返せ。堂にも守りを残せ' : !F.roadSupported ? '本隊を道へ集めよ。別手は堂を守れ' : '奥山道を守れ。山から寄せる敵を退けよ'
           : F.step === 4 ? '奥山道へ進め'
@@ -6241,7 +6241,7 @@ const echizen_ikko = {
       // 長引いた時も下知を知らせるだけ。操作せず待った時間で任務を失敗にしない。
       if (F.step >= 1 && (rt.t - F.stepT >= 240 || rt.t >= 360) && !F.retreatWarned) {
         F.retreatWarned = true;
-        templeSay(rt, '組頭', '組を揃え、仲間と進め', 4);
+        templeSay(rt, '組頭', '組を揃えて進め', 4);
       }
     } else {
       F.checkT = (F.checkT || 0) - dt;

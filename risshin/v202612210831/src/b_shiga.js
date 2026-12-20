@@ -3211,7 +3211,7 @@ const shiga = {
     // 公記の「三万計」「纔千の内」に合わせ、概数と復元した配分を混同させない。
     rt.banner('坂本へ迫る三万ほどの軍勢', '守る兵は三千ほど。十倍の敵を受ける');
     rt.obj('main', '森隊の槍の列に入り、町口を守れ', 'main');
-    rt.say('森可成', rt.G.lord ? '敵は浅井・朝倉、三万ほど！　殿、わしらが町口を支えまする！' : '敵は浅井・朝倉、三万ほど！　上様は摂津じゃ。わしの槍の列へ入れ！', 4);
+    rt.say('森可成', rt.G.lord ? '浅井・朝倉は三万ほど。殿、町口はわしらが支えます！' : '浅井・朝倉は三万ほど。上様は摂津じゃ。槍の列へ入れ！', 4);
     rt.marker('mori', TOWN_POST, '森隊の槍の列', { guideRadius: 3, hideNear: 3, hideOnArrival: true });
     rt.after(4.5, () => { if (F.step === 0) rt.say('織田信治', '湖側はわしが受ける。森殿の列から離れるな！', 3); });
     // 11/17 K355（漫画の手がかり：信長の忍び6巻 第95〜102話）：上様は摂津の野田・福島。本願寺が江口の渡し舟をみな隠し、すぐには戻れない。救いの無い焦り。
@@ -3831,9 +3831,9 @@ const shiga = {
           '大手木戸は閉じたぞ！　内で寄せ手を待ち受けよ！', 2.5);
       });
     }
-    rt.obj('main', HI(rt) ? '城兵を率いて木戸を守れ。破られたら奥へ' : '木戸の内を守れ。破られたら奥へ', 'main');
+    rt.obj('main', HI(rt) ? '城兵を率いて大手木戸を守れ。破られたら二の丸へ退け' : '大手木戸の内を守れ。破られたら二の丸へ退け', 'main');
     
-    if (!F.gateMk.opened) rt.obj('inner', '木戸の内で受けよ。危うければ奥へ', 'order');
+    if (!F.gateMk.opened) rt.obj('inner', '大手木戸の内で受けよ。危うければ二の丸へ退け', 'order');
     F.keep.order = 'hold'; F.keep.anchor = { x: F.gateC.x - F.gateN.x * 4, z: F.gateC.z - F.gateN.z * 4 }; F.keep.facing = Math.atan2(F.gateN.x, F.gateN.z); F.keep.aggro = 12;
     rt.marker('gate', F.keep.anchor, '大手木戸の内で守る', { h: 2, hideNear: 5, hideOnArrival: true });   // 11/16 iMac：guideMarker が返す印なのに noGuide で行き先のピンが出なかった（本丸木戸 'hon' と同じ）
 
@@ -4503,7 +4503,7 @@ const shiga = {
       // 角を曲がる度に、背の追手と味方の声で「進んでいる」手応えを返す（曲がり角で6秒何も起きない・K175）
       if (F.retreatIdx > 0 && rt.t >= (F.climbSayAt || 0)) {   // 坂では五秒おきに背の声を返す（印が動き続けるので角ごとでは6秒空く・K175）
         F.climbSayAt = rt.t + 5; F.cornerSaid = (F.cornerSaid | 0) + 1;
-        rt.say('足軽', ['背に浅井勢の足音が迫る。止まるな', '列が後ろに続く。急げ', '九十九折りの角ぞ。足元に気をつけよ', '坂の下で槍の音がする。振り向くな'][F.cornerSaid % 4], 2.5);
+        rt.say('足軽', ['背に浅井勢の足音が迫る。止まるな', '列が後ろに続く。急げ', '坂道の曲がり角じゃ。足元に気をつけよ', '坂の下で槍の音がする。振り向くな'][F.cornerSaid % 4], 2.5);
       }
       const next = F.retreatPath[F.retreatIdx];
       if (next) shigaRetreatGuide(p, F.retreatPath, F.retreatIdx, F.retreatPoint);
