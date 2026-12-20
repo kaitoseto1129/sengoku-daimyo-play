@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<!-- GitHub Pages 版（tools/mkpages.mjs が v202612151706 として写した） -->
+<!-- GitHub Pages 版（tools/mkpages.mjs が v202612201538 として写した） -->
 <title>戦国立身3D　足軽から天下へ、戦国の合戦アクション</title>
 <meta name="description" content="足軽から天下を目指す、戦国の三人称アクション。桶狭間から本能寺まで、織田信長の三十の合戦を、手に汗握る軍勢の中で戦い抜く。スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/">
@@ -69,7 +69,7 @@
 })();
 </script>
 <!-- /Meta Pixel -->
-<link rel="icon" type="image/png" sizes="32x32" href="./v202612151706/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612151706/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612151706/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612151706/assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./v202612201538/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612201538/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612201538/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612201538/assets/icon/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root {
@@ -1787,6 +1787,10 @@ html.touch.tc-low #hud #armybar { width: min(360px, 40vw); top: calc(6px + env(s
 /* 城下の知らせは三枠を縦に並べる。携帯横でも背後の出陣ボタンへ指を通す。長い文は「直近の操作の結果を見る」で読める。 */
 #screen-notices { position: fixed; z-index: 100; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(400px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); display: grid; gap: 8px; max-height: 40vh; overflow-y: auto; pointer-events: none; }
 @media (max-height:500px) { #screen-notices { top:calc(8px + env(safe-area-inset-top, 0px)); bottom:auto; max-height:96px; width:min(320px, 40vw); } }
+/* 12/18 F57：天下の地図では、知らせの札を上の欄（金・季節・要約）の下へ置く（上の欄の右半分に被っていた）。背の低い画面だけ */
+@media (max-height:500px) { body:has(.topback) #screen-notices { top: calc(72px + env(safe-area-inset-top, 0px)); max-height: 96px; } }
+/* 12/19 F64（K516・?f64map=1・既定切）：地図の知らせの札が上の右にあると家名・城の札（Hojo clan・Takeda clan）に被るので、下の真ん中（左下の話の札と右下の釦の間）へ。札は足さず位置だけ */
+@media (max-height:500px) { html.f64map body:has(.topback) #screen-notices { left: 50%; right: auto; top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(300px, 34vw); } }
 #screen-notices .toastbox { position: static; margin: 0; box-sizing: border-box; overflow-wrap: anywhere; white-space: normal; line-height: 1.6; font-size: max(15px, calc(15px * var(--text-scale))); animation: none; background: #1f1c17; color: var(--washi); border-color: var(--washi-dim); }
 #hud #objectives li.order .tag, #hud .toast.neg b { color: var(--shu-text); }
 
@@ -1855,7 +1859,8 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 #hud #cheat { box-sizing:border-box; pointer-events:auto; max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
 #hud #cheat-close { position:sticky; top:0; background:var(--sumi-2); }
 </style>
-<link rel="stylesheet" href="./v202612151706/screens.css">
+<link rel="stylesheet" href="./v202612201538/screens.css">
+<script>/* 12/19 和風の額の枠（?wafu=1 の時だけ） */if(/[?&]wafu=1(&|$)/.test(location.search)){document.documentElement.classList.add('wafu');document.write('<link rel="stylesheet" href="wafu.css">');}</script>
 
 <canvas id="view"></canvas>
 <div id="lens" aria-hidden="true"></div>
@@ -1926,6 +1931,10 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 <div id="glfail" hidden role="alert"><div class="wrap"><h2>立体の表示を始められませんでした</h2><p class="lead">立体の表示が使えないようです。閲覧画面を最新版に更新し、設定で描画の高速化を有効にしてからお試しください。保存の記録は消えません。</p><button type="button" class="btn" onclick="this.disabled=true;this.textContent='読み直しています';location.reload()">もう一度読み込む</button></div></div>
 
 <div id="boot" role="region" aria-label="始める支度"><div><div class="bt">戦国立身</div><div class="ldbar"><i></i></div><div id="boot-st" role="status" aria-live="polite">絵の道具を読み込んでいます</div><div id="boot-left" aria-live="off"></div><p id="boot-help" style="font-size:max(15px, calc(15px * var(--text-scale, 1)));line-height:1.6">そのままお待ちください。支度が済むと始める画面が出ます。</p></div></div>
+<script>
+// 束05 12/18：戦の外の画面の釦・札を共通の型に揃える印（見た目は screens.css の html.ui18 の一か所）。?ui1218=0 で前
+if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.add('ui18');
+</script>
 <script>
 // 題の画面までの読み込み（10/2）：いま読んでいる物の名前と、進みの棒・あと何秒。見込みは前に掛かった時間を覚えて使う。
 // 棒は一本の長い移り変わり（重い読み込みの間も画面の合成の側で動く）。動きを減らす設定では、四分の一秒ごとに跳ぶだけ
@@ -2003,6 +2012,7 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
+<script type="module">/* 12/19 和風の額の枠の絵（importmap の後で読む） */if (document.documentElement.classList.contains('wafu')) import('./src/wafu.js');</script>
 <script type="module">
-import('./v202612151706/src/main.js').catch((error) => window.__bootFail(error));
+import('./v202612201538/src/main.js').catch((error) => window.__bootFail(error));
 </script>

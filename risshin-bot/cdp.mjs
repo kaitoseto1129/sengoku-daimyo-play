@@ -11,7 +11,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 // ---------------- 同時に開く Chrome の数を絞る（席取り） ----------------
 // os.tmpdir() に鍵のファイルを置いて数える（早い者勝ちで掴む＝mkdir/open の wx は他のプロセスとも安全）
-const SLOT_DIR = join(tmpdir(), 'sengoku-risshin-chrome-slots');
+// 12/18：MacBook の混み具合が 300〜500 になった。係ごと・置き場ごとに数えずに機械で一つの順番待ちにする（~/.risshin_heavy・既定で同時2本）。待つ間は何もしない
+const SLOT_DIR = process.env.RISSHIN_HEAVY_DIR || join(process.env.HOME || tmpdir(), '.risshin_heavy');
 function slotCount() {
   const env = process.env.CHROME_SLOTS;
   if (env != null && env !== '') { const n = parseInt(env, 10); if (Number.isFinite(n) && n > 0) return n; }
@@ -42,10 +43,23 @@ function cftCount() {
 function memFree() {
   try { return +execSync('sysctl -n kern.memorystatus_level', { encoding: 'utf8' }).trim() || 100; } catch (e) { return 100; }
 }
+// 持ち主の node が殺されて（SIGKILL・spawnSync の時間切れ）親が launchd になった測りの Chrome を片付ける。
+//   12/18 MacBook で2日前の置き去りが CPU を 100% 以上食い続けていた。録画（CDP_PREFIX=rec-）は外す
+function reapOrphans() {
+  if (process.platform !== 'darwin') return;
+  try {
+    for (const l of execSync("ps -Ao pid=,ppid=,command=", { encoding: 'utf8', maxBuffer: 1 << 24 }).split('\n')) {
+      const m = l.match(/^\s*(\d+)\s+(\d+)\s+(.*Google Chrome for Testing\.app\/Contents\/MacOS\/Google Chrome for Testing .*)$/);
+      if (!m || m[2] !== '1' || !/--user-data-dir=\S*\/sengoku-risshin-(?!chrome-slots)/.test(m[3])) continue;
+      try { process.kill(+m[1], 'SIGKILL'); } catch (e) { /* もう無い */ }
+    }
+  } catch (e) { /* ps が読めなければ何もしない */ }
+}
 async function waitMachine() {
   if (process.platform !== 'darwin') return;
+  reapOrphans();
   const hard = +process.env.CHROME_HARD || 4, low = +process.env.CHROME_MEMFREE || 35, t0 = Date.now();
-  while (Date.now() - t0 < 30 * 60e3 && (existsSync('/tmp/risshin_mem_heavy') || cftCount() >= hard || memFree() < low)) await sleep(5000 + Math.random() * 5000);
+  while (Date.now() - t0 < (+process.env.CHROME_WAIT_MAX || 30 * 60e3) && (existsSync('/tmp/risshin_mem_heavy') || cftCount() >= hard || memFree() < low)) await sleep(5000 + Math.random() * 5000);
 }
 async function acquireSlot() {
   const n = slotCount();

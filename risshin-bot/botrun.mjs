@@ -290,6 +290,7 @@ async function playOnce() {
   const probs = (data.problems || []).map((p) => ({ ...p, shot: p.shot || p.shotNear || '' }));
   probs.sort((a, b) => b.sev - a.sev || b.count - a.count);
   const bats = data.battles || [];
+  if (process.env.RAW_OUT) writeFileSync(process.env.RAW_OUT, JSON.stringify(data, null, 2));   // 12/16 Kaito：全217戦の流し（risshin-all-battles-once）と同じ生の記録（all217_measure.mjs が読む）
   const L = [`# テストプレイヤーの感想：${pname}`, '', `- 人：${who}${PID ? `（${+PID}番）` : ''}`, ...(VL ? [`- 変わり目：${VL}`] : []), `- 時：${d.toLocaleString('ja-JP')}（${sec}秒かかった${cut ? '・' + cut : ''}）`, `- 画面：${PC ? `パソコン ${data.size}・鍵盤とマウス` : `iPhone の横向き ${data.size}・倍率${data.dpr}・${data.touch ? '指で触る操作（touch.js の釦・棒・なぞり）' : '指の操作に切り替わらなかった'}`}・画質 ${({ low: '低', mid: '中', high: '高' })[data.quality] || data.quality}`, `- 遊んだ戦：${bats.map((b) => `${b.battle}（${b.main === true ? '達成' : '失敗'}${b.down ? '・倒れた' : ''}${b.timeout ? '・切り上げ' : ''}）`).join('、') || 'なし'}`, `- 機械の混み具合：${loadavg()[0].toFixed(0)}（load average）`, '', '## ひとこと', '', `> ${data.feel || '（感想を書く前に止まった）'}`, '', `## 見つけた問題（${probs.length}件・困った順）`, ''];
   probs.forEach((p, i) => {
     L.push(`### ${i + 1}. ${p.title}`, `- どこで：${p.where || p.battles.join('・') || '—'}`, `- 何が：${p.what || '—'}`, `- どれくらい困ったか：${SEV[p.sev] || p.sev}（${p.count}回）`);
