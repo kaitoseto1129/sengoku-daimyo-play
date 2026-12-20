@@ -50,6 +50,8 @@ export const e01_soma = lightBattle(wideCfg(W, {
   minutes: 5,
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: -Math.PI / 2 },
   world: {
+    // 12/20 全戦の改善候補（相馬攻め 0:01）：座標は K834 で倍にしたのに地面と動ける広さが元の 176m のままで、味方の騎馬の備が端の外（181,±20）に湧いていた。広さも同じ倍で掛ける
+    groundHalf: Math.round(180 * W), moveLim: Math.round(176 * W),
     seed: 1584, time: 'day', fogFar: 420, sky: { wind: WIND, windStrength: 0.7 },
     river: RIVER.map(([x, z]) => [x * W, z * W]), riverW: 12, riverDepth: 0.5,
     hills: [[FORD.x + 40, 0, 60, 9], [150, -90, 60, 12], [-100, 150, 60, 10], [TORIDE.x - 4, TORIDE.z + 2, 44, 4]].map(([x, z, r, h]) => [x * W, z * W, r * W, h]),   // 11/27 クラウドか：砦の低い丘

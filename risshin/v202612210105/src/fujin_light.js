@@ -17,9 +17,6 @@ const F01EDGE = !(typeof location !== 'undefined' && /[?&]f01edge=0\b/.test(loca
 // 12/12 クラウドさ（重さ・全戦）：一秒に一度の見回りで軽い描きを三つまで一度に組んでいた（戸次川 iPhone 真似の開戦 44ms）。
 //   一度の見回りで一つだけ組み、残りがあれば三分の一秒後にもう一度見る（一秒に三つまでは同じ・描きの場所と数は同じ）。?k1212fl=0 で前
 const K1212FL = !(typeof location !== 'undefined' && /[?&]k1212fl=0\b/.test(location.search));
-// 12/20 kaito 12/15「武将の所に数人しかいない」：本物で立った行（二十人以上）は軽い描きを隠していたが、本物は持ち場へ歩いた先（関ヶ原の宇喜多の先手で描いた所から五十m）に立ち、
-//   描いた所が空になった。立った行も軽い描きを本物の組の真ん中へ歩かせて残し、近くは見せの兵（ghost_depth.js）が箱を埋める。?k1220fl=0 か ?ghd=0 で前
-const K1220FL = !(typeof location !== 'undefined' && /[?&](k1220fl|ghd)=0\b/.test(location.search));
 const THIN = typeof location !== 'undefined' && /[?&]k823thin=0\b/.test(location.search) ? 0 : 20;   // これより少ない本物の行は軽い描きを残す   // 軽い描きを描かない輪（本人とカメラから）
 
 export function fujinLightTick(rt) {
@@ -34,7 +31,7 @@ export function fujinLightTick(rt) {
   // 12/07 kaito「近づいたら消える・旗しか見えない・もう2度としないで」：本物の上限で小さく立った行（生きた兵が THIN 人に満たない）は、
   //   軽い描きを隠さずに本物の後ろへ残す（本人の 40m の内は輪で描かない）。?k823thin=0 で前
   const thin = new Map();
-  for (const g of F._fj) if (g && g._fjR && !g.routed) { let n = 0; for (const u of g.units || []) if (u.alive && !u.gone) n++; if (n > 0) { const k = rowKey(g._fjR); up.add(k); if (THIN && (n < THIN || K1220FL)) thin.set(k, g); } }
+  for (const g of F._fj) if (g && g._fjR && !g.routed) { let n = 0; for (const u of g.units || []) if (u.alive && !u.gone) n++; if (n > 0) { const k = rowKey(g._fjR); up.add(k); if (THIN && n < THIN) thin.set(k, g); } }
   const wait = [...(F._fjPend || []), ...(F._fjNext || [])];
   const want = new Set();
   const me = rt.player?.u?.pos;

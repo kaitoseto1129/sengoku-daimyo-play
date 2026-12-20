@@ -259,7 +259,7 @@ export class WorldArmy {
     if (o.kind === 'honjin' && o._maku) this.honjinDressing(grp, o, facing);
     this.scene.add(grp);
     const cx = o.people ? sx / N : o.x, cz = o.people ? sz / N : o.z;
-    const A = { mesh: grp, x0: 0, U, body, flags, n: N, nImp: L.nImp ?? N, cx, cz, facing, face0: facing, off: new THREE.Vector3(), tw: null, rout: 0, followFn: null , hw0: (o.w || 20) / 2, hd0: (o.d || 10) / 2, people: !!o.people, kind: o.kind || 'mixed' };
+    const A = { mesh: grp, x0: 0, U, body, flags, n: N, nImp: L.nImp ?? N, cx, cz, facing, face0: facing, off: new THREE.Vector3(), tw: null, rout: 0, followFn: null , hw0: (o.w || 20) / 2, hd0: (o.d || 10) / 2, people: !!o.people };
     // 遠くほど兵を間引き、旗は体の二倍まで残す。既存の束と軽い形で旗の林を保つ。
     const cw = new THREE.Vector3(), outside = armyViewTest(body);
     // 同じ描画の体・旗・馬は、遠さを一度だけ数える。

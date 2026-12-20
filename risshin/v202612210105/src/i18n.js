@@ -241,6 +241,7 @@ function enGet(k) {
 const memo = new Map();
 addEn(ODA);
 addEn([['丹羽の後備え', 'Niwa rear reserve'], ['滝川の後備え', 'Takigawa rear reserve'], ['羽柴の備', 'Hashiba division'], ['羽柴の囲み', 'Hashiba siege line'], ['備', 'division'], ['平野の西', 'west of the plain'], ['大手の寄せ手の後ろ', 'behind the main-gate attackers'], ['大手の寄せ手の脇', 'beside the main-gate attackers']]);   // 備の名札の元の名（K516 Sanae 11/24）
+addEn([['日が暮れた', 'Night has fallen.'], ['夜の戦になる', 'The fight goes on into the night'], ['日が傾く', 'The sun sinks'], ['まもなく夜になる', 'Night is near']]);   // 12/20 戦の途中の夜の知らせ（battle.js nightNotice）
 addEn(EN_RANKUP.filter(([k]) => k instanceof RegExp || !EN.has(k)));   // 昇進の場面（形の札も）。上の表に同じ字があればそちらが先
 // K516 関所（徳川編 k13・k16・k17・x15）：長押しの札・作業の進み・出世の札の残り（クラウド02 11/21）
 addEn([

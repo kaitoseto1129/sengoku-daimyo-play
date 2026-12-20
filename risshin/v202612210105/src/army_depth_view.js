@@ -315,7 +315,6 @@ function foeIn(rt, x, z, wide, team) {
 }
 const K1212TJ = !/[?&]k1212tj=0\b/.test(globalThis.location?.search || '');
 const K1212TX = !/[?&]k1212tx=0\b/.test(globalThis.location?.search || '');
-const K1220TN = !/[?&](k1220tn|ghd)=0\b/.test(globalThis.location?.search || '');
 // 12/19 05:20 UTC クラウド 山崎の持ち主（04:45 の [未]・act bot 481秒★★10回『味方 4〜5人が遠景の大軍 #9 の中』＝描かずの照らしで #9 は秀吉の旗本に結んだ後ろの列。
 //   旗本は本陣から動かないので列も止まったまま、その上を陣立ての表の本物の備〔高山・池田・羽柴の後備え〕が南の端から北へ上って横切った。
 //   tx は列が遅れて歩く間だけ、tb3 の横ずらしは六十m を一秒一・六m で歩くので間に合わない）：列の立つ箱に、結んだ隊の外の本物の兵
@@ -351,9 +350,7 @@ function tailTick(rt, V) {
     const sd = v.side || 0;   // k1212tb3：味方の別の隊を避けた横のずれ
     const bx = Math.max(-lim, Math.min(lim, s.x - Math.sin(v.face) * back + Math.cos(v.face) * sd)), bz = Math.max(-lim, Math.min(lim, s.z - Math.cos(v.face) * back - Math.sin(v.face) * sd));
     const off = s.state === ST.AWAY || s.state === ST.ROUTING || s.gone || W.waterDepthAt?.(bx, bz) > 0.25;
-    // 12/20 kaito 12/15「武将の所に数人しかいない」：本人が六十m の内に入ると後ろの列を丸ごと隠していた（関ヶ原の宇喜多の先手の小さい備が近くで 0 人）。
-    //   近くは見せの兵（ghost_depth.js）が箱を埋めるので隠さない。?k1220tn=0 か ?ghd=0 で前
-    const near = !K1220TN && p && Math.hypot(p.x - bx, p.z - bz) < 60 + v.wide * 0.5;
+    const near = p && Math.hypot(p.x - bx, p.z - bz) < 60 + v.wide * 0.5;
     // 12/12 20:40 UTC クラウド 山崎の持ち主（描かずの照らし 500〜570秒：中川清秀の隊に結んだ後ろの列 #1 が、歩く中川の隊の後を一秒一・六m で追い、
     //   松田政近の隊と斬り合う所を横切って act bot ★『敵の兵 6人が遠景の大軍 #1 の中』）：列の行き先の箱に相手の本物の兵が二人を越えて居れば歩かせない。
     //   隠れている列は出さず、見えている列が四十m を越えて置いて行かれた・今の所にも相手が入った時は隠す（空いた時に行き先で組み直す）。全戦共通・?k1212tw=0 で前

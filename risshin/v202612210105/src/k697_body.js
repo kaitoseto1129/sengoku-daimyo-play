@@ -542,11 +542,8 @@ const K744A_NECK = typeof location !== 'undefined' && /[?&]k744a=0/.test(locatio
 //   身分：組頭（tier≥1）は茶の小紋の小袖・白の上帯・縅を明るく。
 //   紐：胴の高紐（肩上の二筋）・上帯（腰の帯と前の結び）・脛当の二筋の紐・股引の裾の紐・籠手の手首の紐。縅：草摺の素懸を上下の段へつなぐ。
 //   皺：袖（脇と肘）・股引（股と膝）・小袖の襟の重ね。立ち姿（bind）の座標で描き、法線も揺らす（形は増やさない・材質の中だけ・遠くでは消す）
-// 12/20 kaito「後足軽の色が黒い」→「いいよ　色は例外的に」（12/06 の決まりの例外）：手本の「足軽の役割」の絵のとおり、袖と袴を明るい鼠がかった藍、
-//   手甲・脚絆の下の布と鉢巻・帯を白の差し色に（具足の黒漆 uLac はそのまま・家の布との混ぜ方も同じ）。?k1220ai=0 で前
-const K1220AI = !(typeof location !== 'undefined' && /[?&]k1220ai=0\b/.test(location.search));
-const KOS_PAL = K1220AI ? [0x4a627c, 0x546a82, 0x425a76, 0x56687e, 0x4c6480, 0x5c7088] : [0x7a5232, 0x6a665c, 0x958a70, 0x6a4a30, 0x6e5c44, 0x86703e];   // 柿渋茶・鼠・生成・茶・枯茶・朽葉（暗い色は家の布と混ぜると黒に戻るので入れない）
-const OBI_PAL = K1220AI ? [0xdcd8cc, 0xe2ded2, 0xd2ccbc, 0xdad6ca, 0xd6d0c0, 0xe6e2d6] : [0x8a7c62, 0x5a3a24, 0x9a8f78, 0x3a302a, 0x7a5a34, 0x6a6458];
+const KOS_PAL = [0x7a5232, 0x6a665c, 0x958a70, 0x6a4a30, 0x6e5c44, 0x86703e];   // 柿渋茶・鼠・生成・茶・枯茶・朽葉（暗い色は家の布と混ぜると黒に戻るので入れない）
+const OBI_PAL = [0x8a7c62, 0x5a3a24, 0x9a8f78, 0x3a302a, 0x7a5a34, 0x6a6458];
 const mixHex = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 export function k697KosCol(t, v = 0, tier = 0) {   // 小袖（sRGB の色）：家の布と人の手持ちを混ぜる
   const base = tier >= 1 ? 0x5a3e2a : KOS_PAL[v % 6];

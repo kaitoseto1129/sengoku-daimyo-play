@@ -55,29 +55,16 @@ const f63Hide = (A) => { if (!HIDDEN.has(A) && A.body) { A.body.visible = false;
 // 備の箱を埋める見せの兵の数：人数の十分の一（二十四〜携帯 220・PC 320 人）
 const GRID_K = 1 / 10, GRID_MIN = 24, GRID_MAX = MEM_TIGHT ? 220 : 320;
 const GRID_NEAR = 42;   // 備の箱の一番近い端が、本人かカメラからこの内に入ったら埋める（軽い兵の消える輪 40m の外まで）
-// 備の真ん中：軽い兵の実際の立つ所の平均（束の位置・cx・off の足し方が備ごとに違い、箱が三十 m ずれる備があった＝関ヶ原の水野・宇喜多など）。半秒ごとに測り直す
-function boxCenter(A, now) {
-  if (A._bcT != null && now - A._bcT < 0.5 && now >= A._bcT) return A._bc;
-  const grp = A.mesh; grp.updateWorldMatrix(true, false);
-  const e = grp.matrixWorld.elements, M = A.base || A.body.instanceMatrix.array, o = A.off || { x: 0, y: 0, z: 0 }, N = Math.min(A.n || 0, (M.length / 16) | 0);
-  let sx = 0, sz = 0, k = 0;
-  for (let i = 0; i < N; i++) { const j = i * 16; if (M[j] === 0 && M[j + 5] === 0) continue; const lx = M[j + 12] + o.x, ly = M[j + 13] + o.y, lz = M[j + 14] + o.z; sx += e[0] * lx + e[4] * ly + e[8] * lz + e[12]; sz += e[2] * lx + e[6] * ly + e[10] * lz + e[14]; k++; }
-  A._bc = k ? [sx / k, sz / k] : [grp.position.x + (A.cx || 0), grp.position.z + (A.cz || 0)]; A._bcT = now;
-  return A._bc;
-}
-// 備の人数：陣立て表の人数（menShow）。無い備（織田家編の多くの戦）は、軽い兵の束の数（携帯で半分に省く前）の十倍と見る
-//   12/15 全部の戦の測りで、人数の無い備は近くで 1〜13 人にしか見えなかった（大河内・箕作など）。騎馬の束は足軽で埋めない（12/20 本陣・十人足らずの束も埋める＝小谷の本陣・小牧の小さい備が近くで 0〜17 人だった）
-const menOf = (A) => A.menShow || (globalThis.__apx?.k1220mo !== 0 && A.n >= 8 && A.kind !== 'cavalry' ? A.n * (MEM_TIGHT ? 2 : 1) * 10 : 0);
-function gridFill(rt, A, tp, G, cam, fx, fz, px, pz, dt, W, left, out, now) {
-  const grp = A.mesh, [cx, cz] = boxCenter(A, now);
+function gridFill(rt, A, tp, G, cam, fx, fz, px, pz, dt, W, left, out) {
+  const grp = A.mesh, rc = Math.cos(grp.rotation.y), rs = Math.sin(grp.rotation.y), off = A.off || { x: 0, z: 0 };
+  const cx = grp.position.x + (A.cx || 0) + rc * off.x + rs * off.z, cz = grp.position.z + (A.cz || 0) - rs * off.x + rc * off.z;
   const hw = Math.max(4, A.hw0 || 10), hd = Math.max(3, A.hd0 || 6), r = Math.hypot(hw, hd);
   const dn = Math.max(0, Math.min(Math.hypot(cx - px, cz - pz), Math.hypot(cx - cam.x, cz - cam.z)) - r);
-  if (dn > GRID_NEAR) { A._gw = 'near'; return false; }
+  if (dn > GRID_NEAR) return false;
   // 箱がまるごと画面の外（カメラの後ろ）なら埋めない（軽い兵のまま＝画面の外は軽く）
-  { const vx = cx - cam.x, vz = cz - cam.z, f = vx * fx + vz * fz, d = Math.hypot(vx, vz); if (d > r + 6 && f < -r * 0.2) { A._gw = 'back'; return false; } }
-  const want = Math.min(left, Math.max(GRID_MIN, Math.min(GRID_MAX, Math.round(menOf(A) * GRID_K))));
-  if (want <= 0) { A._gw = 'want'; return false; }
-  A._gw = 'ok';
+  { const vx = cx - cam.x, vz = cz - cam.z, f = vx * fx + vz * fz, d = Math.hypot(vx, vz); if (d > r + 6 && f < -r * 0.2) return false; }
+  const want = Math.min(left, Math.max(GRID_MIN, Math.min(GRID_MAX, Math.round(A.menShow * GRID_K))));
+  if (want <= 0) return false;
   // 向き：隊の向き（A.facing は描く向き＋束の回り）
   const yaw = (A.facing || 0) + grp.rotation.y + (A.tw && A.tw.back ? Math.PI : 0), ffx = Math.sin(yaw), ffz = Math.cos(yaw), rx = ffz, rz = -ffx;
   const sp = 1.25, cols = Math.max(4, Math.min(Math.ceil(want / 2), Math.round(hw * 2 / sp))), rows = Math.ceil(want / cols);
@@ -162,12 +149,11 @@ export function ghostDepthTick(rt, dt) {
     if (!A || !A.body || !A.mesh || A.empty || A.people || A.team == null || !A.mesh.visible || A.rout > 0.3) continue;
     let par = A.mesh.parent, vis = true; while (par) { if (!par.visible) { vis = false; break; } par = par.parent; }
     if (!vis) continue;
-    const [x, z] = menOf(A) ? boxCenter(A, now) : [A.mesh.position.x + (A.cx || 0), A.mesh.position.z + (A.cz || 0)], r = Math.max(A.hw0 || 10, A.hd0 || 10) + 12;
+    const x = A.mesh.position.x + (A.cx || 0), z = A.mesh.position.z + (A.cz || 0), r = Math.max(A.hw0 || 10, A.hd0 || 10) + 12;
     const dx = x - px, dz = z - pz, d = Math.max(0, Math.hypot(dx, dz) - r);
     if (d > GHD.far) continue;
     const vx = x - cam.x, vz = z - cam.z;
-    // 並べる鍵は真ん中までの道のり（端までだと近い備が皆 0 で並び、宇喜多の先手のように小さい備が隣に並ぶ所で、目の前の備が上限の後ろに回って空になった・12/20）。画面の外は四倍遠いと見る
-    const dk = (Math.hypot(dx, dz) + 1) * (vx * fx + vz * fz < -r ? 4 : 1);
+    const dk = d * (vx * fx + vz * fz < -r ? 4 : 1);
     if (REUSE) { const o = order[nOrd] || (order[nOrd] = [0, null]); o[0] = dk; o[1] = A; nOrd++; } else order.push([dk, A]);
   }
   if (REUSE) { for (let i = nOrd; i < order.length; i++) { order[i][0] = Infinity; order[i][1] = null; } }
@@ -192,7 +178,7 @@ export function ghostDepthTick(rt, dt) {
     GHD.armies++;
     // 陣立て表の備（menShow＝備の人数）：近い備は、箱の中を人数に見合う数の見せの兵で埋め、その間は軽い兵の体を隠す
     //   （軽い兵は人数の二十分の一ほどで、携帯ではその足軽の半分も省くので、軽い兵の所だけを埋めても数十人にしかならなかった）
-    if (menOf(A) && gridFill(rt, A, tp, G, cam, fx, fz, px, pz, dt, W, left, out, now)) { const k = A._ghdN || 0; left -= k; FILLED.add(A); continue; }
+    if (A.menShow && gridFill(rt, A, tp, G, cam, fx, fz, px, pz, dt, W, left, out, used)) { const k = A._ghdN || 0; left -= k; FILLED.add(A); continue; }
     for (let i = 0; i < N; i++) {
       if (taken && taken[i]) { W.taken++; continue; }   // 本物の兵に替わった者
       const x0 = info[i * 4];

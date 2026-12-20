@@ -357,8 +357,6 @@ export const K705_ASHI = typeof location === 'undefined' || !/[?&]k705ashi=0/.te
 // 家ごとの小袖・裁着袴の木綿（青は使わない）：柿渋・生成・茶・萌黄鼠・鼠・朽葉。家の縅の色合いで一つ選ぶ（隊の中ではそろう）
 const K742KOS = typeof location === 'undefined' || !/[?&]k742kos=0(&|$)/.test(location.search);
 const K742CHA = typeof location === 'undefined' || !/[?&]k742cha=0(&|$)/.test(location.search);
-// 12/20 kaito「後足軽の色が黒い」→「いいよ　色は例外的に」（12/06 の決まりの例外）：全家の一つの小袖と袴を、手本の「足軽の役割」の絵の明るい鼠がかった藍に（漆は黒のまま・赤備えは朱のまま）。?k1220ai=0 で前
-const K1220AI = !(typeof location !== 'undefined' && /[?&]k1220ai=0\b/.test(location.search));
 const ASHI_KOS = [0x7a4426, 0x9a8c6c, 0x5a3a24, 0x5c5e3a, 0x67625a, 0x8a6a34];
 const ashiHouse = (h) => h.s < 0.22 ? 1 : h.h < 0.05 || h.h > 0.93 ? 0 : h.h < 0.13 ? 2 : h.h < 0.45 ? 3 : h.h < 0.75 ? 4 : 5;
 export function k7AshiSpec(tint, L) {
@@ -383,7 +381,7 @@ export function k7AshiSpec(tint, L) {
   // K742（12/05 クラウドす）：全家の一つの小袖と袴（焦げ茶 0x5a3a24 を沈めた赤茶）が、昼の空の青い照り返しで赤紫の鼠になり、
   //   筒袖と腿が紫茶のタイツに見えた（図鑑の一人ずつ 槍・鉄砲・弓 の腿 (78,64,63)）。色合いを赤茶から黄みの茶（煤竹・団栗に近い木綿）へ寄せ、
   //   空の青が足されても紫へ寄らないようにする。明るさは同じ。?k742cha=0 で前
-  if (ASHI_ONE && !tier && !red) return { lac: 0x1a120e, lace: ONE_LACE, cloth: K1220AI ? 0x48607a : K742CHA ? 0x3c311d : kos(new THREE.Color(ASHI_KOS[2])), mode: 1, haori: 0, mon: null, monCol: 0xe6dfcf, sam: 1 };
+  if (ASHI_ONE && !tier && !red) return { lac: 0x1a120e, lace: ONE_LACE, cloth: K742CHA ? 0x3c311d : kos(new THREE.Color(ASHI_KOS[2])), mode: 1, haori: 0, mon: null, monCol: 0xe6dfcf, sam: 1 };
   return { lac, lace, cloth, mode: 1, haori: 0, mon: null, monCol: 0xe6dfcf, sam: 1 };   // sam：新しい形（kacchu2）を着る印
 }
 export function k705Material(sp) {
