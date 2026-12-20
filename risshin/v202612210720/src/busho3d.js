@@ -62,7 +62,9 @@ export const B3_NOMON = new Set(B3SEKI ? Object.values(SEKI_H) : []);   // 手�
 const B3ERA2 = typeof location === 'undefined' || !/[?&]b3era2=0/.test(location.search);
 // 12/20 kaito「買ったのに入っていない物、もっとないの？」：12/17 に買った Samurai Warriors（Fab）の体 C と兜 Lv2 で作った具足（B3_SW）を既定に。
 //   今の版と並べて撮ると、SW は大袖・草摺・臑当・面頬・腰の刀まで本物の具足の比率で、赤備えも一色の朱に揃う（写真 reports/sw_1220）。携帯の増えは形 1.3MB と ASTC 0.6MB／人。?b3sw=0 で前
-const B3SW = typeof location === 'undefined' || !/[?&]b3sw=0/.test(location.search);
+// 12/20 夜 kaito「本当の高さの甲冑はすごい変だったから、それは直してほしい。兜が変だった」「3D の見た目は変えたくない、甲冑の武将のね」：SW の体（兜 Lv2 に立物を写した形）は既定から外し、
+//   Rodin・kacchu4 の今の見た目へ戻す。SW 版は ?b3sw=1 の陰（年代の具足は今の版の絵で出る・信長のうつけは SW の時だけ）
+const B3SW = typeof location !== 'undefined' && /[?&]b3sw=1/.test(location.search);
 const ERA = { '徳川家康': [[0, 1572, '@金陀美']], '羽柴秀吉': [[1585, 9999, '@天下']], '豊臣秀吉': [[1585, 9999, '@天下']], ...(B3SW ? { '織田信長': [[0, 1561, '@若']] } : {}) };   // 12/20 信長：うつけの頃（稲生・桶狭間）は軽い黒漆に紺糸（SW の体だけ）
 export const B3_KATA = { b3_hideie: 'b3_yoshimoto', b3_hideaki: 'b3_yoshimoto', b3_yukinaga: 'b3_yoshimoto', b3_tadayoshi: 'b3_yoshimoto',
   b3_toyohisa: 'b3_motonari', b3_yasuharu: 'b3_motonari', b3_takatomo: 'b3_yoshimoto', b3_hirotaka: 'b3_yoshimoto', b3_tamehiro: 'b3_yoshimoto', b3_katsushige: 'b3_yoshimoto', b3_yorikatsu: 'b3_yoshimoto',

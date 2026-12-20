@@ -2,6 +2,7 @@ import { HAS_FORDS } from './near_filters.js';
 // 12/19 F18（重さ・兵一人の手間・?f18steer=1 の時だけ・既定は切）：495 行の steer は animateBody と同じく大き過ぎて V8 で最適化されにくい。同じ中身・同じ順を四つに分けた steerS〜steerS3 を使う
 const F18STEER = typeof location !== 'undefined' && /[?&]f18steer=1(&|$)/.test(location.search);
 const K1215W = typeof location === 'undefined' || !/[?&]k1215w=0\b/.test(location.search);
+const K1221SPIN = typeof location === 'undefined' || !/[?&]k1221spin=0(&|$)/.test(location.search);
 import { recoverGround, mountainWay } from './army_local_way.js';
 import { groundAt } from './floors.js';
 // Army の手法：足と当たり（steer・押し合い・ぶつかり・待つ間の小さな動き）
@@ -419,7 +420,7 @@ export const ArmyMove = {
     const vx = d > 0.05 ? dx / d * speed : 0, vz = d > 0.05 ? dz / d * speed : 0;
     const ex = vx - u.mv.x, ez = vz - u.mv.z, length = hyp2(ex, ez);
     const accelerating = speed > hyp2(u.mv.x, u.mv.z);
-    const acc = (u.mounted ? accelerating ? (u.charging ? 6.5 : 3.4) : 5 : accelerating ? 5.5 : 8) * dt;
+    const acc = (u.mounted && !(K1221SPIN && d < 4) ? accelerating ? (u.charging ? 6.5 : 3.4) : 5 : accelerating ? 5.5 : 8) * dt;   // 12/21 K1263：遠い騎馬も行き先の 4m 内は徒と同じ止まり方（遅い加減速で行き先の周りを回り続けた）
     const k = length > acc ? acc / length : 1;
     u.mv.x += ex * k; u.mv.z += ez * k;
     const lim = (this.world.def.moveLim || 176) - 0.3;
@@ -1186,7 +1187,9 @@ export const ArmyMove = {
           const off = Math.abs(angleDiff(u.heading, hd));
           if (mounted) {
             // 馬は横へは歩けない：向いている方へ進み、大きく曲がるときは速さを落とす
-            sp *= Math.max(0.3, Math.cos(Math.min(off, 1.3)));
+            // 12/21 遊んだ人の声「たまにずっと回りだす」（K1263）：行き先が横か後ろで、曲がる輪（速さ÷曲がる速さ）より近い時は、
+            //   三割の速さで進みながら曲がると行き先の周りを回り続けた（関ヶ原の騎馬 60 秒で十回り）。その場でほぼ止まって向き直ってから進む。?k1221spin=0 で前
+            sp *= K1221SPIN && off > 1.0 && d < 2.2 * sp * 0.3 / rate + 0.8 ? 0.05 : Math.max(0.3, Math.cos(Math.min(off, 1.3)));
             fx = Math.sin(u.heading); fz = Math.cos(u.heading);
           } else if (off > 2.0) sp = Math.min(sp * 0.4, 0.6);   // 12/14 kaito「目標地点と逆の向き」：背を向けたままは歩かず、その場で向き直ってから進む
           else if (off > 1.3) sp *= 0.4;   // 大きく向きを変えるときは、まず向き直る
@@ -1683,7 +1686,9 @@ export const ArmyMove = {
           const off = Math.abs(angleDiff(u.heading, hd));
           if (mounted) {
             // 馬は横へは歩けない：向いている方へ進み、大きく曲がるときは速さを落とす
-            sp *= Math.max(0.3, Math.cos(Math.min(off, 1.3)));
+            // 12/21 遊んだ人の声「たまにずっと回りだす」（K1263）：行き先が横か後ろで、曲がる輪（速さ÷曲がる速さ）より近い時は、
+            //   三割の速さで進みながら曲がると行き先の周りを回り続けた（関ヶ原の騎馬 60 秒で十回り）。その場でほぼ止まって向き直ってから進む。?k1221spin=0 で前
+            sp *= K1221SPIN && off > 1.0 && d < 2.2 * sp * 0.3 / rate + 0.8 ? 0.05 : Math.max(0.3, Math.cos(Math.min(off, 1.3)));
             fx = Math.sin(u.heading); fz = Math.cos(u.heading);
           } else if (off > 2.0) sp = Math.min(sp * 0.4, 0.6);   // 12/14 kaito「目標地点と逆の向き」：背を向けたままは歩かず、その場で向き直ってから進む
           else if (off > 1.3) sp *= 0.4;   // 大きく向きを変えるときは、まず向き直る

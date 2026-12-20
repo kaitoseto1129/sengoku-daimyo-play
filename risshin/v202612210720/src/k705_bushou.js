@@ -242,10 +242,12 @@ const FIST1208 = typeof location === 'undefined' || !/[?&]fist1208=0\b/.test(loc
 const _fistInv = new Map();
 // 12/16 夜 kaito「手が棍棒のように太い」：具足の武将は K705 の体の手を出す。立ち姿の手は開いた平手なので、指の節ごとに握りへ曲げた形を
 //   指の骨の逆行列に焼く（手の骨と一緒に動く拳。?b3fist=0 で前）。曲げ：指の付け根 60°・中 70°・先 45°（柄の太さの輪）、親指 25°・35°・35°
-const B3FIST = typeof location !== 'undefined' && /[?&]b3fist=1\b/.test(location.search);   // 12/17 帳を通るまで既定は切る（kaito「既定をいきなり変えない」・?b3fist=1 で入れる）
+// 12/21 遊んだ人の声「刀を持っているのに手が開いている人が多い」（K1262）：武将の拳を既定に（?b3fist=0 で前）
+const B3FIST = typeof location === 'undefined' || !/[?&]b3fist=0\b/.test(location.search);   // 12/17 帳を通るまで既定は切る（kaito「既定をいきなり変えない」・?b3fist=1 で入れる）
 // 12/18 F58（1.11「槍が手から浮く」・kaito 12/16 の写真 spawn_1216_186）：足軽・侍の具足の体（dressK705）は開いた平手のままで、立てた槍の柄が手のひらの横 5cm に立つだけ＝握っていないので
 //   槍が手から浮いて見える。武将と同じ拳（上の curlInv・同じ形の指を握りへ曲げるだけ）と握りの輪の寄せを足軽・侍にも。既定は切（?f58fist=1 で入れる）
-const F58FIST = typeof location !== 'undefined' && /[?&]f58fist=1\b/.test(location.search);
+// 12/21 K1262：足軽・侍の拳と握りの輪も既定に（?f58fist=0 で前）
+const F58FIST = typeof location === 'undefined' || !/[?&]f58fist=0\b/.test(location.search);
 const B3FAX = new THREE.Vector3(...(typeof location !== 'undefined' && /[?&]b3fax=([-\d.]+),([-\d.]+),([-\d.]+)/.exec(location.search) || [0, 0, 0, 1]).slice(1).map(Number));   // 指の節の曲げの軸（骨の向きの z）
 function curlInv(inv, head = true) {   // 拳の逆行列：指 i の新しい逆行列 X = Hand立^-1 … ではなく、手の骨の世界行列に掛けた時に曲げた指になる X = 曲げた指の立ち姿 × 指の立ち姿^-1 を手の逆行列に前から掛ける
   const N = K705.names, iv = inv.slice(), W = inv.map((m) => m.clone().invert()), Wc = W.map((m) => m.clone()), q = new THREE.Quaternion(), R = new THREE.Matrix4();
@@ -630,7 +632,7 @@ export function dressK705(h, L, spec = null) {
   if (k4) { m.userData.k2 = true; m.userData.k4 = true; K4.n++; } else if (k2) { m.userData.k2 = sp.k7 !== 'busho'; m.userData.k2b = true; K2.n++; }   // k2：兜・面頬まで一つの形（武将の形は兜を持たない）／k2b：新しい体
   m.name = 'k705';
   m.bind(susoSkeleton(bones, m, F58FIST ? 2 : false), K705.bind);   // K739：裾の骨（陣羽織の揺れ）・12/18 F58：?f58fist=1 で拳
-  if (F58FIST && !B.gripOff) { const GQ = /[?&]f58grip=([-\d.]+),([-\d.]+)/.exec(location.search); B.gripOff = GQ ? { f: +GQ[1], n: +GQ[2] } : { f: 0.35, n: -0.55 }; }   // 握りの輪に柄を通す（武将と同じ寄せ）
+  if (F58FIST && !B.gripOff) { const GQ = typeof location !== 'undefined' && /[?&]f58grip=([-\d.]+),([-\d.]+)/.exec(location.search); B.gripOff = GQ ? { f: +GQ[1], n: +GQ[2] } : { f: 0.35, n: -0.55 }; }   // 握りの輪に柄を通す（武将と同じ寄せ）
   m.castShadow = true; m.receiveShadow = true; m.frustumCulled = true;
   m.boundingSphere = K705.sphere;
   m.userData.k697 = true; m.userData.k705 = true;
