@@ -1,150 +1,6 @@
 {
- "next": 400,
+ "next": 4000,
  "history": [
-  {
-   "at": "2026-09-30T00:56:04+00:00",
-   "start": 200,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-09-30T06:10:23+00:00",
-   "start": 400,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-09-30T13:11:01+00:00",
-   "start": 600,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-09-30T18:58:47+00:00",
-   "start": 800,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-09-30T22:48:12+00:00",
-   "start": 1000,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-01T01:45:28+00:00",
-   "start": 1200,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-01T08:13:01+00:00",
-   "start": 1400,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-01T16:01:03+00:00",
-   "start": 1600,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-01T21:13:59+00:00",
-   "start": 1800,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-02T00:23:29+00:00",
-   "start": 2000,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-02T06:23:01+00:00",
-   "start": 2200,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-02T13:21:25+00:00",
-   "start": 2400,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-02T18:51:56+00:00",
-   "start": 2600,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-02T22:43:33+00:00",
-   "start": 2800,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-03T01:37:18+00:00",
-   "start": 3000,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-03T07:16:46+00:00",
-   "start": 3200,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-03T12:53:55+00:00",
-   "start": 3400,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
-  {
-   "at": "2026-10-03T16:58:30+00:00",
-   "start": 3600,
-   "count": 200,
-   "played": 200,
-   "fatal": 0,
-   "skipped_or_failed": 0
-  },
   {
    "at": "2026-10-03T19:39:06+00:00",
    "start": 3800,
@@ -1604,6 +1460,150 @@
   {
    "at": "2026-12-15T05:50:08+00:00",
    "start": 200,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-16T01:52:11+00:00",
+   "start": 400,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-16T13:09:09+00:00",
+   "start": 600,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-16T22:28:07+00:00",
+   "start": 800,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-17T03:06:18+00:00",
+   "start": 1000,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-17T10:43:09+00:00",
+   "start": 1200,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-17T17:14:50+00:00",
+   "start": 1400,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-17T21:51:11+00:00",
+   "start": 1600,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-18T01:20:56+00:00",
+   "start": 1800,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-18T07:22:45+00:00",
+   "start": 2000,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-18T14:34:17+00:00",
+   "start": 2200,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-18T19:36:31+00:00",
+   "start": 2400,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-18T23:21:48+00:00",
+   "start": 2600,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-19T02:54:07+00:00",
+   "start": 2800,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-19T08:45:40+00:00",
+   "start": 3000,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-19T14:52:32+00:00",
+   "start": 3200,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-19T19:10:14+00:00",
+   "start": 3400,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-19T22:46:17+00:00",
+   "start": 3600,
+   "count": 200,
+   "played": 200,
+   "fatal": 0,
+   "skipped_or_failed": 0
+  },
+  {
+   "at": "2026-12-20T01:41:09+00:00",
+   "start": 3800,
    "count": 200,
    "played": 200,
    "fatal": 0,
