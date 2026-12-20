@@ -40,6 +40,8 @@ export const h07_wakamiko = lightBattle(wideCfg(W0, {
   playerTaken: 0.45,   // 信長で出陣の試し（act bot の一回目）でも倒れ切らないように（h02 より寄せが厚い戦が多い）
   spawn: { x: SPAWN.x, z: SPAWN.z, heading: Math.PI },
   world: {
+    // 12/20 全戦の改善候補（若御子 0:01）：座標は K834 で倍にしたのに地面と動ける広さが元の 176m のままで、味方の騎馬の備が端の外（±23,181）に湧いていた。広さも同じ倍で掛ける
+    groundHalf: Math.round(180 * W0), moveLim: Math.round(176 * W0),
     seed: 1583, time: 'day', fogFar: 380, sky: { clearAir: true },   // 11/26 せ：夏の晴れ。峠から黒駒の村が見下ろせるように霧は外した
     hills: [[0, 160, 80, 28], [-100, 40, 60, 20], [100, 20, 60, 22]].map(([x, z, r, h]) => [x * W0, z * W0, r * W0, h]),
     paths: [{ pts: [[0, 190], [0, 150], [10, 100], [-6, 40], [0, -40]].map(([x, z]) => [x * W0, z * W0]), w: 3 }],
