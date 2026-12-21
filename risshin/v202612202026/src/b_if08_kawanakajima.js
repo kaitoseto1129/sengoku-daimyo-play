@@ -175,4 +175,15 @@ export const if08_kawanakajima = lightBattle(wideCfg(WK, {
 if08_kawanakajima.k780WavePlace = (rt, p) => ({ x: p.x + 6, z: p.z - 40 * WK });
 // 12/15 kaito「名所が分かる」：軍配の地図に名所の名（もしも編の見直し）
 addMeisho(if08_kawanakajima, [['妻女山', JIN], ['雨宮の渡し', AMEMIYA], ['八幡原', FIELD], ['八幡社', HONJIN], ['犀川の渡り', SAIWATARI]]);
+// 12/21 遊んだ人の声 P22「夜になるのが正しいのか分からない」：始まりの札は「夜明け前」・段は「夜の登山」なのに、戦場は開戦から朝の明るさだった。
+//   札に合わせて夜で始め、八幡原への疾走（段4・霧の中の法螺貝）で四十五秒かけて夜明けへ移ろわせる。?k1221tod=0 で前
+if (typeof location === 'undefined' || !/[?&]k1221tod=0(&|$)/.test(location.search)) {
+  if08_kawanakajima.world.time = 'night';
+  const u0 = if08_kawanakajima.update;
+  if08_kawanakajima.update = function (rt, dt) {
+    const r = u0?.call(this, rt, dt);
+    const F = rt.flags; if (!F.if08Dawn && (F.step || 0) >= 4) { F.if08Dawn = true; rt.world.setTime?.('morning'); }
+    return r;
+  };
+}
 export default if08_kawanakajima;

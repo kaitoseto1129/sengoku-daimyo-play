@@ -159,6 +159,8 @@ if11_komaki.moshimo = true;
 { const u0 = if11_komaki.update; if11_komaki.update = function (rt, dt) {
   u0?.call(this, rt, dt);
   const F = rt.flags, n = F.step || 0;
+  // 12/21 遊んだ人の声 P22「急に暗くなり夜になる」：朝から夜へ一気に替えず、信雄の持ち場の段（段3〜）で夕へ九十秒かけて移ろわせてから夜へ
+  if (!F.if11Dusk && n >= 3 && !/[?&]k1221dusk=0(&|$)/.test(location.search)) { F.if11Dusk = true; rt.world.setTime?.('dusk'); }
   if (!F.if11Night && n >= 5) { F.if11Night = true; rt.world.setTime?.('night'); }
   if (!F.if11Dawn && n >= 8) { F.if11Dawn = true; rt.world.setTime?.('morning'); }
 }; }
