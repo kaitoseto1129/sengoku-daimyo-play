@@ -1,0 +1,56 @@
+// 束01（K486・K487・K499・K150・kaito 12/18）：城攻めの寄せ手の共通の部品。?yose=0 で前の通り。
+//   ①寄せ手の鉄砲・弓の組は、塀・櫓の射手に撃たれる所（塀から八〜五十m）で、組の前に竹束を据えてその陰から撃ち返す
+//     （竹束は taketaba.js の addTaba＝弾と矢を本当に止める。門を攻める組の竹束は siege_feel.js の coverGuns が先に置く）
+//   ②命に限りのある敵の柵（hp が一億未満）に取り付いて何もしていない寄せ手の槍・刀は、柵を叩いて壊す（命が無限の柵は触らない＝ほめた物の真田丸は変えない）
+// 兵は足さない。竹束は全部で六つ（携帯は四つ）まで。三秒に一度だけ調べる。
+import { addTaba, patchGunCover, nearTaba } from './taketaba.js';
+import { yose3dTick } from './siege_yose3d.js';   // kaito 12/18 城攻めの本：寄せ道具の Blender の形・梯子を掛けて登る・井楼と走り櫓・掻楯（?yose3d=0 で前）
+
+const OFF = typeof location !== 'undefined' && /[?&]yose=0\b/.test(location.search);
+const segDist = (x, z, s) => {
+  const dx = s[2] - s[0], dz = s[3] - s[1], f = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1)));
+  const px = s[0] + dx * f, pz = s[1] + dz * f;
+  return { d: Math.hypot(x - px, z - pz), x: px, z: pz };
+};
+
+export function siegeYoseTick(rt, dt) {
+  if (OFF || rt.over || /sanada/.test(rt.def?.battleKey || '') || rt.def?.noSiegeYose || rt.def?.dojo || rt.def?.town || !(dt > 0)) return;
+  const sf = rt._siegeFeel;
+  if (sf) try { yose3dTick(rt, dt, sf); } catch (e) { /* 寄せ道具が出来なくても戦は進む */ }
+  if (!sf || !sf.p7walls || sf.p7walls.length < 4 || sf.p7team == null) return;
+  const st = rt._yose || (rt._yose = { t: 0, n: 0, done: new Set(), chip: 0 });
+  if ((st.t -= dt) > 0) return;
+  st.t = 3;
+  const A = rt.army, wallTeam = sf.p7team, walls = sf.p7walls.filter((s) => s.alive);
+  if (!walls.length) return;
+  const cap = typeof document !== 'undefined' && document.documentElement.classList.contains('touch') ? 4 : 6;
+  // ① 寄せ手の鉄砲・弓の組の前に竹束
+  if (st.n < cap) for (let gi = 0, GS = A.groups; gi < GS.length && st.n < cap; gi++) {
+    const g = GS[gi];
+    if (g.team === wallTeam || g.routed || g.civ || !g.count || st.done.has(g) || !/^(hold|attack|assault)$/.test(g.order)) continue;
+    let n = 0, r = 0, x = 0, z = 0;
+    for (let ui = 0, US = g.units; ui < US.length; ui++) { const u = US[ui]; if (!u.alive || u.fleeing || u.climb || u.mounted) continue; n++; x += u.pos.x; z += u.pos.z; if (u.type === 'gun' || u.type === 'bow') r++; }
+    if (n < 4 || r < n * 0.35) continue;
+    x /= n; z /= n;
+    let best = null;
+    for (const s of walls) { const q = segDist(x, z, s.seg); if (!best || q.d < best.d) best = q; }
+    if (!best || best.d < 8 || best.d > 60) continue;
+    if (nearTaba(rt, x, z, g.team)) { st.done.add(g); continue; }
+    const h = Math.atan2(best.x - x, best.z - z);
+    const tb = addTaba(rt, x + Math.sin(h) * 2.4, z + Math.cos(h) * 2.4, g.team, { rot: h, fixed: true });
+    tb.m.userData.noFreeze = true;
+    patchGunCover(rt);
+    st.done.add(g); st.n++;
+  }
+  // ② 命に限りのある敵の柵を、取り付いた寄せ手が叩く
+  const fences = A.structs.filter((s) => s.alive && !s.opened && s.seg && /柵/.test(s.name || '') && s.maxHp < 1e8 && s.team !== undefined);
+  for (const f of fences) {
+    let hit = 0, src = null;
+    A.forNear((f.seg[0] + f.seg[2]) / 2, (f.seg[1] + f.seg[3]) / 2, Math.hypot(f.seg[2] - f.seg[0], f.seg[3] - f.seg[1]) / 2 + 3, (u) => {
+      if (hit >= 6 || !u.alive || u.isStruct || u.team === f.team || u.fleeing || u.mounted || u.climb || u.atk || u.swing || u.type === 'gun' || u.type === 'bow') return;
+      if (segDist(u.pos.x, u.pos.z, f.seg).d > 2.2) return;
+      hit++; src = src || u;
+    });
+    if (hit && src) A.damage(f, hit * 7 * 3, src, { kind: 'slam' });
+  }
+}
