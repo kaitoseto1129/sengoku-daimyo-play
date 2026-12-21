@@ -10,6 +10,8 @@ const routeStart = new THREE.Vector3();
 const namespace = 'http://www.w3.org/2000/svg';
 const SHAPE = 'M-22-34H22L0 0Z';   // 青い▼（leader_follow.js の h22l-11 16Z）と同じ逆三角を大きく
 let calm = null;
+// 12/20 遊んだ人の声 P39：行き先の▼を大きく（遠くでも 1.1 倍・近くは 1.6 倍まで）。前は遠いと 0.8 倍で見落とした
+const arrowScale = (dist) => Math.max(1.1, Math.min(1.6, 1.6 - dist / 150));
 
 function make(rt) {
   const el = document.createElementNS(namespace, 'svg');
@@ -59,7 +61,7 @@ export function drawDestArrow(rt, want, rects) {
   const words = caption && distance ? `${caption} ${distance}` : caption || distance;
   // 重なりは揺れと大きさ（最大 1.5 倍）と名の字まで含めた実寸で見る（critic60 山中 15・田野 30「▼が顔や音のボタンの上・左の端」）
   const textWidth = caption.length * 13 + (caption && distance ? 4 : 0) + distance.length * 8;
-  const sc0 = route ? 1 : Math.max(.8, Math.min(1.5, 1.5 - dist / 120)), hw = Math.max(24, textWidth / 2) * sc0 + 10, top = (route ? 24 : 52 * sc0) + 14;
+  const sc0 = route ? 1 : arrowScale(dist), hw = Math.max(24, textWidth / 2) * sc0 + 10, top = (route ? 24 : 52 * sc0) + 14;
   const ok = point.z >= -1 && point.z <= 1 && Number.isFinite(x) && Number.isFinite(y) &&
     x > sa.left + hw + 56 && x < W - sa.right - hw - 56 && y > sa.top + 90 && y < H - sa.bottom - 40 &&
     !rects.some(r => x + hw > r.left && x - hw < r.right && y + 14 > r.top && y - top < r.bottom);
@@ -67,7 +69,7 @@ export function drawDestArrow(rt, want, rects) {
   if (!el) el = rt.hud.destArrow = make(rt);
   if (calm === null) calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bob = route || calm ? 0 : Math.sin(performance.now() / 380) * 7;
-  const scale = route ? 1 : Math.max(.8, Math.min(1.5, 1.5 - dist / 120));
+  const scale = route ? 1 : arrowScale(dist);
   const g = el.firstChild;
   g.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + bob).toFixed(1)}) rotate(${rotation.toFixed(1)}) scale(${scale.toFixed(2)})`);
   const shape = route ? 'M-12 14L0-14L12 14L0 6Z' : SHAPE;

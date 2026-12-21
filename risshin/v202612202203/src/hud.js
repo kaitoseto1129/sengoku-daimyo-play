@@ -1582,9 +1582,6 @@ export class Hud {
       }
       if (vis.length) objectiveRows.push(`<li class="more">ほかの任務<span class="obj-count">（${openCount}件）</span></li>`);
       setListRows($('obj-list'), objectiveRows);
-      // 12/20 遊んだ人の声 P7：果たした時の印が小さく、達成感が無かった。済の数が増えた時だけ、真ん中に大きな✓を一度（絵だけ・字なし）
-      if (rt._doneSeen != null && done > rt._doneSeen && !rt.over) bigCheck();
-      rt._doneSeen = done;
     }
     // 携帯の横で、今の一言を読める大きさへ上げる。戦ごとの札に合わせた指定も保つ。
     {
@@ -2041,15 +2038,4 @@ function makeObjectiveLabels(hud) {
     if (rt && !rt.choice && !rt.over && rt.player.mounted) rt.player.toggleMount();
   });
   $('objectives').prepend(hud.actionLabel);
-}
-// 任務を果たした時の大きな✓（押せない・一秒ほどで消える・「動きを減らす」では跳ねない）
-function bigCheck() {
-  const el = document.createElement('div');
-  el.className = 'big-check'; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = '<svg viewBox="0 0 120 120" width="100%" height="100%"><circle cx="60" cy="60" r="52" fill="rgba(20,18,15,.55)" stroke="#e8c25a" stroke-width="6"/><path d="M34 62L53 80L88 42" fill="none" stroke="#f6d77e" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const still = S.reduceMotion;
-  el.style.cssText = `position:fixed;left:50%;top:40%;width:min(28vh,150px);height:min(28vh,150px);transform:translate(-50%,-50%) scale(${still ? 1 : 0.5});opacity:0;pointer-events:none;z-index:45;transition:${still ? 'opacity .3s' : 'transform .35s cubic-bezier(.2,1.6,.4,1),opacity .3s'}`;
-  document.body.appendChild(el);
-  requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translate(-50%,-50%) scale(1)'; });
-  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 1100);
 }

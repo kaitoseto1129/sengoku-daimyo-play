@@ -261,6 +261,50 @@ const CSS = `<style>
   .hub-gear:hover, .hub-gear:focus-visible { border-color: #e6c77a; outline: none; }
   @media (prefers-reduced-motion: reduce) { .hub-art img { transition: none; } }
   @media (max-height: 500px) { .hub-col { grid-template-rows: 1.3fr auto minmax(48px, 1fr) minmax(44px, 1fr); } .hub.first .hub-col { grid-template-rows: 1fr; } .hub-c.art > span:not(.hub-art), .hub-col > .hub-c.art .tx { padding: 0 5px 3px; font-size: 13px; letter-spacing: 0; text-overflow: clip; } }
+  /* 12/21 kaito「UIこんな感じにして」（docs/feedback/home_ui_kaito_1221.webp）：三列。左に大きい出陣・問屋・友達、真ん中に位と名前と立ち姿と位の帯、右にオンライン軍団の三枚 */
+  .hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr); max-width: 1480px; gap: 18px; }
+  .hub.first { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .hub-col, .hub.first .hub-col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+  .hub-col > * { flex: 1 1 0; min-height: 0; }
+  .hub-col > .hub-go { flex: 1.75 1 0; min-height: 0; }
+  .hub-col > .hub-ol { flex: none; margin: 0; font: 800 max(14px, calc(17px * var(--text-scale, 1))) var(--display); letter-spacing: .2em; }
+  .hub-col > .hub-c, .hub-col > .hub-c.on2 { grid-column: auto; }
+  .hub-c.art, .hub-go { border-radius: 4px; }
+  .hub-col > .hub-c.art > span:not(.hub-art), .hub-col > .hub-c.art .tx { font-size: max(15px, calc(18px * var(--text-scale, 1))); }
+  .hub-go .nm { font-size: max(24px, calc(38px * var(--text-scale, 1))); left: 16px; bottom: 12px; }
+  .hub-go .departure-pin { top: 14%; width: 44px; height: 56px; left: calc(50% - 22px); }
+  .hub.first .hub-r, .hub.first .hub-l > .hub-c { display: none; }
+  .hub-me { background: radial-gradient(ellipse at 50% 45%, rgba(236,228,210,.08), transparent 65%); border: 0; --stair-h: 76px; }
+  .hub-rank { left: 4px; top: 2px; font-size: max(22px, calc(36px * var(--text-scale, 1))); }
+  .hub-rank small { font: 800 max(16px, calc(24px * var(--text-scale, 1))) var(--display); }
+  .hub-bar { display: none; }
+  .hub-growth { left: 0; right: 0; bottom: calc(var(--stair-h) + 4px); background: linear-gradient(90deg, transparent, rgba(20,18,15,.85) 20%, rgba(20,18,15,.85) 80%, transparent); text-align: center; font-size: max(13px, calc(16px * var(--text-scale, 1))); }
+  .hub-stairs { padding: 18px 0 0; align-items: stretch; gap: 1px; }
+  .hub-stairs i { height: auto; align-items: center; flex-direction: column; justify-content: flex-start; gap: 6px; padding-top: 10px; background: #2b2620; font-size: max(12px, calc(15px * var(--text-scale, 1))); }
+  .hub-stairs i.now::before { top: -16px; }
+  @media (min-height: 501px) {
+    .hub { height: min(860px, calc(100dvh - 96px)); margin-top: 14px; }
+    .hub-col > .hub-c.art > span:not(.hub-art), .hub-col > .hub-c.art .tx { font-size: max(18px, calc(24px * var(--text-scale, 1))); padding: 0 14px 10px; }
+    .hub-col > .hub-ol { font-size: 20px; }
+    .hub-go .nm { font-size: 46px; }
+    .hub-me { --stair-h: 96px; }
+    .hub-growth { font-size: 19px; }
+    .hub-stairs i { font-size: 18px; padding-top: 14px; }
+    .hub-c.art .hub-free { font-size: 15px; line-height: 24px; padding: 1px 10px; border-radius: 12px; }
+  }
+  @media (max-height: 500px) {
+    .hub { gap: 10px; }
+    .hub-col > .hub-go { flex-grow: 1.5; }
+    .hub-col > .hub-ol { font-size: 13px; }
+    .hub-go .nm { font-size: 24px; left: 10px; bottom: 6px; }
+    .hub-go .departure-pin { width: 30px; height: 38px; left: calc(50% - 15px); top: 8%; }
+    .hub-me { --stair-h: 58px; }
+    .hub-rank { font-size: 20px; } .hub-rank small { font-size: 15px; }
+   
+    .hub-growth { font-size: 12px; padding: 2px 4px; }
+    .hub-stairs { padding-top: 14px; } .hub-stairs i { padding-top: 5px; gap: 3px; font-size: 12px; letter-spacing: -.04em; }
+      .hub-col > .hub-c.art > span:not(.hub-art), .hub-col > .hub-c.art .tx { font-size: 13px; }
+  }
 </style>`;
 
 // 画面を出る時に、サムネの画像を手放す（記憶を増やさない）
@@ -366,25 +410,26 @@ export function hubScreen(G, game, o) {
   const points = tegaraSeed(G), pointStep = Math.max(tegaraStep(points), Math.min(TEGARA_LADDER.length - 1, ladderStep(G)));
   const pointNow = TEGARA_LADDER[pointStep], pointNext = TEGARA_LADDER[pointStep + 1];
   const fill = pointNext ? Math.max(0, Math.min(1, (points - pointNow.pt) / (pointNext.pt - pointNow.pt))) : 1;
-  const stairs = LADDER.map((L, i) => `<i class="${i < st ? 'past' : i === st ? 'now' : ''}" style="--n:${i}">${esc(L.name)}</i>`).join('');
+  const stairs = LADDER.map((L, i) => `<i class="${i < st ? 'past' : i === st ? 'now' : 'fut'}" style="--n:${i}">${esc(L.name)}</i>`).join('');
   const s = showScreen(`${CSS}<div class="hub${first && !isWebOpen() ? ' first' : ''}" style="--lk:url('data:image/svg+xml;utf8,${encodeURIComponent(LOCK.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'))}')">
     <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">ホーム</h1>
-    <div class="hub-col">
-      <button type="button" class="hub-go${o.lobby ? ' tw' : ''}" id="hub-go" aria-label="出陣"><img src="${thumbURL(nx.b.id)}" alt="" decoding="async">${NEXT_PIN}<span class="nm">出陣</span><span class="hub-merit" aria-hidden="true">${ICON.merit}</span></button>${o.lobby ? `<button type="button" class="hub-c hub-tomo" data-k="tomo" aria-label="友達と出陣・部屋を作って招く">${ICON.tomo}<span class="tx">友達と出陣</span></button>` : ''}
-      <div class="hub-ol" aria-hidden="true">オンライン軍団</div>
-      <button type="button" class="hub-c on2" data-k="toyo" aria-label="武将登用・オンライン軍団の武将を登用">${ICON.toyo}<span class="tx">武将登用ガチャ<small>オンライン軍団の武将を登用</small></span><b class="hub-free" id="hub-free">無料×${FREE_SHOW}</b></button>
-      <button type="button" class="hub-c on2" data-k="match" aria-label="オンライン対戦・ほかの人と戦う">${ICON.match}<span class="tx">オンライン対戦<small>ほかの人と戦う</small></span></button>
-      <button type="button" class="hub-c on2" data-k="gundan" aria-label="軍団・登用した武将を組み替えて布陣">${ICON.gundan}<span class="tx">軍団<small>組み替え・布陣</small></span></button>
-      ${o.lobby ? card('tonya', 'toiya', '問屋').replace('class="hub-c"', 'class="hub-c wide"') : card('tonya', 'toiya', '問屋').replace('class="hub-c"', 'class="hub-c half"')}
-      ${o.lobby ? '' : `<button type="button" class="hub-c half" data-k="tomo" aria-label="友達・足して一緒に出陣">${ICON.tomo}<span class="tx">友達<small>足して一緒に出陣</small></span></button>`}
-      ${/* 12/08 kaito「城下町に入れるのを一旦消して」・12/20 kaito「武将図鑑消して」「設定は右上に」：下の段の札は出さない（設定は右上の歯車） */ ''}
+    <div class="hub-col hub-l">
+      <button type="button" class="hub-go${o.lobby ? ' tw' : ''}" id="hub-go" aria-label="出陣"><img src="${thumbURL(nx.b.id)}" alt="" decoding="async">${NEXT_PIN}<span class="nm">出陣</span><span class="hub-merit" aria-hidden="true">${ICON.merit}</span></button>
+      ${card('tonya', 'toiya', '問屋')}
+      ${o.lobby ? `<button type="button" class="hub-c hub-tomo" data-k="tomo" aria-label="友達と出陣・部屋を作って招く">${ICON.tomo}<span class="tx">友達と出陣</span></button>` : `<button type="button" class="hub-c" data-k="tomo" aria-label="友達・足して一緒に出陣">${ICON.tomo}<span class="tx">友達<small>足して一緒に出陣</small></span></button>`}
     </div>
     <div class="hub-me"><canvas id="hub-pv" aria-hidden="true"></canvas><button type="button" class="hub-id" id="hub-id" aria-label="自分の ID・押すと写す">ID（押すと写す）<b>${esc(myId())}</b></button><div class="hub-rank"><small>${esc(rankLabel(G) || cur.name)}</small>${esc(G.name || '')}</div>
       <p class="hub-growth">${pointNext ? `<b>次の位「${esc(pointNext.name)}」まで あと${Math.max(0, pointNext.pt - points)}点</b>` : '<b>手柄の位は最高に到達</b>'}</p>
       <div class="hub-bar" aria-hidden="true">${ICON.merit}<i><b style="width:${fill * 100}%"></b></i></div>
       <div class="hub-stairs" role="img" aria-label="出世の階段。今は${esc(LADDER[st]?.name || '')}">${stairs}</div></div>
+    <div class="hub-col hub-r">
+      <div class="hub-ol" aria-hidden="true">オンライン軍団</div>
+      <button type="button" class="hub-c on2" data-k="toyo" aria-label="武将登用・オンライン軍団の武将を登用">${ICON.toyo}<span class="tx">武将登用ガチャ<small>オンライン軍団の武将を登用</small></span><b class="hub-free" id="hub-free">無料×${FREE_SHOW}</b></button>
+      <button type="button" class="hub-c on2" data-k="match" aria-label="オンライン対戦・ほかの人と戦う">${ICON.match}<span class="tx">オンライン対戦<small>ほかの人と戦う</small></span></button>
+      <button type="button" class="hub-c on2" data-k="gundan" aria-label="軍団・登用した武将を組み替えて布陣">${ICON.gundan}<span class="tx">軍団<small>組み替え・布陣</small></span></button>
     </div>
-    <div class="hub-purse"><span class="zeni" aria-label="銭"><i aria-hidden="true"></i>銭 <b id="hub-zeni">${esc(zeniText(G))}</b></span><span class="koban" aria-label="小判"><i aria-hidden="true"></i>小判 <b id="hub-koban">0</b></span><button type="button" class="hub-gear" id="hub-gear" aria-label="設定">${ICON.set}</button></div>
+    </div>
+    <div class="hub-purse"><span class="zeni" aria-label="銭"><i aria-hidden="true"></i>銭 <b id="hub-zeni">${esc(zeniText(G))}</b></span><span class="koban" aria-label="小判"><i aria-hidden="true"></i>小判 <b id="hub-koban">0</b></span>${/* 12/21 kaito「武将図鑑と設定いい加減に変えてくれる」（K1270）：見本どおりホームに設定の入口を置かない（設定は戦の中の歯車と止めた時の札） */ ''}</div>
     ${offerNoAds() ? `<button type="button" class="hub-noads" id="hub-noads">広告を消す（${NOADS.price}）</button>` : ''}`);
   held = s.querySelector('.hub');
   // 12/20 kaito：ホームの札を絵で埋める。絵は assets/home（肖像と 3D から作った小さな webp）

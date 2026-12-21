@@ -382,7 +382,9 @@ export class PlayerMelee {
       // 普通の当たり四十ミリ秒、払い五十、重い一撃六十、討ち取りだけ七十。
       const stop = killed ? 0.07 : blocked ? 0.04 : heavy ? 0.06 : wide ? 0.05 : 0.04;
       if (!reduceMotion()) this.rt.game.hitstop = Math.min(0.07, Math.max(this.rt.game.hitstop || 0, stop));
-      if (this.rt.game.haptic) this.rt.game.haptic(killed || heavy ? 'heavy' : 'hit', Math.min(1, 0.45 + stop * 5));
+      // 12/20 遊んだ人の声 P36：倒した時の手応えが弱い。討ち取りは一番強く震わせ、重い打ちの音を重ねる
+      if (this.rt.game.haptic) this.rt.game.haptic(killed || heavy ? 'heavy' : 'hit', killed ? 1 : Math.min(1, 0.45 + stop * 5));
+      if (killed) sfx('thud', 0.95);
       if (spearFeel) sfx(blocked ? 'kin' : kind === 'sweep' || kind === 'butt' || kind === 'spin' ? 'wood' : heavy ? 'thud' : swing.res === 'armor' ? 'kin' : 'hit', blocked ? 0.65 : kind === 'slam' ? 0.9 : 0.8);
       if (hits.some(h => h.hurt)) sfx('playerCut', killed ? 1.1 : heavy ? 1 : 0.85);
       // 11/12 MB二（台帳 K029「攻撃できない敵がいる」）：討てない将（invuln）への刀の一撃は何も鳴らず「当たっていない」に見えた。鎧に弾かれた金物の音で「当たったが通らない」と分からせる（槍は上で鳴らしている）

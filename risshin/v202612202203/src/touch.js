@@ -577,7 +577,7 @@ function setupTouch({ input, game, setPause, toggleBigMap }) {
     if (S.vibrate === false) return;
     // 11/13 kaito「振動をやってみて」：iOS アプリは window.__haptic（GameView.swift → Core Haptics）を用意しているのに、ここから一度も呼んでいなかった（iPhone で震えなかった）。あればそちらへ
     if (typeof window !== 'undefined' && typeof window.__haptic === 'function') { try { window.__haptic(k, s); } catch (e) { /* 非対応 */ } return; }
-    const ms = { tap: 6, select: 10, block: 18, order: 24, gun: 40, hurt: 30, gunNear: 12, hoof: 8, fall: 60 }[k] || Math.round(8 + 30 * s);
+    const ms = { tap: 6, select: 10, block: 18, order: 24, gun: 40, hurt: 30, gunNear: 12, hoof: 8, fall: 60, heavy: s >= 1 ? 70 : 0 }[k] || Math.round(8 + 30 * s);
     try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* 非対応 */ }
   };
   const buzz = (ms = 8) => haptic(ms <= 8 ? 'tap' : ms <= 14 ? 'select' : 'hit', Math.min(1, ms / 40));

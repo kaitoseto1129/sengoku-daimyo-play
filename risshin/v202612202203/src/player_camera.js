@@ -16,6 +16,7 @@ import { avoidCameraBodies } from './render_camera.js';
 import { collectMeleeDust, countCameraAlly, collectCameraFoe, _cT, _cD, _cR, _cW, _cQ, _cLk, _cTmp, _cE, _cFr, _cAh, _WORLD_UP, _cLow, _cUP, CORNERS, cameraGroundAt, terrainSideClear, terrainCameraClamp } from './player.js';
 import { V1218 } from './play_voice_1218.js';   // 12/18 遊んだ人の声（?v1218=0 で前）
 import { G1218 } from './guide_1218.js';
+const P25_ON = typeof location === 'undefined' || !/[?&]p25=0/.test(location.search);
 // K828：馬上の一人称の目を鞍の上に留める（?k828=0 で前）
 const K520 = !(typeof location !== 'undefined' && /[?&]k520=0\b/.test(location.search));   // おかしい所 520：野の固定カメラが手前の兵の体に入る時は頭の上へ上げる
 const K828 = !(typeof location !== 'undefined' && /[?&]k828=0\b/.test(location.search)), _k828W = new THREE.Vector3();
@@ -1223,7 +1224,8 @@ export class PlayerCamera {
     const dist = Math.max(2.4, (this.mounted ? 6.2 : 4.4) + range + (this.zoom || 0) + (def.camPull || 0));
     // 自分の武将は画面の横は真ん中・縦は下の方（十五の3・BW。kaito 11/6）：肩へずらさず真後ろの、頭より少し上から見る。
     //   上下の見回しはカメラの高さで受ける（見上げると低く、見下ろすと高く）
-    const lift = (this.mounted ? 1.3 : 0.95) + (def.camLift || 0) - Math.sin(this.pitch) * dist * 0.8;
+    // 12/20 遊んだ人の声 P25「視点が低すぎてどこにいるか分からない」：徒歩の目の高さを 0.3m 上げ、周りの兵の頭越しに自分と行き先が見えるようにする（?p25=0 で前）
+    const lift = (this.mounted ? 1.3 : P25_ON ? 1.25 : 0.95) + (def.camLift || 0) - Math.sin(this.pitch) * dist * 0.8;
     const side = 0;
     // 11/13 クラウドす（台帳 K025「馬の速さが感じられない」）：野の固定カメラはここで抜けるので、馬上の視野の広がり（gallopK）もここで足す
     //   速歩で少し・襲歩で最大 +8 度。向きと距離は変えない（カメラは一つの形のまま）。動きを減らす設定では三割
