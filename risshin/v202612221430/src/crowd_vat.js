@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { SH17 } from './sh17.js';
 import { MEM_TIGHT } from './settings.js';
 import { deathOf } from './unit_shape.js';
+import { MOCAP } from './mocap_data.js';
 import { TIER } from './device_tier.js';
 import { HUM, SRC, ALLB, humanLook, isSohei, qualityKeeper, skinOpponent, realNear } from './humans_shared.js';
 import { crowdGeometry } from './humans_crowd_geometry.js';
@@ -68,6 +69,7 @@ const _f20gB = new THREE.Vector3();
 const CLIP = { idle: 0, walk: 1, run: 2, guard: 3, atk: 4, hit: 5, dieF: 6, dieB: 7, dieS: 8, idleUp: 9, walkUp: 10, idleHedge: 11, kneel: 12, dieK: 13 };
 // 長柄の構えの違い：前の味方の背につく者は槍を立て（Up）、槍衾の前の段は穂先を前へ寝かせる（Hedge）。長柄でない組は元の動きを使う
 // 12/04 motion_aaa 46（倒れ方を全員同じにしない）：膝から崩れる倒れ（dieK）を焼き足す。横倒れ（dieS）は前の録った倒れの使い回しをやめ、横へ崩れる作りで焼く。?k46die=0 で前
+const FABWAIT = !(typeof location !== 'undefined' && /[?&]fabwait=0/.test(location.search));
 const K46 = !(typeof location !== 'undefined' && /[?&]k46die=0/.test(location.search));
 const CLIPS = ['idle', 'walk', 'run', 'guard', 'atk', 'hit', 'dieF', 'dieB', 'dieS', 'idleUp', 'walkUp', 'idleHedge', 'kneel'].concat(K46 ? ['dieK'] : []);
 const VARIANT = { idleUp: 'idle', walkUp: 'walk', idleHedge: 'idle' };
@@ -1369,7 +1371,8 @@ function* bakeClip(army, R, name) {
     u.alive = false; u.dying = false; u.hp = 0;
     u.death = deathOf({ kind: name === 'dieF' ? 'forward' : name === 'dieB' ? 'back' : name === 'dieK' ? 'crumple' : 'side', floor: true, side: 1, t: 0, fwd: name === 'dieF', pace: 1 });
     // 横・膝の崩れは録った倒れ（前・後ろしか無い）を使わず、作りの崩れで焼く（army_anim.js は同じ名で根元を作りの傾きにする）
-    if (K46 && (name === 'dieS' || name === 'dieK')) u.death.mc = null;
+    // 12/20：買った倒れ（mocap_fab）に横・膝からの倒れがある時は、録った倒れで焼く
+    if (K46 && (name === 'dieS' || name === 'dieK') && !(FABWAIT && MOCAP.tilt.dieL)) u.death.mc = null;
     h.still = false;
     const N = Math.ceil(DEATH_END * F) + 1;
     for (let k = 0; k < N; k++) { step(1 / F); if (performance.now() > DL.t) yield; rec(); }
@@ -1460,6 +1463,8 @@ function bakeTick(army, budget) {
     rigProp(RIG.h, !!(R.u && k6Of(R.src)));
     DL.t = t0 + budget;
     while (R.clips.length < CLIPS.length) {
+      // 12/20 kaito「買った骨の動きが入っていない」：倒れ（die*）は録った倒れを読み終える前に焼くと作りの崩れで焼かれた（読み込みとの競り）。読み終えるまで（最長 20 秒）倒れと打つ・撃つ（atk）の焼きだけ待つ（12/22：鉄砲・槍の買った録りも）。?fabwait=0 で前
+      if (!R.gen && FABWAIT && MOCAP.on && !MOCAP.done && /^(die|atk)/.test(CLIPS[R.clips.length]) && performance.now() - (VAT.t0w || (VAT.t0w = performance.now())) < 20000) break;
       if (!R.gen) { if (rowsUsed + 64 > ROWS) { R.failed = true; VAT.stat.rowFull = (VAT.stat.rowFull || 0) + 1; return; } if (rowsUsed + 64 > vatRows) growVat(vatRows * 2); R.gen = bakeClip(army, R, CLIPS[R.clips.length]); }
       let r;
       try { r = R.gen.next(); }
