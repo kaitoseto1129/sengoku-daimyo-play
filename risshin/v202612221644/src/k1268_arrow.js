@@ -1,0 +1,69 @@
+// K1268（kaito 12/20「ミッションの矢印がよくわからない方向に向いてる時がある。大きい矢印でもう少しわかりやすく行先を示して」）：
+//   これまでの行き先の印は、画面の端の楕円の上を滑る小さな矢印で、向きを毎秒5の遅さで寄せていたため、見回すと遅れて違う方を指し、
+//   置き場も上・左右・下と動いて「どっちへ行くのか」が分かりにくかった。
+//   画面の上の真ん中に一つだけ、大きな矢印を置き、本人から行き先への向き（カメラの向きから見た向き）を素早く指す。
+//   上を指せば前へ、右を指せば右へ。行き先は生成り、討つ相手は褪せた朱。行き先が10m内・画面に何か出ている時は消す。字は出さない。
+//   向きは mission_pin.js が選んだ行き先（rt._pinWant）をそのまま使うので、ピンと矢印が違う所を指す事は無い。
+//   毎コマは角度を比べるだけで、1度より変わった時だけ DOM を書く。?k1268arrow=0 で前
+import { Vector3 } from 'three';
+const ON = typeof location === 'undefined' || !/[?&]k1268arrow=0(&|$)/.test(location.search);
+
+let el = null, svgArrow = null;
+const S = { a: null, shown: false, enemy: null, ang: null, t: 0 };
+const dirV = new Vector3();
+
+function make() {
+  if (el || typeof document === 'undefined') return el;
+  const css = document.createElement('style');
+  // K1294（kaito 12/21「行き先の矢印をもっと大きくして、行き先に正確に到着するように」）：64→88px（携帯の横 56→76px）。5m まで指し続ける
+  css.textContent = '#k1268-arrow{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);width:88px;height:88px;margin-left:-44px;pointer-events:none;z-index:31;transition:opacity .2s;}'
+    + '#k1268-arrow[hidden]{display:none;}'
+    + '#k1268-arrow svg{width:88px;height:88px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));}'
+    + '#k1268-arrow .k1268-in{transform-origin:32px 32px;}'
+    + '@media (max-height:430px){#k1268-arrow{top:calc(env(safe-area-inset-top,0px) + 40px);width:76px;height:76px;margin-left:-38px;}#k1268-arrow svg{width:76px;height:76px;}}';
+  document.head.appendChild(css);
+  el = document.createElement('div'); el.id = 'k1268-arrow'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
+  // 上を指す太い矢印（回すのは中の g だけ）
+  el.innerHTML = '<svg viewBox="0 0 64 64"><g class="k1268-in"><circle cx="32" cy="32" r="29" fill="rgba(20,18,15,.38)" stroke="rgba(255,243,186,.35)" stroke-width="1.5"/>'
+    + '<path d="M32 6L52 30H40V56H24V30H12Z" fill="#fff3ba" stroke="#14120f" stroke-width="3" stroke-linejoin="round"/></g></svg>';
+  document.body.appendChild(el);
+  svgArrow = el.querySelector('.k1268-in');
+  return el;
+}
+
+function blocked(rt) {
+  if (rt.over || rt.choice || rt.hud?.introWaiting || !rt.player?.u?.alive) return true;
+  if ((rt.player?.gunViewK || 0) > 0.3) return true;   // K1301：鉄砲を覗いている間は出さない
+  if (rt._prologue || rt.cine || rt.cinematic || rt.photoMode || rt._photo) return true;
+  if (typeof document === 'undefined') return true;
+  const vis = (id) => { const e = document.getElementById(id); return e && !e.hidden && e.style.display !== 'none' && e.offsetParent !== null; };
+  if (vis('intro') || vis('pause') || vis('bigmap') || vis('screen')) return true;
+  const hud = document.getElementById('hud');
+  if (hud && (hud.hidden || hud.style.display === 'none' || hud.classList.contains('hidden'))) return true;
+  return false;
+}
+
+function hide() { if (S.shown && el) { el.hidden = true; S.shown = false; } S.a = null; }
+
+export function arrowTick(rt, dt) {
+  if (!ON || !rt?.camera) return;
+  const want = rt._pinWant;
+  if (!want || !Number.isFinite(want.x) || blocked(rt)) { hide(); return; }
+  const me = rt.player.u.pos, gx = want.x - me.x, gz = want.z - me.z;
+  if (Math.hypot(gx, gz) < 5) { hide(); return; }
+  rt.camera.getWorldDirection(dirV);
+  const yaw = Math.atan2(dirV.x, dirV.z);
+  // 画面の上を前・右を右とした向き（mission_pin.js の端の印と同じ計算）
+  const dx = -gx * Math.cos(yaw) + gz * Math.sin(yaw);
+  const dy = -(gx * Math.sin(yaw) + gz * Math.cos(yaw));
+  const target = Math.atan2(dx, -dy);   // 0＝上、右回り
+  if (S.a == null || S.key !== want.key) { S.a = target; S.key = want.key; }
+  else { let d = target - S.a; d = Math.atan2(Math.sin(d), Math.cos(d)); S.a += d * Math.min(1, (dt || 0.016) * 14); }
+  if (!make()) return;
+  if (!S.shown) { el.hidden = false; S.shown = true; }
+  const enemy = !!want.enemy;
+  if (S.enemy !== enemy) { S.enemy = enemy; svgArrow.lastChild.setAttribute('fill', enemy ? '#c0604e' : '#fff3ba'); }
+  const deg = S.a * 180 / Math.PI;
+  if (S.ang == null || Math.abs(deg - S.ang) > 1) { S.ang = deg; svgArrow.style.transform = `rotate(${deg.toFixed(1)}deg)`; }
+}
+export function arrowHide() { hide(); }
