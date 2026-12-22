@@ -736,12 +736,23 @@ function fieldSurroundings(rt) {
   const roadMat = new THREE.MeshLambertMaterial({ color: 0x97866c, map: world.groundU.tDirt.value, side: THREE.DoubleSide });
   rt.scene.add(new THREE.Mesh(roadGeo, roadMat));
   // 砦の形は推定。丸根・鷲津は落ちた後の煙だけで、別働勢を本陣へ足さない。
-  for (const [x, z, mon] of [[NAKAJIMA.x, NAKAJIMA.z, 'oda'], [ZENSHOJI.x, ZENSHOJI.z, 'oda'], [TANGE.x, TANGE.z, 'oda'], [NARUMI_JO.x, NARUMI_JO.z, 'imagawa'], [ODAKA.x, ODAKA.z, 'imagawa'], [2502, -197, 'imagawa']]) {
+  // 12/15 kaito「砦とかもちゃんとなってるかな」：鳴海・大高・沓掛は城（砦と同じ箱にしない）＝外の曲輪の柵と櫓二つを足す。
+  //   丸根・鷲津は朝に落ちた砦＝煙だけでなく、柵と焼けた櫓を残す（位置は上の MARUNE・WASHIZU。形は推定）。
+  const CASTLE_AT = new Set([NARUMI_JO.x, ODAKA.x, 2502]);
+  for (const [x, z, mon] of [[NAKAJIMA.x, NAKAJIMA.z, 'oda'], [ZENSHOJI.x, ZENSHOJI.z, 'oda'], [TANGE.x, TANGE.z, 'oda'], [NARUMI_JO.x, NARUMI_JO.z, 'imagawa'], [ODAKA.x, ODAKA.z, 'imagawa'], [2502, -197, 'imagawa'], [MARUNE.x, MARUNE.z, null], [WASHIZU.x, WASHIZU.z, null]]) {
+    const fallen = !mon, castle = CASTLE_AT.has(x);
     for (const side of [-1, 1]) rt.scene.add(palisade(world, [x + side * 18, z - 18, x + side * 18, z + 18], { h: 2.2 }));
     const name = x === NAKAJIMA.x ? '中島砦の詰所' : x === ZENSHOJI.x ? '善照寺砦の詰所' : '砦の詰所';
-    rt.scene.add(palisade(world, [x - 18, z + 18, x + 18, z + 18], { h: 2.2 }),
-      hut(world, x - 6, z + 4, 6, 4, 0.2, { minka: false, interior: { name, kind: 'bansho', profile: 'okehazama' } }),
-      yagura(world, x + 8, z + 8), nobori(world, x, z, mon, 5.5));
+    rt.scene.add(palisade(world, [x - 18, z + 18, x - 4, z + 18], { h: 2.2 }), palisade(world, [x + 4, z + 18, x + 18, z + 18], { h: 2.2 }),
+      palisade(world, [x - 18, z - 18, x + 18, z - 18], { h: 2.2 }));
+    if (!fallen) rt.scene.add(hut(world, x - 6, z + 4, 6, 4, 0.2, { minka: false, interior: { name, kind: 'bansho', profile: 'okehazama' } }), nobori(world, x, z, mon, 5.5));
+    rt.scene.add(yagura(world, x + 8, z + 8));
+    if (castle) {
+      const R = 34;
+      for (const side of [-1, 1]) rt.scene.add(palisade(world, [x + side * R, z - R, x + side * R, z + R], { h: 2.6 }));
+      rt.scene.add(palisade(world, [x - R, z - R, x + R, z - R], { h: 2.6 }), palisade(world, [x - R, z + R, x - 5, z + R], { h: 2.6 }), palisade(world, [x + 5, z + R, x + R, z + R], { h: 2.6 }),
+        yagura(world, x - R + 4, z + R - 4), yagura(world, x + R - 4, z - R + 4), hut(world, x + 10, z - 8, 12, 7, 0, { minka: false }), nobori(world, x - 12, z + R - 2, mon, 5.5));
+    }
   }
   // 家の数は元の六軒を村三軒・城下三軒へ分け、共有の形で一度だけ作る。
   const kit = KIT;

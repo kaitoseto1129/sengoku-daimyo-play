@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { distToPolyline } from './world.js';
-import { jinmaku, nobori, hut, yagura, campfire, tawara } from './props.js';
+import { jinmaku, nobori, hut, yagura, campfire, tawara, castleBoardFence, kabukimon } from './props.js';
 import { flagTexture } from './textures.js';
 import { sfx } from './audio.js';
 import { moraleWord } from './hud.js';
@@ -616,6 +616,15 @@ const sune = {
     // ---- 長篠城（北西の崖の上）：塀の上の松明と、奥平の旗 ----
     rt.scene.add(hut(W, CASTLE.x - 6, CASTLE.z - 4, 10, 6, 0.2, { h: 3, wall: 0x6e5a44 }));
     rt.scene.add(yagura(W, CASTLE.x + 16, CASTLE.z + 14), yagura(W, CASTLE.x - 18, CASTLE.z + 12));
+    // 12/15 kaito「砦とかもちゃんとなってるかな」：松明は「塀の上」なのに塀が無く、小屋と櫓だけが崖の上に立っていた
+    //   →台地の縁（城から二十六m・崖の縁は二十八m）を板塀で巡らせ、北（宇連川の奥・本丸の側）に冠木門。縄張りは推定（長篠城跡の本丸の土塁の巡りを手本・docs/forts_1215.md）
+    { const R = 26, N = 16, gapA = Math.PI;   // 北（-z）の口・見送りの城兵（城から二十四m）を塀の内に
+      for (let i = 0; i < N; i++) {
+        const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2, am = (a0 + a1) / 2;
+        if (Math.abs(Math.atan2(Math.sin(am - gapA), Math.cos(am - gapA))) < Math.PI / N) continue;
+        rt.scene.add(castleBoardFence(W, [CASTLE.x + Math.sin(a0) * R, CASTLE.z + Math.cos(a0) * R, CASTLE.x + Math.sin(a1) * R, CASTLE.z + Math.cos(a1) * R], { h: 2.4, samaStep: 1.5 }));
+      }
+      rt.scene.add(kabukimon(W, CASTLE.x, CASTLE.z - R, 2.7, 0, { doors: false })); }
     for (const [dx, dz] of [[10, 18], [-4, 22], [-16, 16], [20, 4]]) rt.scene.add(nobori(W, CASTLE.x + dx, CASTLE.z + dz, 'okudaira', 5.5));
     for (const [dx, dz] of [[14, 20], [-8, 23]]) W.addFire(CASTLE.x + dx, CASTLE.z + dz, { h: 1.6 });
     // 12/05 04:05 UTC クラウド sune 持ち主（K285・物差し③）：塀の内の城兵四十は見せかけの絵だった（五十二の本物に。関所の山 198→228）。行軍の列（十八）を外した後、関所の本物の兵の山が 198（物差し 233）に下がった

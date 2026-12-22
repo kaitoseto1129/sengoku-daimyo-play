@@ -22,10 +22,40 @@ import { DENSE_TAKEDA } from './dense_takeda.js';
 import { DENSE_UESUGI } from './dense_uesugi.js';
 import { DENSE_IMAGAWA } from './dense_imagawa.js';
 import { DENSE_HOJO } from './dense_hojo.js';
+import { seenSpot } from './spawn_sight.js';
+
+// 12/21 P43（遊んだ人「急に敵が現れ、味方だと思ったら襲われる。急に湧くのをやめて」）：軽い型の戦は段の寄せを出所（fixedSpawn）にそのまま立てるので、
+//   本人が段の場所に居ると 20〜30m 先の画面の中に兵の塊が湧いた（waku_scan：d02 箕輪・d04 蒲原・d05 花沢・i04 小豆坂・i05 安城ほか）。
+//   出所が本人の 45m 内か画面に見える時は、出所の奥（本人→出所の向き）か横の、本人から 45〜75m・画面に見えない・歩ける・出所との間に塀の無い所に立て、
+//   出所を通って段の場所へ歩かせる（b_depth の foeBorn）。置ける所が無い時は今まで通り。?k1221fb=0 で前
+const FBOFF = typeof location !== 'undefined' && /[?&]k1221fb=0/.test(location.search);
+function hdFoeBorn(rt, from) {
+  const P = rt.player?.u?.pos;
+  if (!P || !from || !rt.camera) return null;
+  const d0 = Math.hypot(from.x - P.x, from.z - P.z);
+  if (d0 >= 45 && !seenSpot(rt, from.x, from.z, 10)) return { x: from.x, z: from.z };   // 見えない所はその場に立てる（共通の湧きの関所で隠して近くで急に見せない・popOk）
+  const W = rt.world, A = rt.army;
+  try { if (A?.wallBetween && A.wallBetween(P, -1, from)) return null; } catch (e) {}   // 塀の内から打って出る兵は元の出し方のまま（高天神の堂の尾 0→9 になったため）
+  const LIM = Math.min(W?.def?.moveLim || rt.def?.moveLim || 1e9, W?.half ? W.half - 4 : 1e9) - 12;
+  let dx = from.x - P.x, dz = from.z - P.z, L = Math.hypot(dx, dz);
+  if (L < 3) { const c = rt.camera.position; dx = P.x - c.x; dz = P.z - c.z; L = Math.hypot(dx, dz) || 1; }
+  dx /= L; dz /= L;
+  for (const k of [50, 62, 75]) for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+    const ca = Math.cos(a), sa = Math.sin(a), vx = dx * ca - dz * sa, vz = dx * sa + dz * ca;
+    const q = { x: P.x + vx * k, z: P.z + vz * k };
+    if (Math.abs(q.x) > LIM || Math.abs(q.z) > LIM) continue;
+    if (W?.walkable?.(q.x, q.z) === false) continue;
+    if (seenSpot(rt, q.x, q.z, 10)) continue;
+    try { if (A?.wallBetween && A.wallBetween(from, -1, q)) continue; } catch (e) { continue; }
+    return q;
+  }
+  return null;
+}
 
 const OFF = typeof location !== 'undefined' && /[?&]hd=0(&|$)/.test(location.search);
 export const DENSE = { ...DENSE_TAKEDA, ...DENSE_UESUGI, ...DENSE_IMAGAWA, ...DENSE_HOJO };
 const NUM = ['一', '二', '三', '四'];
+const SHOFF = typeof location !== 'undefined' && /[?&]hdsh=0(&|$)/.test(location.search);   // 12/21 敵の総大将の影を出さない（前のまま）
 
 // 一行 → fujin_layout の blk と同じ形（塊 nb 個・一塊 200 人の名目）
 function row(key, name, lead, side, x, z, nb, facing, flag, fight, stay) {
@@ -108,7 +138,10 @@ function layout(rt, S, D) {
   const names = new Set(base.map((r) => r.name));
   const inBase = (n) => !!n && base.some((r) => r.name && r.name.startsWith(n));
   const L1 = (n) => (n && !have.has(n) ? (have.add(n), n) : null);
+  // 12/21：敵の総大将（備の将は近づくまで遠く待ち・段の敵は任務の段で出る）は、本陣に軽い影（座る大将と供の四人・people の軽い作り）を開戦から立て、本物が出たら影を消す（lordTick）
+  const whoOf = (q) => { const n = q[3] || String(q[2] || '').split('の')[0]; return q[1] === 1 && n ? n : null; };   // 本物（備の将・段の敵）が場に出るまで影
   const baseHon = [];
+  const lords = (rt.flags._hdLords = new Set());
   // 12/15 kaito「置き場所は地形の外に置かない」：表の備が動ける端（moveLim）の外に有ると、兵は端に押し付けられて塊が崩れる。端の内（ml−8）へ寄せて、空いた所に置き直す
   const noClamp = typeof location !== 'undefined' && /[?&]hdcl=0(&|$)/.test(location.search);
   for (const r of noClamp ? [] : base) {
@@ -134,15 +167,19 @@ function layout(rt, S, D) {
   }
   // 12/15 kaito「大将の本陣は空っぽにしない（大将・旗本・幟・馬印）」：表の本陣・旗本の行にも陣幕・馬印・幟を立てる（足す本陣と同じ形）
   for (const r of base) if (/本陣|旗本/.test(r.name || '')) {
+    // 12/20：表の本陣・旗本の将を敵の大将として覚える（lordTick）。遠く待ち（far）は外さない（外すと八幡原で一コマ +12%）
+    for (const n of r.leaders || []) lords.add(n);
+    for (const b of r.blocks || []) if (b.lead) lords.add(b.lead);
     const b = r.side ? -1 : 1;
     const p = find({ x: r.x - ux * b * 18, z: r.z - uz * b * 18 });   // 道・水・崖・任務の所を避けた空いた所だけ（陣幕で道を塞がない）
-    if (p && Math.hypot(p.x - r.x, p.z - r.z) < 60) { placed.push(p); baseHon.push({ x: p.x, z: p.z, side: r.side, flag: r.flag, face: r.side ? faceB : faceA, base: true }); }
+    const bw = r.side === 1 ? ((r.leaders || [])[0] || (r.blocks || []).find((x) => x.lead)?.lead || String(r.name || '').split('の')[0] || null) : null;   // 12/21 表の敵の本陣も、将が遠く待ちの間は影
+    if (p && Math.hypot(p.x - r.x, p.z - r.z) < 60) { placed.push(p); baseHon.push({ x: p.x, z: p.z, side: r.side, flag: r.flag, face: r.side ? faceB : faceA, base: true, who: bw }); }
   }
   // 豊臣編の大軍の場をそのまま使う戦（山中・八王子・小田原・手取川）は、携帯で本物の兵が始めから上限に近いので、携帯では備を足さない（本陣と掛け合いだけ）
   if (D.touchNoRows) {   // 12/15 手取川：パソコンでも足した備が最初の道を塞いだので、大軍の型の戦は端末を問わず備を足さない
     for (let k = T.rows.length - 1; k >= 0; k--) if (T.rows[k]._hd) T.rows.splice(k, 1);
     const out = [];
-    for (const q of D.u || []) if (q[0] === 'hon') { const p = find(P(q[1] ? E : A, q[1] ? 0.42 : -0.42, 0)); if (p) { placed.push(p); out.push({ x: p.x, z: p.z, side: q[1], flag: q[4], face: q[1] ? faceB : faceA }); } }
+    for (const q of D.u || []) if (q[0] === 'hon') { const p = find(P(q[1] ? E : A, q[1] ? 0.42 : -0.42, 0)); if (p) { placed.push(p); out.push({ x: p.x, z: p.z, side: q[1], flag: q[4], face: q[1] ? faceB : faceA, who: whoOf(q) }); } }
     return out.concat(baseHon);
   }
   const used = {}, rows = [], hon = baseHon;
@@ -167,17 +204,19 @@ function layout(rt, S, D) {
       rows.push(row(`hd${i}a`, name, L1(lead), 0, c[0].x, c[0].z, nb, faceA, flag, true), row(`hd${i}b`, bName, L1(bLead), 1, c[1].x, c[1].z, nb, faceB, bFlag, true));
       continue;
     }
-    if (names.has(name) || names.has(name.replace(/（.*$/, ''))) continue;
+    // 12/21：敵の総大将の本陣が表に別の名の備で有る戦（将は遠く待ち）は、その備の後ろに陣幕と影だけ立てる
+    const hsk = (r) => { if (role !== 'hon' || side !== 1 || !r || hon.some((h) => h.who && h.who === whoOf(q))) return; const p = find({ x: r.x + ux * 18, z: r.z + uz * 18 }); if (p && Math.hypot(p.x - r.x, p.z - r.z) < 60) { placed.push(p); hon.push({ x: p.x, z: p.z, side: 1, flag, face: faceB, who: whoOf(q) }); } };
+    if (names.has(name) || names.has(name.replace(/（.*$/, ''))) { hsk(base.find((r) => r.name === name || r.name === name.replace(/（.*$/, ''))); continue; }
     // 12/15 高天神（二）：12/07 の布陣の表（K781）が既に八つ以上の備を持つ戦は、本陣だけを足す（重ねると本物の上限を埋め、段の味方が立てず任務が終わらなかった）
     if (role !== 'hon' && base.length >= 8) continue;
-    if (inBase(lead)) continue;   // 同じ将の備が表に有れば足さない（一人の将は一つの隊）
+    if (inBase(lead)) { hsk(base.find((r) => r.name && r.name.startsWith(lead))); continue; }   // 同じ将の備が表に有れば足さない（一人の将は一つの隊）
     const o = side ? E : A, f = side ? -sl[0] : sl[0];   // 敵は前と奥が逆
     farR = side ? 70 : 0;
     const p = find(P(o, f, sl[1])); farR = 0;
     if (!p) { (rt.flags._hdMiss ||= []).push(name); continue; }
     placed.push(p);
     rows.push(row(`hd${i}`, name, L1(lead), side, p.x, p.z, nb, side ? faceB : faceA, flag, false, role === 'hon'));
-    if (role === 'hon') hon.push({ x: p.x - (side ? -ux : ux) * 20, z: p.z - (side ? -uz : uz) * 20, side, flag, face: side ? faceB : faceA });
+    if (role === 'hon') hon.push({ x: p.x - (side ? -ux : ux) * 20, z: p.z - (side ? -uz : uz) * 20, side, flag, face: side ? faceB : faceA, who: whoOf(q) });
   }
   // 12/15：表の rows は差し替えず、その場で足す（布陣の係が始めに握った配列のまま。差し替えると前からの備の状態がずれた）
   for (let k = T.rows.length - 1; k >= 0; k--) if (T.rows[k]._hd) T.rows.splice(k, 1);
@@ -192,6 +231,7 @@ export function houseDense(S) {
   const setup0 = S.setup, update0 = S.update;
   return {
     ...S,
+    ...(FBOFF || S.foeBorn ? {} : { foeBorn: hdFoeBorn }),
     // 12/14 クラウドか（重さ・八幡原 u05：足した備の将が出る時の一人目の作り 宇佐美 36ms・内藤 56ms）：表の大将を支度で温める狭い版（def.fujinWarm＝2・army_reserve.js）を家の編の全戦に。?k1214hw=0 で前
     fujinWarm: S.fujinWarm ?? (typeof location !== 'undefined' && /[?&]k1214hw=0(&|$)/.test(location.search) ? undefined : 2),
     setup(rt) {
@@ -204,6 +244,13 @@ export function houseDense(S) {
           rt.scene.add(jinmaku(W, h.x, h.z, 12, 9, 6, { mon: h.flag }));
           rt.scene.add(umajirushi(W, h.x, h.z, h.face, (D.uma || [])[h.side] || 'ogi'));
           for (const [dx, dz] of [[-8, -7], [8, -7], [-8, 7], [8, 7]]) rt.scene.add(nobori(W, h.x + dx, h.z + dz, h.flag, 6));
+          if (h.who && !SHOFF && W.addDistantArmy) {
+            const hx = h.x + Math.sin(h.face) * 8, hz = h.z + Math.cos(h.face) * 8;   // 陣幕（12×9）の前。中だと幕に隠れて見えない
+            const people = [{ k: 'seated', general: 1, x: hx, z: hz, facing: h.face }]
+              .concat([[-1.6, 0.6], [1.6, 0.6], [-1, -1.4], [1, -1.4]].map(([dx, dz]) => ({ k: 'samurai', x: hx + dx, z: hz + dz, facing: h.face })));
+            const g = W.addDistantArmy({ x: hx, z: hz, w: 6, d: 4, people, facing: h.face, armor: 0x2a2622, flag: h.flag, mon: h.flag, team: 1, kind: 'honjin', seed: 7900 + (rt.flags._hdSh?.length || 0), host: false, farFill: true, sayu: true, fakeNear: 6, fakeStag: 4 });   // 本物だけの戦（noFake）でも、布陣の備（sayu）と同じく描く。近づいても消さない（6m）
+            if (g) { if (g.army) { g.army.noWake = true; g.army.lord = h.who; g.army.hdShadow = 1; } (rt.flags._hdSh ||= []).push({ g, who: h.who }); (rt.flags._hdWho ||= new Set()).add(h.who); }
+          }
         }
       } catch (e) { /* 置物が無くても戦は進める */ }
       rt.flags._hdT = { done: new Set(), busy: 0 };
@@ -211,6 +258,7 @@ export function houseDense(S) {
     update(rt, dt) {
       update0?.call(this, rt, dt);   // 12/15 クラウドか：this を保つ（d05 花沢の update が this.steps を読み 258秒に落ちた）
       talkTick(rt, D);
+      lordTick(rt);
     },
   };
 }
@@ -220,6 +268,28 @@ function placeOf(rt, at) {
   for (const g of rt.army?.groups || []) if (g.count && g.name && g.name.startsWith(at)) return g.center?.() || g.anchor;
   for (const r of FUJIN[rt.def?.key]?.rows || FUJIN[rt.def?.id]?.rows || []) if (r.name && r.name.startsWith(at)) return r;
   return null;
+}
+// 12/20：家の編の敵の総大将（武田信玄・上杉謙信など）は taisho_guard の BIG に無いので、表の本陣の将に oTaisho を付け、
+//   足軽と斬り合わず本陣の後ろに構えさせる（大将が前へ出て本陣が空になるのを止める）。一秒に一度、まだ見ていない兵だけ
+function lordTick(rt) {
+  const Sh = rt.flags._hdSh;
+  if (Sh && Sh.length && (rt.t || 0) >= (rt.flags._hdST || 0)) {   // 影：本物の同じ名の将が場に出たら消す（一秒に一度）。温めの見本（army_reserve・gone）は数えない
+    rt.flags._hdST = (rt.t || 0) + 1;
+    for (let k = Sh.length - 1; k >= 0; k--) {
+      const s = Sh[k];
+      let real = false;
+      for (const g of rt.army?.groups || []) { for (const u of g.units || []) if (u.name === s.who && u.alive && !u.gone && u.team !== rt.player?.u?.team) { real = true; break; } if (real) break; }
+      if (real) { s.g.visible = false; if (s.g.army) s.g.army.rout = 1; Sh.splice(k, 1); }
+    }
+  }
+  const L = rt.flags._hdLords;
+  if (!L || !L.size || (rt.t || 0) < (rt.flags._hdLT || 0)) return;
+  rt.flags._hdLT = (rt.t || 0) + 1;
+  for (const g of rt.army?.groups || []) for (const u of g.units || []) {
+    if (u._hdL) continue;
+    u._hdL = 1;
+    if (u.team !== rt.player?.u?.team && u.name && L.has(u.name) && !u.isLord && !u.isTaisho) u.oTaisho = true;
+  }
 }
 function talkTick(rt, D) {
   const T = rt.flags._hdT, me = rt.player?.u;

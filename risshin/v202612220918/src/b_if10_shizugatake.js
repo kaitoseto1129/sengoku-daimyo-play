@@ -9,7 +9,8 @@
 import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { uS, uA, uG, busho } from './light_battle.js';
 import { ifLight as lightBattle } from './if_kosa.js';   // kaito 12/14 もしも編の濃さ（共通の手）
-import { t02_shizugatake, shizuWater } from './b_t02_shizugatake.js';
+import { t02_shizugatake, shizuWater, SHIZU_AT } from './b_t02_shizugatake.js';
+import { palisade, yagura, nobori, kabukimon, jinmaku } from './props.js';   // 12/15 砦の形（下の ifForts）
 import { wideOf } from './field_wide.js';
 import { FACTION } from './units_data.js';
 import { isEn, addEn } from './i18n.js';
@@ -162,7 +163,31 @@ if10_shizugatake.world.fleeOut = (x, z, team) => team === 1 && z < -260 * WD;
   try { shizuWater(rt); } catch (e) { console.warn('if10 水', e); }
   yield;
   if (s0) { const g = s0.call(this, rt); if (g && typeof g.next === 'function') yield* g; }
+  try { ifForts(rt); } catch (e) { console.warn('if10 砦', e); }
 }; }
+// 12/15 kaito「全部の戦、砦とかもちゃんとなってるかな」：任務は「大岩山の砦で受けよ」「賤ヶ岳の砦へ退け」なのに、砦の形が一つも無く野原だった。
+//   豊臣編（t02）と同じ所に、柵・櫓・門・旗を置く。兵の通り道を塞がないよう当たりは付けず、柵は佐久間の夜討ちで破れた形（一間おきに欠ける）にする。
+//   賤ヶ岳の砦（桑山重晴）は柵の輪と南の冠木門・櫓、茂山（前田利家）は陣幕と旗。位置は t02 の SHIZU_AT（形は t02 の作りの写しで推定）
+function ifForts(rt) {
+  const W = rt.world, A = SHIZU_AT;
+  const ring = (c, r, n, keep, h) => {
+    for (let i = 0; i < n; i++) {
+      if (!keep(i)) continue;
+      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+      rt.scene.add(palisade(W, [c.x + Math.sin(a0) * r, c.z + Math.cos(a0) * r, c.x + Math.sin(a1) * r, c.z + Math.cos(a1) * r], { h }));
+    }
+  };
+  // 大岩山の砦（中川清秀）：北（佐久間の来る方）と南の口は空け、ほかも一間おきに破れている
+  ring(A.OIWA, 11, 14, (i) => i % 2 === 0 && i !== 6 && i !== 7, 2.2);
+  rt.scene.add(yagura(W, A.OIWA.x + 7, A.OIWA.z + 5, { mon: 'kurusu', team: 0 }), nobori(W, A.OIWA.x + 5, A.OIWA.z - 2, 'kurusu', 7.5),
+    jinmaku(W, A.OIWA.x + 1, A.OIWA.z - 5, 7, 4, 3, { mon: 'kurusu' }));
+  // 賤ヶ岳の砦（桑山重晴）：輪の柵と南の口の冠木門・櫓・桐の旗
+  const F = A.FORT, R = (F.r || 14);
+  ring(F, R, 16, (i) => i !== 0 && i !== 15, 2.4);
+  rt.scene.add(kabukimon(W, F.x, F.z + R, 2.7, 0, { doors: false }), yagura(W, F.x - 6, F.z - 5, { mon: 'kiri53', team: 0 }), nobori(W, F.x + 4, F.z + 2, 'kiri53', 7.5));
+  // 茂山（前田利家の陣）：陣幕と前田の旗
+  rt.scene.add(jinmaku(W, A.SHIGE.x, A.SHIGE.z, 10, 7, 4, { mon: 'maeda' }), nobori(W, A.SHIGE.x + 6, A.SHIGE.z + 3, 'maeda', 7));
+}
 // 段が済んだら、その段の寄せの残りを崩して北・西へ退かせる（if09 と同じ手）。数・強さは変えない。布陣の表の備は当てない
 const IF10_ROUT = [[1, /^佐久間盛政の先手|^佐久間の鉄砲|^拝郷|^不破/], [5, /^柴田勝政|^勝政の鉄砲|^佐久間の二の手/], [6, /^佐久間盛政の退き手|^盛政/], [7, /^前田利家|^前田利長|^前田の鉄砲/], [8, /^山路|^前田の新手/], [9, /^柴田の先手|^柴田の鉄砲|^徳山/]];
 { const u0 = if10_shizugatake.update; if10_shizugatake.update = function (rt, dt) {
