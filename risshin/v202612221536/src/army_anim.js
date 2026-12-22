@@ -10,6 +10,10 @@ const K682DRIP = typeof location === 'undefined' || !/[?&]k682drip=0(&|$)/.test(
 const K682POOL = typeof location === 'undefined' || !/[?&]k682pool=0(&|$)/.test(location.search);   // K682 要件書14：血溜まりは十秒倒れていた所だけ・三十〜八十cm
 // 12/22 骸の滑り（遊んだ人の声 12/21 天王寺「倒れた人が横向きのまま滑って動く」）：仲間が担ぎ上げる時、寝た骸の位置を一コマで仲間の足もと（〇・六五m 先）へ飛ばし、
 //   寝姿のまま横へ滑って見えた→担ぎ上げの一・五秒で元の所から肩へ寄せる。這うのはうつ伏せの者だけ（仰向け・横向きの骸は這わない）。?suberi=0 で前
+// 12/22 kaito（夜）「旗だけ浮いてることもある」：背の指物を外すのは army_combat の討ち取り（kill）だけで、戦ごとの討ち取り・焼いた動きの倒れ・担がれた後の息絶えでは
+//   体の根（mesh）に付いたまま残った。骨の人・焼いた動きで描く兵は根が立ったまま体だけ倒れるので、背の高さに旗だけが立って浮いた（稲葉山 90 秒で十四本）。
+//   倒れた・深手の兵は、どの道でも背の旗を外す（地に残す旗は fallenKit が別に置く）。?k1222flag=0 で前
+const UKIHATA = typeof location === 'undefined' || !/[?&]k1222flag=0(&|$)/.test(location.search);
 const SUBERI = typeof location === 'undefined' || !/[?&]suberi=0(&|$)/.test(location.search);
 const K744YARI = typeof location === 'undefined' || !/[?&]k744yari=0(&|$)/.test(location.search);   // K744 群れ：行進の長柄を人ごとに傾け歩みで揺らす（12/05 iMac 群れの係）
 // K744 群れ：立てて運ぶ槍の人ごとの傾き（前へ約6〜18°・左右 ±6°）と、歩く者の自分の歩みの拍子での揺れ（一足ごとに前後・一歩みで左右）。
@@ -518,6 +522,7 @@ export const ArmyAnim = {
     const m = u.mesh;
     syncArmorWear(u, this.hideBlood);
     if (!u.alive || u.dying) {
+      if (UKIHATA && u.flag && u.flag.parent && !u.isPlayer) { u.flag.removeFromParent(); u.flag.visible = false; u.flag.userData.groundDetached = true; }   // 12/22 浮く旗
       // 馬上で討たれた：馬が崩れて倒れ、乗り手は鞍ごと地面へ（馬の倒れ方に任せる）
       if (u.mounted && u.horse && u.horse.userData.horse && u.deadT < 4) {
         u.deadT += dt;
@@ -1382,6 +1387,7 @@ export const ArmyAnim = {
     const m = u.mesh;
     syncArmorWear(u, this.hideBlood);
     if (!u.alive || u.dying) {
+      if (UKIHATA && u.flag && u.flag.parent && !u.isPlayer) { u.flag.removeFromParent(); u.flag.visible = false; u.flag.userData.groundDetached = true; }   // 12/22 浮く旗
       // 馬上で討たれた：馬が崩れて倒れ、乗り手は鞍ごと地面へ（馬の倒れ方に任せる）
       if (u.mounted && u.horse && u.horse.userData.horse && u.deadT < 4) {
         u.deadT += dt;

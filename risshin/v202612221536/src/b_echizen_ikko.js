@@ -1426,7 +1426,7 @@ function templeTabaFollow(rt) {
   //   麓 (−25,−150) まで引き戻され、隊は本人へ寄り、また印が下がる…を繰り返し、惣門へ着かなかった（位置の記録 pos3・pos6・pos8）。
   //   竹束の後ろが本人より六m 以上門から遠い時は、竹束を追わせず門の案内へ渡す（?ik_tababack=0 で前）。
   if (!TABA_BACK_OFF && Math.hypot(q.x - GATE_SOMON.x, q.z - GATE_SOMON.z) > Math.hypot(P.x - GATE_SOMON.x, P.z - GATE_SOMON.z) + 6) { F._tabaWaitT = null; return null; }
-  if (it.st === 'ready' && Math.hypot(P.x - q.x, P.z - q.z) < 3) {
+  if ((it.st === 'ready' || K1328) && Math.hypot(P.x - q.x, P.z - q.z) < 3) {   // K1328：竹束が押し進む間（push）も、輪の中で三秒半なにも起きなければ門へ
     if (F._tabaWaitT == null) F._tabaWaitT = rt.t;
     else if (rt.t - F._tabaWaitT > 3.5) {
       F._tabaWaitT = null; F._tabaSkipUntil = rt.t + 25;
@@ -2778,7 +2778,7 @@ function gateWork(rt, gate, at) {
   rt.uninteract('templeGate');
   if (rt.flags.mode !== 'attack') return;
   const name = at === GATE_SANMON ? '山門' : '惣門';
-  rt.addInteract('templeGate', { x: at.x, z: at.z - 2 }, `掛矢で${name}を打つ`, () => {
+  const hit = () => {
     if (!gate.alive || rt.flags.ending || rt.over || !rt.player.u.alive) return;
     // 11/8 critic60（p59）：主人公が槍のまま門を壊していた。打つ間は槍を納め、手に掛矢（木づち）を持って振り下ろす
     { const F = rt.flags, u = rt.player.u;
@@ -2791,8 +2791,26 @@ function gateWork(rt, gate, at) {
     rt.army.damage(gate, 42, rt.player.u, { kind: 'gateWork' });
     rt.army.play('knock', at, 1.2);
     rt.game.hitstop = 0.05;
+  };
   // 作業点は門の二歩手前。有効な打撃は門から四歩以内なので、届かない位置では打たせない。
-  }, { r: 2, hold: 0.7, prio: 14 });
+  rt.addInteract('templeGate', { x: at.x, z: at.z - 2 }, `掛矢で${name}を打つ`, hit, { r: 2, hold: 0.7, prio: 14 });
+  rt.flags._k1328gw = { hit, at, gate };
+}
+// 12/22 K1328（遊んだ人の doc「任務の輪に入ってチェックしているのに、次の任務に進まない」）：門の段の輪（門の前 四歩）に入って着いた印が出ても、
+//   掛矢は門の二歩手前で長押ししないと打てず、輪の中で待つ人には何も起きなかった（描かずの bot：惣門の輪に十五秒立ったまま）。
+//   輪の中（門から五歩）に一秒半立てば、本人が自分で掛矢を一・三秒ごとに振る（長押しと同じ一打）。?k1328=0 で前
+const K1328 = typeof location === 'undefined' || !/[?&]k1328=0\b/.test(location.search);
+function k1328AutoMallet(rt, dt) {
+  const W = rt.flags._k1328gw, u = rt.player?.u;
+  if (!K1328 || !W || !u?.alive || !W.gate.alive || rt.over || rt.flags.mode !== 'attack' || !rt.interacts?.some((x) => x.id === 'templeGate')) { if (W) W.inT = 0; return; }
+  const inR = Math.hypot(u.pos.x - W.at.x, u.pos.z - (W.at.z - 2)) < 5 && !u.atk && !(u.climb);
+  W.inT = inR ? (W.inT || 0) + dt : 0;
+  if (W.inT < 1.5) return;
+  W.cd = (W.cd || 0) - dt;
+  if (W.cd > 0) return;
+  W.cd = 1.3;
+  u.heading = Math.atan2(W.at.x - u.pos.x, W.at.z - u.pos.z);
+  W.hit();
 }
 let KAKeyaHandle, KAKeyaHead, KAKeyaMat;
 // 既存の先手から打ち手を選ぶ。兵を足さず、門へ届いた掛矢の作業だけで傷める。
@@ -5848,6 +5866,7 @@ const echizen_ikko = {
     ikkoSlopeScatter(rt);
     ikkoSlopeNearPlayer(rt);
     ikkoGezanChaseBreak(rt);
+    k1328AutoMallet(rt, dt);   // K1328：門の輪に立てば掛矢を振る
     IK_SANMON.tick(rt, dt);   // 夜の山門が打たれずに止まった時、掛矢組が破る（echizen_ikko/sanmon.js）
     if (F.okuSweepContext) IK_OKU.tick(rt, dt, F.okuSweepContext);   // 山狩りの段で堂に残って動けない兵（echizen_ikko/okunoin.js）
     if (rt.t >= (F.civCheckAt || 0)) {
@@ -6127,8 +6146,8 @@ const echizen_ikko = {
           //   本人の八m 内の敵0のまま百三十秒、段の時切れまで立ち尽くした。奥の院の中で八m 内に敵が二十秒いなければ押さえたと見なす
           // 11/21 持ち主 クラウド（act bot 0337 位置の記録 523〜560秒：討てない（noTarget）名無しの組の侍二〜四人が本人の一〜四m に hold のまま立ち、二十秒の数えが始まらず百五十秒の時切れ）：討てる敵（siegeFighter）だけ数える
           const okuNear = okuIn && rt.army.units.some((o) => o.team !== rt.player.u.team && siegeFighter(o) && o.hp > 0 && !o.dying && (o.pos.x - P.x) ** 2 + (o.pos.z - P.z) ** 2 < 64);
-          F.okuQuietT = okuIn && !okuNear ? (F.okuQuietT ?? rt.t) : null;
-          if ((zones.oku.owner === ZONE_STATE.FRIEND && okuIn) || (F.okuClearT != null && rt.t - F.okuClearT > 10) || (F.okuQuietT != null && rt.t - F.okuQuietT > 20) || (rt.t - F.stepT > ikStepMax(rt) && zoneNear(zones.oku))) this.nextAttack(rt, 4);   // 12/11 kaito 実機 1・17：刻限で送るのは本人が奥の院の近くの時だけ
+          F.okuQuietT = okuIn && !okuNear ? (F.okuQuietT ?? rt.t) : null;   // K1328：輪に入って何も起きない間を二十秒から八秒へ（?k1328=0 で前）
+          if ((zones.oku.owner === ZONE_STATE.FRIEND && okuIn) || (F.okuClearT != null && rt.t - F.okuClearT > 10) || (F.okuQuietT != null && rt.t - F.okuQuietT > (K1328 ? 8 : 20)) || (rt.t - F.stepT > ikStepMax(rt) && zoneNear(zones.oku))) this.nextAttack(rt, 4);   // 12/11 kaito 実機 1・17：刻限で送るのは本人が奥の院の近くの時だけ
           else templeOccupation(rt, zones.oku, '奥の院');
           // 最後の堂でも、戸口や切岸で止まった衆徒の経路を引き直す。
           hondoSweep(rt, 1, zones.oku, zoneNear(zones.oku));

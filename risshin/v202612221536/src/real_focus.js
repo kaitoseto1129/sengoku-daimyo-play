@@ -42,7 +42,11 @@ const ANON = (u) => ANON0(u) && !(u.officerGuard && u.officerGuard.alive);
 const K1212RF = typeof location === 'undefined' || !/[?&]k1212rf=0\b/.test(location.search);
 const K468RF = typeof location === 'undefined' || !/[?&]k468rf=0/.test(location.search);
 const LOOSE = (u) => !u.name && !u.isPlayer && !u.isSub && !u.invuln && !u.isStandard && !u.stdHeld && !u.isStruct && u.type !== 'busho' && u.type !== 'porter';
-const lookOf = (u) => { const L = u.look || {}, o = {}; if (L.flag != null) o.flag = L.flag; if (L.armor != null) o.armor = L.armor; if (L.mon != null && L.mon !== 'none') o.mon = L.mon; return o; };
+// 12/22 K1330（遊んだ人の doc・越前一向「兵の服装が途中で変わる」）：眠らせた兵の覚え（lookOf）は旗・具足の色・紋だけで、起こした兵は
+//   小袖・鉢巻・僧の裹頭・袈裟を失い、並の足軽（陣笠・桶側胴）の姿で戻っていた（越前一向の門徒・衆徒）。姿の項も覚えて同じ姿で起こす。?k1330=0 で前
+const K1330 = typeof location === 'undefined' || !/[?&]k1330=0\b/.test(location.search);
+const LOOK_K = ['kosode', 'kosodeCol', 'sohei', 'soheiV', 'monk', 'hat', 'kato', 'kesa', 'cloth', 'kote', 'sode', 'menpo', 'tenugui', 'haramaki', 'doStyle', 'lace', 'hachi', 'kazuki', 'bozu', 'obi', 'honnoCloth', 'dirt', 'tier'];
+const lookOf = (u) => { const L = u.look || {}, o = {}; if (L.flag != null) o.flag = L.flag; if (L.armor != null) o.armor = L.armor; if (L.mon != null && L.mon !== 'none') o.mon = L.mon; if (K1330 && (L.kosode || L.sohei || L.monk)) for (const k of LOOK_K) if (L[k] != null && L[k] !== false) o[k] = L[k]; return o; };
 
 function center(g) {
   let x = 0, z = 0, n = 0;

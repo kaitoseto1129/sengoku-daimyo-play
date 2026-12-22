@@ -60,5 +60,9 @@ export function gunMisfireChance(world, rain = 0, u = null) {
   const wet = sheltered ? 0 : clamp(world?.rainLevel ?? rain) * (u?.gunRainCover ? 0.1 : 1);
   const current = wet >= 0.2 ? 1 : wet * 5;
   // 火縄と口薬は雨上がりにも湿りを持ち越す。濡れた装薬は込め直す。
-  return Math.max(current, clamp(u?.gunCordWet) * 0.95, clamp(u?.gunPanWet) * 0.95, clamp(u?.gunPowderWet) * 0.95);
+  const p = Math.max(current, clamp(u?.gunCordWet) * 0.95, clamp(u?.gunPanWet) * 0.95, clamp(u?.gunPowderWet) * 0.95);
+  // 12/22 K1331（遊んだ人の doc・越前一向一揆「銃口を合わせる時に、自由に撃てない時がある」）：雨の戦（越前一向は雨 0.85）では、本人の筒も
+  //   兵と同じく湿りで必ず不発（雨 0.2 で 100%）になり、狙いを合わせても撃てなかった。本人は火縄と火皿を覆って撃つとし、不発は五回に一度までにする（兵はそのまま）。?k1331=0 で前
+  return u?.isPlayer && K1331 ? Math.min(p, 0.2) : p;
 }
+const K1331 = typeof location === 'undefined' || !/[?&]k1331=0\b/.test(location.search);

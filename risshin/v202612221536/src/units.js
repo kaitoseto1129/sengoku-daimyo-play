@@ -440,6 +440,10 @@ const NOBLUE_SKIP = new Set(['skin', 'face', 'tier', 'vi', 'flag', 'standard', '
 const _noBlueKacchu = new Map();   // 武将の具足の表は形の使い回しの鍵なので、直した写しも一人一つに保つ
 const NEAR_FLAG_THIN = !(typeof location !== 'undefined' && /[?&]nearflag=0/.test(location.search));
 const K1211FLAG = !(typeof location !== 'undefined' && /[?&]k1211flag=0/.test(location.search));
+// 12/22 kaito（夜）「近づいたら旗が見えなくなったり、旗がめっちゃちっちゃくなったりする」：近いカメラで旗を消す・細くする三つの手を外す
+//   ①六m 内で幟・隊旗の布を細くし二・七m 内で消す（NEAR_FLAG_THIN）②戦ごとの近い味方の指物を消す（nearAllyFlagHide）
+//   ③本人と狙う敵への視線を塞ぐ旗を消す（九m・二十八m）→ カメラが布の中に入る（一・二m 内）時だけ。「近づいて消える直しは二度と出さない」。?k1222flag=0 で前
+const K1222FLAG = !(typeof location !== 'undefined' && /[?&]k1222flag=0/.test(location.search));
 function allyNoBlue(look, deep = true) {
   for (const k in look) {
     // 仙石家伝来具足の紺糸威は、本人の鉢の指定がある時だけ保つ。
@@ -2762,11 +2766,12 @@ export class Army extends ArmyShape {
         if (u.legL.visible && u.body && !u.body.visible) u.body.visible = true;
         if (u.flag) u.flag.visible = (dist < 110 || this.world.ohView) && !(u.group && u.group.hideFlags);   // 引きの視点（world.ohView・K106）は遠い戦線の旗も
         // 11/19 クラウド山崎：戦が nearAllyFlagHide（m）を決めた時は、カメラの間近の味方の指物・幟を描かない（手前の幟の林が画面の三分の一を塞いだ）
-        if (u.flag && u.flag.visible && this.world.def.nearAllyFlagHide && u.team === 0 && !u.isStandard && !u.isUma && u.camD < this.world.def.nearAllyFlagHide) u.flag.visible = false;
+        if (!K1222FLAG && u.flag && u.flag.visible && this.world.def.nearAllyFlagHide && u.team === 0 && !u.isStandard && !u.isUma && u.camD < this.world.def.nearAllyFlagHide) u.flag.visible = false;
         // 11/20 iMac 足軽の係・長（kaito 11/19「幟が兵の前を壁のように塞ぐ」の本題は本人の視点の近さ）：全戦で、カメラの六m内に入った幟・隊旗（flagScale 1.8 以上）は
         //   布の幅を巻いた幟のように細くし（六m で元の幅・三m で一割半）、二・七m より内は布を描かない。兵の体・竿を持つ手・並の指物はそのまま。
         //   本人の組は幟を負わない（spawnSteps）ので、塞ぐのは隣の備の幟持ち。持ち場は動かさず、カメラに近い時の布だけ細くする。?nearflag=0 で前
-        if (u.flag && NEAR_FLAG_THIN && (u.look?.flagScale || 1) >= 1.8 && !u.isStandard && !u.isUma) {
+        if (K1222FLAG && u.flag && u._flagSx0 != null && u.flag.scale.x !== u._flagSx0) { u.flag.scale.x = u._flagSx0; u.flag.updateMatrix(); }   // 前に細くした布を元の幅へ
+        if (!K1222FLAG && u.flag && NEAR_FLAG_THIN && (u.look?.flagScale || 1) >= 1.8 && !u.isStandard && !u.isUma) {
           const sx0 = u._flagSx0 ?? (u._flagSx0 = u.flag.scale.x), d = u.camD ?? dist;
           if (d < 6) {
             if (d < 2.7) u.flag.visible = false;
@@ -2905,7 +2910,7 @@ export class Army extends ArmyShape {
           const fade = !keepSelfFlag && f.visible && (u.camD < 9 && !smallSashi && flagBlocksView(f, cam, this.playerUnit?.pos) ||
             target?.alive && u !== target && u.camD < 28 && flagBlocksView(f, cam, target.pos, 0, u.camD < 9));   // F21：一本目を当てた旗は、二本目で根までの行列を作り直さない（答えは同じ）
           // 視線を塞ぐ旗は透かさずに隠す。半透明の白い板を写さない。
-          if (fade && this.world.def.battleKey !== 'inou') f.visible = false;
+          if (fade && this.world.def.battleKey !== 'inou' && (!K1222FLAG || u.camD < 1.2)) f.visible = false;
           fadeViewFlag(f, false);
         }
       }

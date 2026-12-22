@@ -5150,7 +5150,7 @@ function mikiNightFill() {
 
 // K674（11/26 Sanae）：勝った後の史実の続きの段。oda_more2.js
 import { odaMore2, odaMoreEnd } from "./oda_more2.js";
-const F12BNEAR = typeof location !== "undefined" && /[?&]f12bnear=1(&|$)/.test(location.search);   // 12/19 F12：近い味方を視線で丸ごと避けるのは体の中だけ（既定は切）
+const F12BNEAR = !(typeof location !== "undefined" && /[?&]f12bnear=0(&|$)/.test(location.search));   // 12/19 F12：近い味方を視線で丸ごと避けるのは体の中だけ。12/22 クラウドさ K1233：全218戦の関所（gate_f77）を通ったので既定で入・?f12bnear=0 で前
 odaMoreEnd(miki, 'miki', (rt) => !rt.flags.ending && !rt.over && !!rt.flags.mkYoinDone && rt.player.u.alive);
 // 11/28 クラウド 三木の持ち主（K582 流れ）：続きの段（荷駄の護り〜夜の討ち入り）の間も、ピンが平田の蔵（と木戸への道）に残り、右上の一行も
 //   「平田の蔵で、城へ退く別所勢を見送れ／荷駄を狙う…」と前の段の物が並んだ（act bot 446秒：ピンへ180秒で48m まで）→ 越前と同じく段の一番近い敵を指し、一行は段の任務に譲る
