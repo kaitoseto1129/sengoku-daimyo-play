@@ -496,10 +496,6 @@ VAT.f08ab = (mode) => { let k = 0; for (const S of [...shapes.values(), ...topo.
 //   ③見せの兵の見えない面の調べ（hidStep）は一コマに一つの向きを描き切り、384角の絵に面を全部塗って一コマ 15ms ほど。一つの向きを数コマに分け、
 //   面を同じ順に塗る（同じ深さなら先の面が勝つ決まりも同じ＝出来る形は同じ）。
 const F24VAT = !/[?&]f24vat=0(&|$)/.test(qs);   // 12/12 司令塔の許しで既定入り・?f24vat=0 で前の通り
-// 12/21 優先の二（自分の体を隠す処理と兵の束の支度のまとめ直し）：画面の外の焼いた兵は動きの進め（stateOf）を飛ばし、飛ばした時を貯めて、画面に入るコマにまとめて進める
-//   （見えない間の姿は誰も見ない・入った時の姿は同じ時の分だけ進んだ姿）。下の遠さの段の表も一コマ一度だけ作り直す（兵ごとに配列を作って捨てていた）。?k1221vat=0 で前
-const K1221VAT = !/[?&]k1221vat=0(&|$)/.test(qs);
-const _farT = [[Infinity, 'far', 0.4], [Infinity, 'far3', 0.2], [Infinity, 'far2', 0.15]];
 const FARB = { f: -1, pre: 0, cand: null, cd: 0 };
 function farOf(S, key = 'far', ratio = 0.4) {
   if (S[key] !== undefined) return S[key];
@@ -1946,7 +1942,6 @@ export function vatDraw(army, cam) {
   if (SHPUP.dirty && frame - SHPUP.at >= 15) { SHPUP.dirty = false; SHPUP.at = frame; SHPUP.gen++; shpTex.needsUpdate = true; }
   if (XFAR_PC) xfarD = typeof window !== 'undefined' && window.__apx?.k732xfar0 ? Infinity : 24 * Math.max(390, (typeof innerHeight === 'number' ? innerHeight : 390)) / 390;   // __apx.k732xfar0＝前後の比べ（draw_probe ABFLAG）
   _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
-  _farT[0][0] = xfarD; _farT[1][0] = VAT.far3D; _farT[2][0] = XFAR2_D;
   const dt = Math.min(0.1, Math.max(0, army.time - (VAT.lastT ?? army.time))); VAT.lastT = army.time;
   if (F51HATSU) hatsuPrep(army, cam);
   if (F51HATSU && F51COLUP) hatsuPrep(army, cam, true);
@@ -1959,7 +1954,7 @@ export function vatDraw(army, cam) {
   for (const u of list) {
     if (!u.vatOn) continue;
     if (!u.vatWant && humanShown(u)) { setOn(u, false, true); continue; }
-    if (!K1221VAT) stateOf(army, u, u.vatR, dt); else u.vat.pdt = (u.vat.pdt || 0) + dt;
+    stateOf(army, u, u.vatR, dt);
     // 12/11 F15：霧の手前で「描く遠さ」の外に居るだけの兵（units.js の _fogVat）は、体を隠したまま焼いた束で描く（?fogvat=0 で前）
     if (u.gone || !u.mesh) continue;
     let fv = false;
@@ -1970,7 +1965,6 @@ export function vatDraw(army, cam) {
     const e = u.mesh.matrixWorld.elements;
     _sph.center.set(e[12], e[13] + 1, e[14]);
     if (!_fr.intersectsSphere(_sph)) continue;
-    if (K1221VAT) { const pd = u.vat.pdt; u.vat.pdt = 0; stateOf(army, u, u.vatR, pd); }
     if (fv) { const fd2 = (cam.position.x - e[12]) ** 2 + (cam.position.z - e[14]) ** 2; if (_fvC < _fvD.length) _fvD[_fvC++] = fd2; if (fogN >= FOGVAT_CAP || fd2 > _fvR) continue; fogN++; }   // 上限は画面の中の兵だけで数える
     const V = u.vat;
     const cx = cam.position.x - e[12], cz = cam.position.z - e[14];
@@ -1985,7 +1979,7 @@ export function vatDraw(army, cam) {
     const d2 = cx * cx + cz * cz, fk = d2 >= 400 ? 1 : Math.max(0, (Math.sqrt(d2) - VAT.near) / (20 - VAT.near));
     const S0 = nr ? u.vatL.nshape : u.vatL.shape, G0 = S0.grp && S0.shpGen <= SHPUP.gen && VAT.grp ? S0.grp : S0;
     const GB = nr ? G0 : d2 > XFAR2_D * XFAR2_D && xfarD < Infinity && farOf(G0, 'far2', 0.15) || d2 > VAT.far3D * VAT.far3D && xfarD < Infinity && farOf(G0, 'far3', 0.2) || d2 > xfarD * xfarD && farOf(G0) || G0;
-    if (F24VAT && !nr && xfarD < Infinity) for (const [T, k, r] of (K1221VAT ? _farT : [[xfarD, 'far', 0.4], [VAT.far3D, 'far3', 0.2], [XFAR2_D, 'far2', 0.15]])) {
+    if (F24VAT && !nr && xfarD < Infinity) for (const [T, k, r] of [[xfarD, 'far', 0.4], [VAT.far3D, 'far3', 0.2], [XFAR2_D, 'far2', 0.15]]) {
       if (T < Infinity && G0[k] === undefined && d2 <= T * T && d2 > (T - 8) * (T - 8)) { const q = d2 / (T * T); if (q > FARB.cd) { FARB.cd = q; FARB.cand = [G0, k, r]; } }
     }
     // 12/11 F15 二つ目（司令塔「三角 +45% を抑える」）：霧の手前の束だけの兵（fv・58m より先）は、見えない面（体の内・具足の下）を外した形と、面を三割にした得物で描く
