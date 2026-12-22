@@ -41,8 +41,9 @@ html:root body #hud#hud #h-prog.goal-mode > .pg-goals { display:block !important
 #hud #h-prog .pg-goals li.now { color:#fff; font-weight:800; font-size:max(17px, calc(17px * var(--text-scale, 1))); background:rgba(224,38,26,.28); border-radius:4px; margin:0 -5px; padding:2px 5px; }
 #hud #h-prog .pg-goals li.now i { border-color:#ff5a46; box-shadow:0 0 6px rgba(255,70,50,.8); }
 #hud #h-prog .pg-goals li.now i::before { content:""; position:absolute; left:3px; top:3px; width:6px; height:6px; border-radius:50%; background:#ff5a46; }
-#hud #h-prog .pg-goals li.done i { border-color:#9fe08a; }
-#hud #h-prog .pg-goals li.done i::after { content:""; position:absolute; left:3px; top:-5px; width:6px; height:13px; border:solid #9fe08a; border-width:0 3px 3px 0; transform:rotate(40deg); }
+/* 12/22 遊んだ人の声「ミッション済みの印が小さい」：済みは緑に塗った箱と太い白の✓（箱から上へはみ出す大きさ） */
+#hud #h-prog .pg-goals li.done i { width:21px; height:21px; margin:-3px 0 -2px -2px; border-color:#9fe08a; background:#2f7d43; border-radius:4px; box-shadow:0 0 0 1px rgba(0,0,0,.5), 0 0 8px rgba(159,224,138,.55); }
+#hud #h-prog .pg-goals li.done i::after { content:""; position:absolute; left:5px; top:-6px; width:7px; height:16px; border:solid #fff; border-width:0 4px 4px 0; transform:rotate(40deg); filter:drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
 #hud #h-prog .pg-goals li.done span { color:#cfc9bc; }
 #hud #h-prog .pg-goals li.fail { color:#8f887c; }
 #hud #h-prog .pg-goals li.fail span { text-decoration:line-through; }
@@ -64,7 +65,8 @@ body.rm #hud #h-prog .pg-goals, body.rm #hud #h-prog .pg-goals * { animation:non
  #hud #h-prog .pg-goals li em { font-size:12px; }
  #hud #h-prog .pg-goals li i { width:13px; height:13px; }
  #hud #h-prog .pg-goals li.now i::before { left:2px; top:2px; width:5px; height:5px; }
- #hud #h-prog .pg-goals li.done i::after { left:2px; top:-5px; width:5px; height:11px; }
+ #hud #h-prog .pg-goals li.done i { width:18px; height:18px; margin:-3px 0 -2px -2px; }
+ #hud #h-prog .pg-goals li.done i::after { left:4px; top:-5px; width:6px; height:14px; border-width:0 3px 3px 0; }
  #hud #h-prog .pg-goals li.fail i::before, #hud #h-prog .pg-goals li.fail i::after { left:4px; height:10px; }
 }
 html:root body #hud #h-prog.goal-mode.goal-mode {
