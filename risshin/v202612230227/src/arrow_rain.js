@@ -9,7 +9,9 @@ import { lethalNearMiss } from './lethal.js';
 import { missileNear, missileShielded } from './missile.js';
 import { f72Inst } from './f72_rows.js';   // 12/19 F72（?f72rows=1 の時だけ）：数だけ書いた写しの束は、その数までだけ GPU へ送る
 
-const FLY_MAX = 240, STUCK_MAX = 200, G = 9.8;   // 11/8 critic60 姉川 39：地に突き立った矢が何十本も黒い線になって残った。残す数を減らす
+// 12/22 P12 遊んだ人の声「矢が刺さりすぎてどこに矢があるか分からない」（K1265 の矢の雨の側）：雨で地面に残す矢を二百→六十本、残る割合を 35→15% に。?k1221ya=0 で前
+const K1221YA = typeof location === 'undefined' || !/[?&]k1221ya=0(&|$)/.test(location.search);
+const FLY_MAX = 240, STUCK_MAX = K1221YA ? 60 : 200, G = 9.8;   // 11/8 critic60 姉川 39：地に突き立った矢が何十本も黒い線になって残った。残す数を減らす
 const Z = new THREE.Vector3(0, 0, 1), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 let SHADOW_TEX = null, SHADOW_GEO = null;
 const F54_DRAPE = !(typeof location !== 'undefined' && /[?&]f54tri=0/.test(location.search));   // 12/12 F54 続き：矢の雨の影を地面の起伏に沿わせる
@@ -298,7 +300,7 @@ function rainHit(army, a) {
 function stick(army, R, a) {
   // 11/6 共通：地面の矢が同じ角度・同じ長さで等間隔に並ぶ（稲生・山崎・姉川）。
   // 半分ほどは土へ潜るか折れて見えなくなる。残る矢も向き・深さ・ねじれを一本ずつ変える。
-  if (Math.random() < 0.65) return;
+  if (Math.random() < (K1221YA ? 0.85 : 0.65)) return;
   const i = R.stuckN++ % STUCK_MAX;
   _d.set(a.vx + (Math.random() - 0.5) * 0.5 * Math.abs(a.vy), a.vy, a.vz + (Math.random() - 0.5) * 0.5 * Math.abs(a.vy)).normalize();
   if (_d.y > -0.45) { _d.y = -0.45; _d.normalize(); }

@@ -6,7 +6,10 @@ import { chosoBattle, ICHIRYO, uS, uA, uB, busho } from './chosokabe_kit.js';
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
 import { uG } from './light_battle.js';
 import { wideOf, wideCfg } from './field_wide.js';
-import { deepDef } from './house_deep_rt.js';   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
+import { deepDef } from './house_deep_rt.js';
+import { palisade, yagura, nobori, kabukimon, hut, tateNarabi } from './props.js';
+import { tateYagura } from './fort_kit_1215.js';   // 12/15 本の頁（楯櫓）
+   // 12/15 長浜城の門と曲輪（下の nagahamaJo）   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
 
 const W = wideOf('c01_nagahama');   // K834 共通の倍（field_wide.js）。座標は wideCfg で全部広げ、丘・道・田・林はここで通す
 const MOTO = { flag: 'maru', armor: 0x34302a };
@@ -15,7 +18,27 @@ const TONO = { x: -4, z: 22 };       // 戸の本の野
 const SIDE = { x: 6, z: 44 };        // 元親の横
 const GATE = { x: 0, z: 96 };        // 長浜城の門前
 
+// 12/15 kaito「全部の戦、砦とかもちゃんとなってるかな」：終わりの任務は「長浜城の門前の本山勢を崩す」なのに、門も城も無い丘だった。
+//   門前（GATE）の奥に冠木門と左右の柵・櫓、丘の上（GATE の四十m 奥の丘）に本丸の柵の輪・櫓・館・本山の旗。当たりは付けない（門前の斬り合いの道を塞がない）。
+//   長浜城は本山氏の城で、浦戸湾の西の丘の上の土の城（高知市長浜。城跡は宅地と山林）。縄張りは推定（docs/forts_1215.md）
+function nagahamaJo(rt) {
+  const WO = rt.world, gx = GATE.x * W, gz = GATE.z * W + 8, hx = GATE.x * W, hz = (GATE.z + 40) * W;
+  try {
+    rt.scene.add(kabukimon(WO, gx, gz, 2.7, 0, { doors: false }));   // 門の幅は九尺（本の頁・fort_kit_1215.js MON_W）
+    for (const sx of [-1, 1]) rt.scene.add(tateYagura(WO, gx + sx * 5, gz + 3.5, Math.PI));   // 門の脇の楯櫓（楯は寄せ手の側＝南）
+    for (const [x0, x1] of [[-9, -21], [21, 9]]) rt.scene.add(tateNarabi(WO, gx + x0, gz - 28, gx + x1, gz - 28));   // 寄せ手の置楯（線の左手が表＝城の側）
+    for (const sx of [-1, 1]) {
+      rt.scene.add(palisade(WO, [gx + sx * 1.6, gz, gx + sx * 34, gz], { h: 2.4 }), palisade(WO, [gx + sx * 34, gz, gx + sx * 40, gz + 24], { h: 2.4 }));
+      rt.scene.add(yagura(WO, gx + sx * 12, gz + 5), nobori(WO, gx + sx * 7, gz + 3, 'maru', 5.5));
+    }
+    const R = 22, N = 14;
+    for (let i = 0; i < N; i++) { if (i === 0) continue; const a0 = (i / N) * Math.PI * 2 + Math.PI, a1 = ((i + 1) / N) * Math.PI * 2 + Math.PI;
+      rt.scene.add(palisade(WO, [hx + Math.sin(a0) * R, hz + Math.cos(a0) * R, hx + Math.sin(a1) * R, hz + Math.cos(a1) * R], { h: 2.4 })); }
+    rt.scene.add(yagura(WO, hx + 10, hz - 8), yagura(WO, hx - 12, hz + 6), hut(WO, hx - 2, hz + 4, 12, 7, 0, { minka: false }), nobori(WO, hx + 4, hz - 10, 'maru', 7));
+  } catch (e) { /* 小道具が無くても戦は続ける */ }
+}
 export const c01_nagahama = chosoBattle(wideCfg(W, {
+  setup: nagahamaJo,
   id: 'c01_nagahama',
   date: '永禄三年（1560）五月　朝　土佐国 長浜',
   intro: '国親様が本山の長浜城を攻める。若殿の元親様は、これが初陣。戸の本の野に、本山の兵が出てきた。',

@@ -19,6 +19,7 @@ const bodyOff = (m) => !!m?.userData.lod?.allHidden;
 const bodyBound = (idx, n) => { let lo = 0, hi = idx.length; while (lo < hi) { const m = (lo + hi) >> 1; if (idx[m] < n) lo = m + 1; else hi = m; } return lo; };
 import { armyScale, foeHostScale, foeNearOn, foeHostMin, foeHostBudget } from './army_scale.js';
 import { f72Inst } from './f72_rows.js';   // 12/19 F72（?f72rows=1 の時だけ）：数だけ書いた写しの束は、その数までだけ GPU へ送る
+const YAW22 = typeof location === 'undefined' || !/[?&]k1222yaw=0(&|$)/.test(location.search);
 const K820 = typeof location === 'undefined' || !/[?&]k820=0(&|$)/.test(location.search);   // 描き物を本人の 40m 内に出さない（全戦）
 const K1212CL = typeof location === 'undefined' || !/[?&]k1212cl=0(&|$)/.test(location.search);   // 12/12 クラウドわ：合戦の残りの数え（C.left）で兵ごとの場所の配列を作り捨てない（関ヶ原 27.8KB/歩）。=0 で前
 // 携帯の間引きの割合は十六段に丸める。カメラが少し動くたびに人数が変わり、全軍の束（army_batch.js）が兵を詰め直すのを減らす（大軍でも重くしない）
@@ -467,6 +468,8 @@ export class WorldArmy {
         const k = Math.min(1, T.t / T.secs), e = yose && T.charge ? k * (0.45 + 0.55 * k) : k * k * (3 - 2 * k);
         A.off.lerpVectors(T.from, T.to, e); ctl();
         moving = 1; charge = T.charge ? (yose ? Math.max(0, (k - 0.55) / 0.45) : 1) : 0; turn = T.back ? 1 : 0;
+        // 12/22 kaito「目の前で団体でスムーズに横移動」：横や斜めへ動く時も兵は前を向いたまま滑っていた。動く間は一人ずつ進む向きへ向き直って歩く（止まれば元の向きへ戻る・?k1222yaw=0 で前）
+        if (YAW22 && !T.back) { if (T.rel === undefined) { const dx = T.to.x - T.from.x, dz = T.to.z - T.from.z; T.rel = Math.hypot(dx, dz) > 1.5 ? Math.atan2(Math.sin(Math.atan2(dx, dz) - A.face0), Math.cos(Math.atan2(dx, dz) - A.face0)) : 0; } turn = T.rel / Math.PI; }
         if (k >= 1) A.tw = null;
       } else if (A.followFn) {
         const t = A.followFn();

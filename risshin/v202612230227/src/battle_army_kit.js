@@ -52,6 +52,8 @@ export function backTick(rt) {
   for (const q of rt.flags.backs || []) if (!q.gone && (q.g.routed || !q.g.count)) { q.gone = true; q.b.rout({ hideAfter: 16 }); rt.after(16.5, () => { q.b.visible = false; }); }
   nearHide(rt);
   wake(rt);
+  // 12/20 本陣の旗本：開戦から三秒の後、まだ見ていない本陣を一つずつ見る（一コマに一つ）
+  if (HJ_GUARD && (rt.t || 0) > 3 && rt.player?.u && !rt.over) for (const h of rt.flags.__hj || []) if (h.o && !h.done && rt.t >= (h.nt || 0)) { h.nt = rt.t + 15; try { h.done = honjinGuard(rt, h.x, h.z, h.o); } catch (e) { rt.flags.__hjErr = String(e && e.message || e).slice(0, 120); } break; }
 }
 
 // ---------------- 軽い兵を本物の兵に替える（本陣や大軍を素通りさせない） ----------------
@@ -443,6 +445,9 @@ export function honjin(rt, x, z, o = {}) {
   // 桶狭間の回した景物など、world と scene だけの入れ物でも記録を初めに用意する。
   const flags = rt.flags || (rt.flags = {});
   (flags.__hj || (flags.__hj = [])).push({ x, z, mon: o.mon });   // 12/15 本陣の数え（空の本陣を探す道具 tools/honjin_census.js が読む）
+  // 12/20 kaito「本陣のそばに兵がほとんどいない」（本陣の数え：十二m 内の本物が四人未満の本陣が四十六）：開戦の後に本陣の回りの兵を数え、
+  //   少なければ幕の左右に旗本の軽い兵（kind 'honjin'）を据える。近づけば本物の旗本に替わり、大将を囲んで待つ（wake・敵が 30m に来れば立つ）。?k1220hj=0 で前
+  if (HJ_GUARD && o.guard !== false) flags.__hj[flags.__hj.length - 1].o = o;   // backTick が開戦の後に honjinGuard を一度呼ぶ
   // 大将の床几の左奥に、櫃に据えた飾りの具足（本物の3Dスキャン。読み終わってから置く。描かない時は置かない）
   if (o.yoroi !== false && typeof window !== 'undefined' && !(window.__norender === true || /[?&]norender/.test(location.search))) {
     const d = o.d || 12, w = o.w || 16, yx = x - Math.min(3.4, w / 2 - 1.2), yz = z - d / 2 + 1.3;
@@ -453,6 +458,22 @@ export function honjin(rt, x, z, o = {}) {
     }).catch(() => {});
   }
   return c;
+}
+const HJ_GUARD = !(typeof location !== 'undefined' && /[?&]k1220hj=0(&|$)/.test(location.search));
+function honjinGuard(rt, x, z, o) {
+  if (!rt.world?.addDistantArmy || rt.over) return true;
+  let n = 0;
+  for (const A of [rt.army, rt.enemies]) for (const u of A?.units || []) if (u.alive && !u.gone && !u.isPlayer && Math.hypot(u.pos.x - x, u.pos.z - z) < 12) n++;
+  if (n >= 4) return false;   // 12/20：今は兵がいる。15 秒ごとに見直し、出て行って薄くなった時に据える
+  const w = o.w || 16, d = o.d || 12, mon = o.mon || o.flag;
+  const armor = ARMOR[mon] ?? ARMOR.west;
+  for (const sx of [-1, 1]) {
+    const gx = x + sx * (w / 2 + 4);
+    if (rt.world.walkable?.(gx, z) === false) continue;
+    const A = rt.world.addDistantArmy({ x: gx, z, w: 5, d: Math.max(8, d * 0.8), count: 10, facing: o.facing || 0, armor, flagTex: flagTexture(mon), mon, seed: 7900 + Math.round(x + z) + sx, kind: 'honjin' });
+    if (A) { A._hjN = 10; A._hjX = gx; A._hjZ = z; sideOf(rt, A); (rt.flags.__hjG || (rt.flags.__hjG = [])).push(A); }
+  }
+  return true;
 }
 // 遠景の村
 export function farVillage(rt, x, z, o = {}) {

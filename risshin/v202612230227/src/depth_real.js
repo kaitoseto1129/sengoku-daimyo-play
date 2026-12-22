@@ -12,6 +12,17 @@ import { isTouch } from './touch.js';
 import { blockLook, fujinFor, K794 } from './fujin_place.js';
 import { realCapOf } from './device_tier.js';   // 11/20 記憶の予算
 
+import { FLAT } from './flat_rule.js';
+import * as THREE from 'three';
+const DR22 = typeof location === 'undefined' || !/[?&]k1222dr=0(&|$)/.test(location.search);
+const _sFr = new THREE.Frustum(), _sPm = new THREE.Matrix4(), _sV = new THREE.Vector3(), _sSph = new THREE.Sphere(new THREE.Vector3(), 12);
+function seenNow(rt, x, z) {
+  const cam = rt.camera; if (!cam || !cam.projectionMatrix) return false;
+  cam.updateMatrixWorld(); _sPm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _sFr.setFromProjectionMatrix(_sPm);
+  const c = cam.position; if (Math.hypot(x - c.x, z - c.z) > Math.max(90, FLAT.far || 92) + 20) return false;
+  _sSph.center.set(x, (rt.world?.heightAt?.(x, z) ?? 0) + 1, z);
+  return _sFr.intersectsSphere(_sSph);
+}
 const K1212DR = typeof location === 'undefined' || !/[?&]k1212dr=0\b/.test(location.search);
 export function depthRealTick(rt, enemyGroup, allyGroup) {
   const V = rt.flags.depth, E = rt.world?.emptyArmies;
@@ -66,6 +77,9 @@ export function depthRealTick(rt, enemyGroup, allyGroup) {
     // 11/20 K470（spawn_sight.js）：戦の途中（20秒より後）は、見えている所に急に立てず、画面の外（横・奥）に立てて持ち場へ歩かせる。置けなければ次の秒に
     // 12/12 クラウド今福の持ち主：def.depthRealSpotOk(p, team)＝画面の外に立てる所を戦ごとに絞る（今福：堤の上だけ。川向こう z44 に立った味方の備が渡れず一戦じゅう止まった）
     let px = x, pz = z;
+    // 12/22 kaito「急に敵が現れる」「急に兵が自分の前に」：軽い描きの無い入れ物（noFake）の備は、見えている所（画面の中・霧の手前）に何も無い所から立っていた（桶狭間 60m で十八人）。
+    //   軽い描きが先に立っていない備（must でない）は、霧の先か画面の外にある間だけ立てる（見えている間は次の秒にまた見る）。?k1222dr=0 で前
+    if (DR22 && !must && (rt.t || 0) > 20 && seenNow(rt, x, z)) return false;
     // 12/14 kaito「見えない所で湧かせて隠すのはやめ」：陣立ての備は軽い描きの立つ所でそのまま本物に入れ替える（?k1214edge=0 で前の隠す形）
     const inPlace = !(typeof location !== 'undefined' && /[?&]k1214edge=0\b/.test(location.search));
     if ((rt.t || 0) > 20 && !inPlace) {
