@@ -1037,6 +1037,11 @@ const rehorsing = (army, u) => u.lostHorseAt !== undefined && !u.mounted && u.fo
 // 12/13 F15（1.11 近づくと消える兵・関ヶ原 k06 near_swap：本人の 37m の味方の騎馬が丘の線で一コマ消えて戻った＝ちらつき）：騎馬は馬の背の上に乗り手と指物が立ち、
 //   指物の先は足から 4.8m ほど。3.6m で測ると、丘の上に乗り手と指物が見えているのに陰と決めて消していた。騎馬だけ 4.8m で測る（描くだけ・戦の中身は同じ）。既定入り・?f15thk=0 で前
 const F15THK = typeof location === 'undefined' || !/[?&]f15thk=0(&|$)/.test(location.search);   // 12/13 司令塔：既定入り（?f15thk=0 で前）
+// 12/23 K1335（kaito 12/22 関ヶ原のリール「近づいたら消えるがやっぱ多かった」）：坂の下・稜線の向こうの味方が、指物と頭が稜線の上に見えているのに陰と決めて消えていた
+//   （関ヶ原 徳川方 歩み寄りの確かめ：画面の中の味方が 34〜40m で消え 28〜30m で戻るのが 3分で 30〜38回。陰の判定を切った写真では同じ兵の旗と頭が稜線に見えている）。
+//   描く地面の三角は heightAt より粗く、稜線の高さが 0.5m の余裕を越えて違う。地面が線を 2m 越える時だけ陰とする（本当の山の陰は今まで通り消す）。?k1222th=0 で前
+const TH22 = typeof location === 'undefined' || !/[?&]k1222th=0(&|$)/.test(location.search);
+const TH_MARGIN = TH22 ? 2 : 0.5;
 function terrainHides(world, cam, p, u, topH = 3.6) {
   if (u && !window.__apx?.k1212th0) {
     if (u._thR !== undefined && (p.x - u._thPx) ** 2 + (p.y - u._thPy) ** 2 + (p.z - u._thPz) ** 2 < 1 && (cam.x - u._thCx) ** 2 + (cam.y - u._thCy) ** 2 + (cam.z - u._thCz) ** 2 < 1) return u._thR;
@@ -1048,7 +1053,7 @@ function terrainHides(world, cam, p, u, topH = 3.6) {
   const top = p.y + topH;
   for (let k = 1; k <= 8; k++) {
     const f = k / 9, x = cam.x + dx * f, z = cam.z + dz * f;
-    if (world.heightAt(x, z) > cam.y + (top - cam.y) * f + 0.5) return true;
+    if (world.heightAt(x, z) > cam.y + (top - cam.y) * f + TH_MARGIN) return true;
   }
   return false;
 }

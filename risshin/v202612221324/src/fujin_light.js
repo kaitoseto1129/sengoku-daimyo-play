@@ -32,7 +32,7 @@ export function fujinLightTick(rt) {
   //   軽い描きを隠さずに本物の後ろへ残す（本人の 40m の内は輪で描かない）。?k823thin=0 で前
   const thin = new Map();
   for (const g of F._fj) if (g && g._fjR && !g.routed) { let n = 0; for (const u of g.units || []) if (u.alive && !u.gone) n++; if (n > 0) { const k = rowKey(g._fjR); up.add(k); if (THIN && n < THIN) thin.set(k, g); } }
-  const wait = [...(F._fjPend || []), ...(F._fjNext || [])];
+  const wait = [...(F._fjPend || []), ...(F._fjNext || []), ...(rt.def.fujinHoldLight ? F._fjHeld || [] : [])];   // 12/15：def.fujinHoldLight＝数の枠で取り置いた行（_fjHeld）も描く（稲生）
   const want = new Set();
   const me = rt.player?.u?.pos;
   // 近い行から作る（作る数の予算が尽きたら遠い行は作らない）
@@ -55,9 +55,10 @@ export function fujinLightTick(rt) {
       if (made >= 3 || S.left < 12) continue;
       // 12/15 kaito（人取橋「敵の布陣が一切見えない」）：開戦の三十秒の間は一コマに一つずつ組み、開戦の時から布陣の表の備を全部見せる（一つで十数 ms）
       if (K1212FL && made >= 1) { S.t = (rt.t || 0) + ((rt.t || 0) < 30 ? 0.04 : 0.34); continue; }
-      if (!S.per) { let N = 0; for (const q of T.rows) N += q.blocks && q.blocks.length ? (isTouch ? Math.min(2, q.blocks.length) : q.blocks.length) : 1; S.per = Math.max(12, Math.min(isTouch ? 24 : 48, Math.floor(BUDGET / Math.max(1, N)))); }
       // 12/15 kaito（人取橋「味方の数がとても少ない・史実は伊達七千・連合三万」）：軽い描きの人数を、両軍の史実の数の比で重みづける（多い側は四倍まで・少ない側は半分まで）
       if (S.wt === undefined) { S.wt = null; try { const f = rt.def.force?.(rt); const a = f && (f.a0 ?? f.a), bb = f && (f.b0 ?? f.b); if (a > 0 && bb > 0) { const q = bb / a; S.wt = [Math.max(0.5, Math.min(1, 1 / q)), Math.max(0.5, Math.min(4, q))]; } } catch (e) { S.wt = null; } }
+      // 12/15：重みを掛けた後も予算（携帯 600・ほか 2400）に収まるよう、行の数を重みで数えて一つあたりを決める（川越：重みで予算を使い切り、遠い敵の備が描けなかった）
+      if (!S.per) { let N = 0; for (const q of T.rows) { const w = S.wt ? S.wt[q.side ? 1 : 0] : 1; N += (q.blocks && q.blocks.length ? (isTouch ? Math.min(2, q.blocks.length) : q.blocks.length) : 1) * w; } S.per = Math.max(12, Math.min(isTouch ? 24 : 48, Math.floor(BUDGET / Math.max(1, N)))); }
       const wk = S.wt ? S.wt[r.side ? 1 : 0] : 1;
       const n = Math.max(12, Math.min(Math.round(S.per * wk), Math.round((r.count || 200) * (isTouch ? 0.06 : 0.12) * wk), S.left));
       if (rt.world.waterDepthAt?.(r.x, r.z) > 0.25) { S.m.set(k, null); continue; }
