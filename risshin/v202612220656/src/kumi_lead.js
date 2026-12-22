@@ -8,6 +8,7 @@
 import { target } from './mission_pin_target.js';
 import { movable } from './frontline_density.js';
 
+const S6 = typeof location === 'undefined' || !/[?&]s6=0/.test(location.search);
 const FAR = 13;           // 組頭からこれより離れたら、組頭について行く印にする
 const STEP = 14;          // 組の要を一度に進める長さ
 const c0 = { x: 0, z: 0 };
@@ -84,6 +85,8 @@ export function kumiLeadTick(rt, dt) {
   // 目の前で斬り合う敵がいる間は、組頭の印で邪魔をしない
   const busy = rt.player.inRange || dest?.enemy && Math.hypot(dest.x - me.x, dest.z - me.z) < 10;
   K.show = far > (usableDest ? FAR : FAR + 7) && !ahead && !busy;
+  // 12/22 遊んだ人の声 S6（最初、組頭の印が何か分からなかった）：印が出ている間、組頭が槍を掲げて呼ぶ（稲生の隊長と同じ cheer）。四秒に一度・字は足さない（?s6=0 で前）
+  if (K.show && S6 && !(K.u.target?.alive && Math.hypot(K.u.target.pos.x - L.x, K.u.target.pos.z - L.z) < 6) && rt.t - (K.callAt ?? -99) > 4) { K.callAt = rt.t; K.u.cheer = Math.max(K.u.cheer || 0, 1.4); }
   // 叱るのは組の頭（組頭・物頭）だけ。名のある侍（毛利新介ら）に足軽を叱らせない（11/6 桶狭間の学び・川田）
   if (K.show && far > 22 && rt.t - K.sayAt > 20 && !rt.choice && !(K.u.name && !/組頭|物頭|足軽大将|お頭|源八/.test(K.u.name))) {
     K.sayAt = rt.t;
