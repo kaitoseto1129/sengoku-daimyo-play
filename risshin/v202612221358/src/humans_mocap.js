@@ -18,17 +18,24 @@ function decode(buf) {
   decodeMocap(buf, hipsT ? hipsT.name.slice(0, -'Hips.quaternion'.length) : 'mixamorig');
 }
 // 12/18 Fab「JTW ARPG Anim: Spear」「Black Powder」Animation Pack（別の箱）の槍の突き・鉄砲・倒れ。?ue=1 で入れる（帳を通るまで既定は切る。前は CMU の thrust・gun・dieB）
-export const UEM = typeof location !== 'undefined' && /[?&]ue=1(&|$)/.test(location.search);
-export const KATA = typeof location !== 'undefined' && /[?&]kata=1(&|$)/.test(location.search);   // 12/17 帳を通るまで既定は切る（kaito「既定をいきなり変えない」・?kata=1 で入れる）
+export const UEM = typeof location === 'undefined' || !/[?&]ue=0(&|$)/.test(location.search);   // 12/22 kaito「買った骨は全部入ったかな」：既定で入れる。?ue=0 で前
+export const FAB = typeof location === 'undefined' || !/[?&]fab=0(&|$)/.test(location.search);
+export const KATA = typeof location === 'undefined' || !/[?&]kata=0(&|$)/.test(location.search);   // 12/20 kaito「買ったのが入っていない」：刀の型（Rapa）を既定で入れる。?kata=0 で前（CMU の swordplay）
 export function loadMocap() {
   if (loading || !MOCAP.on) return loading;
+  // 12/20：箱を一つずつ読むと最後の箱（買った倒れ）が中景の兵の倒れの焼きに間に合わなかった。先に全部の箱を同時に取りに行き、上書きの順（後の箱が勝つ）は守って解く
+  const P_ = {}, pre = (on, nm) => { if (on) { P_[nm] = assetBytes(nm); P_[nm].catch(() => {}); } };
+  pre(MSTY, 'mocap_sty'); pre(KATA, 'mocap_kata'); pre(UEM, 'mocap_ue'); pre(FAB, 'mocap_fab');
   loading = assetBytes('mocap').then(decode).catch((e) => { console.warn('録った動きを読めませんでした', e); })
     // 12/13 後ずさり・横歩きの録った動き（100STYLE・別の箱）。読めなくても前のまま（逆回しと作った送り足）で動く
-    .then(() => MSTY && assetBytes('mocap_sty').then(decode).catch((e) => { console.warn('録った後ろ歩き・横歩きを読めませんでした', e); }))
+    .then(() => MSTY && P_['mocap_sty'].then(decode).catch((e) => { console.warn('録った後ろ歩き・横歩きを読めませんでした', e); }))
     // 12/16 刀の型（Rapa Motion「302 Feudal: Katana」・別の箱）。同じ名（cut・cut2・block・block2）で上書き。?kata=0 で前（CMU の swordplay）
-    .then(() => KATA && assetBytes('mocap_kata').then(decode).catch((e) => { console.warn('刀の型を読めませんでした', e); }))
+    .then(() => KATA && P_['mocap_kata'].then(decode).catch((e) => { console.warn('刀の型を読めませんでした', e); }))
     // 12/18 槍の突き（thrust）・鉄砲（gun）・後ろへの倒れ（dieB・dieBm）を同じ名で上書き
-    .then(() => UEM && assetBytes('mocap_ue').then(decode).catch((e) => { console.warn('槍・鉄砲・倒れの録りを読めませんでした', e); }));
+    .then(() => UEM && P_['mocap_ue'].then(decode).catch((e) => { console.warn('槍・鉄砲・倒れの録りを読めませんでした', e); }))
+    // 12/20 kaito「骨の形は入った？…買った」：12/19 に Fab で買った倒れ（前・後ろ・横・膝から・投げ出され）を同じ名で上書き・足す。?fab=0 で前
+    .then(() => FAB && P_['mocap_fab'].then(decode).catch((e) => { console.warn('買った倒れの録りを読めませんでした', e); }))
+    .then(() => { MOCAP.done = true; });   // 全部の箱を読み終えた（crowd_vat.js の倒れの焼きがこれを待つ）
   return loading;
 }
 
@@ -173,6 +180,15 @@ export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen, 
     af.timeScale = Math.max(0.7, Math.min(1.5, sp / vf));
     af.setEffectiveWeight(wRun * M.kf * (1 - M.ka));
   } else if (M.act.runFlee) M.act.runFlee.setEffectiveWeight(0);
+  // 12/20 手負いの歩き（Fab で買った Injured_Unarmed_Walk）：深手の兵（退く手負い・命三割を切った者）が歩く時に、録った足を引きずる歩きを混ぜる。?fab=0 で前
+  const hu = MOCAP.clips.walkHurt && !off && !u.mounted && !hold && !u.fleeing && !u.isPlayer && u.hp > 0 && (u.woundOut || u.hp < u.maxHp * 0.3) ? 0.9 : 0;
+  M.kh = (M.kh || 0) + (hu - (M.kh || 0)) * s;
+  if (M.kh < 0.002 && !hu) M.kh = 0;
+  if (M.kh > 0) {
+    const ah = act(h, 'walkHurt'), vh = MOCAP.mk.walkHurt[0] * 10 || 0.9;
+    ah.timeScale = Math.max(0.5, Math.min(1.6, sp / vh));
+    ah.setEffectiveWeight((wWalk + wRun * 0.5) * M.kh * (1 - M.ka));
+  } else if (M.act.walkHurt) M.act.walkHurt.setEffectiveWeight(0);
   // 後ずさり・横歩き（MSTY）
   const dirOn = MSTY && MOCAP.clips.walkB && MOCAP.clips.stepL && !off && !u.mounted && !hold && !u.fleeing && sp > 0.2;
   const nr = dirOn ? (1 - Math.min(1, wRun * 2)) * (1 - Math.min(1, combat * 1.5)) : 0;
@@ -193,7 +209,7 @@ export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen, 
     aL.setEffectiveWeight(wWalk * M.ks * Math.max(0, sr) * (1 - M.ka)); aR.setEffectiveWeight(wWalk * M.ks * Math.max(0, -sr) * (1 - M.ka));
   }
   h.mcDirB = M.kb || 0; h.mcDirS = M.ks || 0;
-  OUT.kd = Math.min(1, (M.kb || 0) + (M.ks || 0) * Math.abs(M.sr || 0));
+  OUT.kd = Math.min(1, (M.kb || 0) + (M.ks || 0) * Math.abs(M.sr || 0) + (M.kh || 0));
   // 待つ間（中景の焼きの人 h.vatRig には混ぜない：焼いた待ちの一周と長さが合わない）
   // 武将の見本（u.portrait）は始めから待つ間の混ぜ方にする（録った待ちだけで立たせたり一コマで止めたりすると前へ倒れて見えた）
   // K744 二（12/1 iMac 段0）：録った待ち（wait・shift）は腰を 15cm 落とした構えの立ち方で、当世具足の武将（K705 の体）が床几も無いのに
@@ -206,7 +222,7 @@ export function mocapStep(h, u, w, dt, wIdle, wWalk, wRun, sp, engaged, fallen, 
   if (ia) {
     ia.setEffectiveWeight(wIdle * M.ki * (1 - M.ka));
   }
-  OUT.ki = M.ki; OUT.ka = M.ka; OUT.kw = M.kw; OUT.kf = M.kf || 0;   // OUT.kd は上で入れた
+  OUT.ki = M.ki; OUT.ka = M.ka; OUT.kw = M.kw; OUT.kf = Math.max(M.kf || 0, M.kh || 0);   // OUT.kd は上で入れた
   h.mcAtk = M.one === 'cut' || M.one === 'cut2' || M.one === 'thrust' ? M.ka : 0;
   h.mcHit = M.one === 'stagger' ? M.ka : 0;
   h.mcKisha = M.one === 'kisha' ? M.ka : 0;

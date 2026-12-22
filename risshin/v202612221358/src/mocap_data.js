@@ -50,10 +50,12 @@ export function tiltAt(name, t, out) {
   return 2 * Math.acos(Math.min(1, Math.abs(out.w)));
 }
 // 倒れ方の名を選ぶ（倒れの種類と兵の番号で散らす）。録った倒れの無い時は null
-const BACK = ['dieB', 'dieB2', 'dieBm'], FWD = ['dieF', 'dieF2', 'dieFm'];
+// 12/20 Fab で買った倒れ（tools/mocap.mjs --fab）：横倒れ（dieL・dieR）・膝から崩れる（dieK・dieK2）・後ろへ投げ出される（dieT）。無い時は前の並びへ
+const BACK = ['dieB', 'dieB2', 'dieBm'], FWD = ['dieF', 'dieF2', 'dieFm'], BACKX = ['dieB', 'dieB2', 'dieBm', 'dieT'], SIDE = ['dieL', 'dieR'], KNEE = ['dieK', 'dieK2', 'dieF'];
 export function pickDeath(kind, id) {
   if (!MOCAP.ready) return null;
-  const L = kind === 'back' ? BACK : FWD;
+  const X = MOCAP.tilt.dieL ? (kind === 'side' ? SIDE : kind === 'crumple' ? KNEE : kind === 'back' ? BACKX : null) : null;
+  const L = X || (kind === 'back' ? BACK : FWD);
   const nm = L[(id >>> 0) % L.length];
   return MOCAP.tilt[nm] ? nm : null;
 }

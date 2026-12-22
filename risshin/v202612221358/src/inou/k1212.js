@@ -148,6 +148,8 @@ export function applyK1212(ino, H) {
     hideNameTag: (u) => !['林美作守', '柴田勝家', '佐久間隊'].includes(u.name),
     checkpointStep: () => -1,
     // 8：処理落ち→敵の総数を前の 2/3（山 336→210 まで）、味方を前の 1/2（山 283→130 まで）。布陣図の左右の備（fujin_place.js）はこの数の内でだけ立てる
+    // 12/15 kaito「敵の布陣が見えない」：数の枠で取り置いた行も、持ち場に軽い描き（fujin_light.js）で見せる（本物は枠が空けば立つ）
+    fujinHoldLight: true,
     fujinRowHold(rt, r) {
       const F = rt.flags;
       if (F.k12cntT !== rt.t) {

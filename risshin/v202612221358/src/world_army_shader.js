@@ -8,6 +8,7 @@ import { WIND_DIR } from './world_weather.js';
 // 足踏み・見回し・向き直り・槍の傾きと持ち替え・隣へ寄る。進む・退く・崩れて逃げるも同じ仕組み
 // 足もとの高さは地面の高さの絵から読む（隊ごと動かしても、坂で浮いたり埋まったりしない）
 // 兵の種類（aInfo.y）：0 槍　1 鉄砲　2 弓　3 侍（兜）　4 旗持ち　5 騎馬（馬に乗る）　6 床几に座る大将　7 小者・陣夫（背に荷。部品 13）
+const PACE22 = !(typeof location !== 'undefined' && /[?&]k1222pace=1(&|$)/.test(location.search));
 const ARMY_GLSL = `
 uniform vec2 uWindDir;
 uniform float uAMotion, uAFlagWidth; varying float vASteel;
@@ -174,7 +175,7 @@ APose aPose() {
       P.lift -= eng * jab * 0.02;
     }
     if (kd == 3.0 && s2 > 0.9) {
-      float go = still * idleFar * (1.0 - uYose);
+      float go = ${PACE22 ? '0.0' : 'still * idleFar * (1.0 - uYose)'};   // 12/22 kaito「急に兵が自分の前にループ」：侍が六〜九m を行き来し続けるのを止める（?k1222pace=1 で前）
       float cyc = T * (0.22 + sd * 0.06) + s2 * 61.0, at = sin(cyc), vel = cos(cyc);
       float rn = smoothstep(0.1, 0.35, abs(vel)) * go;
       float rp = sin(T * 8.5);

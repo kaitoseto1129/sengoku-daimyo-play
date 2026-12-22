@@ -3472,7 +3472,11 @@ function nfRearMainWait(rt) {
   // 11/21 22:50 クラウド 設楽原の持ち主（K582）：act bot --mobile 2233 で二十五秒の後、味方の揃わぬまま本隊が十五m から次々に寄り、603〜638秒に退き口 (116,37) で
   //   囲まれ倒れた。二十五秒の後も、本人の命が六割を切り十五m 内の味方が六人に満たない間は、十五m の寄せを止めたままにする（四m 内の打ち合いと数・強さは同じ）
   const low = me.hp <= (me.maxHp || 110) * 0.6;
-  if (near && (rt.t - F._shMainNearT < 25 || low) && !R.routed) {
+  // 12/22 遊んだ人の声「馬場は敵なのに近づいても全く動かず戦おうとしない」：命が六割を切ると待ちが終わらず、馬場の殿が立ったままだった。
+  //   命が少ない時も待つのは四十五秒まで・本人が馬場の隊の五m 内へ踏み込んだら待たない（?k1222baba=0 で前）
+  const B22 = !(typeof location !== 'undefined' && /[?&]k1222baba=0/.test(location.search));
+  const touch = B22 && R.units.some((u) => u.alive && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 5);
+  if (near && !touch && (rt.t - F._shMainNearT < 25 || low && (!B22 || rt.t - F._shMainNearT < 45)) && !R.routed) {
     let al = 0; for (const u of rt.army.units) if (u.alive && u.team === me.team && !u.isPlayer && !u.isStruct && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 15) al++;
     wait = al < 6;
   }
@@ -3518,12 +3522,13 @@ function nfRearBackTick(rt) {
   const F = rt.flags, p = shMe(rt).pos;
   for (const q of F.rearBack || []) {
     if (q.sent || Math.hypot(p.x - NF_REAR.x, p.z - NF_REAR.z) > 60) continue;
-    if (q !== F.rearBack[0] && !nfRearFirstDone(rt)) continue;
+    if (q !== F.rearBack[0] && !nfRearFirstDone(rt) && !q.units.some((u) => u.alive && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 5)) continue;
     if (!q.nearAt) q.nearAt = rt.t + (q === F.rearBack[0] ? 0 : 30);
     if (rt.t < q.nearAt) continue;
     // 11/21 18:05 クラウド 設楽原の持ち主（K582）：act bot 1737 で本人が味方より先に退き口（107,11・十五m 内の味方0）へ着いた刻に一組目が打ちかかり、
     //   十秒で命110→33・578秒に倒れた。一組目は本人の十五m 内に味方が六人揃うか、着いて二十秒たってから打ちかかる（数・強さは同じ）
-    if (q === F.rearBack[0] && rt.t - q.nearAt < 20) {
+    const touch22 = !(typeof location !== 'undefined' && /[?&]k1222baba=0/.test(location.search)) && q.units.some((u) => u.alive && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 5);
+    if (q === F.rearBack[0] && rt.t - q.nearAt < 20 && !touch22) {
       let al = 0; for (const u of rt.army.units) if (u.alive && u.team === SH.oda && !u.isPlayer && !u.isStruct && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 15) al++;
       if (al < 6) continue;
     }

@@ -17,6 +17,7 @@ const K1211_9AUTO = /[?&]k1211_9=0/.test(typeof location !== 'undefined' ? locat
 
 const MOUNT1 = typeof location === 'undefined' || !/[?&]mount1=0/.test(location.search);   // 12/08 kaito「R 一回で馬に乗る」（全戦共通）
 
+const SLOPE22 = !(typeof location !== 'undefined' && /[?&]k1222slope=0/.test(location.search));
 export class PlayerMove {
 
   // ---------------- 馬の乗り降り ----------------
@@ -234,6 +235,9 @@ export class PlayerMove {
     const ramp = rampAt(x, z, y), aheadRamp = rampAt(ax, az, h);
     if (h <= y + .91 && ((ramp != null && ramp >= h - .91)
       || (aheadRamp != null && Math.abs(aheadRamp - ahead) < .01))) return true;
+    // 12/22 遊んだ人の声「登れないはずの坂をすり抜けて登れる」：歩けない斜面でも一歩ごとの段差と先の高さだけで通していたので、
+    //   斜めや横へ刻むと急な山肌を登り切れた。歩けない所では上る一歩を通さない（下る・横へ退く一歩は通す）。?k1222slope=0 で前
+    if (SLOPE22 && h > y + 0.04 && ahead > h - 0.02) return false;
     return h <= y + 0.91 && ahead <= h + Math.max(0.9, (W.def.climbTan ?? 0.7) * 1.2);
   }
 
