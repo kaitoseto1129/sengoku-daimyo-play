@@ -221,6 +221,7 @@ export default [
   ["次は駿府じゃ。今川の残りを掃う", "Next, Sunpu. Sweep away what remains of the Imagawa"],
   // d05〜d08
   ["元亀元年（1570）一月　雪まじりの晴れ　駿河国 花沢城", "January 1570 — clear with some snow, Hanazawa Castle, Suruga"],
+  ["元亀元年（1570）一月　雪まじりの晴れから夜へ　駿河国 花沢城", "January 1570 — clear with some snow, into the night, Hanazawa Castle, Suruga"],
   ["駿河の花沢城は、細い七曲りの坂の上。今川の小原鎮実が、最後の今川の城として籠もる。", "Hanazawa Castle in Suruga stands atop a narrow, seven-bend slope. Ohara Shizusane holds out as the last Imagawa castle."],
   ["元亀元年（1570）正月、武田信玄は駿河の今川方の花沢城を攻めた。城は険しい坂の上にあり、城兵は強く守って寄せ手に多くの討死・手負いが出たが、ついに開城させた。これで駿河の今川方の城はほぼ尽きた。", "In January 1570 Takeda Shingen attacked Hanazawa Castle, held by the Imagawa side in Suruga. The castle stood on a steep slope and the garrison defended fiercely, costing the attackers many dead and wounded, but it was finally made to surrender. With this, the Imagawa castles in Suruga were nearly exhausted."],
   ["小原鎮実の城兵", "Ohara Shizusane’s garrison"],
