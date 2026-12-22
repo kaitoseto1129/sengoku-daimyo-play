@@ -8,6 +8,9 @@ const K1219SP = typeof location === 'undefined' || !/[?&]k1219sp=0(&|$)/.test(lo
 const hyp = (x, z) => Math.sqrt(x * x + z * z);   // 12/07 重さ：Math.hypot より軽い（比べる値は同じ）
 const K682DRIP = typeof location === 'undefined' || !/[?&]k682drip=0(&|$)/.test(location.search);
 const K682POOL = typeof location === 'undefined' || !/[?&]k682pool=0(&|$)/.test(location.search);   // K682 要件書14：血溜まりは十秒倒れていた所だけ・三十〜八十cm
+// 12/22 骸の滑り（遊んだ人の声 12/21 天王寺「倒れた人が横向きのまま滑って動く」）：仲間が担ぎ上げる時、寝た骸の位置を一コマで仲間の足もと（〇・六五m 先）へ飛ばし、
+//   寝姿のまま横へ滑って見えた→担ぎ上げの一・五秒で元の所から肩へ寄せる。這うのはうつ伏せの者だけ（仰向け・横向きの骸は這わない）。?suberi=0 で前
+const SUBERI = typeof location === 'undefined' || !/[?&]suberi=0(&|$)/.test(location.search);
 const K744YARI = typeof location === 'undefined' || !/[?&]k744yari=0(&|$)/.test(location.search);   // K744 群れ：行進の長柄を人ごとに傾け歩みで揺らす（12/05 iMac 群れの係）
 // K744 群れ：立てて運ぶ槍の人ごとの傾き（前へ約6〜18°・左右 ±6°）と、歩く者の自分の歩みの拍子での揺れ（一足ごとに前後・一歩みで左右）。
 //   長柄（立てて運ぶ所）と槍衾でない徒歩の槍・槍衾の組の歩き（K490 の続き）で同じ物を使う。返す入れ物は使い回す
@@ -3140,7 +3143,7 @@ export const ArmyAnim = {
     }
     if (D.aidT >= D.aidDur || u.gone) { this.finishAid(u, false); return; }
     if (!h && D.aidT >= D.seekAt) { D.seekAt = D.aidT + 2; this.seekAid(u); h = D.helper; }
-    D.crawl = h ? 0 : Math.min(1, D.aidT / 2) * Math.max(0, 1 - D.aidT / 12);
+    D.crawl = h || SUBERI && !(D.kind === 'forward' || D.kind === 'crumple' && D.fwd) ? 0 : Math.min(1, D.aidT / 2) * Math.max(0, 1 - D.aidT / 12);
     if (h) {
       const dx = u.pos.x - h.pos.x, dz = u.pos.z - h.pos.z, distance = hyp(dx, dz);
       if (distance > 0.75 && !D.carry) {
@@ -3165,6 +3168,7 @@ export const ArmyAnim = {
         if (h.wpn) h.wpn.visible = true;
         return;
       }
+      if (SUBERI && !D.liftT) { D.lx = u.pos.x; D.lz = u.pos.z; }   // 担ぎ上げの始めの骸の所
       D.liftT += dt; D.carry = Math.min(1, D.liftT / 1.5);
       h.heading = Math.atan2(D.dx, D.dz);
       h.moving = D.carry >= 1 ? 0.7 : 0;
@@ -3172,7 +3176,10 @@ export const ArmyAnim = {
       if (!this.aidWalkable(h, x, z)) { this.endAid(u); D.aid = true; D.carry = 0; D.seekAt = D.aidT + 4; return; }
       h.vel.x = D.dx * h.moving; h.vel.z = D.dz * h.moving;
       h.pos.set(x, this.world.heightAt(x, z), z); h.mesh.position.copy(h.pos);
-      this.corpseAt(u, -1); u.pos.copy(h.pos); this.corpseAt(u, 1);
+      this.corpseAt(u, -1);
+      if (SUBERI && D.carry < 1 && D.lx != null) { const c = D.carry, px = D.lx + (h.pos.x - D.lx) * c, pz = D.lz + (h.pos.z - D.lz) * c; u.pos.set(px, this.world.heightAt(px, pz), pz); }
+      else u.pos.copy(h.pos);
+      this.corpseAt(u, 1);
       if (D.carry >= 1 && hyp(x - D.startX, z - D.startZ) >= 10 && !this.nearestEnemy(h, 9)) { this.finishAid(u, true); return; }
     } else if (D.crawl > 0) {
       const step = 0.12 * Math.max(0, Math.sin(D.aidT * 3 + u.id)) * D.crawl * dt;

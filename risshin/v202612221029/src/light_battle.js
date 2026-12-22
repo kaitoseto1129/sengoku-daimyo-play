@@ -214,6 +214,7 @@ export function lightBattle(S) {
     // 12/17 kaito（if02 の写真 spawn_1216_186「兵の湧き方」）：S.farSpawn を書いた戦は、段の寄せの出所が本人の 120m 内なら、出所の向こうの 120m 先の
     //   見えない所に立て、出所を通って段の場所へまとまって押し寄せる（b_depth.js の k712Far）。目の前に湧かない。?farspawn=0 で前
     ...(S.farSpawn && FARSPAWN ? { k712Far: S.farSpawn } : {}),   // K386：数を増やした分だけ一撃を軽くし、難しさは据え置く（花沢城 act bot が一・七倍だけだと達成→倒れた）
+    ...(S.foeBorn ? { foeBorn: S.foeBorn } : {}),   // 12/21 P43：段の寄せの立て所を戦が選ぶ（house_dense.js の hdFoeBorn・画面に見える所・本人の 45m 内に湧かせない）。書かない戦は今まで通り
     ...(S.restHp ? { restHp: S.restHp } : {}),   // K652②（11/25 Sanae）：段の途中の立て直し（heal のある rest）で命をこの割合まで戻す（b_depth.js rest）。書かない戦は今まで通り
     ...(S.botTreatAt != null ? { botTreatAt: S.botTreatAt } : {}),   // 12/08 K823：bot が手当てに下がる命の割合（b_depth.js depthBot0・既定 0.5）。書いた戦だけ
     // 11/21 cloud-41（武田編・08 の野田城でも討ち取り0〜5）：段の始めに sendFriends が味方の組を全部攻めに出し、本人より先に敵を討ち切っていた。
