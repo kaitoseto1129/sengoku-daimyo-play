@@ -2584,6 +2584,8 @@ export class Battle extends BattleShape {
     }
     meritKill(this, v, k);
     namedKill(this, v);
+    // 12/22 遊んだ人の声 P24（誰が討ち取ったのか分からない）：名のある将を本人以外が討った時、討った者がその場で得物を掲げる（字は足さない・?p24=0 で前）
+    if (k && !k.isPlayer && k.alive && v.name && (v.type === 'busho' || v.type === 'samurai') && !/[?&]p24=0/.test(location.search)) k.cheer = Math.max(k.cheer || 0, 2.4);
     if (!this.over && this.def.onKill) {
       const old = this._noticeAt; this._noticeAt = v.pos;
       try { this.def.onKill(this, v, k); } finally { this._noticeAt = old; }

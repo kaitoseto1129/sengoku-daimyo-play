@@ -8,6 +8,7 @@ import { withCastle } from './light_castle.js';
 import { HANAZAWA_PLAN } from './castles/hanazawa.js';
 import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
 import { isEn, addEn } from './i18n.js';
+const K1221P22 = !/[?&]k1221p22=0/.test(globalThis.location?.search || '');
 import { wideOf } from './field_wide.js';
 const WD = wideOf('d05_hanazawa');   // K834 共通の倍（field_wide.js）。城・坂の点は絵図のまま・麓の野の点と地形だけ倍
 if (isEn()) import('./i18n_en_takeda.js').then((m) => addEn(m.default)).catch(() => {});   // K516 英語の時だけ武田編の字の表を読む
@@ -25,7 +26,7 @@ const NINO = { x: -4, z: -22 };       // 虎口の内の二の曲輪（K652②�
 // 11/21 クラウド35（K563 ③の質）：花沢城（本曲輪・二ノ曲輪と大堀切）を置く（castles/hanazawa.js・出所 docs/battle_refs/hanazawa.md）。遠景の軽い形
 export const d05_hanazawa = withCastle(lightBattle({
   id: 'd05_hanazawa',
-  date: '元亀元年（1570）一月　雪まじりの晴れ　駿河国 花沢城',
+  date: K1221P22 ? '元亀元年（1570）一月　雪まじりの晴れから夜へ　駿河国 花沢城' : '元亀元年（1570）一月　雪まじりの晴れ　駿河国 花沢城',
   intro: '駿河の花沢城は、細い七曲りの坂の上。今川の小原鎮実が、最後の今川の城として籠もる。',
   history: '元亀元年（1570）正月、武田信玄は駿河の今川方の花沢城を攻めた。城は険しい坂の上にあり、城兵は強く守って寄せ手に多くの討死・手負いが出たが、ついに開城させた。これで駿河の今川方の城はほぼ尽きた。',
   sides: { a: { name: '武田信玄の軍', mon: 'takeda', faction: 'takeda' }, b: { name: '小原鎮実の城兵', mon: 'imagawa', faction: 'imagawa' } },
@@ -86,7 +87,7 @@ export const d05_hanazawa = withCastle(lightBattle({
       reward: '物見台の兵を討った' },
     // 11/27 クラウドす（K722④）：夜討ちの段が昼の空のまま『夜が更けた』の台詞だけだった→この一息で日を暮れさせ（時の飛ぶ段なのですぐ替える）、押し返した後は次の七曲りの段の始めから夜明けへ移ろわせる（段を足すと味方の組が麓に留まり、二の曲輪で本人が倒れた・act bot 二回）
     { kind: 'rest', dur: 8, heal: 0.8, say: [['組頭', '水の手は断った。息を継げ、七曲りへ戻るぞ', 2.8]],   // 夜は見通しが利かず足が鈍る（terrain_tags 0.9）分、傷を多めに縛る
-      fn: (r) => { const W = r.world; if (W?.setTime && W.timeKey !== 'night') { W.dayClock = null; W.setTime('night', true); } } },
+      fn: (r) => { const W = r.world; if (W?.setTime && W.timeKey !== 'night') { W.dayClock = null; W.setTime('night', K1221P22 ? false : true); if (K1221P22 && W.fade) W.fade.dur = 30; } } },   // 12/21 P22（遊んだ人「急に暗くなり夜になる」）：一コマで夜に替えず、息を継ぐ間から三十秒かけて暮れさせる（始まりの札にも夜までと書く・?k1221p22=0 で前）
     // K722 ④：要件書「城方が夜に打って出る→武田側が押し返す」。水を断たれた城兵が闇に紛れて麓の陣へ出る（二の丸の死に物狂いとは別の、夜の一夜討ち）
     { kind: 'hold', at: FUMOTO, label: '麓の陣', obj: '夜、麓の陣へ打って出る城兵を押し返す', r: 16, dur: 50,
       title: '夜討ち', sub: '渇いた城兵が闇に紛れて下りて来る',

@@ -3,7 +3,9 @@
 //   城の外の味方の帯を保ちながら、門の前で柴田を受け止める。
 import { uS, uA, uB, busho } from './light_battle.js';
 import { gauss } from './bhelp.js';
-import { yagura } from './props.js';
+import { withCastle } from './light_castle.js';
+import { tateYagura, takeTabaLine } from './fort_kit_1215.js';   // 12/15 本の頁（楯櫓・竹束）
+import { FUKAYA_PLAN } from './castles/fukaya.js';   // 12/15 kaito「砦とかもちゃんとなってるかな」：門の前の任務なのに城が無かった→Ⅰ郭・Ⅱ郭・大手の外曲輪・空堀・柵・櫓・冠木門
 import { imagawaBattle, IMAGAWA, ODA } from './b_i_common.js';
 import { wideOf, wideCfg } from './field_wide.js';
 
@@ -13,7 +15,15 @@ const W = wideOf('i06_fukaya');   // K834 共通の倍（field_wide.js）。座�
 const height0 = (x, z) => 2.5 * Math.sin(x * 0.02 + 2) * Math.cos(z * 0.021) + 12 * gauss(x, z, FUKA.x, FUKA.z, 1400);
 
 const height = (x, z) => height0(x / W, z / W);
-export const i06_fukaya = imagawaBattle(wideCfg(W, {
+// 12/15 本の頁：大手門の脇の塀の内に楯櫓二つ（楯の陰から射る）、門の外に柴田勢の竹束の並び二つ（城へ向ける）
+function fukayaKit(rt) {
+  const WO = rt.world, U = [0.872, -0.489], V = [0.489, 0.872], ox = FUKA.x * W, oz = FUKA.z * W;
+  const P = (s, t) => ({ x: ox + U[0] * s + V[0] * t, z: oz + U[1] * s + V[1] * t }), face = Math.atan2(U[0], U[1]), ote = P(84, 0);
+  for (const t of [-7, 7]) { const p = P(80, t); rt.scene.add(tateYagura(WO, p.x, p.z, face)); }
+  for (const sg of [-1, 1]) { const a = P(108, sg * 6), b = P(108, sg * 20); rt.scene.add(takeTabaLine(WO, a.x, a.z, b.x, b.z, 5, ote)); }
+}
+export const i06_fukaya = withCastle(imagawaBattle(wideCfg(W, {
+  props: fukayaKit,
   id: 'i06_fukaya',
   date: '弘治二年（1556）三月　三河国 福谷城',
   intro: '三河の国人が次々に背いた。尾張の柴田勝家が、今川方の福谷城へ攻めて来る。あなたは城を守る足軽。',
@@ -93,11 +103,10 @@ export const i06_fukaya = imagawaBattle(wideCfg(W, {
       reward: '柴田勝家を押し返した' },
   ],
   win: { banner: '福谷城', sub: '城を守り抜いた', award: '福谷城を守り、柴田勝家を押し返した', say: [['酒井忠次', '柴田が退いた。城は守れた', 3.4]] },
-  props(rt) { rt.scene.add(yagura(rt.world, FUKA.x * W - 4, FUKA.z * W + 4)); },
   land: {
     height, muddy: 0.15, groundHalf: Math.round(400 * W), moveLim: Math.round(360 * W),
     paths: [[[-200, 110], [-80, 50], [-30, 22], [70, -30]].map(([x, z]) => [x * W, z * W])],
     treeDensity: () => 0.8, clear: (x, z) => [SPAWN, FUKA, GATE, HON, ATO].some((p) => Math.hypot(x - p.x * W, z - p.z * W) < 22), trees: 420, tufts: 1700,
   },
-}));
+})), { plan: FUKAYA_PLAN, at: { x: FUKA.x * W, z: FUKA.z * W }, lift: 0, team: 0, life: false });
 export default i06_fukaya;

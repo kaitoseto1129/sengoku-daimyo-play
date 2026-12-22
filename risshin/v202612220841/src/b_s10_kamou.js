@@ -1,40 +1,28 @@
 // 島津家編 10戦目「蒲生合戦」（弘治三年（1557）四月　大隅国 蒲生）。軽い型（light_battle.js）・K647（docs/house_shimazu.md ⑥）
 //   史実：島津貴久が、大隅の蒲生範清の蒲生城を攻め、落とした（『島津国史』B・姶良市の解説 C）。兵数は推。山の道と林の泥臭い戦。
-import * as THREE from 'three';
 import { lightBattle, uS, uA, uG, uB, busho } from './light_battle.js';
 import { wideOf, wideCfg } from './field_wide.js';
 import { foe, wave, fightS, holdS, moveS, restS, boss } from './house_steps.js';
-import { deepDef } from './house_deep_rt.js';   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
+import { deepDef } from './house_deep_rt.js';
+import { withCastle } from './light_castle.js';
+import { tateYagura, takeTabaLine } from './fort_kit_1215.js';   // 12/15 本の頁（楯櫓・竹束）
+import { KAMOU_PLAN } from './castles/kamou.js';   // 12/15：箱を積んだ城（坂で浮く）→共通の城の作り   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
 
 const SHIMAZU = { flag: 'shimazu', armor: 0x1c1a1a };
 const FOE = { flag: 'kamou', armor: 0x2e3a2a };
 const SPAWN = { x: 0, z: 70 };
 const WK = wideOf('s10_kamou');   // K834 共通の倍。座標は wideCfg、城は group を x・z だけ倍にする
 
-// 11/26 クラウド K655：蒲生城が場に無く当てられなかった。山の道の奥（z=-60〜-100）に、土塁と柵・門・隅の櫓・本丸の櫓の山城を足す（基本形だけ）
-function kamouCastle(rt) {
-  const W = rt.world, h = (x, z) => (W.heightAt(x * WK, z * WK) || 0), g = new THREE.Group(); g.name = 'kamouCastle'; g.scale.set(WK, 1, WK);
-  const earth = new THREE.MeshStandardMaterial({ color: 0x5a4a34, roughness: 1 }), wood = new THREE.MeshStandardMaterial({ color: 0x5a432b, roughness: 0.95 });
-  const wall = new THREE.MeshStandardMaterial({ color: 0xc9c0ac, roughness: 0.9 }), roof = new THREE.MeshStandardMaterial({ color: 0x2c2a2a, roughness: 0.8 });
-  const box = new THREE.BoxGeometry(1, 1, 1), pyr = new THREE.ConeGeometry(1, 1, 4), post = new THREE.CylinderGeometry(0.18, 0.22, 1, 5);
-  const put = (geo, mat, x, y, z, sx, sy, sz, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry; g.add(m); };
-  const Z = -74;
-  // 土塁と柵（門の左右）
-  for (const sg of [-1, 1]) { const cx = sg * 24, y = h(cx, Z);
-    put(box, earth, cx, y + 1.6, Z, 36, 3.2, 5);
-    for (let i = 0; i < 18; i++) { const x = sg * (7 + i * 1.9); put(post, wood, x, h(x, Z + 2.2) + 4.6, Z + 2.2, 1, 3.4, 1); } }
-  // 門
-  { const y = h(0, Z); put(box, earth, -5.5, y + 2.4, Z, 4, 4.8, 6); put(box, earth, 5.5, y + 2.4, Z, 4, 4.8, 6); put(box, wood, 0, y + 5.4, Z, 15, 1.2, 5.4); put(box, wall, 0, y + 6.8, Z, 11, 1.8, 3.6); put(pyr, roof, 0, y + 9, Z, 13, 2.6, 6.4, Math.PI / 4); }
-  // 隅の櫓
-  for (const sx of [-1, 1]) { const x = sx * 44, y = h(x, Z); put(box, earth, x, y + 2, Z, 7, 4, 7); put(box, wall, x, y + 5.6, Z, 5, 3.2, 5); put(pyr, roof, x, y + 8.8, Z, 7.6, 3, 7.6, Math.PI / 4); }
-  // 奥の本丸：土壇と櫓
-  { const z = Z - 26, y = h(0, z); put(box, earth, 0, y + 2.4, z, 26, 4.8, 18); put(box, wall, 0, y + 7.2, z, 12, 4.8, 8); put(box, wall, 0, y + 11.4, z, 8, 3.6, 5.6); put(pyr, roof, 0, y + 14.8, z, 10.4, 3.2, 8, Math.PI / 4);
-    for (let i = 0; i < 12; i++) { const x = -12 + i * 2.2; put(post, wood, x, y + 5.8, z + 9.6, 1, 2.4, 1); } }
-  rt.scene.add(g);
+// 11/26 クラウド K655 の箱を積んだ蒲生城は、12/15 に共通の城の作り（castles/kamou.js・下の withCastle）へ置き換えた（坂で箱の片側が浮いていた）
+function scene(rt) {   // 城は withCastle が建てる。12/15 本の頁：大手門の脇の塀の内に楯櫓、門の下に島津の竹束の並び（城へ向ける。寄せ手の井楼・走り櫓〔門の正面〕の外へ）
+  try {
+    const WO = rt.world, oz = -88 * WK, ote = { x: 0, z: oz + 22.4 };
+    for (const sx of [-1, 1]) rt.scene.add(tateYagura(WO, sx * 8.5, ote.z - 3.5, 0));
+    for (const sg of [-1, 1]) rt.scene.add(takeTabaLine(WO, sg * 14, ote.z + 26, sg * 28, ote.z + 29, 5, ote));
+  } catch (e) { /* 小道具が無くても戦は続ける */ }
 }
-function scene(rt) { try { kamouCastle(rt); } catch (e) { /* 小道具が無くても戦は続ける */ } }
 
-export const s10_kamou = lightBattle(wideCfg(WK, {
+export const s10_kamou = withCastle(lightBattle(wideCfg(WK, {
   id: "s10_kamou",
   date: "弘治三年（1557）四月　大隅国 蒲生",
   intro: "大隅の山の中。蒲生範清の兵が山道と林に潜む。島津貴久の手が、泥の道を押して蒲生城へ迫る。",
@@ -108,6 +96,6 @@ export const s10_kamou = lightBattle(wideCfg(WK, {
     banner: "蒲生城 落ちる", sub: "泥の山道を押し通した", award: "蒲生城を攻め落とした",
     say: [["組頭", "蒲生城が落ちた。大隅の北が島津の物になる", 3.2]],
   },
-}));
+})), { plan: KAMOU_PLAN, at: { x: 0, z: -88 * WK }, lift: 10, team: 1, life: false });
 export default s10_kamou;
 deepDef('s10_kamou', s10_kamou);   // 12/14 kaito「織田・豊臣・徳川以外も濃い戦に」：名のある備は house_deep_shimazu.js（布陣の表）
