@@ -981,7 +981,16 @@ export class Hud {
     setClass($('objectives'), 'keep-dodge-task', !!rt.def.keepTaskWithDodge);
     // 11/20 K472：何も起きない共通の待ちの札（「組のそばで槍を構えよ」）は出さない。戦ごとに言葉を替えた待ちの札だけ残す。
     const waitGoal = !rt.over && !rt.def.town && !rt.def.dojo ? rt.missionGuide?.waitObjective || this.waitObjective : null;
-    const goalObjective = currentObjective(rt) || (waitGoal && waitGoal.text !== '組のそばで槍を構えよ' ? waitGoal : null);
+    let goalObjective = currentObjective(rt) || (waitGoal && waitGoal.text !== '組のそばで槍を構えよ' ? waitGoal : null);
+    // 12/21 遊んだ人の声 P5・P26・S10（「途中でミッションが消えて何をすればいいか分からない」）：段と段の間（済んだ任務の後、次の下知が出るまで）に
+    //   今の任務が一つも無いと、右上の一行が空になっていた（K472 で何も起きない待ちの札を消した後）。三秒続いたら、その戦の勝ち筋（段の一行・勝つには）を
+    //   今の一行に出す（起きる事と結びついた言葉だけ。決まり文句「下知の任務を最後まで果たす」は出さない）。?k1221gap=0 で前
+    if (!goalObjective && waitGoal && K1221GAP) {
+      if (this._gapSince == null) this._gapSince = rt.t;
+      if (rt.t - this._gapSince >= 3 && !(this._gapVtT > rt.t - 1 && this._gapVtT <= rt.t)) { this._gapVtT = rt.t; this._gapVt = rt.victoryText?.() || ''; }   // 12/23：勝ちの一行は一秒に一度だけ読む
+      const vt = rt.t - this._gapSince >= 3 ? this._gapVt : '';
+      if (vt && vt !== '下知の任務を最後まで果たす') { const G = this._gapGoal || (this._gapGoal = { id: '_gap', kind: 'guide', text: '', state: '' }); G.text = vt; goalObjective = G; }
+    } else this._gapSince = null;
     const guide = rt.missionGuide?.objective === goalObjective ? rt.missionGuide : null;
     const filler = goalObjective && !rt.objectives.includes(goalObjective) ? goalObjective : null;
     // 同じ任務の細かな言い換えは十秒待つ。済・失敗・次の任務はすぐ反映する。
@@ -2004,6 +2013,7 @@ import { G1218, pcKeysTick, keyCap } from './guide_1218.js';
 import { touchCoachTick } from './play_voice_1218.js';   // 12/18 遊んだ人の声（?v1218=0 で前）   // 12/18 案内の束（?g1218=0 で前）
 // 11/17 owner-3（物差し④）：毎コマ同じ部品を querySelector で探していた（比叡山で4秒に83ms）。一度探して覚え、外れた・作り直された時だけ探し直す。見た目は変えない
 const qsCache = new WeakMap();
+const K1221GAP = typeof location === 'undefined' || !/[?&]k1221gap=0\b/.test(location.search);   // 12/21 P5：段の間に任務の一行を空にしない
 function qs1(root, sel) {
   if (!root) return null;
   let m = qsCache.get(root); if (!m) qsCache.set(root, m = new Map());

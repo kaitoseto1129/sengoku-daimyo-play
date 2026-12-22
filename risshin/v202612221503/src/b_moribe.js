@@ -5965,5 +5965,5 @@ export { moribe };
 
 // K674（11/26 Sanae）：勝った後の史実の続きの段。oda_more3.js
 import { odaMoreEnd } from './oda_more3.js';
-const F12BNEAR = typeof location !== "undefined" && /[?&]f12bnear=1(&|$)/.test(location.search);   // 12/19 F12：近い味方を視線で丸ごと避けるのは体の中だけ（既定は切）
+const F12BNEAR = !(typeof location !== "undefined" && /[?&]f12bnear=0(&|$)/.test(location.search));   // 12/19 F12：近い味方を視線で丸ごと避けるのは体の中だけ。12/22 クラウドさ K1233：全218戦の関所（gate_f77）を通ったので既定で入・?f12bnear=0 で前
 odaMoreEnd(moribe, 'moribe');

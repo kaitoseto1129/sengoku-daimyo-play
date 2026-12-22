@@ -7,7 +7,7 @@
 //   元の持ち場へ歩かせる（援軍は画面の外から歩いて来る）。units.js が新しい兵を army._born に積み、battle.js の update の終わりにここで見る。
 //   外すもの：伏兵（ambush・屈み）・軽い描きとの入れ替え（g._swapIn）・本人の組・g.popOk・塀の向こうでカメラから見えない兵・置き場の無い時（元のまま）。
 //   ?k1214hide=0 で前
-import { seenSpot, hiddenSpot } from './spawn_sight.js';
+import { seenSpot, hiddenSpot, inViewSpot } from './spawn_sight.js';
 import { fujinFor } from './fujin_place.js';
 import { isNoRender } from './world.js';
 
@@ -58,6 +58,8 @@ const WALLMAN = /塀の上|塀の裏|櫓|石垣の上|狭間|枡形の上|井楼
 //   持ち場に一番近い所から出て歩く（遠い端の群れからだと受けの段の刻限に届かなかった）。表の無い戦・置けない時は端の群れ。?k1215camp=0 で前
 const CAMP_OFF = typeof location !== 'undefined' && /[?&]k1215camp=0\b/.test(location.search);
 const K1219CS_OFF = typeof location !== 'undefined' && /[?&]k1219cs=0\b/.test(location.search);
+const K1221EARLY = typeof location === 'undefined' || !/[?&]k1221early=0\b/.test(location.search);
+const K1221CAMP = typeof location === 'undefined' || !/[?&]k1221camp=0\b/.test(location.search);
 function campSpot(rt, A, team, c, me) {
   if (CAMP_OFF) return null;
   let T = null; try { T = fujinFor(rt); } catch (e) { T = null; }
@@ -66,6 +68,9 @@ function campSpot(rt, A, team, c, me) {
   for (const r of T.rows) {
     if ((r.side || 0) !== team || !Number.isFinite(r.x) || !Number.isFinite(r.z)) continue;
     if (Math.hypot(r.x - me.pos.x, r.z - me.pos.z) < 90) continue;
+    // 12/21 遊んだ人の声 P43（「急に敵が現れ、味方だと思ったら襲われる」）：陣の所が本人の 90m 外でも画面に見えていると、新手はそこに急に現れていた
+    //   （墨俣 73〜75秒：斎藤の物見・先手の控え 26人が 77〜90m 先の画面の中に出た）。画面に見えている陣は出所にしない（無ければ端の群れ）。?k1221camp=0 で前
+    if (K1221CAMP && rt.camera && inViewSpot(rt, r.x, r.z, 8)) continue;
     const d = Math.hypot(r.x - c.x, r.z - c.z);
     if (d < bd) { bd = d; best = r; }
   }
@@ -166,6 +171,13 @@ function innerHost(rt, A, team, c) {
 //   立ったコマの描く前に、霧の線の先の兵だけ先に隠す（次のコマの見張りが隠すのと同じ兵＝絵は同じで、一コマの現れ・消えだけ無くなる）。
 //   次のコマに見張りが見なかった兵（休む兵など）は元へ戻す。描かない流しでは何もしない（戦の中身は同じ）。既定は切・?f15born=1 で入
 const F15BORN = typeof location !== 'undefined' && /[?&]f15born=1\b/.test(location.search);
+// 12/22 P43（kaito 12/22「急に敵が現れるのとか」「これたくさん言ってるのに治ってない」）：眠らせた組を起こす（real_focus の wakeSlept・realFocus の②）時、
+//   組が画面に映った・本人が 75m 内へ来たのを合図に、覚えた兵をその組の所へ一度に出していた（三人の組が見ている前で二十人に膨らむ）。起こした兵のうち、
+//   本人の 120m 内の画面に見える所に出た者は、他の新手と同じく陣（90m 外・画面の外）か端の群れから出して組へ歩かせる。見えない所に出た者はその場のまま。?k1222wake=0 で前
+const K1222WAKE = typeof location === 'undefined' || !/[?&]k1222wake=0\b/.test(location.search);
+function wakeSeen(rt, A, u, me) {
+  return K1222WAKE && !!me && Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) < 120 && seenNow(rt, A, u);
+}
 function bornVeil(rt, A, B) {
   const V = A._f15bv;
   if (V && V.length) { for (const u of V) if (u.camAt !== A.frameNo && u._f15bvF != null && u.mesh) { u.mesh.visible = true; u.camHidden = false; u._f15bvF = null; } V.length = 0; }
@@ -194,15 +206,24 @@ function spawnHide0(rt) {
   // 群れは戦が始まってすぐ（一秒）に両側とも置く（開戦の時から端に居る）
   if (!EDGE_OFF && me && !rt._edgeHost && (rt.t || 0) >= 1 && !rt.def?.dojo && !rt.def?.town && !rt.def?.noEdgeHost) { try { edgeSpot(rt, 0); edgeSpot(rt, 1); } catch (e) { rt._edgeHost = {}; } }
   if (me && !rt._shP0 && (rt.t || 0) >= 1) rt._shP0 = { x: me.pos.x, z: me.pos.z };   // 開戦の所（本人が歩き出したかを見る）
-  const B = A._born;
+  let B = A._born;
   if (!B || !B.length) return;
   A._born = [];
   if (OFF || !me || (rt.t || 0) <= 20 || rt.over || rt.def?.dojo || rt.def?.noSpawnHide) {
     // 12/15：開戦の並び（二十秒まで）に組まれた備の続き（一コマ二人ずつ出す残り）は、端の群れから歩かせずその場（持ち場）に出す
-    for (const u of B) if (u.group && u.group._shEarly == null) u.group._shEarly = rt.t || 0;
-    return;
+    // 12/21 P43：開戦の並びの後（六秒から二十秒）に新しく組まれた備のうち、本人から 120m 内の画面に見える所に出た兵は、
+    //   開戦の並びに数えず下の選り分け（端の群れ・陣から歩かせる）へ回す（墨俣 11秒：斎藤の二の手が 88m 先の画面に急に現れた）。?k1221early=0 で前
+    const late = K1221EARLY && !OFF && me && !rt.over && !rt.def?.dojo && !rt.def?.noSpawnHide && (rt.t || 0) > 6 && (rt.t || 0) <= 20 ? [] : null;
+    for (const u of B) {
+      const g = u.group;
+      if (late && g && g._shEarly == null && !g._shLate0 && u.alive && Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) < 120 && seenNow(rt, A, u)) { g._shLate = true; late.push(u); continue; }
+      if (late && g?._shLate) { late.push(u); continue; }
+      if (g && g._shEarly == null) { g._shEarly = rt.t || 0; g._shLate0 = true; }
+    }
+    if (!late || !late.length) return;
+    B = late;
   }
-  const newG = new Map();
+  const newG = new Map(), hostC = new Map();
   for (const u of B) {
     const g = u.group;
     if (u._hidMoved) continue;
@@ -223,14 +244,20 @@ function spawnHide0(rt) {
       // 12/15：前から居る備への足し（筋書きの継ぎ足し・供回り・欠けの埋め）も、その兵だけ端の群れから出して備へ歩かせる（備の持ち場へ自分で寄る）。
       //   眠らせた兵を起こす（real_focus・g._rfAwake）・軽い描きとの入れ替え（u.wkFrom）はその場のまま
       if (!newG.get(g)) {
-        if (g._shEarly != null && (rt.t || 0) - g._shEarly < 45 || u.wkFrom || u._btIn || (g._rfAwake && g._rfAwake > (rt.t || 0)) || u.keep && u.name) continue;
-        const gc = g.center ? g.center() : g.anchor; if (!gc || !Number.isFinite(gc.x)) continue;
-        const E1 = campSpot(rt, A, u.team, gc, me) || (rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team));
-        if (!E1) continue;
-        let bl = true; try { bl = !!A.wallBetween?.(E1, -1, gc); } catch (e) { bl = true; }
-        const I1 = bl ? innerHost(rt, A, u.team, gc) : null;
-        if (bl && !I1) continue;
-        const h = bl ? I1 : E1;
+        const wkSeen = g._rfAwake > (rt.t || 0) && wakeSeen(rt, A, u, me);   // 起こした兵が見える所に出た時は、開戦の並びの続き（四十五秒）でも歩かせる（稲生 25秒：柴田勢 12人が 72m 先の画面に）
+        if (!wkSeen && (g._shEarly != null && (rt.t || 0) - g._shEarly < 45 || u.wkFrom || u._btIn || g._rfAwake > (rt.t || 0)) || u.keep && u.name) continue;
+        // 12/23 K1222：同じ組の兵の置き場は一コマに一度だけ求める（起こした組は一コマに二十人ほど出て、兵ごとに陣・塀を測ると稲生の 95% が跳ねた）
+        let h = hostC.get(g);
+        if (h === undefined) {
+          h = null;
+          const gc = g.center ? g.center() : g.anchor;
+          if (gc && Number.isFinite(gc.x)) {
+            const E1 = campSpot(rt, A, u.team, gc, me) || (rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team));
+            if (E1) { let bl = true; try { bl = !!A.wallBetween?.(E1, -1, gc); } catch (e) { bl = true; } h = bl ? innerHost(rt, A, u.team, gc) : E1; }
+          }
+          hostC.set(g, h);
+        }
+        if (!h) continue;
         const k7 = (A._hideAdd || 0) % 9; moveUnit(u, h.x + (k7 % 3 - 1) * 3 - u.pos.x, h.z + ((k7 / 3 | 0) - 1) * 3 - u.pos.z);
         u._hidMoved = true; u._edgeIn = true;
         A._hideAdd = (A._hideAdd || 0) + 1;
@@ -274,21 +301,27 @@ function spawnHide0(rt) {
 //   開戦の並びの続き（_shEarly から45秒）・眠らせた兵を起こす（_rfAwake）・名のある将の足し（keep）。?k1216gate=0 で前
 const LAST_OFF = typeof location !== 'undefined' && /[?&]k1216gate=0\b/.test(location.search);
 function lastGate(rt, A, B, me) {
-  const t = rt.t || 0;
+  const t = rt.t || 0, hostL = new Map();
   for (const u of B) {
-    if (u._hidMoved || !u.alive || u.isPlayer || u.isStruct || u.civ || u.wkFrom || u._crouch || u.perch || u.tower || u._btIn || (u.keep && u.name)) continue;
+    // 12/22 P43：遠くの軽い備が本物に替わる兵（butai.js _btIn）のうち、軽い絵の兵の無い分（wkFrom の無い者・越前 29秒「木戸前に打って出た一揆勢」66m 先）は、
+    //   見える所に何も無かった所から出るので、他の新手と同じく陣・端から歩かせる（?k1222wake=0 で前）
+    if (u._hidMoved || !u.alive || u.isPlayer || u.isStruct || u.civ || u.wkFrom || u._crouch || u.perch || u.tower || (u._btIn && !K1222WAKE) || (u.keep && u.name)) continue;
     const g = u.group;
     if (!g || g.isPlayerSquad || g.ambush || g.popOk || g.noAI || (g.fixed && !g.k712here) || g.garrison || g.interiorHold || WALLMAN.test(g.name || '')) continue;
     if (g._swapIn && g._swapIn !== 'rest') continue;
-    if (g._shEarly != null && t - g._shEarly < 45 || (g._rfAwake && g._rfAwake > t)) continue;
+    if (!(g._rfAwake > t && wakeSeen(rt, A, u, me)) && (g._shEarly != null && t - g._shEarly < 45 || g._rfAwake > t)) continue;
     const d = Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z);
     if (d >= 60 && !(d < 120 && seenNow(rt, A, u))) continue;
-    const gc = g.center ? g.center() : g.anchor;
-    if (!gc || !Number.isFinite(gc.x)) continue;
-    const E1 = campSpot(rt, A, u.team, gc, me) || (rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team));
-    if (!E1) continue;
-    let bl = true; try { bl = !!A.wallBetween?.(E1, -1, gc); } catch (e) { bl = true; }
-    const h = bl ? innerHost(rt, A, u.team, gc) : E1;
+    let h = hostL.get(g);   // 12/23：組ごとに一コマ一度（上の選り分けと同じ）
+    if (h === undefined) {
+      h = null;
+      const gc = g.center ? g.center() : g.anchor;
+      if (gc && Number.isFinite(gc.x)) {
+        const E1 = campSpot(rt, A, u.team, gc, me) || (rt._edgeHost?.[u.team] ?? edgeSpot(rt, u.team));
+        if (E1) { let bl = true; try { bl = !!A.wallBetween?.(E1, -1, gc); } catch (e) { bl = true; } h = bl ? innerHost(rt, A, u.team, gc) : E1; }
+      }
+      hostL.set(g, h);
+    }
     if (!h) continue;
     // 移す先も本人から見える所なら移さない（見える所から見える所へ飛ばさない）
     if (Math.hypot(h.x - me.pos.x, h.z - me.pos.z) < 60) continue;

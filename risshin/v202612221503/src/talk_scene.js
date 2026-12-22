@@ -1,5 +1,6 @@
 // 戦の前と後の会話の場面。背景＝その戦を3Dで撮った絵（assets/story。kaito 11/3 AP 1）、右＝話す人の上半身（ゲームの3D）、下＝名札と台詞の枠。
 // 押すと次の言葉。右上「とばす」。二度目からは短く（最初の一言だけ）。絵は一枚を使い回し、戦の読み込みと重ねない。
+import * as THREE from 'three';
 import { storyShot } from './illust.js';
 const TALK_NO_BG = new Set(['moribe', 'echizen', 'okawachi']);
 const thumbURL = (id) => storyShot(String(id).replace(/_shisha$/, ''));
@@ -102,7 +103,15 @@ function frame(pv) {
   if (hb && pv.hu.human.k705) { pv.scene.updateMatrixWorld(true); const e = hb.matrixWorld.elements, y = e[13]; if (y > 1 && y < 1.8) { h = y - 0.02; d = 2.9; x = e[12]; z = e[14]; } }
   pv.camera.fov = 26; pv.camera.aspect = 230 / 330; pv.camera.updateProjectionMatrix();
   pv.camera.position.set(x, h - 0.02, z + d); pv.camera.lookAt(x, h - 0.24, z);
+  // 12/22 K1329（遊んだ人の doc・越前一向「物語の説明で出てくる人が怖く見える」）：撮影の部屋の光は左上の高い所からだけで、兜の眉庇の影が顔を覆い、
+  //   暗い顔に目の照りだけが光って見えた（滝川一益）。会話の上半身だけ、カメラの少し下・前から顔へ柔らかい温かい光を足す（具足の形と色はそのまま）。?k1329=0 で前
+  if (K1329 && !pv._k1329) {
+    const L = pv._k1329 = new THREE.DirectionalLight(0xffcfa0, 0.6);
+    pv.scene.add(L); pv.scene.add(L.target);
+  }
+  if (pv._k1329) { pv._k1329.position.set(x + 0.3, h - 0.05, z + d); pv._k1329.target.position.set(x, h - 0.1, z); }
 }
+const K1329 = typeof location === 'undefined' || !/[?&]k1329=0\b/.test(location.search);
 async function put3d(pv, who, G) {
   const { GENERALS, buildModel, poseArms } = await import('./units.js');
   if (G) pv.showBest(G, () => { pv.holder.rotation.y = -0.35; });   // 12/15 本人は位の本物の体で
