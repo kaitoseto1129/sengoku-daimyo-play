@@ -1325,11 +1325,16 @@ function loadingSlides(bt) {
   box.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--sumi)';
   const slides = SLIDES[bt?.id] || [], urls = [];
   for (const k of slides) urls.push(Promise.resolve(new URL(`../assets/slides/${bt.id}-${k}.jpg`, import.meta.url).href));   // 公開の Web は版の下に絵がある
+  // 12/22 遊んだ人の声 P3・P28（待つ間に戦場の紹介を・マリオカートのように）：流す絵の無い戦は、その戦の札の絵（3D で撮った戦場）と話の絵を、
+  //   ゆっくり寄って横へ流れる動きで敷く。ほかの戦の絵は混ぜない（11/3 AP 1）。?ld1222=0 で前の墨の地
+  const LD1222 = typeof location === 'undefined' || !/[?&]ld1222=0/.test(location.search);
+  if (LD1222 && !urls.length && bt?.id) for (const d of ['thumbs', 'story']) urls.push(Promise.resolve(new URL(`../assets/${d}/${String(bt.id).replace(/_shisha$/, '')}.webp`, import.meta.url).href));
   // 11/8 critic60（BR・五4・山崎）：絵の無い戦は、ぼやけた兵の塊の3Dの絵を裏に敷かない（支度の絵は要らない）。墨の地のまま
   void illustKey;   // その戦を3Dで撮った一枚だけ（ほかの戦の絵を混ぜない。kaito 11/3 AP 1）
   const imgs = [0, 1].map(() => {
     const im = document.createElement('img'); im.alt = ''; im.decoding = 'async';
     im.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:${RM() ? 'none' : 'opacity 1.2s ease'}`;
+    if (LD1222 && !RM()) im.animate?.([{ transform: 'scale(1.02) translate(-1.5%, 0)' }, { transform: 'scale(1.14) translate(1.5%, -1%)' }], { duration: 16000, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
     box.appendChild(im); return im;
   });
   const shade = document.createElement('div');

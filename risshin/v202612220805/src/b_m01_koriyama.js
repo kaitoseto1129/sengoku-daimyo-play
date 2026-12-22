@@ -6,7 +6,9 @@ import { lightBattle, uS, uA, uB, busho } from './light_battle.js';
 import { palisade, yagura, jinmaku, nobori } from './props.js';
 import { plant, march } from './mori_show.js';
 import { wideOf, wideCfg } from './field_wide.js';
-import { deepDef } from './house_deep_rt.js';   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
+import { deepDef } from './house_deep_rt.js';
+import { withCastle } from './light_castle.js';
+import { KORIYAMA_PLAN } from './castles/koriyama.js';   // 12/15 kaito「砦とかもちゃんとなってるかな」：麓の柵一本と櫓だけ→本丸・二の丸・大手曲輪の山の城   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
 
 const W = wideOf('m01_koriyama');   // K834 共通の倍（field_wide.js）。座標は wideCfg で広げ、地形と scene はここで通す
 const P = (x, z) => [x * W, z * W];
@@ -22,16 +24,13 @@ const MIYAZAKI = { x: -40, z: 72 };        // 宮崎長尾の尼子の陣（尼�
 function scene(rt) {
   const WO = rt.world;
   try {
-    for (const [dx, dz] of [[-16, -14], [16, -14], [0, -52]]) rt.scene.add(yagura(WO, dx * W, dz * W, { rot: 0 }));
-    // 12/08 15分設計：大手（x=0）に門の口を開ける（60m の柵が口なしで、act bot が柵に押し付けられて青山へ出られず任務失敗）
-    rt.scene.add(palisade(WO, [-30, -8, -5, -8].map((v) => v * W), { solid: true, h: 2.4 }));
-    rt.scene.add(palisade(WO, [5, -8, 30, -8].map((v) => v * W), { solid: true, h: 2.4 }));
+    // 12/15：麓の柵と櫓は下の withCastle（castles/koriyama.js の大手曲輪の柵・櫓・大手門）に置き換えた
     rt.scene.add(jinmaku(WO, (AOYAMA.x - 8) * W, (AOYAMA.z - 8) * W, 14, 10, 4, { mon: 'kyogoku' }));
     for (const [dx, dz] of [[-6, 4], [6, 4], [14, -2]]) rt.scene.add(nobori(WO, (AOYAMA.x + dx) * W, (AOYAMA.z + dz) * W, 'kyogoku', 5.5));
   } catch (e) { /* 小道具が無くても戦は続ける */ }
 }
 
-export const m01_koriyama = lightBattle(wideCfg(W, {
+export const m01_koriyama = withCastle(lightBattle(wideCfg(W, {
   id: 'm01_koriyama',
   date: '天文十年（1541）　昼　安芸国 吉田郡山城',
   intro: '尼子の三万が吉田郡山城を囲んだ。城方は三千。元就は城に籠もって寄せ手を受け、大内の援軍を待つ。',
@@ -145,6 +144,6 @@ export const m01_koriyama = lightBattle(wideCfg(W, {
       ['毛利元就', '城に籠もって待った甲斐があった。大内殿に礼を言わねばならぬ', 3.6],
       ['組頭 与三左', 'お主も、よう石を投げた。これで郡山は守れた', 3.2]],
   },
-}));
+})), { plan: KORIYAMA_PLAN, at: { x: 0, z: -52 * W }, lift: 0, team: 0, life: false });
 export default m01_koriyama;
 deepDef('m01_koriyama', m01_koriyama);   // 12/14 kaito「織田・豊臣・徳川以外も濃い戦に」：名のある備は house_deep_mori.js（布陣の表）

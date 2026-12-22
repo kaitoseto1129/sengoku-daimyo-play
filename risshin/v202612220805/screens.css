@@ -1013,6 +1013,8 @@ html:root body #hud#hud#hud #h-prog#h-prog#h-prog[data-battle="honnoji"] .pg-goa
   background: linear-gradient(180deg, rgba(12,12,11,.78), rgba(12,12,11,.25) 40%, rgba(12,12,11,0) 52%, rgba(12,12,11,0) 70%, rgba(12,12,11,.6)),
     url('./assets/slides/title-charge.webp') center 62% / cover no-repeat, #14120f;
 }
+/* 12/22 遊んだ人の声 P41（最初の画面を白と黒でかっこよく・浪人や映画「首」のように）：戦場の絵は色を抜いた白黒にし、色は金の砂ぼこりと朱の［始める］だけに残す */
+#screen:has(> .title-simple) { background-color: #8a8780; background-blend-mode: normal, luminosity; }
 /* 題の一枚：ゲームの兵で撮った乱戦（三方ヶ原）に、逆光の金の砂ぼこりと四隅の墨のにじみ */
 #screen:has(> .title-simple)::before, #screen:has(> .title-simple)::after {
   content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
