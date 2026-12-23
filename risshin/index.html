@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<!-- GitHub Pages 版（tools/mkpages.mjs が v202612230446 として写した） -->
+<!-- GitHub Pages 版（tools/mkpages.mjs が v202612230001 として写した） -->
 <title>戦国立身3D　足軽から天下へ、戦国の合戦アクション</title>
 <meta name="description" content="足軽から天下を目指す、戦国の三人称アクション。桶狭間から本能寺まで、織田信長の三十の合戦を、手に汗握る軍勢の中で戦い抜く。スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/">
@@ -69,7 +69,7 @@
 })();
 </script>
 <!-- /Meta Pixel -->
-<link rel="icon" type="image/png" sizes="32x32" href="./v202612230446/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612230446/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612230446/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612230446/assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./v202612230001/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612230001/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612230001/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612230001/assets/icon/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root {
@@ -1859,7 +1859,7 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 #hud #cheat { box-sizing:border-box; pointer-events:auto; max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
 #hud #cheat-close { position:sticky; top:0; background:var(--sumi-2); }
 </style>
-<link rel="stylesheet" href="./v202612230446/screens.css">
+<link rel="stylesheet" href="./v202612230001/screens.css">
 <script>/* 12/19 和風の額の枠（?wafu=1 の時だけ） */if(/[?&]wafu=1(&|$)/.test(location.search)){document.documentElement.classList.add('wafu');document.write('<link rel="stylesheet" href="wafu.css">');}</script>
 
 <canvas id="view"></canvas>
@@ -1931,6 +1931,7 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 <div id="glfail" hidden role="alert"><div class="wrap"><h2>立体の表示を始められませんでした</h2><p class="lead">立体の表示が使えないようです。閲覧画面を最新版に更新し、設定で描画の高速化を有効にしてからお試しください。保存の記録は消えません。</p><button type="button" class="btn" onclick="this.disabled=true;this.textContent='読み直しています';location.reload()">もう一度読み込む</button></div></div>
 
 <div id="boot" role="region" aria-label="始める支度"><div><div class="bt">戦国立身</div><div class="ldbar"><i></i></div><div id="boot-st" role="status" aria-live="polite">絵の道具を読み込んでいます</div><div id="boot-left" aria-live="off"></div><p id="boot-help" style="font-size:max(15px, calc(15px * var(--text-scale, 1)));line-height:1.6">そのままお待ちください。支度が済むと始める画面が出ます。</p></div></div>
+<script src="src/ios_oto.js"></script>
 <script>
 // 束05 12/18：戦の外の画面の釦・札を共通の型に揃える印（見た目は screens.css の html.ui18 の一か所）。?ui1218=0 で前
 if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.add('ui18');
@@ -2014,5 +2015,5 @@ if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.
 </script>
 <script type="module">/* 12/19 和風の額の枠の絵（importmap の後で読む） */if (document.documentElement.classList.contains('wafu')) import('./src/wafu.js');</script>
 <script type="module">
-import('./v202612230446/src/main.js').catch((error) => window.__bootFail(error));
+import('./v202612230001/src/main.js').catch((error) => window.__bootFail(error));
 </script>
