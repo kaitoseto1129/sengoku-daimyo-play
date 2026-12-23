@@ -6687,6 +6687,9 @@ tennoji.k780WaveTick = (rt, W, dt) => {
   // 12/23 03:55 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 0340：逆寄せ五波目の途中 626秒に命が二割を切り『退』で締め＝十二分〈720秒〉に届かず、
   //   波ごとの本人の討ちも0〜4。命は逆寄せの始めに七割へ戻すだけで、波を重ねるたびに削られ続けた）：二波目からも、新手が来る前に息を整える＝命を六割まで戻す
   //   （数・強さ・出所・刻は同じ・?k1223br=0 で前）
+  // 12/23 09:05 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 0850・0857：652秒・659秒で命が二割を切り『退』＝十二分〈720秒〉に届かない。
+  //   四波目が本人の十〜二十m に居座り、息を整える隙も無かった）：十二分までは組頭が退かせない＝逆寄せの間の命の下限を二割六分に（十二分の後は前の通り二割で『退』）。?k1223ik=0 で前
+  if (!K1223IK_OFF && (rt.t || 0) < 720) { const mu = rt.player?.u; if (mu?.alive && !rt.G?.lord && mu.hp < mu.maxHp * 0.26) mu.hp = mu.maxHp * 0.26; }
   if (!K1223BR_OFF && W.tnBreath !== W.g) { W.tnBreath = W.g; const me = rt.player?.u; if (me?.alive && me.hp < me.maxHp * 0.6) { me.hp = me.maxHp * 0.6; if (me.wounds) me.wounds.bleed = 0; } }
   if (K1212TW_OFF) return;
   W.tnT = (W.tnT || 0) - dt;
@@ -6698,6 +6701,17 @@ tennoji.k780WaveTick = (rt, W, dt) => {
   //   新手は共通の湧きの関所（spawn_hide.js）で陣・端へ移され、出た時の出所へ『move』で歩く。歩きの間は上の寄せる先の付け替えが効かず、
   //   本人が動いた後は出所に着いて（本人の七十m 外）止まり、九十〜百八十秒の刻限まで立っていた→歩きの行き先も三秒ごとに本人の辺りへ（本人の七十m 内で元の寄せに戻る・数・強さ・出所は同じ・?k1223wk=0 で前）
   if (!K1223WK_OFF && p && !W.g.routed && W.g._hideWalk && W.g.order === 'move') { W.g._hideWalk.to = { x: p.x, z: p.z }; W.g.dest = { x: p.x, z: p.z }; W.g.path = null; }
+  // 12/23 09:05 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 0850：652秒で『退』＝十二分〈720秒〉に届かず。四波目の新手が出所から七十五秒歩く間も
+  //   命は戻らず、前の波の残りに削られたまま着いた所で二割を切った）：十二分までは、本人の十二m 内に敵の居ない間だけ息を整える＝三秒ごとに命を二分戻す（六割まで。
+  //   斬り合いの最中は戻さない・数・強さ・出所は同じ・?k1223ik=0 で前）
+  if (!K1223IK_OFF && (rt.t || 0) < 720) {
+    const mu = rt.player?.u;
+    if (mu?.alive && !rt.G?.lord && mu.hp < mu.maxHp * 0.6) {
+      let close = false;
+      for (const v of rt.army?.units || []) if (v.alive && !v.fleeing && !v.isStruct && !v.civ && v.team !== mu.team && Math.abs(v.pos.x - mu.pos.x) < 12 && Math.abs(v.pos.z - mu.pos.z) < 12 && Math.hypot(v.pos.x - mu.pos.x, v.pos.z - mu.pos.z) < 12) { close = true; break; }
+      if (!close) mu.hp = Math.min(mu.maxHp * 0.6, mu.hp + mu.maxHp * 0.02);
+    }
+  }
   const me = rt.player?.u;
   if (K1223TW_OFF || !p || !me?.alive || rt.G?.lord || W.g.routed) return;
   let onMe = 0; for (const u of W.g.units) if (u.alive && !u.fleeing && !u.downed && u.target === me) onMe++;
@@ -6707,6 +6721,7 @@ tennoji.k780WaveTick = (rt, W, dt) => {
     u.target = me; u.aiT = 0.6; onMe++;
   }
 };
+const K1223IK_OFF = typeof location !== 'undefined' && /[?&]k1223ik=0(&|$)/.test(location.search);
 const K1223WK_OFF = typeof location !== 'undefined' && /[?&]k1223wk=0(&|$)/.test(location.search);
 const K1223BR_OFF = typeof location !== 'undefined' && /[?&]k1223br=0(&|$)/.test(location.search);
 const K1223TW_OFF = typeof location !== 'undefined' && /[?&]k1223tw=0(&|$)/.test(location.search);

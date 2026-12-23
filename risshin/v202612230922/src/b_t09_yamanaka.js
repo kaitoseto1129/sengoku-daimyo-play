@@ -63,6 +63,7 @@ const K1223WG_OFF = typeof location !== 'undefined' && /[?&]k1223wg=0/.test(loca
 const K1223YW_OFF = typeof location !== 'undefined' && /[?&]k1223yw=0/.test(location.search);   // 12/23 03:50 出丸の西の外の控えの見張りを障子堀の段にも・attack に戻った組を見張り直す
 const K1223TK_OFF = typeof location !== 'undefined' && /[?&]k1223tk=0/.test(location.search);   // 12/23 04:40 隊から離れて動けない寄せ手の名のある将を隊の側へ
 const K1223UJ_OFF = typeof location !== 'undefined' && /[?&]k1223uj=0/.test(location.search);   // 12/23 07:45 道を外れた落ち延びの氏勝の手を城外へ
+const K1223GA_OFF = typeof location !== 'undefined' && /[?&]k1223ga=0/.test(location.search);   // 12/23 08:45 道の終わりで着かない寄せ手の組を着いた事に
 const K1223AR_OFF = typeof location !== 'undefined' && /[?&]k1223ar=0/.test(location.search);   // 12/23 06:40 行き先の七m 手前で詰まった味方の名無しの兵を着いた事に
 const K1219MC_OFF = typeof location !== 'undefined' && /[?&]k1219mc=0/.test(location.search);   // 12/19 19:20 続きの段の深手で本人を狙う城方の上限
 const K1219DW_OFF = typeof location !== 'undefined' && /[?&]k1219dw=0/.test(location.search);   // 12/19 18:50 総掛かりで討つと決めた康長の六m の待ちに刻限
@@ -2727,6 +2728,19 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
         const c = u.group?.center?.();
         if (c && Math.hypot(c.x - u.pos.x, c.z - u.pos.z) > 4 && rt.world?.walkable(c.x, c.z) && !A.wallBetween(u.pos, -1, c)) { u.moveTo = { x: c.x, z: c.z }; u.target = null; u.aiT = 3; }
         else A.despawn(u);
+      }
+    }
+    // 12/23 08:45 UTC クラウド kaito2 山中城の一時間の持ち主（act bot --mobile 描かず 0823 ★ 221秒 koguchi「山内一豊の隊」十人が道の下知（path）のまま
+    //   道の終わり (26,85) で二十秒「着いて待つ」＝後列が味方に詰まって持ち場の三・五m に六割が入らず、着いた時の下知（attack）が一度も来なかった）：
+    //   大手・障子堀の段で、着いた時の下知を待つ寄せ手の組の真ん中が道の終わりの八m 内で十秒一m も動かなければ、着いた事にする（?k1223ga=0 で前）
+    if (!K1223GA_OFF && (rt.phase === 'koguchi' || rt.phase === 'shoji') && rt.army && rt.t >= (F._gaAt || 0)) {
+      F._gaAt = rt.t + 1;
+      for (const g of [F.ichi, F.naka, F.yama, F.hori]) {
+        if (!g || gone(g) || !g.onArrive || g.order !== 'path' || !g.path?.length) continue;
+        const c = g.center?.(), e = g.path[g.path.length - 1];
+        if (!c || Math.hypot(c.x - e[0], c.z - e[1]) > 8) { g._gaT = undefined; continue; }
+        if (g._gaT === undefined || Math.hypot(c.x - g._gaX, c.z - g._gaZ) > 1) { g._gaT = rt.t; g._gaX = c.x; g._gaZ = c.z; continue; }
+        if (rt.t - g._gaT >= 10) { const f = g.onArrive; g.onArrive = null; g._gaT = undefined; f(g); }
       }
     }
     // 12/12 08:10 UTC クラウド 山中城の持ち主（act bot --mobile 描かず 281秒 koguchi ★「堀尾の手 二」二十人が攻めの下知・行き先無のまま

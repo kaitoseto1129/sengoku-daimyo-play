@@ -1367,6 +1367,9 @@ function honnoPressure(rt) {
 // 12/19 K451 の続き：本人から視点への線が、廊下の幅の向き（横切る向き）にどれだけ寄っているか（0＝廊下に沿う〜1＝ほぼ真横）。lx＝幅の向き・lz＝長さの向き
 // 12/23 K451 の続き：前は四十五度で零・六十三度で一の急な坂で、斜め四十五度に横切ると視点が寄り引きを三往復した（本人の背まで〇・一七m）。
 //   廊下からの角が二十五度〜六十度の間をなめらかに上げる（四十五度で〇・六）。描かずの写しの数え：四十五度 往復3→1・一コマ0.25m超の跳び 9→2・一番寄った距離 0.17→1.98m。?k1223dg=0 で前
+// 12/23 クラウド本能寺の持ち主：本堂の段（kyoto）で上様の十歩の内へ着いた時の一言（?k1223nb=0 で前）
+const K1223NB = !(typeof location !== 'undefined' && /[?&]k1223nb=0\b/.test(location.search));
+const K1223NB_LINES = ['来たか。背は預けた。戸口を固めよ', '寄せ手は戸口から来る。そこで斬れ', '退くな。ここが堂の口ぞ'];
 const K1223DG = !(typeof location !== 'undefined' && /[?&]k1223dg=0\b/.test(location.search));
 function rokaCrossK(lx, lz) {
   const ax = Math.abs(lx), az = Math.abs(lz);
@@ -8967,6 +8970,17 @@ function honnoTick(def, rt, dt) {
     // 退く下知が七十二秒より前に出ても、十分そばで守った時間を取りこぼさない。
     // 寄せ手が壁や押し合いで上様の十二歩内に届かなくても、本人が長く持ち場を守った時間は失わない。
     if ((F.hondoHold || 0) < 8 && ((F.hondoNear || 0) >= 30 || (F.hondoNear30 || 0) >= 40)) F.hondoHold = 8;
+    // 12/23 クラウド本能寺の持ち主（act bot 0517〜0525 の一本：411秒 kyoto『本堂の上様のもとへ進む』の印の十m内に着いても、印は六歩まで消えず、
+    //   本人の命が五割を切っていて寄せ手の足しも止まり、六秒なにも起きなかった）：上様の十歩の内へ着いた時（十六歩より離れて戻った時も・二十秒に一度）、
+    //   上様が本人へ向き直って一言（字の札は足さない・台詞だけ）。?k1223nb=0 で前
+    if (K1223NB && NB.alive && F.hondoDirect && Math.abs(p.y - NB.pos.y) < 3) {
+      if (dNb > 16) F.nbArrOut = true;
+      else if (dNb < 10 && (F.nbArrOut ?? true) && rt.t >= (F.nbArrT || 0)) {
+        F.nbArrOut = false; F.nbArrT = rt.t + 20;
+        if (!NB.atk && !NB.target) NB.heading = NB.facing = Math.atan2(p.x - NB.pos.x, p.z - NB.pos.z);
+        nbSay(rt, K1223NB_LINES[(F.nbArrN = (F.nbArrN || 0) + 1) % K1223NB_LINES.length], 2.6);
+      }
+    }
     rt.objProgress('main', !F.hondoDirect ? '本堂の東の口へ。戸を開け、上様のそばへ戻れ' : F.standMerit?.[2]
       ? '侍を斬った。残る寄せ手を払い、奥へ退く支度を守れ'
       : '堂の口の侍を斬り払えば、上様が早く奥へ退ける');

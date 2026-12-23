@@ -145,6 +145,8 @@ const REAL_CAP = Math.min(200, REALCAP_Q || Infinity);   // ?realcap（device_ti
 const FRONT = { x: GATE.x + 7, z: GATE.z + 7 };     // 佐間口の門の前（浅瀬の土橋の端）
 const K1212WS = !(typeof location !== 'undefined' && /[?&]k1212ws=0\b/.test(location.search));   // 堰の段は命三割半で本人を狙う寄せを一人に
 const K1212RK = !(typeof location !== 'undefined' && /[?&]k1212rk=0\b/.test(location.search));   // 夜討ちの段は本人が三人討つまで時で進まない
+const K1223MP = !(typeof location !== 'undefined' && /[?&]k1223mp=0\b/.test(location.search));   // 切れ口の寄せは浅瀬の口から出る（端の群れへ移さない）
+const K1223MC = !(typeof location !== 'undefined' && /[?&]k1223mc=0\b/.test(location.search));   // 切れ口の時の寄せは前の寄せが四人を切ってから（重ねない）
 const K1223MQ = !(typeof location !== 'undefined' && /[?&]k1223mq=0\b/.test(location.search));   // 切れ口の段：寄せが本人に十秒来なければ次の寄せ
 const K1212MK = !(typeof location !== 'undefined' && /[?&]k1212mk=0\b/.test(location.search));   // 切れ口の段は本人が四人討つまで進まない
 const K1220EG_OFF = typeof location !== 'undefined' && /[?&]k1220eg=0\b/.test(location.search);   // 兵の数が増えたコマは端へすぐ引き戻す
@@ -1326,11 +1328,17 @@ const t10_oshi = {
     const g = enemyGroup(rt, { faction: 'narita', name: '切れ口へ寄せる城兵', anchor: at, facing: Math.PI * 0.25, fleeDir: { x: -1, z: -1 }, width: 2, noRout: true, formation: 'column', roadColumn: true, followColumnRoad: true, morale: 80,
       order: 'path', speed: 3.2, aggro: 5, dmgMult: 0.22 }, dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 4 + i }, { type: 'bow', n: 1 }], HOJO));
     g.mendRaidT = rt.t;
+    // 12/23 07 UTC クラウド 忍城の持ち主（act bot --mobile 描かず・足跡：切れ口の段の寄せ六組が皆、浅瀬の口でなく西の端の後詰の群れ (-233,1) に移され〔spawn_hide の端の群れ〕、
+    //   本人の二百四十歩先で待ち・歩くうちに時で退き、段の本人の討0）：城から浅瀬の土手を伝う寄せは出所が筋書きの所（城の口の浅瀬）なので、端へ移さない（?k1223mp=0 で前）
+    if (K1223MP) g.popOk = true;
     if (K1212NP) g.defMultNpc = 3;
+    //   寄せが端から来るようになると、浅瀬の口の囲みの味方（石田の先手・真田の備・丸墓山の旗本・東の後詰）が出たての寄せを十五秒で斬り尽くし、切れ口へ一人も届かなかった（同じ足跡 3戦・本人の討0）
+    //   →土手の道を辿る間（order path）は本人でない兵の刃に十二倍固く、切れ口で斬り合いへ移ったら三倍へ戻す
+    if (K1223MP && K1212NP) g.defMultNpc = 12;
     g.path = [[FORD.x, FORD.z], [KU.x - 8, KU.z - 8], [MEND_AT.x, MEND_AT.z]]; g.pathIdx = 0;
     g.oshiRetreat = [[MEND_AT.x, MEND_AT.z], [KU.x - 8, KU.z - 8], [FORD.x, FORD.z]];
     // 11/19 クラウド持ち主（描かずの足跡：斬り合いへ移った後、本人が切れ口へ戻ると十五〜二十一歩先で本人を的にしたまま二十秒立った＝寄る間合い十二歩の外）→ 二十四歩
-    g.onArrive = (q) => { q.onArrive = null; q.order = 'attack'; q.seekRange = 24; q.aggro = 12; };
+    g.onArrive = (q) => { q.onArrive = null; q.order = 'attack'; q.seekRange = 24; q.aggro = 12; if (K1223MP && K1212NP) q.defMultNpc = 3; };
     F.mendWaves.push(g);
     rt.army.play('eshout', at, 1.1);
     rt.say('石田勢の足軽', i ? 'また来た！　切れ口を広げる気じゃ！' : '城の者が浅瀬の土手を来る！　切れ口を守れ！', 3);
@@ -2019,13 +2027,16 @@ const t10_oshi = {
     } else if (F.step === 7) {
       const t = rt.t - F.stepT;
       // 寄せは三度（始めから八秒・三十八秒・六十六秒）。前の寄せが残っていても時で来る
-      if (F.mendWave < 3 && t > [6, 26, 46][F.mendWave]) this.mendRaid(rt);   // 11/21 cloud-21：三度目の後に九十秒、普請の進みを待つだけだった（act bot「46秒なにも起きない」）→寄せを少し早め、普請を六十秒の速さに
+      // 12/23 08 UTC クラウド 忍城の持ち主（K1223MP の gate ✕・三角 +12%：寄せが端へ移されず皆が切れ口へ届くようになり、時で来る二度目・三度目が前の寄せに重なって画に二十人余り）：
+      //   時で来る寄せは、前の寄せの生き残りが四人を切ってから出す（人数と三度は同じ・予定の三十秒後には重ねてでも出す）。?k1223mc=0 で前
+      const mendLeft = K1223MC && K1223MP ? (F.mendWaves || []).reduce((n, g) => n + g.units.filter((u) => u.alive && !u.gone && !u.fleeing).length, 0) : 0;
+      if (F.mendWave < 3 && t > [6, 26, 46][F.mendWave] && (mendLeft <= 4 || t > [6, 26, 46][F.mendWave] + 30)) this.mendRaid(rt);   // 11/21 cloud-21：三度目の後に九十秒、普請の進みを待つだけだった（act bot「46秒なにも起きない」）→寄せを少し早め、普請を六十秒の速さに
       const cur = F.mendWaves || [];
       // 浅瀬の土手の途中で整列待ちに止まらない：切れ口に届いた手と、本人に出会った手から斬り合いへ
       // 11/19 02:20 UTC クラウド持ち主（描かずの足跡：三度目の寄せが区の角 (-8,-8) の曲がりで後ろの弓一人の整列を待ち、本人の二十歩先で十四秒立った）→ 切れ口の二十歩・本人の二十二歩に入った手から斬り合いへ
       //   それでも切れ口の二十六歩先 (-15,-18) で十七秒立った（整列待ち）→ 本人の三十歩内で道の手の頭が三秒で一歩も進まなければ斬り合いへ（遠くで替えると浅瀬の味方と斬り合って止まった）
       const stalled = (g, now) => { const u = g.units.find((q) => q.alive && !q.gone && !q.fleeing); if (!u) return false; const m = g._pMv; if (!m || Math.hypot(u.pos.x - m.x, u.pos.z - m.z) > 1) { g._pMv = { x: u.pos.x, z: u.pos.z, t: now }; return false; } return now - m.t > 3; };
-      for (const g of cur) if (g.order === 'path' && fighting(g) && (g.units.some((u) => u.alive && !u.gone && !u.fleeing && (near(u.pos, MEND_AT, 20) || P.alive && near(u.pos, P.pos, 22))) || stalled(g, rt.t) && g.units.some((u) => u.alive && !u.gone && !u.fleeing && P.alive && near(u.pos, P.pos, 30)))) { g.order = 'attack'; g.seekRange = 24; g.aggro = 12; g.onArrive = null; }
+      for (const g of cur) if (g.order === 'path' && fighting(g) && (g.units.some((u) => u.alive && !u.gone && !u.fleeing && (near(u.pos, MEND_AT, 20) || P.alive && near(u.pos, P.pos, 22))) || stalled(g, rt.t) && g.units.some((u) => u.alive && !u.gone && !u.fleeing && P.alive && near(u.pos, P.pos, 30)))) { g.order = 'attack'; g.seekRange = 24; g.aggro = 12; g.onArrive = null; if (K1223MP && K1212NP) g.defMultNpc = 3; }
       // 11/18 クラウド持ち主（描かずの測り：寄せる城兵が土手の途中の浅い水で味方の新手と斬り合って止まり、切れ口の本人の二十五〜五十歩先で段が終わった・本人の討ち取り1〜2）：
       //   道の下知の間は本人のほかに掛からず、切れ口まで寄せ切る（新手に背を斬られても足を止めない）
       for (const g of cur) if (g.order === 'path' && fighting(g)) for (const u of g.units) if (u.alive && !u.gone && !u.fleeing && u.target && u.target !== P && !near(u.pos, MEND_AT, 10)) { u.target = null; u.watch = null; u.atk = null; u.swing = null; u.bind = null; u.charging = false; }
