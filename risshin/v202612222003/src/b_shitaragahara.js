@@ -2033,8 +2033,13 @@ function shK1275Wake(rt, p) {
     for (const u of g.units) {
       if (u.shStage) { u.invuln = u.shStage[0]; u.noTarget = u.shStage[1]; u.shStage = null; u.aimOk = false; }
       u.qIdle = false; u.guardHold = false;
-      if (u.invuln || u.noTarget) u.aimOk = true;   // 名のある将の印は残し、本人の刃と弾だけ通す（K560 と同じ）
+      // 12/23 noTarget が残ると army_think がその兵の狙いを毎コマ消し、将も本人へ打ちかからない（馬場が目の前で背を向けて退いた）。狙われない印だけ外し、
+      //   討たれない印（invuln）は残して本人の刃と弾だけ通す。供の少ない将を味方の後ろへ退かせる決まり（_loneTo）は下の g.noLone で止める
+      if (u.invuln || u.noTarget) u.aimOk = true;
+      u.noTarget = false; u._loneTo = null; u._loneHome = null;
     }
+    g.noLone = true; if (g === F.rear) g.noAI = true;   // 大将の頭（ai.js）が持ち場の移しで引き離さない。崩れの殿の下知（step 4）でも同じ印
+    g.fixed = false;   // 12/23 馬場隊は fixed（据え置き）で、印が解けても一歩も出なかった（描かずの確かめ・七十秒で 0m）
     g.holdFire = false; g.noFrontline = false; g.stay = false; g.noEngage = false; g.shWaiting = false; g.shPrev = null; g._shMainW = null;
     g.order = 'attack'; g.formation = 'yari'; g.aggro = 40; g.seekRange = 60; g.onArrive = null;
     if (g.name) rt.say(g.units.find((u) => u.alive && u.type === 'busho')?.name || '武田の組頭', 'かかれ！　織田の者を討て！', 2.4);

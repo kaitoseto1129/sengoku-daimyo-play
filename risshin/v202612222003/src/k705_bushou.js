@@ -10,7 +10,7 @@ import { MEM_TIGHT } from './settings.js';
 import { moptLite } from './mopt_lod.js';
 import { compileBattleSlice } from './compile_wait.js';
 const MOPT_MID2 = (MEM_TIGHT ? 18 : 25) ** 2;   // K737：中の段の後ろ半分を meshopt の軽い形に（下の k697D2）
-import { K697, K697_ON, K697_LOD, monCell, MONC, parseAstcCol, k697SOdo, SAM_KOS, K744S, k697KosCol } from './k697_body.js';
+import { K697, K697_ON, K697_LOD, monCell, MONC, parseAstcCol, k697SOdo, SAM_KOS, K744S, k697KosCol, K697_B3OWN } from './k697_body.js';
 import { namedKacchu } from './named_kacchu.js';
 import { ASHI_ONE, ONE_LACE } from './lacquer_kind.js';
 import { K2, K2_ON, K2_ANY, K6_ON, K7_ON, loadK2, k2Material, k2Lods } from './kacchu2.js';   // 具足を根から（12/02・?kacchu2=1 の時だけ）
@@ -486,6 +486,8 @@ export function k705Material(sp) {
 const B3MUMEI = typeof location === 'undefined' || !/[?&]b3mumei=0/.test(location.search);
 export function k705Want(u, L) {
   if (!K705_ON.on || !K697_ON.on || !K705.ready || !K697.ready || !u || u.isPlayer || u.mounted && !K705_ON.kiba || u.bakeRig) return false;
+  // 12/22 K1304：手本どおりの具足を形に持つ関ヶ原の人（大谷の小袖・頭巾の見た目）も、小袖の体でなくその具足を着る
+  if (L && !L.hero && !L.hero9 && K697_B3OWN.has(u.name) && typeof L.face === 'string' && L.face.startsWith('g:')) return true;
   if (!L || L.hero || L.hero9 || L.sohei || L.kosode || L.nanban) return false;
   //   名の無い侍大将は戦の型の具足（kacchu.generic：家の漆・威・胴）のまま
   if (u.type === 'busho' && typeof L.face !== 'string') return K705_ON.gen;

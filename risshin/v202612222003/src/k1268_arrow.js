@@ -8,8 +8,8 @@
 import { Vector3 } from 'three';
 const ON = typeof location === 'undefined' || !/[?&]k1268arrow=0(&|$)/.test(location.search);
 
-let el = null, svgArrow = null;
-const S = { a: null, shown: false, enemy: null, ang: null, t: 0 };
+let el = null, svgArrow = null, svgEl = null;
+const S = { a: null, shown: false, enemy: null, ang: null, blk: false, blkT: 0, blkRt: null };
 const dirV = new Vector3();
 
 function make() {
@@ -18,16 +18,15 @@ function make() {
   // K1294（kaito 12/21「行き先の矢印をもっと大きくして、行き先に正確に到着するように」）：64→88px（携帯の横 56→76px）。5m まで指し続ける
   css.textContent = '#k1268-arrow{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);width:88px;height:88px;margin-left:-44px;pointer-events:none;z-index:31;transition:opacity .2s;}'
     + '#k1268-arrow[hidden]{display:none;}'
-    + '#k1268-arrow svg{width:88px;height:88px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));}'
-    + '#k1268-arrow .k1268-in{transform-origin:32px 32px;}'
+    + '#k1268-arrow svg{width:88px;height:88px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6));will-change:transform;}'   // 12/23：回すのは絵の全体（影つきの絵を毎回描き直さず、描いた一枚を回すだけ）
     + '@media (max-height:430px){#k1268-arrow{top:calc(env(safe-area-inset-top,0px) + 40px);width:76px;height:76px;margin-left:-38px;}#k1268-arrow svg{width:76px;height:76px;}}';
   document.head.appendChild(css);
   el = document.createElement('div'); el.id = 'k1268-arrow'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
-  // 上を指す太い矢印（回すのは中の g だけ）
+  // 上を指す太い矢印
   el.innerHTML = '<svg viewBox="0 0 64 64"><g class="k1268-in"><circle cx="32" cy="32" r="29" fill="rgba(20,18,15,.38)" stroke="rgba(255,243,186,.35)" stroke-width="1.5"/>'
     + '<path d="M32 6L52 30H40V56H24V30H12Z" fill="#fff3ba" stroke="#14120f" stroke-width="3" stroke-linejoin="round"/></g></svg>';
   document.body.appendChild(el);
-  svgArrow = el.querySelector('.k1268-in');
+  svgArrow = el.querySelector('.k1268-in'); svgEl = el.firstChild;
   return el;
 }
 
@@ -36,7 +35,14 @@ function blocked(rt) {
   if ((rt.player?.gunViewK || 0) > 0.3) return true;   // K1301：鉄砲を覗いている間は出さない
   if (rt._prologue || rt.cine || rt.cinematic || rt.photoMode || rt._photo) return true;
   if (typeof document === 'undefined') return true;
-  const vis = (id) => { const e = document.getElementById(id); return e && !e.hidden && e.style.display !== 'none' && e.offsetParent !== null; };
+  // 12/23 念のための軽くする直し（測ると一コマ 0.02ms ほどで、姉川 +17% の元ではない）：offsetParent は読むたびに画面の並べ直しを強いる。毎コマ四回読んでいたので、四分の一秒に一度だけ見て覚える
+  const now = performance.now();
+  if (now < S.blkT && S.blkRt === rt) return S.blk;
+  S.blkT = now + 250; S.blkRt = rt;
+  return S.blk = coverOpen();
+}
+function coverOpen() {
+  const vis = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.style.display !== 'none' && e.offsetParent !== null; };
   if (vis('intro') || vis('pause') || vis('bigmap') || vis('screen')) return true;
   const hud = document.getElementById('hud');
   if (hud && (hud.hidden || hud.style.display === 'none' || hud.classList.contains('hidden'))) return true;
@@ -64,6 +70,6 @@ export function arrowTick(rt, dt) {
   const enemy = !!want.enemy;
   if (S.enemy !== enemy) { S.enemy = enemy; svgArrow.lastChild.setAttribute('fill', enemy ? '#c0604e' : '#fff3ba'); }
   const deg = S.a * 180 / Math.PI;
-  if (S.ang == null || Math.abs(deg - S.ang) > 1) { S.ang = deg; svgArrow.style.transform = `rotate(${deg.toFixed(1)}deg)`; }
+  if (S.ang == null || Math.abs(deg - S.ang) > 1) { S.ang = deg; svgEl.style.transform = `rotate(${deg.toFixed(1)}deg)`; }
 }
 export function arrowHide() { hide(); }

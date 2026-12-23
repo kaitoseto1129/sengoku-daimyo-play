@@ -161,7 +161,7 @@ export function setupSideButtons({ game, setPause }) {
 
   // 四分の一秒ごとに、出すか・どこに置くかだけを見る。
   let lastVol = S.volume;
-  let k1269css = null, k1269sa = null;
+  let k1269css = null, k1269sa = null, k1269vw = '', k1269ps = null;
   setInterval(() => {
     const on = battleOn();
     const hud = document.getElementById('hud');
@@ -175,23 +175,28 @@ export function setupSideButtons({ game, setPause }) {
     if (touchRow) {
       if (K1269 && !k1269css) { k1269css = document.createElement('style'); k1269css.textContent = K1269CSS; document.head.appendChild(k1269css); document.documentElement.classList.add('k1269'); }
       if (sound.parentNode !== document.body) { document.body.append(sound, aud, gear); sound.id = 'tc-sound'; aud.id = 'tc-aud'; gear.id = 'tc-set'; if (home) { document.body.append(home); home.id = 'tc-home'; } }
-      const r = view.getBoundingClientRect();
+      // 12/23 K1269 の時は一列の置き場（下）だけを書く。前は 0.25秒ごとに前の場所へ置いて高さを読み、また一列へ戻していて、そのたびに画面全体を並べ直していた
+      const r = K1269 ? null : view.getBoundingClientRect();
       const low = document.documentElement.classList.contains('tc-low');
       // 携帯の横：上の一段の右は章の帯なので、止めるの下に二段目として並べる。広い画面：視点の下へ縦に。
-      const p = (low && document.getElementById('tc-pause')?.getBoundingClientRect()) || r;
+      const p = K1269 ? null : (low && document.getElementById('tc-pause')?.getBoundingClientRect()) || r;
       // 12/18 メイン（指の端末・縦の並び）：二行の「途中保存」は視点の釦より高く（61px）、決まった高さで積むと下の「音」に 5px 重なった。
       //   縦に積む時は、一つ上の釦の本当の下の端から 8px 空ける（?g1218=0 で前）
-      let below = r.bottom;
+      let below = r ? r.bottom : 0;
       [sound, aud, gear, home].filter(Boolean).forEach((el, i) => {
+        if (r) {
         el.style.left = (low ? p.left + i * (r.width + 8) : r.left) + 'px';
         el.style.top = (low ? p.bottom + 8 : G1218 ? below + 8 : r.bottom + 8 + i * (r.height + 8)) + 'px';
         if (!low && G1218) below = below + 8 + Math.max(r.height, el.offsetHeight || 0);
         el.style.width = r.width + 'px'; el.style.minHeight = r.height + 'px';
+        }
         el.hidden = !on || quiet || bigmap || !!game.battle?.over;   // 戦の後は出さない（owner-3 11/15 志賀）
       });
       if (K1269) {   // 左上の一番上に一列（隠れている釦は詰める）
         if (!k1269sa) { k1269sa = document.createElement('div'); k1269sa.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) 0 0 env(safe-area-inset-left,0px)'; document.body.appendChild(k1269sa); }
-        const ps = getComputedStyle(k1269sa), top = (parseFloat(ps.paddingTop) || 0) + 6;
+        const vw = innerWidth + 'x' + innerHeight + ':' + (performance.now() / 5000 | 0);   // 切り欠きの余白は、画面の大きさが変わった時と五秒ごとにだけ読み直す（左右を逆に持ち替えた時のため）
+        if (k1269vw !== vw || !k1269ps) { const cs = getComputedStyle(k1269sa); k1269ps = { paddingTop: cs.paddingTop, paddingLeft: cs.paddingLeft }; k1269vw = vw; }
+        const ps = k1269ps, top = (parseFloat(ps.paddingTop) || 0) + 6;
         let x = (parseFloat(ps.paddingLeft) || 0) + 12;
         for (const el of [document.getElementById('tc-pause'), view, sound, aud, gear, home]) {
           if (!el || el.hidden || el.style.display === 'none') continue;

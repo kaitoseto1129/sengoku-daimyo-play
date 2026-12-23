@@ -3,7 +3,7 @@
 //   戦が終わった後・止めた画面・地図・写真の時は隠す。毎コマは見えるかどうかを比べるだけ。?k1297=0 で前
 import { BATTLES } from './state.js';
 const ON = typeof location === 'undefined' || !/[?&]k1297=0(&|$)/.test(location.search);
-let el = null, shownFor = null, vis = false;
+let el = null, shownFor = null, vis = false, nextT = 0, lastRt = null;
 function make() {
   if (el || typeof document === 'undefined') return el;
   const css = document.createElement('style');
@@ -18,6 +18,8 @@ function make() {
 const open = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.offsetParent !== null; };
 export function nameTick(rt) {
   if (!ON || typeof document === 'undefined') return;
+  // 12/23 念のための軽くする直し（測ると一コマ 0.02ms ほどで、姉川 +17% の元ではない）：下の open の offsetParent は読むたびに画面の並べ直しを強いるので、毎コマでなく四分の一秒に一度だけ見る
+  const now = performance.now(); if (now < nextT && lastRt === rt) return; nextT = now + 250; lastRt = rt;
   const name = rt?.def?.town || rt?.def?.dojo ? '' : (rt._k1297n ?? (rt._k1297n = (BATTLES[rt.index]?.name || rt?.def?.name || '')));
   const want = !!name && !rt.over && !rt._prologue && !rt.hud?.introWaiting && !open('pause') && !open('bigmap') && !open('intro') && !(rt.hud?.root && /\bphoto\b/.test(rt.hud.root.className));
   if (!want && !vis) return;

@@ -5599,7 +5599,9 @@ export function jinCamp(world, cx, cz, o = {}) {
   // 個人の馬印が分からない陣では、戦の指定で省き、所属旗を目印に残す。
   //   家の確かな馬印だけを既定にする（織田の金の唐傘・徳川の金扇）。ほかの家は戦が o.uma を渡した時だけ（11/6 共通の係・賤ヶ岳の頼み）
   const umaKind = o.uma || (mon === 'oda' || mon === 'eiraku' ? 'kasa' : mon === 'tokugawa' ? 'ogi' : mon === 'akechi' ? 'shide' : null);
-  if (o.uma !== false && !o.noUma && umaKind) grp.add(umajirushi(world, cx + 0.6, cz - d / 2 - 1.2, 0, umaKind));
+  // 12/22 K1304（kaito「三成の指物が顔にかかる」）：馬印は床几の真後ろだと、前から見た大将の頭と顔に団扇・笠が重なった。床几の右奥へ 2.8 寄せる。?umaside=0 で前
+  const UMAX = typeof location !== 'undefined' && /[?&]umaside=0/.test(location.search) ? 0.6 : 2.8;
+  if (o.uma !== false && !o.noUma && umaKind) grp.add(umajirushi(world, cx + UMAX, cz - d / 2 - 1.2, 0, umaKind));
   // 口の両脇に家紋の幟
   for (const sx of [-1, 1]) grp.add(nobori(world, cx + sx * ((o.gap || 6) / 2 + 0.6), cz + d / 2 + 0.6, mon, 5.5));
   if (o.people !== false && world.addDistantArmy) {
