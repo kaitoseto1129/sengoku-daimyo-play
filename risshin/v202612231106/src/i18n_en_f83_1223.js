@@ -1,0 +1,23 @@
+// K516 F83（12/23）：パソコン 1600×900 の英語で、戦を選ぶ地図（k1274_map.js）の釦・題と、14字で切った所の名の訳を足す（英語の時だけ読む表）
+export default [
+  ['地図', 'Map'], ['一覧', 'List'], ['この戦を選ぶ', 'Choose this battle'], ['開き方を見る', 'See how to unlock'],
+  ['日本地図で戦を選ぶ', 'Choose a battle on the map of Japan'], ['編を選ぶ', 'Choose a campaign'],
+  ['信濃国 八幡原（第四次川中島', 'Shinano, Hachimanbara (4th Kawanakajima)'], ['信濃の八幡原（第四次川中島', 'Shinano, Hachimanbara (4th Kawanakajima)'],
+  ['槍を揃えて進め！', 'Advance with spears level!'],
+  ['美濃国 木曽川・岐阜（もしも', 'Mino, Kiso River & Gifu (what-if)'],
+];
+
+// ?f83pc=1（既定切・英語の時だけ読み込まれる）：パソコンの英語で、戦を選ぶ札の名・所の字が切れない・地図の丸い釦が 44px 以上
+try {
+  if (typeof document !== 'undefined' && /[?&]f83pc=1(&|$)/.test(location.search)) {
+    const s = document.createElement('style');
+    s.textContent = '.pk-pl{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.15;text-align:right;max-width:72%!important}'
+      + '.pk-nm{-webkit-line-clamp:5!important}'
+      + '.j3-ban.min{min-width:46px!important;min-height:46px!important}'
+      + '.k74-dot{width:44px!important;height:44px!important;min-height:44px!important}.k74-dot.on{width:48px!important;height:48px!important}';
+    document.head.appendChild(s);
+  }
+} catch (e) { /* 無ければそのまま */ }
+
+// 戦を選ぶ地図の国名（canvas に描く字は訳の表が届かない）：英語の時だけ k1274_map.js が globalThis.__f83ProvEn を引く
+globalThis.__f83ProvEn = { 松前: 'Matsumae', 陸奥: 'Mutsu', 陸中: 'Rikuchu', 陸前: 'Rikuzen', 岩代: 'Iwashiro', 磐城: 'Iwaki', 羽後: 'Ugo', 羽前: 'Uzen', 常陸: 'Hitachi', 下野: 'Shimotsuke', 上野: 'Kozuke', 下総: 'Shimosa', 上総: 'Kazusa', 安房: 'Awa', 武蔵: 'Musashi', 相模: 'Sagami', 伊豆: 'Izu', 駿河: 'Suruga', 甲斐: 'Kai', 信濃: 'Shinano', 遠江: 'Totomi', 三河: 'Mikawa', 尾張: 'Owari', 美濃: 'Mino', 飛騨: 'Hida', 越中: 'Etchu', 能登: 'Noto', 加賀: 'Kaga', 越前: 'Echizen', 越後: 'Echigo', 佐渡: 'Sado', 若狭: 'Wakasa', 近江: 'Omi', 山城: 'Yamashiro', 丹波: 'Tanba', 丹後: 'Tango', 摂津: 'Settsu', 河内: 'Kawachi', 和泉: 'Izumi', 大和: 'Yamato', 伊賀: 'Iga', 伊勢: 'Ise', 志摩: 'Shima', 紀伊: 'Kii', 但馬: 'Tajima', 播磨: 'Harima', 因幡: 'Inaba', 伯耆: 'Hoki', 美作: 'Mimasaka', 備前: 'Bizen', 備中: 'Bitchu', 備後: 'Bingo', 出雲: 'Izumo', 石見: 'Iwami', 隠岐: 'Oki', 安芸: 'Aki', 周防: 'Suo', 長門: 'Nagato', 淡路: 'Awaji', 阿波: 'Awa', 讃岐: 'Sanuki', 伊予: 'Iyo', 土佐: 'Tosa', 豊前: 'Buzen', 豊後: 'Bungo', 筑前: 'Chikuzen', 筑後: 'Chikugo', 肥前: 'Hizen', 肥後: 'Higo', 日向: 'Hyuga', 大隅: 'Osumi', 薩摩: 'Satsuma', 壱岐: 'Iki', 対馬: 'Tsushima' };
