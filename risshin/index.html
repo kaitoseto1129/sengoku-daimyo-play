@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<!-- GitHub Pages 版（tools/mkpages.mjs が v202612230642 として写した） -->
+<!-- GitHub Pages 版（tools/mkpages.mjs が v202612230144 として写した） -->
 <title>戦国立身3D　足軽から天下へ、戦国の合戦アクション</title>
 <meta name="description" content="足軽から天下を目指す、戦国の三人称アクション。桶狭間から本能寺まで、織田信長の三十の合戦を、手に汗握る軍勢の中で戦い抜く。スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/">
@@ -69,7 +69,7 @@
 })();
 </script>
 <!-- /Meta Pixel -->
-<link rel="icon" type="image/png" sizes="32x32" href="./v202612230642/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612230642/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612230642/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612230642/assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./v202612230144/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612230144/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612230144/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612230144/assets/icon/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root {
@@ -1790,7 +1790,9 @@ html.touch.tc-low #hud #armybar { width: min(360px, 40vw); top: calc(6px + env(s
 /* 12/18 F57：天下の地図では、知らせの札を上の欄（金・季節・要約）の下へ置く（上の欄の右半分に被っていた）。背の低い画面だけ */
 @media (max-height:500px) { body:has(.topback) #screen-notices { top: calc(72px + env(safe-area-inset-top, 0px)); max-height: 96px; } }
 /* 12/19 F64（K516・?f64map=1・既定切）：地図の知らせの札が上の右にあると家名・城の札（Hojo clan・Takeda clan）に被るので、下の真ん中（左下の話の札と右下の釦の間）へ。札は足さず位置だけ */
-@media (max-height:500px) { html.f64map body:has(.topback) #screen-notices { left: 50%; right: auto; top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(300px, 34vw); } }
+@media (max-height:500px) { html.f64map body:has(.topback) #screen-notices { left: 50%; right: auto; top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(300px, 34vw); opacity: .999; } }
+/* 12/23 F64（K516・?f64map=1・既定切）：地図の左下の「時代の話」の札（.j3-news）が、左下の家名（Miyoshi clan・Suzuki clan など）を半分覆う。札を 2 行の細い札にして家名より下へ（話の字は 2 行で「…」・札の数は足さない） */
+@media (max-height:500px) { html.f64map .j3-news { max-width: 46% !important; bottom: 6px !important; } html.f64map .j3-news p { padding: 5px 10px !important; margin: 0 !important; } html.f64map .j3-news p span { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3 !important; } html.f64map .j3-news p small { display: inline !important; margin-right: 6px; } }
 #screen-notices .toastbox { position: static; margin: 0; box-sizing: border-box; overflow-wrap: anywhere; white-space: normal; line-height: 1.6; font-size: max(15px, calc(15px * var(--text-scale))); animation: none; background: #1f1c17; color: var(--washi); border-color: var(--washi-dim); }
 #hud #objectives li.order .tag, #hud .toast.neg b { color: var(--shu-text); }
 
@@ -1859,7 +1861,7 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 #hud #cheat { box-sizing:border-box; pointer-events:auto; max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
 #hud #cheat-close { position:sticky; top:0; background:var(--sumi-2); }
 </style>
-<link rel="stylesheet" href="./v202612230642/screens.css">
+<link rel="stylesheet" href="./v202612230144/screens.css">
 <script>/* K1371（kaito 12/23「チュートリアルを実際に体験できるように送って」）：12/23 の新しい直し（チュートリアル・陣触れ・問屋・登用の灯り）は、?try=1 で開いた端末だけで出す（実機で確かめるまで皆には出さない K576）。?try=0 で戻す。一度 ?try=1 で開けば、この端末では覚える */(function(){try{var q=location.search;if(/[?&]try=1(&|$)/.test(q))localStorage.setItem('risshin_try','1');if(/[?&]try=0(&|$)/.test(q))localStorage.removeItem('risshin_try');var on=localStorage.getItem('risshin_try')==='1';window.__k71off=function(k){return !on||new RegExp('[?&]'+k+'=0(&|$)').test(location.search);};}catch(e){window.__k71off=function(){return true;};}})();</script>
 <script>/* 12/19 和風の額の枠（?wafu=1 の時だけ） */if(/[?&]wafu=1(&|$)/.test(location.search)){document.documentElement.classList.add('wafu');document.write('<link rel="stylesheet" href="wafu.css">');}</script>
 
@@ -2016,5 +2018,5 @@ if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.
 </script>
 <script type="module">/* 12/19 和風の額の枠の絵（importmap の後で読む） */if (document.documentElement.classList.contains('wafu')) import('./src/wafu.js');</script>
 <script type="module">
-import('./v202612230642/src/main.js').catch((error) => window.__bootFail(error));
+import('./v202612230144/src/main.js').catch((error) => window.__bootFail(error));
 </script>
