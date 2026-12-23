@@ -56,6 +56,9 @@ const K1219IGABW2_OFF = /[?&]k1219igabw2=0(&|$)/.test(globalThis.location?.searc
 const K1219IGAAR2_OFF = /[?&]k1219igaar2=0(&|$)/.test(globalThis.location?.search || '');
 const K1220IGAWB_OFF = /[?&]k1220igawb=0(&|$)/.test(globalThis.location?.search || '');
 const K1220IGABW4_OFF = /[?&]k1220igabw4=0(&|$)/.test(globalThis.location?.search || '');
+// 12/23 クラウド伊賀の持ち主（物差し⑥ 03:22 の写真の③：土橋の右の切岸の面が灰の一色の板に見えた）：伊賀の土の絵（ほぼ一色の淡い斑）を切岸の土肌（tBank）にも貼っていたので、
+//   共通の切岸の土塊・割れ・根の読み（bankGrain）が平らに潰れていた。切岸の土肌は共通の絵（earth）に戻す（絵の読む回数・描く回数は同じ）。?k1223igabank=0 で前
+const K1223IGABANK_OFF = /[?&]k1223igabank=0(&|$)/.test(globalThis.location?.search || '');
 const K1220IGABW3_OFF = /[?&]k1220igabw3=0(&|$)/.test(globalThis.location?.search || '');
 import { k830WaveSpot, seenSpot } from './spawn_sight.js';
 // 波の外でも本人の三m半の内の伊賀衆の弓は脇差を抜く（12/20 02:25・?k1220igabw3=0 で前）。
@@ -375,7 +378,8 @@ function igaGroundDetail(rt) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
-  W.groundU.tDirt.value = W.groundU.tBank.value = tex;
+  W.groundU.tDirt.value = tex;
+  if (K1223IGABANK_OFF) W.groundU.tBank.value = tex;
   const compile = mat.onBeforeCompile, key = mat.customProgramCacheKey;
   mat.customProgramCacheKey = () => key.call(mat) + '|iga-soil';
   mat.onBeforeCompile = (sh) => {
