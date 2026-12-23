@@ -1,0 +1,179 @@
+// K1274・K1291（kaito 12/21「日本地図を用いて、実際にリアルな地図の中から選べるように。どこで行われたものなのか示し、全て地図に落とし込む。
+//   戦いの映像やステージのドローンで撮ったようなシーン。プルダウンで徳川・毛利・島津など地図の部分を変えられるように」）
+//   戦を選ぶ画面（hub.js pickScreen）の上に、日本地図の選び場を重ねる。点を押すと右の札にその戦の絵（ゆっくり流れる空撮のような動き）・年・場所・両軍。
+//   ［この戦を選ぶ］は今の札を押したのと同じ（錠・買う・支度の流れは今のまま）。［一覧］で今の並びへ。?k1274=0 で前（地図を出さない）
+import { PROVINCES } from './japan_data.js';
+import { SPOTS, point, provinceShapes } from './campaign_map.js';
+import { GRID } from './japan_data.js';
+const K1303 = !/[?&]k1303=0/.test(location.search);
+import { sfx } from './audio.js';
+
+export const K1274 = typeof location === 'undefined' || !/[?&]k1274=0/.test(location.search);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 場所の字に国の名が無い戦（豊臣・徳川の編ほか）
+const KUNI = {
+  t01_yamazaki: '山城', t02_shizugatake: '近江', t05_ichinomiya: '阿波', t06_hetsugi: '豊後', t07_ganjaku: '豊前', t09_yamanaka: '伊豆', t11_hachioji: '武蔵',
+  k01_fushimi: '山城', k03_gifu: '美濃', k04_kuisegawa: '美濃', k05_ueda: '信濃', k06_sekigahara: '美濃', k08_osaka_kizu: '摂津', k09_imafuku: '摂津',
+  k10_shigino: '摂津', k11_sanadamaru: '摂津', k13_domyoji: '河内', k14_yao_wakae: '河内', k15_tennoji_okayama: '摂津', k16_secret: '山城', x15_sanada: '摂津',
+  e15_hasedo: '羽前', u15_hasedo: '羽前',
+};
+function spotOf(b) {
+  if (SPOTS[b.id]) return SPOTS[b.id];
+  const pl = String(b.place || ''), k = KUNI[b.id];
+  const p = (k && PROVINCES.find((q) => q.name === k)) || PROVINCES.find((q) => pl.startsWith(q.name)) || PROVINCES.find((q) => pl.includes(q.name))
+    || (/出羽/.test(pl) && PROVINCES.find((q) => q.name === '羽前')) || (/京/.test(pl) && PROVINCES.find((q) => q.name === '山城')) || (/大坂/.test(pl) && PROVINCES.find((q) => q.name === '摂津'));
+  return p ? [p.c, p.r] : null;
+}
+const CSS = `<style id="k1274-css">
+.k74{position:fixed;inset:0;z-index:60;background:#0b1114;color:#efe6d2;display:flex;font:15px/1.45 "Noto Serif JP","Hiragino Mincho ProN",serif}
+.k74 *{box-sizing:border-box}.k74 button,.k74 select{font:inherit;color:inherit;min-height:44px;cursor:pointer}
+.k74-map{position:relative;flex:1;min-width:0;overflow:hidden;touch-action:none}
+.k74-map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.k74-top{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:8px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.k74-top>*{pointer-events:auto}
+.k74-top .k74-back{width:44px;border-radius:50%;border:2px solid #f4efe3;background:#0d1420;font-size:18px;padding:0}
+.k74-top select{background:#141a1ecc;border:1px solid #c9a95a;border-radius:4px;padding:0 10px;font-size:16px;max-width:52vw}
+.k74-top .k74-list{margin-left:auto;background:#141a1ecc;border:1px solid #8a7350;border-radius:4px;padding:0 14px}
+.k74-dot{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;min-height:34px!important;border-radius:50%;border:2px solid #f4efe3;background:#8a1f17;color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;padding:0;box-shadow:0 2px 6px #000c}
+.k74-dot::after{content:"";position:absolute;inset:-6px;border-radius:50%}
+.k74-dot.done{background:#a57b25}.k74-dot.lock{background:#4a4a4a;color:#bbb;border-color:#999}
+.k74-dot.on{width:42px;height:42px;background:#d23a28;border-color:#fff3ba;z-index:2;box-shadow:0 0 0 4px #fff3ba55,0 2px 8px #000}
+.k74-dot.next:not(.on){animation:k74p 1.6s ease-in-out infinite}
+@keyframes k74p{50%{box-shadow:0 0 0 7px #fff3ba44,0 2px 6px #000c}}
+body.rm .k74-dot.next{animation:none}
+.k74-side{flex:none;width:min(320px,40vw);background:linear-gradient(#1a1510,#0d0b08);border-left:1px solid #5a4a32;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 10px;gap:6px;overflow-y:auto}
+.k74-art{position:relative;aspect-ratio:16/9;overflow:hidden;border:1px solid #8a7350;flex:none;background:#000}
+.k74-art img{position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;animation:k74d 14s ease-in-out infinite alternate}
+@keyframes k74d{from{transform:scale(1) translate(-3%,2%)}to{transform:scale(1.14) translate(3%,-2%)}}
+body.rm .k74-art img{animation:none}
+.k74-art .k74-lk{position:absolute;inset:0;display:grid;place-items:center;background:#0008;font-size:30px}
+.k74-nm{font-size:19px;font-weight:700;margin:2px 0 0;color:#f4efe3}
+.k74-sub{font-size:13.5px;color:#cbbd9c}
+.k74-h{color:#e6dcc3;font-size:13.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.k74-go{margin-top:auto;min-height:52px!important;background:#8a1f17;border:1px solid #e8c77a;border-radius:4px;font-size:17px;font-weight:700;flex:none}
+.k74-go[aria-disabled=true]{background:#3a3a3a;border-color:#777}
+@media (max-height:430px){.k74-side{width:min(270px,38vw)}.k74-nm{font-size:17px}}
+</style>`;
+// rows：hub の pickRows の並び。chapters：[{name,from,to}]。pick(r)：その札を押したのと同じ
+let ALL = null;
+export function openBattleMap({ rows, chapters, recommended, onPick, onList, onBack, detail, mount = document.body, VS = () => '', thumb, nameOf, yearOf }) {
+  if (!document.getElementById('k1274-css')) document.head.insertAdjacentHTML('beforeend', CSS);
+  const chs = chapters.filter((c) => c.name && rows.slice(c.from, c.to).some((r) => spotOf(r.b)));
+  let ch = Math.max(0, chs.findIndex((c) => recommended && recommended.k >= c.from && recommended.k < c.to));
+  const el = document.createElement('div');
+  el.className = 'k74'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '日本地図で戦を選ぶ');
+  el.innerHTML = `<div class="k74-map"><canvas></canvas><div class="k74-dots"></div><div class="k74-top"><button type="button" class="k74-back" aria-label="ホームへ戻る">←</button><select aria-label="編を選ぶ">${chs.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('')}</select><button type="button" class="k74-list">一覧</button></div></div><aside class="k74-side"></aside>`;
+  mount.appendChild(el);
+  const cv = el.querySelector('canvas'), dots = el.querySelector('.k74-dots'), side = el.querySelector('.k74-side'), sel = el.querySelector('select');
+  sel.value = String(ch);
+  let cur = null, view = null;
+  const close = () => { el.remove(); window.removeEventListener('resize', draw); };
+  el.querySelector('.k74-back').onclick = () => { close(); onBack?.(); };
+  el.querySelector('.k74-list').onclick = () => { sfx('ui'); close(); onList?.(); };
+  sel.onchange = () => { ch = +sel.value; sfx('ui'); cur = null; draw(); };
+  // その編の戦の位置（同じ国に重なる点は小さな輪に並べる）
+  const placed = () => {
+    const c = chs[ch]; const out = []; const byKey = new Map();
+    for (const r of rows.slice(c.from, c.to)) {
+      const s = spotOf(r.b); if (!s) continue;
+      const key = Math.round(s[0] / 4) + ',' + Math.round(s[1] / 4);
+      const n = byKey.get(key) || 0; byKey.set(key, n + 1);
+      out.push({ r, s, n, key });
+    }
+    for (const o of out) { const tot = byKey.get(o.key); if (tot > 1) { const a = o.n / tot * Math.PI * 2; o.off = [Math.cos(a), Math.sin(a)]; } }
+    return out;
+  };
+  function draw() {
+    const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.max(1, W * dpr); cv.height = Math.max(1, H * dpr);
+    const ctx = cv.getContext('2d');
+    const P = placed();
+    // 点が全部入る範囲（狭すぎれば広げる）
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const o of P) { const [x, y] = point(...o.s); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (!P.length) { x0 = 128 * .8; x1 = 142 * .8; y0 = -41; y1 = -31; }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    let sw = Math.max(x1 - x0, 1.6) * 1.35, sh = Math.max(y1 - y0, 1.2) * 1.35;
+    const sc = Math.min(W / sw, H / sh);
+    view = { sc, cx, cy, W, H };
+    const tx = (x) => (x - cx) * sc + W / 2, ty = (y) => (y - cy) * sc + H / 2;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * .7);
+    g.addColorStop(0, '#16232a'); g.addColorStop(1, '#0a1013'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // 国の形（緯経度の当てはめ）。国の境を細い線で
+    const shapes = provinceShapes();
+    if (!ALL) { ALL = new Path2D(); for (const p of shapes) ALL.addPath(p); }
+    // K1303：升目の角が出ないよう、海岸を丸い線で描く（パソコンの大きな画面でも升目の角と横筋が出ない）
+    const cell = Math.abs(point(GRID.step, 0)[0] - point(0, 0)[0]) * sc;
+    if (K1303 && cell > 3) {
+      // 升目一つを 1px に塗り → 4 倍になめらかに広げてぼかし → 半分の濃さで切って、海岸を丸い線にする
+      const k = 1 / cell, ow = Math.ceil(W * k) + 4, oh = Math.ceil(H * k) + 4;
+      const oc = document.createElement('canvas'); oc.width = ow; oc.height = oh;
+      const ox = oc.getContext('2d'); ox.fillStyle = '#fff';
+      ox.setTransform(k * sc, 0, 0, k * sc, ow / 2 - cx * k * sc, oh / 2 - cy * k * sc); ox.fill(ALL);
+      const U = 4, uc = document.createElement('canvas'); uc.width = ow * U; uc.height = oh * U;
+      const ux = uc.getContext('2d', { willReadFrequently: true }); ux.imageSmoothingEnabled = true; ux.imageSmoothingQuality = 'high';
+      ux.filter = 'blur(2.5px)'; ux.drawImage(oc, 0, 0, uc.width, uc.height); ux.filter = 'none';
+      const id = ux.getImageData(0, 0, uc.width, uc.height), d = id.data;
+      for (let i = 0; i < d.length; i += 4) { const v = Math.max(0, Math.min(1, (d[i + 3] / 255 - .38) / .24)); d[i] = 0x3d; d[i + 1] = 0x4a; d[i + 2] = 0x3c; d[i + 3] = v * 255; }
+      ux.putImageData(id, 0, 0);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(uc, W / 2 - ow / 2 / k, H / 2 - oh / 2 / k, ow / k, oh / k);
+    } else {
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
+      // 升目の角が出ないよう、ぼかして塗る（海の縁が丸くなる）
+      ctx.filter = `blur(${Math.min(5, Math.max(2, .07 * sc)).toFixed(1)}px)`; ctx.fillStyle = '#3d4a3c'; ctx.fill(ALL); ctx.filter = 'none';
+      ctx.restore();
+    }
+    // 点：本当の位置から、重ならない所まで押し離し（四十 px）、元の所へ細い線を引く
+    const Q = P.map((o, i) => { const [x, y] = point(...o.s); const X0 = tx(x), Y0 = ty(y); const a = i * 2.4; return { X0, Y0, X: X0 + Math.cos(a) * 2, Y: Y0 + Math.sin(a) * 2 }; });
+    for (let it = 0, IT = K1303 ? 200 : 60; it < IT; it++) for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) {
+      const A = Q[i], B = Q[j], dx = B.X - A.X, dy = B.Y - A.Y, d = Math.hypot(dx, dy) || .01;
+      if (d < 40) { const m = (40 - d) / 2 / d; A.X -= dx * m; A.Y -= dy * m; B.X += dx * m; B.Y += dy * m; }
+      // K1303：画面の端で押し戻した後も離し直す（端の点が重なって番号が隠れない）
+      if (K1303 && i === Q.length - 1) for (const q of Q) { q.X = Math.max(22, Math.min(W - 22, q.X)); q.Y = Math.max(q.X < 230 || q.X > W - 140 ? 70 : 24, Math.min(H - 22, q.Y)); }
+    }
+    for (const q of Q) { q.X = Math.max(22, Math.min(W - 22, q.X)); q.Y = Math.max(K1303 && q.X >= 230 && q.X <= W - 140 ? 24 : 70, Math.min(H - 22, q.Y)); }   // K1303：上の真ん中は釦が無いので上まで使う
+    // 国の名（大きい国だけ・字は12px 以上）。K1303：点の下に隠れる名は書かない
+    ctx.font = '600 12px "Noto Serif JP",serif'; ctx.fillStyle = '#c9c1a8aa'; ctx.textAlign = 'center';
+    if (sc > 60) for (const p of PROVINCES) { const [x, y] = point(p.c, p.r); const X = tx(x), Y = ty(y) + 22; if (X > 0 && X < W && Y > 0 && Y < H && !(K1303 && Q.some((q) => Math.abs(q.X - X) < 34 && Math.abs(q.Y - Y + 4) < 24))) ctx.fillText(p.name, X, Y); }
+    ctx.strokeStyle = '#f4efe3aa'; ctx.lineWidth = 1.2; ctx.fillStyle = '#f4efe3';
+    for (const q of Q) { if (Math.hypot(q.X - q.X0, q.Y - q.Y0) > 6) { ctx.beginPath(); ctx.moveTo(q.X0, q.Y0); ctx.lineTo(q.X, q.Y); ctx.stroke(); } ctx.beginPath(); ctx.arc(q.X0, q.Y0, 2.5, 0, Math.PI * 2); ctx.fill(); }
+    dots.innerHTML = P.map((o, i) => {
+      const X = Q[i].X, Y = Q[i].Y;
+      const st = o.r.won ? 'done' : (o.r.state === 'lock' || o.r.pay) ? 'lock' : 'next';
+      return `<button type="button" class="k74-dot ${st}${cur === o.r ? ' on' : ''}" data-i="${i}" style="left:${X.toFixed(1)}px;top:${Y.toFixed(1)}px" aria-label="${esc(nameOf(o.r.b))}">${o.r.won ? '✓' : st === 'lock' ? '🔒' : (o.r.n ?? i) + 1}</button>`;
+    }).join('');
+    dots.querySelectorAll('.k74-dot').forEach((b) => b.onclick = () => { sfx('ui'); cur = P[+b.dataset.i].r; draw(); });
+    if (!cur || !P.some((o) => o.r === cur)) cur = (P.find((o) => o.r === recommended) || P.find((o) => o.r.state === 'next' && !o.r.won) || P[0])?.r || null;
+    dots.querySelectorAll('.k74-dot').forEach((b) => b.classList.toggle('on', P[+b.dataset.i].r === cur));
+    drawSide();
+  }
+  function drawSide() {
+    if (!cur) { side.innerHTML = ''; return; }
+    const r = cur, lock = r.state === 'lock' || r.pay;
+    side.innerHTML = `<div class="k74-art"><img src="${thumb(r.b.thumb || r.b.id)}" alt="" decoding="async">${lock ? '<span class="k74-lk">🔒</span>' : ''}</div>
+      <div class="k74-nm">${esc(nameOf(r.b))}</div><div class="k74-sub">${esc(yearOf(r.b))}${r.b.place ? `　${esc(r.b.place)}` : ''}</div>
+      ${r.b.mins ? `<div class="k74-sub">約${esc(r.b.mins)}</div>` : ''}<div class="k74-sub k74-h"></div><button type="button" class="k74-go"${lock ? ' aria-disabled="true"' : ''}>${lock ? '開き方を見る' : 'この戦を選ぶ'}</button>`;
+    if (detail) detail(r.b.id).then((d) => { const h = side.querySelector('.k74-h'); if (h && cur === r && d?.h) h.textContent = d.h; }).catch(() => {});
+    side.querySelector('.k74-go').onclick = () => { const rr = cur; close(); onPick(rr); };
+  }
+  window.addEventListener('resize', draw);
+  requestAnimationFrame(draw);
+  return close;
+}
+// K1298（kaito 12/21「出陣までのロードが長い→待ち時間に動画や場所を見せる」）：読み込みの札の絵の隅に、その戦の場所を小さな日本地図で（赤い印）
+export function drawPlace(cv, b) {
+  const s = spotOf(b); if (!s) return false;
+  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+  const [px, py] = point(...s), span = 11, sc = Math.min(W, H) / span;
+  ctx.fillStyle = '#0d1418'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.translate(-px, -py);
+  ctx.filter = `blur(${Math.max(1, .05 * sc).toFixed(1)}px)`; ctx.fillStyle = '#5b6a52';
+  if (!ALL) { ALL = new Path2D(); for (const p of provinceShapes()) ALL.addPath(p); } ctx.fill(ALL); ctx.filter = 'none';
+  ctx.restore();
+  ctx.fillStyle = '#d23a28'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, W / 60);
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, W / 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#d23a2899'; ctx.beginPath(); ctx.arc(W / 2, H / 2, W / 7, 0, Math.PI * 2); ctx.stroke();
+  return true;
+}
