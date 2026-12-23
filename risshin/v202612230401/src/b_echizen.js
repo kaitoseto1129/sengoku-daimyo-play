@@ -2918,7 +2918,6 @@ const EC_FP_OFF = typeof location !== 'undefined' && /[?&]k1219efp=0/.test(locat
 // 12/23 03時 クラウド 越前の持ち主（act bot --mobile 0312 の★ 126秒 kinome：『鉢伏から木戸内へ加勢の門徒』の足軽二人が move・行き先10m のまま本人のすぐそばで六秒なにもしない）：
 //   郭へ歩く（move）一揆の組の兵が本人の六m 内に来て相手が無ければ、本人へ向かせる（本人に掛かる者が三人までの間だけ・数と強さは同じ・?k1223emn=0 で前）
 const EC_MD_OFF = typeof location !== 'undefined' && /[?&]k1223emd=0/.test(location.search);
-const EC_DF_OFF = typeof location !== 'undefined' && /[?&]k1223edf=0/.test(location.search);
 const EC_MN_OFF = typeof location !== 'undefined' && /[?&]k1223emn=0/.test(location.search);
 function echizenMoveNearFoe(rt) {
   const F = rt.flags, me = rt.player?.u;
@@ -4602,11 +4601,8 @@ echizen.fuchuDone = function (rt) { EC_FUCHU.yoin(rt); };
   const dpFoe = (rt) => { const P = rt.player.u.pos; let best = null, bd = 1e9;
     // 11/29 クラウド 越前の持ち主（act bot 0213-3 の678秒 府中への道「印に着いても六秒なにも起きない」★★）：狙えない兵（noTarget・invuln・外した兵）も指していた→外す
     for (const g of rt.flags.dp?.cur?.groups || []) for (const u of g.units || []) { if (!u.alive || u.fleeing || u.gone || u.noTarget || u.woundOut || (u.invuln && !u.allyOk)) continue; const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (d < bd) { bd = d; best = u; } }
-    // 12/23 03:40 クラウド 越前の持ち主（act bot --mobile POSLOG 0330 の 522〜579秒：続きの段『鉢伏の山道へ逃れる一揆の殿を討て 4/5』の残り一人が逃げ（attack逃）で、
-    //   逃げる兵を外していたので印が『持ち場』に替わり、本人は五十七秒立つだけ）：戦える兵が尽きて逃げる兵だけ残る時は、九十m 内の一番近い逃げる兵を指す（追い討ち・?k1223edf=0 で前）
-    if (!best && !EC_DF_OFF) for (const g of rt.flags.dp?.cur?.groups || []) for (const u of g.units || []) { if (!u.alive || !u.fleeing || u.gone || u.noTarget || u.woundOut || (u.invuln && !u.allyOk)) continue; const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (d < bd && d < 90) { bd = d; best = u; } }
     // 本人が十二m 内へ来たのに相手の無い指された敵は、本人へ向かせる（鉄砲・弓も撃ちに向く。崩れて退く組は向かせない）
-    if (best && bd < 12 && !best.fleeing && !best.target && !best.group?.routed && best.group?.order !== 'flee' && rt.player.u.alive && !rt.player.u.noTarget) { best.target = rt.player.u; best.aiT = 0; }
+    if (best && bd < 12 && !best.target && !best.group?.routed && best.group?.order !== 'flee' && rt.player.u.alive && !rt.player.u.noTarget) { best.target = rt.player.u; best.aiT = 0; }
     return best; };
   echizen.missionPin = function (rt, ...a) {
     if (rt.flags.k652m === 'on') { const u = dpFoe(rt); if (!u) return null; const q = rt.flags.dpPin || (rt.flags.dpPin = { x: 0, z: 0, r: 3, hide: 3 }); q.x = u.pos.x; q.z = u.pos.z; return q; }
