@@ -1,0 +1,2049 @@
+// ======================================================================
+// 大坂の陣　真田丸の戦い（慶長十九年十二月四日）
+// 大坂城の南に突き出た出丸・真田丸。外に柵、その内に空堀、土塁の上に塀と櫓。塀の内から鉄砲が並ぶ。
+// 足軽は前田利光の手（先手・山崎長徳の組）。徳川編の真田丸（b_k11_sanadamaru.js）と同じ縄張り・七段の流れ・台詞で遊ぶ：
+//   ①篠山（もぬけ）②正面＝引きつけての一斉射 ③西から回り込み＝横の鉄砲衆と予備の槍 ④先走りの渋滞を整理
+//   ⑤最大の攻め＝柵を破ると二の構えの一斉射と大助・伊木の打って出 ⑥攻撃中止 ⑦竹束の陣へ撤収（docs/sanadamaru_spec_1109.md）
+// この筋書きだけの違いは下で上に重ねる（docs/check60/sanadamaru.md）
+// 向き：北が -z（大坂城）。寄せ手は南（+z）から北へ攻める
+// ======================================================================
+import { k11_sanadamaru, siegeRow } from './b_k11_sanadamaru.js';
+import { addMissileCover } from './projectile_cover.js';
+import { STAGES } from './stages.js';
+import { enemyGroup, allyGroup, prewarmLooks } from './bhelp.js';
+import { pruneFar } from './depth_reserve.js';
+import { seenSpot } from './spawn_sight.js';
+import { isTouch } from './touch.js';
+import { isEn, addEn } from './i18n.js';
+// K516：英語の時だけ、この戦の画面の字の英訳を読む（日本語の時は読まない）
+if (isEn()) import('./i18n_sanadamaru.js').then((m) => addEn(m.default)).catch(() => {});
+
+// 写しは getter ごと写す（battles.js の copyDef と同じ）。同じ object を二つの id に出すと .key の取り合いになる
+const sanadamaru = Object.defineProperties({}, Object.getOwnPropertyDescriptors(k11_sanadamaru));
+// 段の字は徳川編と同じ（右上の目標・終わりの札は STAGES[key] を引く）
+STAGES.sanadamaru = STAGES.k11_sanadamaru;
+// 12/05 18:30 UTC クラウド b_osaka 持ち主 ⑥写真（act bot --mobile --render 1829 の二枚目・874×402）：槍の届く相手の赤い輪が透けて描かれ、
+//   真ん前の相手の輪が本人の腰に巻いた輪に見えた（根白坂・木津川口と同じ）。体と塀の後ろの輪は隠す
+sanadamaru.spearRingDepth = true;
+// 12/19 07:15 UTC クラウド b_osaka 持ち主（act bot --mobile 0654・0702 の六本とも★★★『兵が戦場の外に出た』『一息で飛んだ』：
+//   柵を破る組・本多と前田の後の手が端の群れへ移る時に (-55,255)(-91,305) へ出て、兵の動きの端 240 へ引き戻された）：
+//   共通の spawn_hide.js が組の要から測って兵ごとの間を持ったまま移していた。伏見・道明寺と同じく、このコマに出た兵の真ん中から測る（?f11edge=0 で前）
+sanadamaru.f11Edge = true;
+// 段の名（柵の前・打って出）を phase にも出す（広告の撮り方 tools/pv1104_page.js が phase で待つ）
+// K582 11/21 11:23 クラウド osaka act bot --mobile（3回のうち1回）：③で塀の内の鉄砲に一つ三秒で十三〜十九ずつ撃たれ、命二十五で退く下知が出た時は
+//   もう窪地（二十m 余り先）まで走る間に残りを撃ち抜かれた（236秒 倒れ・鉄砲115）。前田編は命四十五で退く（敵の数・撃つ所は変えない）
+// K582 11/29 09:45 UTC クラウド b_osaka 持ち主 act bot --mobile 三本（484・404・287秒 達成）：三本とも③で命四十五を割った所で退きが掛かり、
+//   「西の柵を打ち倒せ」「押し返してくる真田の槍を受けよ」が同じ秒に飛んだ（③の山場が消える）。11/22 から③の槍が出るまでは命の下限が三割
+//   （b_k11_sanadamaru.js の hpFloor 0.3）で、撃ち抜かれて倒れる事は無い → 槍が出るまでは徳川編の退き（命二十五・離れた刻はその小段だけ送る）に任せ、
+//   命四十五で退くのは槍が出た後（下限一割二分）だけ（敵は弱めない）
+sanadamaru.bail3 = function (st) {
+  k11_sanadamaru.bail3.call(this, st);
+  const tick = st.tick;
+  st.tick = (rt, C, m, ctx, el, dt) => {
+    const F = rt.flags, u = rt.player.u;
+    // 12/05 03:20 UTC クラウド b_osaka 持ち主 act bot --mobile 二本：二本とも「押し返してくる真田の槍を受けよ」と退きが同じ秒（251・259秒）。
+    //   槍が出るまでの下限三割で命は三十前後のまま槍の段に入るので、命四十五の線は入った刻に必ず掛かっていた（11/29 の直しの残り）。
+    //   槍の段に入った時の命を覚え、そこから十二減って四十五を割った時だけ前田編の退き。浅い時は徳川編の退き（命二十五・下限一割二分）に任せる（敵は弱めない）
+    if (F.s3Push && F.s3PushHp == null && u.alive) F.s3PushHp = u.hp;
+    if (F.step === 3 && (F.s3Bail || (F.s3Push && u.alive && u.hp < 45 && u.hp < F.s3PushHp - 12 && rt.t - (F.s3PushT ?? rt.t) >= 8))) {
+      if (!F.s3Bail) { F.s3Bail = true; rt.say('足軽', '傷が深い……このままでは撃ち殺される！', 3); }
+      // 12/23 03:45 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず POSLOG 0333 の三本に一本〔失〕）：この退きは段の型を hold のまま「済」を返し、
+      //   共通の K780 の物差し（depthDid）が「持ち場の務めを果たさず」と打ち消し続け、③「柵の内から出た真田の槍を討て」が二百四十秒の上限（297→539秒）まで止まって負けた。
+      //   徳川編の bail3 と同じく退きの型（sanadaRetreat）に替えて退きの段へ渡す（?osk3kind=0 で前）
+      if (!/[?&]osk3kind=0/.test(globalThis.location?.search || '')) { C.sanadaRetreat = true; st.kind = 'sanadaRetreat'; }
+      return true;
+    }
+    return tick.call(st, rt, C, m, ctx, el, dt);
+  };
+  return st;
+};
+// K582 12/05 12:40 UTC クラウド b_osaka 持ち主 act bot --mobile（389秒 達成・討ち取り1・★「斬り合う相手が少ない」）：⑤の柵が破れた刻の
+//   二の構えの一斉射で命八十が二十五へ落ち、「持ちこたえろ」の十八秒目に退き（命五十の線）が掛かった。真田大助の隊が本人の五m 内へ来たのは
+//   退きの四秒前で、⑤の山場（打って出の槍と組む）が消えていた → 柵が破れてから、大助・伊木の手と初めて組み合って十二秒（長くて破れから四十秒）は
+//   命の下限三割を残し、「持ちこたえろ」の退きも待つ（③の槍の段と同じ手。敵の数・強さ・撃つ所は変えない）
+const S5_RE = /^(真田大助の隊|伊木遠雄の隊|真田の槍の二番手)$/;
+const s5Window = (rt) => {
+  const F = rt.flags;
+  if (F.step !== 5 || F.s5Bail || F.ending || F.fenceT == null) return false;
+  // 柵を破る小段（柵の際で塀の鉄砲に命七十四が七秒で二十三・12:35 の一本）も、柵に掛かって四十秒は同じ下限で山場まで運ぶ
+  // 12:50 の三本のうち二本は柵を破る小段が四十秒を越え、破れる前に窓が閉じて命二十三〜三十で大助と組めなかった → 柵に掛かって七十秒まで
+  if (!F.trapped || F.trapT == null) return rt.t < F.fenceT + 70;
+  const end = F._s5MeetT != null ? Math.min(F._s5MeetT + 12, F.trapT + 40) : F.trapT + 40;
+  return rt.t < end;
+};
+function s5Meet(rt) {
+  const F = rt.flags, P = rt.player && rt.player.u;
+  if (F._s5MeetT != null || F.step !== 5 || !F.trapped || !P || !P.alive) return;
+  for (const g of rt.army.groups) {
+    if (!g || g.team !== 1 || !S5_RE.test(g.name || '')) continue;
+    for (const x of g.units) if (x.alive && !x.fleeing && Math.hypot(x.pos.x - P.pos.x, x.pos.z - P.pos.z) < 5) { F._s5MeetT = rt.t; return; }
+  }
+}
+sanadamaru.bail5 = function (st, min, th) {
+  const tick0 = st.tick;
+  k11_sanadamaru.bail5.call(this, st, min, th);
+  if (th !== 50) return st;   // 「持ちこたえろ」の小段だけ（柵を破る小段の退きは今のまま）
+  const tick = st.tick;
+  st.tick = (rt, C, m, ctx, el, dt) => (s5Window(rt) && rt.player.u.alive ? tick0.call(st, rt, C, m, ctx, el, dt) : tick.call(st, rt, C, m, ctx, el, dt));
+  return st;
+};
+// K582 11/21 19:20 クラウド osaka act bot --mobile（2本のうち1本）：③「押し返してくる真田の槍を受けよ」で西の口の予備（hunt）に組み付かれたまま、
+//   命が五割余りに減ると丸の外へ背を向けて走り、背と囲みの槍を二つ三つ受けて命六十七から三秒で倒れた（405秒・鉄砲128・足軽40）。
+//   （段の間は戦の botBrain を通らず、共通の survive が背を向けて退かせていた）。遊び手の側の直し（敵は弱めない）：
+//   ③で五m 内に槍・侍が居て命が四割より多い間は、背を見せて走らず構えて受ける（playbot.js survive の botDuel・鳶ヶ巣山・高遠と同じ口）
+// K582・K362 12/05 13:25 UTC クラウド b_osaka 持ち主 act bot --mobile 六本のうち四本で⑤の討ち取り0：命三十前後（s5Window の下限三割）で
+//   共通の survive の「避」に入り、本人へ向けた大助・伊木の手から走って離れていた → 下限の窓の間は、打って出の組の兵が八m 内に居れば受けて立つ
+//   （'hard'＝命三割五分を割っても退かない。下限は戦が残すので倒れない。敵の数・強さは変えない）
+sanadamaru.botDuel = (b) => {
+  const F = b.flags, u = b.player && b.player.u;
+  if (u && u.alive && s5Window(b) && b.army.units.some((e) => e.alive && !e.fleeing && !e.dying && e.team !== u.team && e.type !== 'gun' && e.type !== 'bow' &&
+    S5_RE.test(e.group?.name || '') && Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z) < 8)) return 'hard';
+  if (!u || !u.alive || F.ending || F.step !== 3 || u.hp <= u.maxHp * 0.4) return false;
+  const P = u.pos;
+  return b.army.units.some((e) => e.alive && !e.fleeing && !e.dying && !e.isStruct && e.team !== u.team && e.type !== 'gun' && e.type !== 'bow' && Math.hypot(e.pos.x - P.x, e.pos.z - P.z) < 5);
+};
+// K582 11/21 21:20 UTC クラウド b_osaka 持ち主 act bot --mobile（3本のうち1本 393秒で倒れた・19:55 の行と同じ型）：⑤の終わりに命二十四で
+//   「篠山の北の麓へ」（⑥）の下知が出ても、共通の survive が近い味方の方へ下がらせ、麓 (12,32) と逆の丸の正面 (-20,11) へ戻って
+//   打って出の槍に背を突かれた。⑥の間は麓に着くまで落ちのびる者として退き口（麓のピン）をたどる（天王寺・長久手と同じ口。敵は弱めない）
+// K582 11/22 01:20 UTC クラウド b_osaka 持ち主 act bot --mobile（3本のうち1本 451秒で倒れた）：⑥の麓に着いて⑦「味方を竹束の陣へ」に移ると
+//   退き口をたどるのが切れ、命二十六の本人が共通の survive で麓の北 (16,27) に留まり、追い討ちの真田の槍の騎馬に横から一撃（28）で倒れた。
+//   ⑦の間も竹束の陣の印 (6,92) の八歩内に着くまで退き口をたどる（敵は弱めない）
+const CAMP = { x: 6, z: 92 };
+sanadamaru.botEvacuating = (b) => {
+  const F = b.flags, u = b.player && b.player.u;
+  if (F.ending || !u || !u.alive) return false;
+  if (F.step === 6) return Math.hypot(u.pos.x - RALLY.x, u.pos.z - RALLY.z) > 8;
+  return F.step === 7 && Math.hypot(u.pos.x - CAMP.x, u.pos.z - CAMP.z) > 8;
+};
+// K564/K582 11/22 04:30 UTC クラウド b_osaka 持ち主 act bot --mobile（3本のうち1本 295秒・討3「斬り合う相手が少なくて退屈」）：
+//   ②正面の柵で塀の一斉射に命二十七まで削られ、立て直し（rest）は傷の手当てだけで命が戻らず、③の始めに bail3（命四十五）が掛かって
+//   ③の小段五つが一秒で全部飛び、西から回り込む第二の攻めが丸ごと無くなった。立て直しの段で命を八割半まで戻す（関ヶ原の大谷と同じ restHp 0.85・七割では③の四秒で撃たれて退いた一本があった・敵は弱めない）
+sanadamaru.ctx = function (rt) {
+  const c = k11_sanadamaru.ctx.call(this, rt);
+  if (c.restHp == null) c.restHp = 0.85;
+  // 12/23 02:40 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず 0223 三本・段5〔⑤最大の攻め〕75〜94秒で 内0〜3 が二本）：描かずの探り prototype/tools/_osk_s5probe.mjs で、
+  //   ⑤の柵を打つ間に出るはずの「東の口の真田の兵」が本人の百二十m 内に一度も来ず、続く「打って出た大助の隊を押し返せ」でも大助の隊は丸の裏 (45,-80) から北へ離れて行き、
+  //   本人は柵前 (13,22) で四十五秒ひとりで立った（共通の湧きの関所 spawn_hide の lastGate が、口から出た打って出を戦場の端の陣へ移していた）。
+  //   ⑤の打って出の四組は口から出る物（本の通り・④の西の口の打って出と同じ popOk）なので、出所の口にそのまま組む（数・強さ・刻は同じ・?osk5gate=0 で前）
+  if (!c.foeBorn && !/[?&]osk5gate=0/.test(globalThis.location?.search || '')) {
+    const F5 = rt.flags;
+    c.foeBorn = (r, from, spec) => (F5.step === 5 && /^(真田大助の隊|伊木遠雄の隊|真田の槍の二番手|東の口の真田の兵)$/.test(spec?.name || '') ? { x: from.x, z: from.z } : null);
+  }
+  // K582 11/22 06:30 UTC：⑥⑦で柵の外の横・裏に居る時は、丸を抜ける直線でなく柵の外を回る道（ringWay）を歩く（素直な遊び手も bot も）
+  if (!c._ringWrap) {
+    c._ringWrap = true;
+    const F = rt.flags, ww = c.withdrawWay, bs = c.botSteer;
+    c.withdrawWay = (army, u, goal) => {
+      const q = ringWay(F, u.pos);
+      if (q && rOfM(goal.x, goal.z) > FENCE_M + 1) return q;
+      return ww ? ww(army, u, goal) : goal;
+    };
+    c.botSteer = (b, inp) => {
+      const u = b.player.u, q = ringWay(F, u.pos);
+      const foe = q && b.army.nearestEnemy(u, 4, (o) => !o.isStruct && !o.noTarget && !o.woundOut && !o.fleeing && !o.invuln && Math.abs(o.pos.y - u.pos.y) < 3);
+      if (q && !foe) {
+        if (b.player.lock) inp.e.add('KeyQ');
+        inp.leftPressed = false; inp.guardHold = false;
+        inp.k.delete('KeyA'); inp.k.delete('KeyS'); inp.k.delete('KeyD');
+        b.player.yaw = Math.atan2(q.x - u.pos.x, q.z - u.pos.z); inp.k.add('KeyW');
+        return;
+      }
+      return bs ? bs(b, inp) : undefined;
+    };
+    // 12/12 22:40 UTC クラウド b_osaka 持ち主（21:15 の［未］・act bot 2106 の三本に一本 459秒）：⑤「真田丸を突破せよ」で気力が切れて息継ぎ（dpBack）に入ると、
+    //   共通の退き先（b_depth.js depthBot0）が丸の東 (62,7) から一番近い安全な味方の後ろ＝丸の東の裏 (48,-60) を選び、柵の外を回って戻る間に刻限が切れた。
+    //   ④⑤でも③と同じく、本人から二十歩より遠い退き先は丸から六歩より遠ざかる所（南の寄せ手の側）だけ・四十五歩まで（丸の裏へ回り込まない・敵の数・強さは同じ・?oskback5=0 で前）
+    const ba = c.botBackAllowed;
+    if (!/[?&]oskback5=0/.test(globalThis.location?.search || '')) c.botBackAllowed = (b, x, z) => {
+      const u = b.player && b.player.u;
+      if (u && (F.step === 4 || F.step === 5)) {
+        const d = Math.hypot(x - u.pos.x, z - u.pos.z);
+        return d < 20 || (d < 45 && rOfM(x, z) > rOfM(u.pos.x, u.pos.z) + 6);
+      }
+      return ba ? ba(b, x, z) : true;
+    };
+  }
+  return c;
+};
+// K582 11/22 06:30 UTC クラウド b_osaka 持ち主 act bot --mobile（3本のうち1本 803秒で倒れた）：⑦「味方を竹束の陣へ」で本人が丸の西の裏の隅
+//   (-34,-75) に入り、竹束の陣 (6,92) へ丸を抜ける直線で歩いては柵に当たり、三百六十秒そこで真田の槍の二番手に突かれ続けた。
+//   柵の外の横・裏（角 0.9 より外・柵の十四歩外まで）に居る間は、柵の外を前（南）へ回る一歩を道にし、ピンもそこへ置く（敵は弱めない）。
+//   形は徳川編（b_k11_sanadamaru.js）の丸の中心・角の丸み・外の柵の半径と同じ
+const CM = { x: 0, z: -40 }, PWM = 2.5, FENCE_M = 46, SPAN_M = 2.45;
+const rOfM = (x, z) => Math.pow(Math.abs(x - CM.x) ** PWM + Math.abs(z - CM.z) ** PWM, 1 / PWM);
+const angM = (x, z) => Math.atan2(x - CM.x, z - CM.z);
+const sqM = (a) => 1 / Math.pow(Math.abs(Math.sin(a)) ** PWM + Math.abs(Math.cos(a)) ** PWM, 1 / PWM);
+const polarM = (a, r) => ({ x: CM.x + Math.sin(a) * r * sqM(a), z: CM.z + Math.cos(a) * r * sqM(a) });
+function ringWay(F, p) {
+  if (F.ending || !(F.step >= 6)) return null;
+  const r = rOfM(p.x, p.z), a = angM(p.x, p.z);
+  if (r < FENCE_M + 0.3 || r > FENCE_M + 14 || Math.abs(a) < 0.9) return null;
+  const q = polarM(a - Math.sign(a) * Math.min(0.3, Math.abs(a) - 0.8), Math.max(r, FENCE_M + 5));
+  q.botRadius = 2;
+  return q;
+}
+function ringPin(rt, dt) {
+  const F = rt.flags, P = rt.player && rt.player.u, cur = F.dp && F.dp.cur;
+  if ((F._rpT = (F._rpT || 0) - dt) > 0) return;
+  F._rpT = 0.5;
+  const q = P && P.alive && cur && !cur.arr && cur.s && cur.s.kind === 'move' && !F.outWay ? ringWay(F, P.pos) : null;
+  if (q) { rt.marker('dp', q, F.step === 6 ? '篠山の北の麓' : '竹束の陣', { h: 3 }); F._ringPin = true; }
+  else if (F._ringPin) {
+    F._ringPin = false;
+    if (!F.outWay && cur && !cur.arr && cur.at) rt.marker('dp', cur.at, F.step === 6 ? '篠山の北の麓' : '竹束の陣', { h: 3 });
+  }
+}
+// K582 11/22 04:50 UTC クラウド b_osaka 持ち主 act bot --mobile（5本のうち1本 369秒で倒れた）：⑥麓の輪に着いた（着）後、bot の共通の段の頭が
+//   「着いた後は近い敵を払う」で大助の隊を追い、麓 (12,32) から丸の東 (57,-29) まで六十m 出て騎馬の槍に二突きで倒れた。
+//   退き口をたどる間（botEvacuating）は、着いた後も麓の印へ戻る（b_depth.js depthBot0 の botEvacStick・敵は弱めない）
+sanadamaru.botEvacStick = true;
+sanadamaru.fenceStart = function (rt) { k11_sanadamaru.fenceStart.call(this, rt); rt.setPhase('fence'); jamBehind(rt); };
+// 最大の攻めの間、④で整理して竹束の陣へ下げた後の手（三組・二十余り）は退き口で立ち尽くしていた（11/17 クラウド持ち主 act bot：
+//   361〜376秒に「前田の後の手・富田の組・本多の後の手」が (±34,89) で move のまま止まり＝遠くの本物）。
+//   本人の十数歩後ろの二の線へ寄せ、塊の厚みに入れる（新しく兵は足さない。⑥の攻撃中止では徳川編の withdraw が竹束の陣へ戻す）
+function jamBehind(rt) {
+  const P = rt.player && rt.player.u && rt.player.u.pos;
+  if (!P) return;
+  (rt.flags.jam || []).filter((g) => g && g.count > 0).forEach((g, i) => {
+    const d = { x: Math.max(-60, Math.min(60, P.x + [-12, 12, 0][i % 3])), z: P.z + 14 + (i % 3) * 3 };
+    g.order = 'move'; g.dest = d; g.anchor = d; g.keepMoveOrder = true; g.aggro = 8; g.fire = true; g.stay = false;
+    for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+  });
+}
+// 打って出は大助と伊木の手に、丸の内の槍の一組（六文銭の赤）を重ねる（11/17 クラウド持ち主 act bot：8分で討ち取り7＝斬り合う相手が少ない。
+//   前田の先手は柵の前で打って出の槍に揉まれて大きな損を出した。出るのは大助の隊と同じ東の口から、大助の後に続いて）
+sanadamaru.sortie = function (rt) {
+  k11_sanadamaru.sortie.call(this, rt);
+  rt.setPhase('sortie');
+  // 11/19 02:40 クラウド持ち主 POSLOG：十秒後に大助の脇から出ると、本人の八歩内に来るのは351秒（退く下知の二十秒前）だった。
+  //   四秒で出し、本人へまっすぐ向ける（手前の前田の塊と先に斬り結ばない。兵は足さない・強さは0.4のまま）
+  rt.after(4, () => {
+    const F = rt.flags;
+    if (F.step !== 5 || F.ending || F.osakaSpear) return;
+    const lead = (rt.army.groups || []).find((g) => g.team === 1 && g.count && g.name === '真田大助の隊');
+    const u = lead && lead.units.find((x) => x.alive);
+    const at = u ? { x: u.pos.x + 6, z: u.pos.z - 4 } : { x: 40, z: 4 };
+    const lk = { armor: 0x8e1f16, lace: 0xb8342a, flag: 'sanada' };
+    // K564 11/28 22:50 UTC クラウド b_osaka 持ち主：mem_budget --mobile で携帯の本物の兵の山 280（上限250）。前田編だけが足すこの十四人の分は、
+    //   先に本人から百三十m（足りなければ九十m）より遠く斬り合っていない名の無い味方（後ろの備）を外して空ける（徳川編の roomFar と同じ手・前線は減らさない）
+    const me = rt.player && rt.player.u;
+    if (me) {
+      let tot = 0; for (const x of rt.army.units) if (x.alive && !x.gone) tot++;
+      let over = tot + 14 - (rt.def?.realCap ?? 250);
+      const idle = (x) => x.team === me.team && !x.group?.isPlayerSquad && !x.atk && !x.target;
+      if (over > 0) over -= pruneFar(rt, me, over, idle, 130);
+      if (over > 0) pruneFar(rt, me, over, idle, 90);
+    }
+    const g = enemyGroup(rt, { fixed: true, faction: 'toyotomi', name: '丸の内から出た真田の槍', anchor: at, facing: 0, width: 8, aggro: 14, order: 'attack', seekRange: 130, noRout: true },
+      [{ type: 'samurai', n: 2, o: lk }, { type: 'ashigaru', n: 12, o: lk }]);
+    g.dmgMult = 0.4; g.sortie = true; F.osakaSpear = g;
+    const P = rt.player && rt.player.u;
+    if (P && P.alive) { g.focus = P; g.focusMeFirst = true; g.focusMeRange = 14; }
+    rt.after(40, () => { g.noRout = false; });
+  });
+};
+// 携帯の横（高さ 500px まで）では目標の札を細く小さく（844×390 で札が画面の右半分を覆い、柵と塀が見えなかった。戦場の三分の二は空ける）
+sanadamaru.goalsHud = function (rt) {
+  k11_sanadamaru.goalsHud.call(this, rt);
+  if (!rt.hud || !rt.hud.root || typeof document === 'undefined') return;
+  const st = document.createElement('style');
+  st.textContent = `@media (max-height: 500px) {
+html:root body #hud#hud#hud.sanada-goals #h-prog#h-prog.goal-mode { max-width:min(300px, 36vw) !important; padding:5px 8px 6px 7px !important; }
+html:root body #hud#hud#hud.sanada-goals #h-prog#h-prog.goal-mode .pg-goals :is(h3, li) { font-size:12px !important; line-height:1.35 !important; }
+html:root body #hud#hud#hud.sanada-goals #h-prog#h-prog.goal-mode .pg-goals li.now { font-size:13px !important; padding:2px 4px !important; } }`;
+  document.head.appendChild(st);
+  const dispose = rt.dispose;
+  rt.dispose = function () { st.remove(); return dispose.call(this); };
+};
+// 結果の札の一行は最後の段（殿）を果たした事を書く（大きな任務の札は①のままなので「篠山の頂まで登れを果たした」と出ていた）
+sanadamaru.onFinish = (rt) => { if (rt.tracker.main === true) rt.lastMainDone = STAGES.sanadamaru[STAGES.sanadamaru.length - 1][0]; };
+// 言葉：前田利常が家臣の前で家康を呼ぶ時は「大御所様」（敬いを落とさない。専門家の目・11/6）
+sanadamaru.setup = function (rt) {
+  const say = rt.say;
+  rt.say = function (who, text, ...a) { return say.call(this, who, who === '前田利常' && typeof text === 'string' ? text.replace(/^大御所は/, '大御所様は') : text, ...a); };
+  const r = k11_sanadamaru.setup.call(this, rt);
+  westTake(rt);
+  // 12/12 21時 クラウド b_osaka 持ち主（全アカウント最優先・重さ）：⑤で打って出る真田大助（馬上・真田の兜・赤の羽織）の一人目の作りが
+  //   戦の中で一コマ 21ms・18ms（描かずの記録 347.1秒 44ms・350.2秒）。伊木遠雄（馬上）も同じ。読み込みの間に同じ姿を一度作って消す（共通の prewarmLooks・数・強さ・出る時は同じ）。?oskpw=0 で前
+  if (!/[?&]oskpw=0/.test(globalThis.location?.search || '')) {
+    try { prewarmLooks(rt, [{ team: 1, o: { faction: 'toyotomi' }, list: [{ type: 'busho', n: 1, o: { name: '真田大助', horse: true, hat: 'kabuto_sanada', haori: 0x7a1a12 } }, { type: 'cavalry', n: 1 }] },
+      { team: 1, o: { faction: 'toyotomi' }, list: [{ type: 'busho', n: 1, o: { name: '伊木遠雄', horse: true, hat: 'kabuto_m' } }] },
+      // 井伊直孝の赤備えの馬上の侍（12/12 21時 二本目の記録 335秒 20ms）
+      { team: 0, o: { faction: 'tokugawa' }, list: [{ type: 'samurai', n: 1, o: { armor: 0x8e1f16, lace: 0xb8342a, flag: 'ii', horse: true } }] }]); } catch (e) { /* 出る時に作る */ }
+  }
+  return r;
+};
+// K582・K358 12/05 20:50 UTC クラウド b_osaka 持ち主（描かずの段の記録 二本・act bot の一本）：③「西へ回り込め」の始め二十〜三十秒、
+//   柵の五〜十m 外の西の通り道 (-39,5)〜(-49,-7) で塀と櫓の鉄砲に命 93→36 と削られ、③の終わりまで九十秒近く下限三割のまま討てなかった。
+//   前田勢は竹束を押し立てて寄せた（史実）。通り道の内側（丸の側・柵の五m 外）に竹束の組を四か所立て、陰を伝って回れるようにする
+//   （敵の数・強さ・撃つ所は同じ。玉を止める所を足すだけ・形は一つに束ねる・当たりは無い。?oskwtake=0 で前）
+function westTake(rt) {
+  if (/[?&]oskwtake=0/.test(globalThis.location?.search || '') || !rt.world || !rt.army) return;
+  const pts = [];
+  for (const a of [-0.55, -0.8, -1.05, -1.3]) {
+    const ux = Math.sin(a), uz = Math.cos(a), k = 51 / Math.pow(Math.abs(ux) ** PWM + Math.abs(uz) ** PWM, 1 / PWM);
+    const cx = CM.x + ux * k, cz = CM.z + uz * k, tx = Math.cos(a), tz = -Math.sin(a);
+    for (const o of [-2, 0, 2]) pts.push([cx + tx * o, cz + tz * o, Math.PI + a]);
+  }
+  const m = siegeRow(rt.world, pts, 'take');
+  m.name = '③の西の通り道の竹束'; rt.scene.add(m);
+  for (const c of m.userData.covers) addMissileCover(rt.army, c);
+}
+// 真田は砦を守る：寄せ手が崩れても塀の鉄砲や信繁の旗本が「追撃」に出ない（史実も信繁は丸を出ず、打って出たのは大助・伊木の手だけ。
+//   11/10 遊んだ：⑥で「塀の内の鉄砲、追撃／真田信繁の旗本、追撃／塀の内の西の鉄砲衆、追撃」が中央に三枚重なった）
+sanadamaru.noPursuit = true;
+// ⑦ 竹束の陣で退く者を受け止める前田の備（徳川編の withdraw が印の六歩北 (6,86) に横一列で立てる）は、印 (6,92) と南の竹束の列（z98）の間を
+//   北から塞いだ（11/18 15:19 act bot：575秒から百八十秒、印へ十一歩より近づけず任務の札が残った）。備は印の東脇へずらし、北からの退き道を空ける
+sanadamaru.withdraw = function (rt) {
+  const had = rt.flags.campGuard;
+  k11_sanadamaru.withdraw.call(this, rt);
+  const g = rt.flags.campGuard;
+  if (!g || g === had || !g.anchor) return;
+  const dx = 16, dz = -2;
+  g.anchor = { x: g.anchor.x + dx, z: g.anchor.z + dz };
+  for (const u of g.units) { u.pos.x += dx; u.pos.z += dz; u.moveTo = null; u.aiT = 0; }
+};
+// 両軍の備は、本物の名の将が実際に討たれた時だけ「敵の大将を討った」「味方の大将が討たれた」と出す。
+//   名目の損のくじや、名の無い組頭の死では出さない（11/10 遊んだ：④と⑤で「敵の大将を討った」、③で「味方の大将が討たれた」。
+//   この日、真田の将も前田の山崎・本多も討たれていない）
+function quietSanada(rt) {
+  for (const S of rt.sonae || []) {
+    if (S._sanaQuiet) continue;
+    S._sanaQuiet = true;
+    const w = S.watch;
+    S.watch = function () { const u = this.b && this.b.taishoU; if (u && this.taisho && u.name === this.taisho) return w.call(this); };
+  }
+  // 段と段の合間（篠山の北の麓で組を立て直す間）の札は、その場の行い（共通の「組のそばで槍を構えよ」は構えの案内で、ここに合わない）
+  const g = rt.missionGuide;
+  if (g && g.waitObjective && !g.waitObjective._sana) {
+    g.waitObjective._sana = true;
+    // 撤収の後（和議の場面）は竹束の陣から丸を見る
+    Object.defineProperty(g.waitObjective, 'text', { get: () => (rt.flags.ending ? '竹束の陣から真田丸を見よ' : '篠山の北の麓で組を立て直せ'), set() {}, configurable: true });
+  }
+}
+// ⑦ 竹束の陣に着いた後、何も起きずに一分余り立って待った（11/10 遊んだ：着いて 65 秒）。着いて取り残された組が戻る間だけ待つ
+// ⑥ 篠山の北の麓へ退く段は、本人が麓の印に届かないと徳川編の百五十秒の締めまで札が残った（11/18 17:27 act bot：372→537秒の百六十五秒、
+//   戦が六百八十九秒で七分を大きく越えた）。退く下知から六十秒たてば（17:41 POSLOG：bot は麓の印でなく打って出の敵と斬り合い続ける）、麓に着かなくても次（竹束の陣への撤収）へ進める
+sanadamaru.minEl = function (st, sec, label, radius) {
+  const r = k11_sanadamaru.minEl.call(this, st, label === '竹束の陣' ? Math.min(sec, 40) : sec, label, radius);
+  if (label !== '篠山の北の麓') return r;
+  const tick = r.tick;
+  r.tick = (rt, C, m, ctx, el, dt) => tick(rt, C, m, ctx, el, dt) || el >= 60;
+  return r;
+};
+// 締め：「振り返ると……六文銭の旗が、まだ立っている」の台詞で、本人が丸の方へ振り返る（11/10 遊んだ：竹束の陣で南を向いたまま、
+//   和議・堀の埋め立て・丸の破却の場面（k11/wagi.js）が背中の側で起きて一つも見えなかった）。下知の台詞に合わせた一度だけの振り向き
+sanadamaru.win = function (rt) {
+  const was = rt.flags.ending;
+  k11_sanadamaru.win.call(this, rt);
+  if (!was && rt.flags.ending) rt.after(4.4, () => { rt.flags.sanaTurnT = rt.t; });
+};
+function turnBack(rt, dt) {
+  const F = rt.flags, p = rt.player;
+  if (F.sanaTurnT == null || !p || !p.u || rt.t - F.sanaTurnT > 2.4) return;
+  const want = Math.atan2(0 - p.u.pos.x, -40 - p.u.pos.z);   // 真田丸の中心（b_k11_sanadamaru.js の C）
+  let d = (want - p.yaw) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
+  p.yaw += d * Math.min(1, dt * 2.6);
+}
+// 11/19 08:36〜08:45 クラウド持ち主 chu bot 三回：③「真田丸の西へ回り込め」が百三十一〜二百三十五秒（戦が六百五十八〜七百四十七秒）。
+//   初めての人は撃たれると退いて立ち止まり、この段（push）の上限が無い（limit Infinity）ので西の脇へ着くまで段が進まなかった。
+//   act bot は四十〜五十秒で着く。前田編は百二十秒で西の脇へ着いた物として次（横の鉄砲衆）へ進める（撃つ所・数は変えない）
+// 丸の形（b_k11_sanadamaru.js の C・PW・FENCE_R・polar・angOf・rOf と同じ式）：本人から行き先へのまっすぐの道が柵の内を通る時、柵の外の弧の上の一歩先を返す
+const ARC_C = { x: 0, z: -40 }, ARC_PW = 2.5, ARC_FR = 46;
+const arcSq = (a) => 1 / Math.pow(Math.abs(Math.sin(a)) ** ARC_PW + Math.abs(Math.cos(a)) ** ARC_PW, 1 / ARC_PW);
+const arcR = (x, z) => Math.pow(Math.abs(x - ARC_C.x) ** ARC_PW + Math.abs(z - ARC_C.z) ** ARC_PW, 1 / ARC_PW);
+function arcPin(p, at) {
+  let cut = false;
+  for (let t = 0.15; t < 0.9 && !cut; t += 0.15) cut = arcR(p.x + (at.x - p.x) * t, p.z + (at.z - p.z) * t) < ARC_FR + 1.5;
+  if (!cut) return null;
+  const ac = Math.atan2(p.x - ARC_C.x, p.z - ARC_C.z), a1 = Math.atan2(at.x - ARC_C.x, at.z - ARC_C.z);
+  const da = /[?&]oskwall=0/.test(globalThis.location?.search || '') ? a1 - ac : Math.atan2(Math.sin(a1 - ac), Math.cos(a1 - ac));
+  const a = ac + Math.sign(da) * Math.min(0.35, Math.abs(da)), rr = (ARC_FR + 6) * arcSq(a);
+  return { x: ARC_C.x + Math.sin(a) * rr, z: ARC_C.z + Math.cos(a) * rr };
+}
+// 12/12 19:50 UTC クラウド b_osaka 持ち主 act bot --mobile（1928 の二本に一本・POSLOG 一秒）：③で本人が丸の東の裏の柵の際 (46,-45)（柵の線の上）に入ると、
+//   弧の上の印 (51,-26) は柵の向こうで、本人は百五十秒動けず（速0〜2）「横の鉄砲衆」も一度も斬り合わず〔失〕・410秒で負け。
+//   弧の角の差も一周を回さず（-π〜π に畳まず）測っていた。→ 角の差を畳み、印が柵越しなら、柵越しでない弧の点（内と外の二つの輪・左右へ0.15 ずつ）のうち
+//   行き先の角に一番近い所へ印を替える（数・強さ・刻限は同じ。?oskwall=0 で前）
+const OSKWALL = !/[?&]oskwall=0/.test(globalThis.location?.search || '');
+const wrapA = (d) => Math.atan2(Math.sin(d), Math.cos(d));
+function arcFree(rt, p, at, pin, C) {
+  if (!OSKWALL || !pin || !rt.army?.wallBetween) return pin;
+  // 柵越しの見極めは半秒に一度（毎コマ二十六本の線を引かない・重さ）
+  if (C && C._owT > rt.t - 0.5) return C._owQ || pin;
+  const q0 = arcFree0(rt, p, at, pin);
+  if (C) { C._owT = rt.t; C._owQ = q0 === pin ? null : q0; }
+  return q0;
+}
+function arcFree0(rt, p, at, pin) {
+  const wb = (q) => { try { return rt.army.wallBetween(p, -1, q, false); } catch (e) { return false; } };
+  if (!wb(pin)) return pin;
+  const ac = Math.atan2(p.x - ARC_C.x, p.z - ARC_C.z), a1 = Math.atan2(at.x - ARC_C.x, at.z - ARC_C.z);
+  let best = null, bs = 1e9;
+  for (let k = -6; k <= 6; k++) for (const rr0 of [ARC_FR + 6, ARC_FR - 4]) {
+    const a = ac + k * 0.15, rr = rr0 * arcSq(a);
+    const q = { x: ARC_C.x + Math.sin(a) * rr, z: ARC_C.z + Math.cos(a) * rr };
+    if (Math.hypot(q.x - p.x, q.z - p.z) < 4 || rt.world?.walkable?.(q.x, q.z) === false || wb(q)) continue;
+    const s = Math.abs(wrapA(a1 - a));
+    if (s < bs) { bs = s; best = q; }
+  }
+  return best || pin;
+}
+sanadamaru.push = function (o) {
+  const st = k11_sanadamaru.push.call(this, o);
+  if (o.label === '西の脇') {
+    st.limit = 120;
+    // K582 11/21 14:18 下を見よ。段の始めから深手の人は段ごと飛ばさない（この段で十撃たれて四十五を割った時だけ退く）
+    const tick = st.tick;
+    st.tick = (rt, C, m, ctx, el, dt) => {
+      const F = rt.flags, u = rt.player.u;
+      if (C.hpIn == null) C.hpIn = u.hp;
+      // 12/05 03:45 UTC クラウド b_osaka 持ち主 act bot --mobile 七本のうち三本：「西へ回り込め」の二十五秒目に③の小段六つが同じ秒に飛んだ（181・177・165秒）。
+      //   11/22 から③は槍が出るまで命の下限三割（b_k11_sanadamaru.js）で撃ち抜かれて倒れる事は無いのに、この命四十五の退きが櫓の数発で必ず掛かっていた
+      //   → 西の脇へ寄せる間の退きは徳川編と同じ（深手で印から三十m 外に二十秒・命二十五）に任せる。?osk45=1 で前の退き
+      const old45 = /[?&]osk45=1/.test(globalThis.location?.search || '');
+      if (F.step === 3 && (F.s3Bail || (old45 && u.alive && u.hp < 45 && u.hp < C.hpIn - 10))) {
+        if (!F.s3Bail) { F.s3Bail = true; rt.say('足軽', '傷が深い……このままでは撃ち殺される！', 3); }
+        return true;
+      }
+      // 12/05 14:45 UTC クラウド b_osaka 持ち主 act bot --mobile（1425 の一本・POSLOG）：通り道の印（via・柵の外の正面の西寄り）が本人の居所に関わらず二十秒で
+      //   遠い西の脇 (-67,-21) へ替わり、まだ丸の正面の東 (24,20)〜(32,16) に居た本人は丸の東を回って (50,-28) へ行き、続く「横の鉄砲衆」も東から回った（③ 172秒）。
+      //   本人が通り道より二十m 以上東に居る間は、三十五秒の刻限まで通り道の印のまま（刻限・数・強さは同じ。?oskvia=0 で前）
+      const pq = u.pos;
+      const el2 = C.viaOn && o.via && el >= 20 && el < 35 && pq.x > o.via.x + 20 && !/[?&]oskvia=0/.test(globalThis.location?.search || '') ? 19.9 : el;
+      const r = tick.call(st, rt, C, m, ctx, el2, dt);
+      // 12/12 19:00 UTC クラウド b_osaka 持ち主 act bot --mobile 四本（1855・POSLOG）の二本：本人が丸の東の裏 (46,-46) へ回ったまま、
+      //   西の脇の印 (-67,-21) へまっすぐの道が丸を割り、五十五秒動けず（速0）。続く「横の鉄砲衆を抑えよ」も (46,-42) から一度も斬り合わず百二十秒で〔失〕・309秒で負け。
+      //   まっすぐの道が柵の内を通る間は、印を柵の外の弧の上（0.35 ずつ正面寄り）に出して回り道を見せる（徳川編の「横の鉄砲衆」の印と同じ。数・強さ・刻限は同じ。?oskarc=0 で前）
+      if (!r && !/[?&]oskarc=0/.test(globalThis.location?.search || '') && C.at) {
+        if (C._oskAt !== C.at) { C._oskAt = C.at; rt.marker('dp', () => C._oskPin || C.at, o.label, { h: 3 }); }
+        C._oskPin = u.alive ? arcFree(rt, u.pos, C.at, arcPin(u.pos, C.at), C) : null;
+      }
+      return r;
+    };
+  }
+  return st;
+};
+// 12/05 16:00 UTC クラウド b_osaka 持ち主 act bot --mobile 三本（段の移りを〇・一秒ごとに記録・1552）：戦 496〜537秒で三本とも七分を越え、
+//   一番長い小段は③の「横の鉄砲衆を抑えよ」60〜68秒（本人が鉄砲衆の四十m 内へ寄せた後、六十秒の刻限まで撃ち合うだけ）。
+//   前田編は本人が寄せた後は四十秒で鉄砲衆を塀の内へ引かせる（数・強さ・寄せた刻三十五秒・半ばを討つ決まりは同じ。?osksub=0 で前）
+sanadamaru.subdue = function (o) {
+  const st = k11_sanadamaru.subdue.call(this, o);
+  if (/[?&]osksub=0/.test(globalThis.location?.search || '')) return st;
+  const tick = st.tick;
+  st.tick = function (rt, C, m, ctx, el, dt) {
+    if (C.playerPressed && !C._osk40 && (C.elT || 0) + dt >= 40) { C._osk40 = true; C.elT = 60; }
+    const r = tick.call(this, rt, C, m, ctx, el, dt);
+    // 横の鉄砲衆の弧の印（k11 の C.pin）も、柵越しなら柵越しでない弧の点へ（上の arcFree・?oskwall=0 で前）
+    const pu = rt.player?.u;
+    if (!r && C.pin && C.at && pu?.alive) C.pin = arcFree(rt, pu.pos, C.at, C.pin, C);
+    return r;
+  };
+  return st;
+};
+// K582 11/21 14:18 クラウド osaka 定時（?lang=en の act bot --mobile）：③の始め「西へ回り込め」の途中、正面の前 (-1,15) で
+//   櫓と塀の内の鉄砲に命二十四まで削られても、この段（push）は bail3 が掛かっておらず退く下知が出ないまま254秒で倒れた。
+//   前田編は西の脇へ寄せる間も命四十五で退く。退く先は、本人が丸の正面寄りにいれば六十m 余り西の窪地でなく、
+//   近くの篠山の北の麓（櫓の狙いの外）にする（撃つ所・敵の数は変えない）
+const RALLY = { x: 12, z: 32 };   // b_k11_sanadamaru.js の RALLY と同じ
+sanadamaru.back = function (rt, who, text, o = {}) {
+  const st = k11_sanadamaru.back.call(this, rt, who, text, o);
+  if (o.label !== '西の脇の窪地' || !o.to) return st;
+  const far = o.to, near = k11_sanadamaru.back.call(this, rt, who, text, { ...o, to: RALLY, label: '篠山の北の麓' });
+  const fs = st.start, ft = st.tick;
+  st.start = (rt2, C, m, ctx) => {
+    const u = rt2.player && rt2.player.u;
+    C.osakaNear = !!(rt2.flags.s3Bail && u && Math.hypot(u.pos.x - RALLY.x, u.pos.z - RALLY.z) < Math.hypot(u.pos.x - far.x, u.pos.z - far.z));
+    return (C.osakaNear ? near.start : fs)(rt2, C, m, ctx);
+  };
+  // K582 12/05 04:30 UTC クラウド b_osaka 持ち主 act bot --mobile（449秒）：③の深手の退きで西の柵から麓 (12,32) まで八十m を三十五秒
+  //   歩くだけになり（287→322秒）、戦が七分を越えた。深手の退きは、十八秒を過ぎて麓から五十m 内（丸から離れ篠山の陰に入った所）なら着いた事に（敵は弱めない）
+  st.tick = (rt2, C, m, ctx, el, dt) => {
+    if ((C.osakaNear ? near.tick : ft)(rt2, C, m, ctx, el, dt)) return true;
+    const p = rt2.player && rt2.player.u;
+    if (rt2.flags.s3Bail && el >= 18 && p && p.alive && C.at && Math.hypot(C.at.x - RALLY.x, C.at.z - RALLY.z) < 1
+      && Math.hypot(p.pos.x - RALLY.x, p.pos.z - RALLY.z) < 50) { C.arr = true; return true; }
+    // 12/05 20:00 UTC クラウド b_osaka 持ち主（K582・一戦 4〜7分）：描かずの速回し（_osk_steps.mjs）で③の退き（西の脇の窪地へ）が 24・35秒。
+    //   本人は既に柵の十六m 外（丸の真ん中から六十八m・(-23,24)）に居るのに、窪地 (-60,-7) まで五十m を歩き直していた（戦 439秒）
+    //   → 十二秒を過ぎて丸の真ん中から六十二m より外（柵の十六m 外・櫓の狙いの外れ）なら退いた事に（敵は弱めない。?osk3back=0 で前）
+    if (el >= 12 && p && p.alive && Math.hypot(p.pos.x, p.pos.z + 40) >= 62 && !/[?&]osk3back=0/.test(globalThis.location?.search || '')) { C.arr = true; return true; }
+    return false;
+  };
+  return st;
+};
+// ③ 横の鉄砲衆を抑える段が三分半続いた（11/10 遊んだ：210→430 秒。手本は第二の攻め全体で二分半）。
+//   百十秒寄せ続ければ、半ばを討てなくても鉄砲衆は塀の内へ引く（引かせ方は徳川編の段のまま）
+// 12/05 16:45 UTC クラウド b_osaka 持ち主：下の定めが上の 16:10 の定め（寄せた後四十秒で引かせる）を k11 から作り直して消していた
+//   （③のこの小段が 57〜61秒のまま）→ 上の定めの上に重ねる
+const subdue1610 = sanadamaru.subdue;
+sanadamaru.subdue = function (o) {
+  const st = subdue1610.call(this, o), tick = st.tick;
+  // 12/05 03:55 UTC クラウド b_osaka 持ち主：③の始めの飛びを直した後、act bot --mobile 六本のうち四本が 530〜541秒（七分を越す）。この段が 38〜76秒 → 七十五秒で引かせる
+  // 12/05 19:45 UTC クラウド b_osaka 持ち主（K582・一戦 4〜7分）：描かずの速回し三本（_osk_steps.mjs）で戦 427〜445秒・この段 36・40・76秒（本人が寄せきれない回は七十五秒の刻限まで）
+  //   → 五十秒で引かせる（寄せた後の四十秒・数・強さは同じ。?osksub50=0 で七十五秒）
+  const capS = /[?&]osksub50=0/.test(globalThis.location?.search || '') ? 75 : 50;
+  st.tick = (rt, C, m, ctx, el, dt) => { if (el > capS) C.pressT = Math.max(C.pressT || 0, 100); return tick.call(st, rt, C, m, ctx, el, dt); };
+  // 12/20 05:20 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず 0513：本人が鉄砲衆の持ち場の二十三m 内 (-48,-25) で四十秒撃たれながら寄せ、
+  //   この段で三人討ったのに、共通の物差し（場に段の半分）に届かず 417秒に「持ち場の務めを果たせず」で負け）。
+  //   徳川編（k11 の K11S3ME）と同じく、本人が二十八m 内へ二十五秒寄せたら（一人討てば十二秒）務めを果たした事に（数・強さ・刻限は同じ・?osk3me=0 で前）
+  if (!st.didMission && !/[?&]osk3me=0/.test(globalThis.location?.search || '')) {
+    st.didMission = (rt, C) => (C.meT || 0) >= 25 || (C.meT || 0) >= 12 && (rt.stats?.kills || 0) - (C.k0 || 0) >= 1;
+  }
+  return st;
+};
+// 12/05 16:40 UTC クラウド b_osaka 持ち主（K582・一戦 4〜7分）：act bot --mobile 1552 三本で戦が 481〜524秒。
+//   ②『柵へ寄れ』26〜45秒・『柵を引き倒せ』31〜40秒・③『西の柵を打ち倒せ』27〜42秒が長い →
+//   前田編は、本人が柵の三十歩内に居て、柵の組が取り付いた（ramWorkT）か二十二秒たてば柵が倒れる・傾ぐ（数・強さ・撃つ所は同じ）。
+//   ②の寄せは輪を広げるのを十八秒から・三十二秒で次へ。?osklen=0 で前
+const OSK_LEN = !(typeof location !== 'undefined' && /[?&]osklen=0/.test(location.search || ''));
+if (OSK_LEN) {
+  const push0 = sanadamaru.push;
+  sanadamaru.push = function (o) {
+    if (o.label === '真田丸の正面') o = { ...o, wideT: Math.min(o.wideT || 60, 18), limit: Math.min(o.limit ?? Infinity, 32) };
+    return push0.call(this, o);
+  };
+}
+// 12/19 08:45 UTC クラウド b_osaka 持ち主（天王寺の関所 ✕ 点46：②の段の斬り合う兵の中央値0。正面へ寄せる三十秒余り、百m 内に敵187人が居ても刃の届く相手が0・
+//   東の口の槍は「柵を引き倒せ」の二秒目まで出ない）：寄せ手が柵の際へ来れば、丸の兵は口から出て突き払った（打って出・docs/sanadamaru_spec_1109.md）。
+//   前田編は、本人が正面の柵の四十m 内へ寄せたら、東の口の内の槍衆（今いる十人・新しく足さない）を柵の外の際へ出して寄せ手と斬り合わせ、
+//   ③の西へ回る段に入ったら口の内へ戻す（数・強さ・撃つ所は同じ）。?osk2out=0 で前
+const OSK2OUT = !/[?&]osk2out=0/.test(globalThis.location?.search || '');
+const OSK2FOE = !/[?&]osk2foe=0/.test(globalThis.location?.search || '');
+// 12/19 23:35 UTC 持ち主（描かずの探り _osk_s2probe：②で本人が篠山から柵へ下る 91〜116秒、東の口から出た槍二組は本人の四十六〜五十m 先で
+//   的が本人の三十m・組の三十五m の外に誰も居ず本人だけを追い、後ろの前田の組（六十m 余り）と斬り合わず斬0 が二十五秒続いた）：
+//   本人の九十五m 内に居る前田の兵なら組の六十m 内まで的に取る（数・強さは同じ）。?osk2wide=0 で前
+const OSK2WIDE = !/[?&]osk2wide=0/.test(globalThis.location?.search || '');
+const F2AT = polarM(0.2, FENCE_M + 5);
+const OSK2LK = { armor: 0x8e1f16, lace: 0xb8342a, flag: 'sanada' };
+function osk2Out(rt) {
+  const F = rt.flags;
+  if (F._osk2g !== undefined) return;
+  F._osk2g = null;
+  const gi = (rt.army.groups || []).find((q) => q.name === '東の口の内の槍衆' && q.count > 0 && !q.routed);
+  if (!gi) return;
+  // 丸の内は塀と閉じた口で塞がれ、内の組は外へ歩けない（要を柵の外に置くと塀の内 (26,-23) で止まった）→ 内の十人を丸へ引いた物として外し、
+  //   同じ数を東の口の外に立てて柵の際へ出す（徳川編の打って出 sallyFromReserve と同じ手・本物の兵の数は増えない）
+  // 12/19 10:30 UTC 持ち主：fixed を付けないと共通の K712（戦の途中の寄せの組は本人の百二十m 先に立てる・bhelp.js enemyGroup）で (63,-84) へ移され、四十秒歩いた。口の外に立てる（fixed・k712here）
+  const home = { x: gi.anchor.x, z: gi.anchor.z }, fac = gi.facing;
+  const us = gi.units.filter((u) => u.alive && !u.gone);
+  const nS = us.filter((u) => u.type === 'samurai').length, nA = us.length - nS;
+  for (const u of us) { try { rt.army.despawn(u); } catch (e) { /* そのまま */ } }
+  const g = enemyGroup(rt, { faction: 'toyotomi', name: '東の口から出た真田の槍', popOk: true, fixed: true, k712here: true, anchor: PORT_M(1), facing: -0.6, width: 6, aggro: 16, order: 'attack', seekRange: 40, noRout: true },
+    [{ type: 'samurai', n: nS, o: OSK2LK }, { type: 'ashigaru', n: nA, o: OSK2LK }]);
+  g.popOk = true; g.fixed = false; g.anchor = { x: F2AT.x, z: F2AT.z }; g.dest = { x: F2AT.x, z: F2AT.z }; g.dmgMult = 0.4; g.sortie = true;   // popOk：口から出る兵（共通の新手の出所 spawn_hide.js で遠くの群れへ移さない）
+  g._osk2home = home; g._osk2fac = fac; g._osk2n = [nS, nA];
+  F._osk2g = g;
+  if (OSK2RES) osk2Res(rt);
+  rt.say('足軽', '東の口から槍が出た！　柵の前で迎え撃て！', 3);
+}
+// 12/19 14:45 UTC クラウド b_osaka 持ち主（関所 ✕ 点44：②の柵の前六十八秒 敵189 斬0。打って出た槍は十人だけで段の半分も斬り合いが続かない）：
+//   丸の内の真田の予備（二十人×四組・hold のまま本人の四十〜六十m 奥）のうち東の口に一番近い一組を、口の槍と一緒に柵の外へ出す
+//   （内の兵を外して同じ数を口の外に立てる＝本物の兵の数は増えない・強さは口の槍と同じ。③で口へ戻し丸の内の持ち場に立て直す）。?osk2res=0 で前
+// 12/19 14:55 UTC 同（描かずの探り・prototype/tools/_osk_probe1219.mjs git 外）：口の槍と予備は本人が柵の六十m 内に来た 90秒に出て、110〜135秒は斬り合う（斬 5〜14）が、
+//   ②の始め 67〜90秒は本人が柵へ歩く間で斬り合い0（段の半分）。真田は寄せが空堀の前へ来る所で打って出た → 本人が柵の百m 内に入ったら出し、
+//   本人の八十五m 内なら前田の兵へ寄せて当てる（前は六十m・五十m。数・強さは同じ）。?osk2far=0 で前
+const OSK2FAR = !/[?&]osk2far=0/.test(globalThis.location?.search || '');
+const OSK2RES = !/[?&]osk2res=0/.test(globalThis.location?.search || '');
+function osk2Res(rt) {
+  const F = rt.flags, P1 = PORT_M(1);
+  const R = (F.maruRes || []).filter((q) => q.count > 0 && !q.routed && q.anchor);
+  if (!R.length) return;
+  const gi = R.reduce((a, q) => (Math.hypot(q.anchor.x - P1.x, q.anchor.z - P1.z) < Math.hypot(a.anchor.x - P1.x, a.anchor.z - P1.z) ? q : a));
+  const us = gi.units.filter((u) => u.alive && !u.gone);
+  if (!us.length) return;
+  const nS = us.filter((u) => u.type === 'samurai').length, nA = us.length - nS;
+  const home = { x: gi.anchor.x, z: gi.anchor.z };
+  for (const u of us) { try { rt.army.despawn(u); } catch (e) { /* そのまま */ } }
+  const at = polarM(0.45, FENCE_M + 5);
+  const g = enemyGroup(rt, { faction: 'toyotomi', name: '東の口から出た真田の予備', popOk: true, fixed: true, k712here: true, anchor: PORT_M(1), facing: -0.6, width: 8, aggro: 16, order: 'attack', seekRange: 40, noRout: true },
+    [{ type: 'samurai', n: nS, o: OSK2LK }, { type: 'ashigaru', n: nA, o: OSK2LK }]);
+  g.popOk = true; g.fixed = false; g.anchor = { x: at.x, z: at.z }; g.dest = { x: at.x, z: at.z }; g.dmgMult = 0.4; g.sortie = true;
+  for (const u of g.units) u.keepReal = true;
+  g._osk2home = home; g._osk2fac = gi.facing || 0; g._osk2n = [nS, nA]; g._osk2res = true;
+  F._osk2g2 = g;
+}
+// ③に入ったら東の口へ引かせ、口に着いたら丸の内へ戻った物として外し、元の口の内の槍衆を同じ数で立て直す
+function osk2Tick(rt) {
+  osk2TickG(rt, rt.flags._osk2g);
+  osk2TickG(rt, rt.flags._osk2g2);
+  const g3 = rt.flags._osk3g;
+  if (g3) { if (rt.flags.step !== 3 && !g3._osk2back) osk2HomeG(rt, g3); osk2TickG(rt, g3); }
+  const g4 = rt.flags._osk3g2;
+  if (g4) { if (rt.flags.step !== 3 && !g4._osk2back) osk2HomeG(rt, g4); osk2TickG(rt, g4); }
+}
+// 12/19 23:45 UTC 持ち主（関所 ✕・③の西へ回る段の斬の中央値0。探り _osk_s2probe で本人が丸の西 (-56,-10)〜(-53,-48) を回る間、
+//   西の口の内の槍衆十人は口の内 (四十m 余り) に hold のまま・塀越しで刃が届かず、本人の百m 内の斬り合いは0〜8）：
+//   東の口と同じく、③で本人が西の口の百m 内に来たら内の十人を外し同じ数を西の口の外に立てて前田の兵へ当て、③を出たら口の内へ戻す
+//   （本物の兵の数は増えない・強さは東の口の槍と同じ 0.4 倍）。?osk3out=0 で前
+const OSK3OUT = !/[?&]osk3out=0/.test(globalThis.location?.search || '');
+function osk3Out(rt) {
+  const F = rt.flags;
+  if (F._osk3g !== undefined) return;
+  F._osk3g = null;
+  const gi = (rt.army.groups || []).find((q) => q.name === '西の口の内の槍衆' && q.count > 0 && !q.routed);
+  if (!gi) return;
+  const home = { x: gi.anchor.x, z: gi.anchor.z }, fac = gi.facing, at = polarM(-0.97, FENCE_M + 9);
+  const us = gi.units.filter((u) => u.alive && !u.gone);
+  const nS = us.filter((u) => u.type === 'samurai').length, nA = us.length - nS;
+  for (const u of us) { try { rt.army.despawn(u); } catch (e) { /* そのまま */ } }
+  const g = enemyGroup(rt, { faction: 'toyotomi', name: '西の口から出た真田の槍', popOk: true, fixed: true, k712here: true, anchor: PORT_M(-1), facing: 0.6, width: 6, aggro: 16, order: 'attack', seekRange: 40, noRout: true },
+    [{ type: 'samurai', n: nS, o: OSK2LK }, { type: 'ashigaru', n: nA, o: OSK2LK }]);
+  g.popOk = true; g.fixed = false; g.anchor = { x: at.x, z: at.z }; g.dest = { x: at.x, z: at.z }; g.dmgMult = 0.4; g.sortie = true;
+  g._osk2home = home; g._osk2fac = fac; g._osk2n = [nS, nA]; g._osk2side = -1;
+  F._osk3g = g;
+  if (OSK3RES) osk3Res(rt);
+  rt.say('足軽', '西の口からも槍が出た！', 3);
+}
+// 12/20 01:45 UTC クラウド b_osaka 持ち主（関所 ✕・③西へ回る段 斬0。探り _osk_s2probe：③に入ると東の口の槍は討たれて一〜二人、
+//   西の口の槍九人だけが本人の二十〜五十m に居て、丸の内の予備二十人×三組は四十五〜五十m 奥の塀の内で hold のまま）：
+//   東の口と同じく、西の口の槍が出る時に西の口に一番近い丸の内の予備の一組も西の口の外へ出し、③を出たら丸の内の持ち場へ戻す
+//   （内の兵を外して同じ数を外に立てる＝本物の兵の数は増えない・強さは口の槍と同じ 0.4 倍）。?osk3res=0 で前
+const OSK3RES = !/[?&]osk3res=0/.test(globalThis.location?.search || '');
+function osk3Res(rt) {
+  const F = rt.flags, P = PORT_M(-1);
+  const R = (F.maruRes || []).filter((q) => q.count > 0 && !q.routed && q.anchor);
+  if (!R.length) return;
+  const gi = R.reduce((a, q) => (Math.hypot(q.anchor.x - P.x, q.anchor.z - P.z) < Math.hypot(a.anchor.x - P.x, a.anchor.z - P.z) ? q : a));
+  const us = gi.units.filter((u) => u.alive && !u.gone);
+  if (!us.length) return;
+  const nS = us.filter((u) => u.type === 'samurai').length, nA = us.length - nS;
+  const home = { x: gi.anchor.x, z: gi.anchor.z };
+  for (const u of us) { try { rt.army.despawn(u); } catch (e) { /* そのまま */ } }
+  const at = polarM(-0.85, FENCE_M + 6);
+  const g = enemyGroup(rt, { faction: 'toyotomi', name: '西の口から出た真田の予備', popOk: true, fixed: true, k712here: true, anchor: P, facing: 0.6, width: 8, aggro: 16, order: 'attack', seekRange: 40, noRout: true },
+    [{ type: 'samurai', n: nS, o: OSK2LK }, { type: 'ashigaru', n: nA, o: OSK2LK }]);
+  g.popOk = true; g.fixed = false; g.anchor = { x: at.x, z: at.z }; g.dest = { x: at.x, z: at.z }; g.dmgMult = 0.4; g.sortie = true;
+  for (const u of g.units) u.keepReal = true;
+  g._osk2home = home; g._osk2fac = gi.facing || 0; g._osk2n = [nS, nA]; g._osk2res = true; g._osk2side = -1;
+  F._osk3g2 = g;
+}
+const OSK3FAR = !/[?&]osk3far=0/.test(globalThis.location?.search || '');
+function osk2TickG(rt, g) {
+  if (!g || g._osk2in) return;
+  // 12/19 10:35 UTC 持ち主（描かずの探り p1）：口の外の柵の際 (33,7) に立っても、本人は二十五m 西 (11,8)〜(11,19) で柵を引き、三十秒余り組まなかった。
+  //   柵の前にいる間は本人を狙わせ、持ち場を本人の所へ寄せる（打って出た槍が縄を引く者を突きに来る・数・強さは同じ）
+  if (!g._osk2back) {
+    const pu = rt.player.u;
+    if (g.count > 0 && pu.alive && rt.t - (g._osk2seek || 0) > 1.5) {
+      g._osk2seek = rt.t;
+      const c = g.center();
+      // 12/19 12:30 UTC 持ち主（関所 ✕・②の斬の中央値0）：本人だけを狙わせると、関所の不死身の本人の十五m 先に二十秒立ったまま刃を振らなかった。
+      //   本人の三十m 内か槍の組の三十五m 内に前田の兵（先手・二の手・柵を破る組）が居れば、本人の組の外で一番近い前田の兵を的にし、寄せ手と斬り合わせる
+      //   （本人が三・五m 内に来れば先に本人へ応戦するのは共通の決まり・数・強さは同じ。?osk2foe=0 で前）
+      // 12/20 01:35 UTC 持ち主（関所 ✕・③の斬0：③で外に残した槍が本人の八十五m の外に置かれ、的を替えず立ったまま）：
+      //   ③〜④（OSK3KEEP の間）は百七十m 内なら的を替え、本人の三十m 内の前田の兵へ寄せる（数・強さは同じ。?osk3far=0 で前）
+      if (Math.hypot(c.x - pu.pos.x, c.z - pu.pos.z) < (OSK3KEEP && OSK3FAR && rt.flags.step >= 3 ? 170 : OSK2FAR ? 85 : 50)) {
+        let fo = pu;
+        if (OSK2FOE) {
+          let bd = 99;
+          for (const q of rt.army.groups) {
+            if (q.team !== 0 || q.isPlayerSquad || !q.count || q.routed) continue;
+            for (const v of q.units) {
+              if (!v.alive || v.gone || v === pu) continue;
+              const dp = Math.hypot(v.pos.x - pu.pos.x, v.pos.z - pu.pos.z);
+              const dc = Math.hypot(v.pos.x - c.x, v.pos.z - c.z);
+              if (dp > 30 && dc > (OSK2WIDE && dp < 95 ? 60 : 35)) continue;
+              if (dc < bd) { bd = dc; fo = v; }
+            }
+          }
+        }
+        g.focus = fo; g.order = 'attack'; g.anchor = { x: fo.pos.x, z: fo.pos.z }; g.dest = g.anchor;
+      }
+    }
+    return;
+  }
+  const us = g.units.filter((u) => u.alive && !u.gone);
+  const c = us.length ? g.center() : g.dest;
+  if (us.length && Math.hypot(c.x - g.dest.x, c.z - g.dest.z) > 6 && rt.t - g._osk2back < 40) return;
+  g._osk2in = true;
+  for (const u of us) { try { rt.army.despawn(u); } catch (e) { /* そのまま */ } }
+  const nS = Math.min(g._osk2n[0], us.filter((u) => u.type === 'samurai').length), nA = Math.max(0, us.length - nS);
+  if (!us.length) return;
+  const res = g._osk2res;
+  const gi = enemyGroup(rt, { faction: 'toyotomi', name: res ? '丸の内の真田の予備' : g._osk2side === -1 ? '西の口の内の槍衆' : '東の口の内の槍衆', anchor: g._osk2home, fixed: true, order: 'hold', facing: g._osk2fac, width: res ? 9 : 7, spacing: res ? 1.4 : 1.3, aggro: res ? 4 : 6, noRout: true, formation: 'yari' },
+    [{ type: 'samurai', n: nS, o: OSK2LK }, { type: 'ashigaru', n: nA, o: OSK2LK }]);
+  gi.stay = true; gi.popOk = true;
+  if (res) { for (const u of gi.units) u.keepReal = true; (rt.flags.maruRes || (rt.flags.maruRes = [])).push(gi); }
+}
+function osk2Home(rt) {
+  osk2HomeG(rt, rt.flags._osk2g);
+  osk2HomeG(rt, rt.flags._osk2g2);
+}
+function osk2HomeG(rt, g) {
+  if (!g || g._osk2back) return;
+  g._osk2back = rt.t || 1;
+  const c = g.count ? g.center() : PORT_M(g._osk2side || 1);
+  g.focus = null; g.aggro = 3; g.keepMoveOrder = true; g.order = 'move'; g.dest = PORT_M(g._osk2side || 1); g.anchor = { x: c.x, z: c.z }; g.noRout = true;
+  for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+}
+// 12/19 11:00 UTC 持ち主（描かずの探り p3・関所 味100m 内が天王寺の三割）：②で本人が柵の際 (8,15) に着いても、先手（山崎長徳の組）と二の手は
+//   hold の持ち場の滑り（army_groups.js の glide・遅れ待ち）で一秒一m半ほどしか寄らず、四十〜六十m 後ろの (9,77)(20,52) に居た。
+//   本人が柵の二十五m 内に居る間は、二組を本人の左右九m（柵の四m 外）へ move で寄せ、着いたらそこで構える（数・強さは同じ）
+// 12/19 15:50 UTC 持ち主（描かずの探り：②の七十五秒のうち本人が柵の二十五m 内に居たのは終わりの十五秒だけ。本人が篠山から柵へ下る (17,99)→(-2,37) の
+//   六十秒、二組は hold の持ち場 (9,120)→(7,82) に残り本人の三十〜五十五m 後ろ・打って出た真田の槍とは柵を破る組しか当たらなかった）：
+//   柵の九十m 内では二組を本人の左右九m・五m 後ろへ付いて歩かせ、寄る道で打って出た槍が三十m 内に来ればその組へ槍を合わせる（数・強さは同じ）。?osk2walk=0 で前
+const OSK2WALK = !/[?&]osk2walk=0/.test(globalThis.location?.search || '');
+function osk2Close(rt) {
+  const F = rt.flags, pu = rt.player.u;
+  if (!pu.alive || rt.t - (F._osk2cT || 0) < 2) return;
+  F._osk2cT = rt.t;
+  const P = pu.pos, rx = P.x - CM.x, rz = P.z - CM.z, r = Math.hypot(rx, rz) || 1;
+  const near = r <= FENCE_M + 25;
+  if (!near && !(OSK2WALK && r < FENCE_M + 90)) return;
+  const ux = rx / r, uz = rz / r, R = near ? Math.max(r, FENCE_M + 4) : r + 5;
+  const gs = (rt.army.groups || []).filter((g) => g.team === 0 && g.count > 0 && (g.name === '山崎長徳の組' || g.name === '本多政重の二の手'));
+  const outs = OSK2WALK ? (rt.army.groups || []).filter((q) => q.team === 1 && q.count > 0 && !q.routed && /^東の口から出た真田の/.test(q.name || '')) : [];
+  gs.forEach((g, i) => {
+    const sd = i ? 1 : -1, spot = { x: CM.x + ux * R - uz * 9 * sd, z: CM.z + uz * R + ux * 9 * sd };
+    const c = g.center();
+    // 寄る道で打って出た真田の槍が三十m 内に来たら、その組へ槍を合わせる（持ち場へ戻すのは次の二秒の見回り）
+    const foe = outs.find((q) => { const qc = q.center(); return Math.hypot(qc.x - c.x, qc.z - c.z) < 30; });
+    if (foe) { const qc = foe.center(); g.order = 'attack'; g.aggro = 24; g.dest = { x: qc.x, z: qc.z }; g.anchor = { x: qc.x, z: qc.z }; g.onArrive = null; return; }
+    if (Math.hypot(c.x - spot.x, c.z - spot.z) < (near ? 12 : 8)) return;
+    g.order = 'move'; g.dest = spot; g.facing = Math.atan2(-ux, -uz);
+    g.onArrive = (q) => { q.order = 'hold'; q.anchor = { x: spot.x, z: spot.z }; };
+  });
+}
+// 12/20 00:45 UTC クラウド b_osaka 持ち主（天王寺の関所 ✕ 点44 斬0・③西へ回る段 敵155 斬0）：②で東の口から打って出た槍と予備を③の入りで口へ引かせていたので、
+//   ③の四十五秒は百m 内に敵が百五十人居ても刃の届く相手が0だった。打って出た兵は西へ回る寄せ手を追って槍を合わせたまま（的は②と同じ本人の組の外の前田の兵）、
+//   ④（柵前の整理）に入ってから口へ引かせる（数・強さ 0.4 倍は同じ）。?osk3keep=0 で前
+const OSK3KEEP = !/[?&]osk3keep=0/.test(globalThis.location?.search || '');
+if (OSK2OUT) {
+  const push1 = sanadamaru.push;
+  sanadamaru.push = function (o) {
+    const st = push1.call(this, o);
+    if (o.label !== '真田丸の正面' && o.label !== '西の脇') return st;
+    const tick = st.tick;
+    st.tick = (rt, C, m, ctx, el, dt) => {
+      const u = rt.player.u;
+      if (o.label === '西の脇') { if (!OSK3KEEP) osk2Home(rt); if (OSK3OUT && u.alive && rt.flags.step === 3) { const w = PORT_M(-1); if (Math.hypot(u.pos.x - w.x, u.pos.z - w.z) < 100) osk3Out(rt); } }
+      else osk2Close(rt);
+      if (o.label === '西の脇' && OSK3KEEP) osk2Close(rt);   // ③も先手と二の手を本人の左右に付いて歩かせる（味方の百m 内が②の三割・天王寺の四割）
+      if (o.label !== '西の脇' && u.alive && Math.hypot(u.pos.x - F2AT.x, u.pos.z - F2AT.z) < (OSK2FAR ? 100 : 60)) osk2Out(rt);
+      return tick.call(st, rt, C, m, ctx, el, dt);
+    };
+    return st;
+  };
+}
+// 11/18 クラウド持ち主 act bot：⑤の始めに一度だけ寄せた後の手三組は、本人が柵へ進んだ後も始めの場所 (-16,35)(8,39)(-3,38) で
+//   321〜371秒 move のまま立ち尽くした（着いた後に本人が離れた）。⑤の間は八秒ごとに本人の後ろへ寄せ直し、塊を本人に付いて来させる
+function followJam(rt) {
+  const F = rt.flags;
+  if (F.step !== 5 || F.ending) return;
+  if (F.jamFollowT != null && rt.t - F.jamFollowT < 8) return;
+  F.jamFollowT = rt.t;
+  const P = rt.player && rt.player.u && rt.player.u.alive && rt.player.u.pos;
+  if (!P) return;
+  for (const g of F.jam || []) {
+    if (!g || !g.count || !g.dest || (g.order !== 'move' && !g._osakaLine)) continue;
+    const c = g.center();
+    if (Math.hypot(c.x - P.x, c.z - P.z) > 22) { for (const q of F.jam) if (q) { q._osakaLine = false; q.formation = 'column'; } jamBehind(rt); return; }
+  }
+  // 11/18 クラウド持ち主 act bot：寄せ先に着いた後の手が縦の列（column）のまま move で四十秒立ち尽くした（281〜301秒 (-14,23)）。
+  //   着いた組は槍を揃えて丸の方（北）へ向く二の線の構えに替える（本人が二十二歩より離れれば、上の寄せ直しでまた付いて来る）
+  for (const g of F.jam || []) {
+    if (!g || !g.count || g.order !== 'move' || !g.dest || g._osakaLine) continue;
+    const c = g.center();
+    if (Math.hypot(c.x - g.dest.x, c.z - g.dest.z) > 4) continue;
+    g._osakaLine = true; g.order = 'hold'; g.formation = 'yari'; g.facing = Math.PI; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z };
+  }
+  // 寄せ先に着いて、打って出の敵が十五歩の内にいる組は、立ったままにせず斬り合いに入る（11/18 act bot：416秒 富田の組が (11,25) で move のまま止まった）
+  const foes = (rt.army.groups || []).filter((q) => q.team === 1 && q.count > 0 && q.sortie);
+  for (const g of F.jam || []) {
+    if (!g || !g.count || (g.order !== 'move' && !g._osakaLine) || !g.dest) continue;
+    const c = g.center();
+    if (Math.hypot(c.x - g.dest.x, c.z - g.dest.z) > 5) continue;
+    if (!foes.some((q) => { const e = q.center(); return Math.hypot(e.x - c.x, e.z - c.z) < 15; })) continue;
+    g._osakaLine = false; g.order = 'attack'; g.keepMoveOrder = false; g.aggro = 15;
+  }
+  // 丸の内から出た槍は東の口の外 (40,-11) で相手を探せず、遠くの軽い動かしの間に十一人が一点に重なって止まった（11/18 act bot 351秒）。
+  //   本人から二十五歩より遠い間は、前田の寄せ手の塊（本人の前）へ駆け寄らせ、着けば斬り合いに戻す
+  const sp = F.osakaSpear;
+  if (sp && sp.count > 0 && !sp.routed) {
+    const c = sp.center(), d = Math.hypot(c.x - P.x, c.z - P.z);
+    if (d > 25) {
+      const to = { x: P.x + (c.x - P.x) * 8 / d, z: P.z + (c.z - P.z) * 8 / d };
+      sp.order = 'move'; sp.dest = to; sp.anchor = to; sp.keepMoveOrder = true;
+      for (const u of sp.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+    } else if (sp.order === 'move') { sp.order = 'attack'; sp.keepMoveOrder = false; }
+  }
+  // 討たれ残った組（四人まで）が本人のそばで hold のまま敵の前に立ち尽くした（11/18 クラウド持ち主 act bot：321〜346秒
+  //   本多政重の二の手が一人で (4,26) に、301秒 山崎長徳の組が一人で (-2,24) に）。攻めの下知に替えても塀越しで相手が無く立ったまま
+  //   だった。前田の先手は大きな損を出して退いた（手負いの生き残りは竹束の陣へ下がる）。⑤の間、三人までの残りは竹束の陣へ退かせる
+}
+// K564 11/29 00:45 UTC クラウド b_osaka 持ち主：携帯の本物の兵の山（描かずの探り 340秒・⑦で 269、mem_budget で 278〜280・上限250）は、
+//   ⑥⑦で竹束の陣へ退く前田の新手（四十四人）・本多と前田の後の手（三十二人）がそのまま立つ分。携帯だけ、上限を越えた分を
+//   ⑥⑦は本人から六十m（足りなければ四十五m）より遠い、斬り合っていない名の無い味方から外す（竹束の陰へ下がった物。前線・本人の組・将と名のある者は残す）
+function campTrim(rt) {
+  const F = rt.flags, me = rt.player && rt.player.u;
+  if (!isTouch || !me || !me.alive || F.ending || !(F.step >= 2 && F.step <= 7) || (F._ctT || 0) > rt.t) return;
+  F._ctT = rt.t + 3;
+  let tot = 0; for (const x of rt.army.units) if (x.alive && !x.gone) tot++;
+  // ⑤の山（描かずの探り 273・285）は、徳川編の前を埋める前田の新手（一組二十一人）が上限の手前十四人の空きで立つ分（depth_reserve.js frontFill の room 14）。
+  //   携帯だけ、二十一人が入る空きが無い間は frontFill の次の見直しを三秒先へ送る（立つ組の形と強さは同じ・前の四十人の数えはそのまま）
+  if (F.step <= 5 && tot + 21 > (rt.def?.realCap ?? 250)) { const S = F._ff || (F._ff = { t: 0, n: 0, groups: [] }); if (S.t < rt.t + 3) S.t = rt.t + 3; }
+  let over = tot - (rt.def?.realCap ?? 250);
+  if (over <= 0) return;
+  const idle = (x) => x.team === me.team && !x.group?.isPlayerSquad && !x.atk && !x.target;
+  // ②〜⑤（寄せの最中・④の山 277）は徳川編の roomFar（上限＋十五で効く）より先に、上限で百三十m（足りなければ九十m）より遠い者だけ外す
+  const [a, b] = F.step >= 6 ? [60, 45] : [130, 90];
+  over -= pruneFar(rt, me, over, idle, a);
+  if (over > 0) over -= pruneFar(rt, me, over, idle, b);
+  // K564 11/29 03:50 UTC クラウド b_osaka 持ち主：半秒ごとの描かずの探り（--mobile）で山 285・286 は⑤の 320〜336秒＝打って出（大助の隊二十一・
+  //   丸の内から出た真田の槍十二・伊木遠雄の隊十五・槍の二番手十一）が続けて立つ所。その時は皆が本人から九十m の内で上の二つでは外れず、
+  //   前を埋めた前田の新手・後の手（筋書きの組なので pruneFar は触らない）が本人の後ろで待っていた。⑤までは越えた分を、
+  //   本人より丸から二十五m 以上後ろ（カメラの背）で四十m より遠い、斬り合っていない名の無い味方から外す（前と脇の兵・将・据えた鉄砲は残す）
+  if (over > 0 && F.step <= 5) {
+    const C = { x: 0, z: -40 }, rMe = Math.hypot(me.pos.x - C.x, me.pos.z - C.z), back = [];
+    for (const x of rt.army.units) {
+      if (!x.alive || x.gone || x.isPlayer || x.name || x.isSub || x.type === 'busho' || x.isStruct || x.civ || x.keepReal || !idle(x)) continue;
+      if (x.perch || x.tower || (x.officerGuard && x.officerGuard.alive) || /本陣|旗本/.test(x.group?.name || '')) continue;
+      const d = Math.hypot(x.pos.x - me.pos.x, x.pos.z - me.pos.z);
+      if (d > 40 && Math.hypot(x.pos.x - C.x, x.pos.z - C.z) - rMe > 25) back.push([d, x]);
+    }
+    back.sort((p, q) => q[0] - p[0]);
+    for (const [, x] of back) { if (over <= 0) break; try { rt.army.despawn(x); over--; } catch (e) { /* そのまま */ } }
+  }
+}
+// 11/18 クラウド持ち主 act bot：③でも本多政重の二の手が一人だけ西の柵の際 (-50,-9) に hold のまま二十秒余り立ち尽くした（226秒）。
+//   三人までの残りを竹束の陣へ退かせるのは③④⑤の間（⑥⑦は徳川編の withdraw が皆を戻す）
+function survivorsBack(rt, P) {
+  const F = rt.flags;
+  // 11/18 09:21 act bot：⑦でも前田の後の手の一人が (-1,11) で attack のまま二十秒立った。⑥⑦の残りも竹束の陣へ退かせる
+  if (F.ending || !(F.step >= 3 && F.step <= 7) || !P) return;
+  if (F.survBackT != null && rt.t - F.survBackT < 4) return;
+  F.survBackT = rt.t;
+  const squads = rt.squadGroups || [];
+  // 11/18 03:23 act bot：退かせた残り（山崎長徳の組の一人・本多政重の二の手の三人）が、徳川編の段の下知（hold・柵の外の持ち場）に
+  //   上書きされ、(-21,14)(-15,13) で三十秒余り立ち尽くした。退かせた組は四秒ごとに竹束の陣への move を言い直す
+  for (const g of rt.army.groups || []) {
+    if (!g._osakaBack || !g.count || g.routed || g.team !== 0) continue;
+    // 手負いが戻るなどで四人より多くなった組は、徳川編の下知に返す（引き合いにしない）
+    if (g.count > 6 || !g.name) { g._osakaBack = false; continue; }   // 11/18 09:18：四人に戻った組を放すと要だけ先に着き (-46,56) で立った。六人までは退かせ続ける
+    // 休ませた後に徳川編の段の下知（柵の外の持ち場）に上書きされたら、また竹束の陣へ退かせる
+    if (g._osakaRest) { if (g.order === 'hold' && g.anchor && g.anchor.z > 80) continue; g._osakaRest = false; }
+    // 11/19 06:25 クラウド持ち主 act bot：退かせた前田の新手の二人が西の (-77,-12) で兵の歩き先の無い move のまま二十秒（371秒・型=行き先無し）。
+    //   anchorWalk が動けない組をその場の控えにしても、ここが四秒ごとに竹束の陣への move に言い直して止まりに戻した。控えにした組は言い直さない
+    // 11/19 08:19 クラウド持ち主 act bot：⑥⑦（396〜496秒）本多政重の二の手の一人が篠山の西 (-44,15) で hold のまま百秒（型=持ち場で待つ）。
+    //   控えにした三人までの残りが、⑥⑦で竹束の陣から遠い（z<60）まま十二秒立てば、二度まで竹束の陣への move を言い直す。
+    //   それでも残る兵は、本人が四十歩より遠ければ竹束の陰へ下がった物として片付ける（名のある将は残す）
+    if (g._osakaStay) {
+      const cs = g.center();
+      if (g.order === 'hold' && F.step >= 6 && g.count <= 3 && cs.z < 60) {
+        g._osakaStayT = (g._osakaStayT || 0) + 4;
+        if (g._osakaStayT < 12) continue;
+        g._osakaStayT = 0;
+        if ((g._osakaStayN = (g._osakaStayN || 0) + 1) > 2) {
+          if (Math.hypot(cs.x - P.x, cs.z - P.z) > 40) for (const u of [...g.units]) if (u.alive && !u.gone && u.type !== 'busho' && !u.name) rt.army.despawn(u);
+          continue;
+        }
+        g._osakaStay = false;
+      } else { g._osakaStayT = 0; if (g.order === 'hold') continue; g._osakaStay = false; }
+    }
+    // 11/18 04:35 描かずの流し：竹束の陣に着いた残り（山崎長徳の組の三人）が、元の人数の縦の列の持ち場 (-38,107) に立ったまま
+    //   move の下知で四十秒余り（行き先 (-38,92)）。着いた残りは竹束の陰で丸の方（北）へ向いて休ませる（hold）
+    if (g.order === 'move' && g.dest && g.dest.z === 92) {
+      const c = g.center();
+      // 11/18 15:19 act bot：前田の新手の二人が竹束の陣の手前 (-22,83) で 376〜481秒 move のまま止まった（z>85 に届かず休みに入れない）。九歩手前から休ませる
+      if (c.z > 78 && Math.hypot(c.x - g.dest.x, c.z - 92) < 18) {
+        g._osakaRest = true; g.order = 'hold'; g.formation = 'line'; g.width = 4; g.facing = Math.PI;
+        g.anchor = { x: c.x, z: c.z }; g.dest = null; g.keepMoveOrder = false;
+        for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+      }
+      continue;
+    }
+    const c0 = g.center(), d = { x: Math.max(-40, Math.min(40, c0.x)), z: 92 };
+    // 11/18 07:31 act bot：退かせた残り（前田の新手の一〜三人）が (-42,49)(-46,55)(-50,61) で move のまま要（anchor）の速さ0で立ち尽くした。
+    //   要を行き先そのものに置くと要が歩かず（army_groups の move は要を行き先へ運ぶ）、遠くの兵は持ち場を引かれない。要は今いる所から歩かせる
+    g.order = 'move'; g.dest = d; g.anchor = { x: c0.x, z: c0.z }; g.keepMoveOrder = true; g.aggro = 3; g.fire = false; g.focus = null; g.assault = null; g.fixed = false; g.stay = false;
+    g.formation = 'column'; g.noRing = true;
+    for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+  }
+  for (const g of rt.army.groups || []) {
+    // 名の無い組は備の大将の守り（ai.js が持ち場・退き先を指図する）。退かせると指図と引き合いになり、行き先を替えながら立ち尽くした
+    //   （11/18 03:46・03:48 act bot：(-18,33) で行き先 (-35,11)・(-54,25) で行き先 (-63,53)）。名のある組だけを退かせる
+    if (!g.name) continue;
+    if (g.team !== 0 || !g.count || g.count > 3 || g._osakaBack || g.routed || g.isPlayerSquad || g.sortie) continue;
+    // 11/18 15:35 act bot：⑥で前田の後の手（寄せた後の手＝jam）の一人が (18,31) で attack のまま八十秒立った。後の手を外すのは⑤まで
+    if (squads.includes(g) || (F.step <= 5 && (F.jam || []).includes(g)) || (F.rams || []).includes(g) || /本陣|旗本/.test(g.name || '')) continue;
+    if (g.order !== 'hold' && g.order !== 'attack') continue;
+    const c = g.center();
+    // 11/18 14:24 act bot：⑥で前田の新手の一人が (15,66) に hold のまま二十秒（丸から遠い z>60 は拾わなかった）。⑥⑦は遠くの残りも退かせる
+    // 11/19 08:19：⑦で本人が竹束の陣へ下がると、篠山の西の残り (-44,15) は本人から六十歩より遠くなり拾われなかった。⑥⑦は広さを問わない
+    if ((Math.hypot(c.x - P.x, c.z - P.z) > 60 && F.step < 6) || (c.z > 60 && F.step < 6)) continue;
+    const d = { x: Math.max(-40, Math.min(40, c.x)), z: 92 };
+    // 円陣（ring）の形のままでは行軍しない（army_groups.js：ring は marching に入らない）。11/18 03:17 act bot：大将を囲んだ円陣の
+    //   残り一人二人が (-33,14)(-47,7) で move のまま四十秒立ち尽くした。退く時は縦の列に替える。
+    //   山崎長徳の組の一人は本人から三十歩より遠く (-52,-2) に残ったので、拾う広さを六十歩に
+    g.formation = 'column'; g.noRing = true;
+    g._osakaBack = true; g.order = 'move'; g.dest = d; g.anchor = { x: c.x, z: c.z }; g.keepMoveOrder = true; g.aggro = 3; g.fire = false;
+    g.focus = null; g.assault = null; g.fixed = false; g.stay = false;
+    for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+  }
+}
+// 11/18 クラウド持ち主 act bot 三回：討ち取り11・11・6、受けた傷は鉄砲だけで槍・刀は0（「7分で6人。斬り合う相手が少なくて退屈」）。
+//   ③の押し返してくる槍と⑤の打って出の間だけ、本人から二十歩内で塀を挟まない敵の槍の組を一つ本人へ向ける（木津川口の huntPlayer の形）。
+//   敵の数・強さは変えない。本人の命が五割を切ったら（徳川編の hunt と同じ。11/18 04:00 act bot：鉄砲の傷で七割を早く切り、刃の傷0・討ち取り5〜7の回）、塀を挟んだら、組が崩れたら放す
+//   11/18 02:35 クラウド持ち主：act bot 討ち取り 6〜16 で二回に一回『退屈』。⑤の打って出は前田の塊に先に揉まれるので、⑤だけ二十八歩まで拾う
+//   11/18 15:55 クラウド持ち主：act bot 六回のうち二回 討ち取り5・9で『退屈』。⑤は三十四歩まで拾う
+// K582 12/05 13:45 UTC クラウド b_osaka 持ち主 act bot --mobile（1320 の一本 481秒 ★★「行き先があるのに20秒動かない兵」）：④で西の口へ引かせた
+//   「西の口の真田の予備」の遠い兵が丸の内 (2,-18) で態[軽外・遠止箱]のまま、塀の向こうの行き先 (-40,-11) へ二十秒＝遠い兵の一歩が塀に塞がれて止まる。
+//   三木・越前一向と同じく、遠い兵が四秒塞がれたら柵の口（army.fenceGap）か置き物の端（army.solidGap）への歩き道を探す（数・強さ・行き先は変えない。
+//   戦の全体の回り道 def.farDetour は立てない）
+function osFarBoxWay(rt) {
+  const F = rt.flags, P = rt.player?.u, A = rt.army;
+  if (!P || F._osFarWayT > rt.t || !A.solidGap) return;
+  F._osFarWayT = rt.t + 2;
+  const gs = A.groups;
+  for (let gi = 0; gi < gs.length; gi++) {
+    const g = gs[gi];
+    if (g.civ || g.routed || !/^(attack|move|path)$/.test(g.order)) continue;
+    for (let i = 0; i < g.units.length; i++) {
+      const u = g.units[i];
+      if (!u.alive || u.gone || !u.qualityAbstract || u._farWhy !== '箱' || !u._farWant) { if (u._osBoxAt) u._osBoxAt = 0; continue; }
+      if (!u._osBoxAt) { u._osBoxAt = rt.t; continue; }
+      if (rt.t - u._osBoxAt < 4) continue;
+      const way = u._farGap || (u._farGap = { x: u.pos.x, z: u.pos.z, t: 0, wp: null, wpT: 0, wpSolid: null });
+      if (!way.wp && !(A.fenceGap && A.fenceGap(u, u._farWant, way))) A.solidGap(u, u._farWant, way);
+      u._osBoxAt = rt.t;
+    }
+  }
+}
+function huntPlayer(rt, dt) {
+  const F = rt.flags;
+  if ((F._huntT = (F._huntT || 0) - dt) > 0) return;
+  F._huntT = 0.5;
+  const P = rt.player && rt.player.u;
+  // 12/05 12:45 UTC クラウド b_osaka 持ち主 act bot（1238・⑤の討ち取り0）：二の構えの一斉射で命が三十前後になると打って出の組が本人へ向かず、
+  //   本人は大助の隊と離れたまま⑤が終わった → ⑤の下限三割の窓（s5Window）の間は、命が半ばを割っていても打って出の組を本人へ向ける
+  const on = P && P.alive && !F.ending && (F.step === 3 || F.step === 5) && (P.hp >= P.maxHp * 0.5 || s5Window(rt));
+  const c = F._huntC || (F._huntC = { x: 0, y: 0, z: 0 });
+  const ok = (g) => {
+    if (!on || g.routed || !g.count || g.order !== 'attack' || g.stay) return false;
+    g.center(c); c.y = rt.world.heightAt(c.x, c.z);
+    // 堀と段の内（丸の中心 (0,-40) から四十四歩の内）の組は向けない（11/18 02:47 act bot：⑤で本人が上の段 (-13,-8) へ誘われ、
+    //   降りられずに撃たれ続けて千八十秒で任務失敗）。野へ打って出た組だけを本人へ
+    if (Math.hypot(c.x, c.z + 40) < 44) return false;
+    return Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < (F.step === 5 ? 34 : 20) && !rt.army.wallBetween(c, g.team, P.pos);
+  };
+  let cur = F._hunter;
+  if (cur && (cur.focus !== P || !ok(cur))) {
+    if (cur.focus === P) { cur.focus = null; for (const u of cur.units) if (u.target === P) { u.target = null; u.aiT = 0; } }
+    cur.focusMeFirst = false; cur.focusMeRange = undefined;
+    cur = F._hunter = null;
+  }
+  if (cur || !on) return;
+  // 11/18 19:30 クラウド持ち主 act bot 二回：受けた傷は鉄砲だけで刃0（⑤で向けた真田大助の隊は本人の十七〜二十四歩で前田の塊と斬り結び、
+  //   三十秒余り本人に一太刀も来ない）。向けた組のうち本人の十歩内の兵は、手前の味方より本人へ打ち込む（田野・道明寺の focusMeFirst の形）
+  for (const g of rt.army.groups) if (g.team === 1 && !g.focus && !g.isPlayerSquad && ok(g)) { g.focus = P; g.focusMeFirst = true; g.focusMeRange = 10; F._hunter = g; return; }
+}
+// 11/18 03:23 act bot：柵を打つ段で遠くに残った柵を破る組は、篠山の北の麓 (18,42) へ退かせる（徳川編の withdraw）が、
+//   篠山の斜面 (18,47) で縦の列のまま move で六十秒立ち尽くした（146〜206秒）。着いた控えは槍を揃えて丸の方（北）へ向く横の列で待つ
+//   （次の柵を打つ段では徳川編の ramOrder が assault に替える）
+function ramsRest(rt) {
+  const F = rt.flags;
+  if (F.ending || (F._ramRestT != null && rt.t - F._ramRestT < 2)) return;
+  F._ramRestT = rt.t;
+  // 11/18 05:40 描かずの流し：③で打ち減らされた柵を破る組の残り一二人が、西の柵の外へ退く下知（行き先 (-64,1)）のまま
+  //   (-52,0) で柵に当たり 235〜262秒 立ち尽くした。八秒動けない二人までの残りは、篠山の北の麓の控え (18,42) へ退かせる（着けば下で休ませる）
+  for (const g of F.rams || []) {
+    if (!g || !g.count || g.routed || g.count > 2 || g.order !== 'move' || !g.dest || (g.dest.x === 18 && g.dest.z === 42)) { if (g) g._osakaStuck = null; continue; }
+    const c = g.center(), s = g._osakaStuck;
+    if (!s || Math.hypot(c.x - s.x, c.z - s.z) > 1.5) { g._osakaStuck = { x: c.x, z: c.z, t: rt.t }; continue; }
+    if (rt.t - s.t < 8) continue;
+    g._osakaStuck = null; g.formation = 'column'; g.noRing = true;
+    const d = { x: 18, z: 42 };
+    g.order = 'move'; g.dest = d; g.anchor = { x: c.x, z: c.z }; g.keepMoveOrder = true; g.aggro = 3; g.fire = false; g.focus = null; g.assault = null; g.fixed = false;
+    for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+  }
+  // 11/18 07:48 act bot：柵を打つ段の後、退いた柵を破る組（五人）が退き先 (-64,1) に着いたまま move の横の列で五十秒余り立った（271〜296秒）。
+  //   徳川編の withdraw は要（anchor）を行き先そのものに置くので、着いても「行く」のまま。どの退き先でも着いた組は北へ向いて待たせる
+  //   （次の柵を打つ段では徳川編の ramOrder が assault に替える）
+  for (const g of F.rams || []) {
+    // 11/18 22:46 act bot：⑤の後（321秒）に柵を破る組の一人が行き先の無い move のまま (12,46) で二十秒立った（型=行き先無し）→ その場の控えにする
+    if (g && g.count && !g.routed && g.order === 'move' && !g.dest) {
+      const c = g.center();
+      g.order = 'hold'; g.formation = 'line'; g.width = 6; g.facing = Math.PI; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z }; g.aggro = Math.max(g.aggro || 0, 12);
+      for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+      continue;
+    }
+    if (!g || !g.count || g.routed || g.order !== 'move' || !g.dest) continue;
+    const c = g.center(), far = Math.hypot(c.x - g.dest.x, c.z - g.dest.z);
+    // 11/18 09:25 act bot：篠山の北の斜面 (19,47) で十一人の横の列が麓の控えの八歩の外に掛かり、要は動くのに兵は二十秒立った。麓の控えは十二歩で着いた内に
+    // 11/18 09:43・09:46 act bot：五人・三人の組が西の退き先の手前 (-64,1)(-58,1) で move のまま二十秒立った（柵を打つ段の後）。
+    //   八秒動けない組は、そこを控えの場として北へ向いて待たせる（丸の外の柵より遠い所だけ）
+    if (far > (g.dest.x === 18 && g.dest.z === 42 ? 12 : 3)) {
+      const s = g._osakaRamWait;
+      if (!s || Math.hypot(c.x - s.x, c.z - s.z) > 1.5) { g._osakaRamWait = { x: c.x, z: c.z, t: rt.t }; continue; }
+      if (rt.t - s.t < 8) continue;
+      // 11/19 01:27 クラウド持ち主 act bot：柵を打つ段の後、柵を破る組の四人が西の柵の際 (-42,-4) で横の列のまま塀に塞がれて二十秒立った
+      //   （丸の外の柵より内は控えにしない決まりで、八秒動けなくても退き先へ歩けなかった）。柵の際で動けない組は、丸の中心から外向きに
+      //   六十四歩の所へ縦の列で一歩出す（着けば上の決まりで控えになる）
+      const r0 = Math.hypot(c.x, c.z + 40);
+      if (r0 < 56) {
+        if (r0 > 40 && !g._osakaOut) {
+          const d = { x: c.x * 64 / r0, z: -40 + (c.z + 40) * 64 / r0 };
+          g._osakaOut = true; g._osakaRamWait = null; g.formation = 'column'; g.noRing = true;
+          g.dest = d; g.anchor = { x: c.x, z: c.z };
+          for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+        }
+        continue;
+      }
+    }
+    g._osakaRamWait = null;
+    // 11/18 16:20 act bot：⑥（391秒）で控えに替えた柵を破る組の四人が (-17,47) で真田の打って出を前に hold のまま二十秒（退く時の aggro 3 のまま）。
+    //   控えは寄って来た敵には槍を合わせる（持ち場は離れない）
+    g.order = 'hold'; g.formation = 'line'; g.width = 6; g.facing = Math.PI; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z }; g.dest = null; g.aggro = Math.max(g.aggro || 0, 12);
+    for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+  }
+}
+// 11/18 03:17〜03:33 act bot 五回：控えに置いた前田の新手（槍二十人）が、二十歩の内に真田の兵を見ながら槍を揃えて hold のまま立った
+//   （176秒 (-73,-24)・206秒 (-32,21)・346秒 (-31,24)・376秒 (-35,24)）。③④⑤の間、塀を挟まず丸の外（中心から四十四歩より外）の敵が
+//   十八歩の内に来た控えは、控えの放ち（depth_reserve.js の release と同じ形）で打ちかからせる。兵は足さない
+function reserveEngage(rt) {
+  const F = rt.flags;
+  if (F.ending) return;
+  if (F._resEngT != null && rt.t - F._resEngT < 2) return;
+  F._resEngT = rt.t;
+  // 11/18 19:45 クラウド持ち主 act bot：⑤の間に二の線へ戻し始めた前田の新手（十一人・三人）が、⑥⑦に入ってから行き先 (2,24) に着いても
+  //   着いた判定（下のループ）が③〜⑤しか回らず、move のまま 451〜486秒 立った。戻しの着きだけは段を問わず見る
+  if (!(F.step >= 3 && F.step <= 5)) {
+    for (const g of rt.army.groups || []) if (g._osakaRelBack && g.team === 0 && g.count && !g.routed && g.order === 'move') relArrive(g);
+    return;
+  }
+  const ok = (o) => !o.fleeing && !o.downed && Math.hypot(o.pos.x, o.pos.z + 40) > 44;
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 0 || !g.count || g.routed || g.name !== '前田の新手' || g.order !== 'hold' || !g.stay) continue;
+    const c = g.center();
+    const e = rt.army.nearestEnemy({ pos: c, team: 0 }, 24, ok);   // 11/18 14:34 act bot：311秒 (-32,21) で二十歩余りの敵を前に二十秒 hold。十八歩→二十四歩
+    if (!e || rt.army.wallBetween(c, 0, e.pos)) {
+      // 11/19 05:22 クラウド持ち主 act bot：306〜326秒 前田の新手（十七人）が (-37,18) で柵・塀越しの二十五歩内の敵を前に二十秒 hold のまま。
+      //   越えて斬り掛かれない相手の前で控えが突っ立つのでなく、八秒で十四歩下がって竹束の陣の側で控え直す（新しく兵は足さない）
+      const w = e || rt.army.nearestEnemy({ pos: c, team: 0 }, 25, (o) => !o.fleeing && !o.downed && !o.noTarget);
+      if (!w) { g._osakaWallT = 0; continue; }
+      g._osakaWallT = (g._osakaWallT || 0) + 2;
+      if (g._osakaWallT < 8) continue;
+      g._osakaWallT = 0;
+      const dx = c.x - w.pos.x, dz = c.z - w.pos.z, L = Math.hypot(dx, dz) || 1;
+      const d = { x: Math.max(-70, Math.min(70, c.x + dx / L * 14)), z: Math.max(c.z + 6, Math.min(95, c.z + dz / L * 14)) };
+      g.order = 'move'; g.dest = d; g.anchor = { x: c.x, z: c.z }; g.keepMoveOrder = true; g.formation = 'column'; g.noRing = true; g.focus = null; g.stay = false;
+      g._osakaRel = true; g._osakaRelBack = true;
+      for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+      continue;
+    }
+    g.stay = false; g.fire = true; g.aggro = 14; g.seekRange = 30; g.order = 'attack'; g.dest = null; g.focus = null; g._osakaRel = true;
+  }
+  // 11/18 17:19 act bot：放った前田の新手（二十一人）が、相手の真田の兵が塀の内へ引いた後 (-33,19) で狙いの無いまま attack で二十秒立った
+  //   （丸の中心から六十七歩＝徳川編の柵の際の詰まり直しの外）。六秒だれも打ち合わなければ、本人の十二歩後ろの二の線へ戻して控えに返す
+  const P = rt.player && rt.player.u && rt.player.u.alive && rt.player.u.pos;
+  // 11/18 18:21 act bot：共通の控えの放ち（depth_reserve.js の release）で放たれた前田の新手は _osakaRel が無く、この戻しに掛からずに
+  //   181秒 (-74,-25)・306秒 (-32,20) で狙い無しの attack のまま二十秒立った。名で拾って同じに戻す
+  for (const g of rt.army.groups || []) {
+    // 11/19 01:41 クラウド持ち主 act bot：211秒 前田の新手（二十一人）が (-33,19) で attack のまま狙い無しで二十秒立った（着いて待つ）。
+    //   控えの放ちの後も持ち場の印（stay）が残った組はこの拾いから漏れていた。attack の前田の新手は stay に係わらず拾う
+    if (g.team === 0 && g.name === '前田の新手' && g.order === 'attack' && !g._osakaRel) g._osakaRel = true;
+    if (!g._osakaRel || g.team !== 0 || !g.count || g.routed) continue;
+    if (g.order === 'move' && g._osakaRelBack) { relArrive(g); continue; }
+    if (g.order !== 'attack') { g._osakaRelIdle = 0; continue; }
+    // 11/18 18:25 act bot：狙いは持つが塀の内の相手で届かず、組の真ん中が動かないまま二十秒（201秒 (-66,-20)・(-74,-25)）。
+    //   狙いが無ければ六秒、狙いがあっても斬り合わず二秒に一歩も動かなければ十秒で戻す
+    const gc = g.center(), lc = g._osakaRelC, still = lc && Math.hypot(gc.x - lc.x, gc.z - lc.z) < 1;
+    g._osakaRelC = { x: gc.x, z: gc.z };
+    // 11/19 06:44 クラウド持ち主 act bot：201秒 前田の新手（二十一人）が (-33,17) で歩き先を持つのに二十秒動かず（型=敵が遠く歩けず）。
+    //   二秒ごとに一歩ほど揺れるので「動かない」に数えられず戻しから漏れた。最初の居所から三歩と離れずに十二秒、だれも打ち合わなければ戻す
+    const rf = g._osakaRelRef;
+    if (!rf || Math.hypot(gc.x - rf.x, gc.z - rf.z) > 3 || g.units.some((u) => u.alive && u.atk)) g._osakaRelRef = { x: gc.x, z: gc.z, t: rt.t };
+    const stuck12 = rf && rt.t - rf.t >= 12 && g._osakaRelRef === rf;
+    if (!stuck12 && (g.units.some((u) => u.alive && u.atk) || (g.units.some((u) => u.alive && (u.target || u.swing)) && !still))) { g._osakaRelIdle = 0; continue; }
+    if (stuck12) { g._osakaRelIdle = 6; g._osakaRelRef = null; }
+    g._osakaRelIdle = (g._osakaRelIdle || 0) + (g.units.some((u) => u.alive && u.target) ? 1.2 : 2);
+    if (g._osakaRelIdle < 6 || !P) continue;
+    g._osakaRelIdle = 0; g._osakaRelBack = true;
+    const c = g.center(), d = { x: Math.max(-70, Math.min(70, P.x)), z: Math.max(P.z + 12, 10) };
+    g.order = 'move'; g.dest = d; g.anchor = { x: c.x, z: c.z }; g.keepMoveOrder = true; g.formation = 'column'; g.noRing = true; g.focus = null; g.stay = false;
+    for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+  }
+}
+// 二の線へ戻す前田の新手が行き先に着いたら控え（hold）に返す
+function relArrive(g) {
+  if (!g.dest) return;
+  const c = g.center();
+  // 11/18 17:28 act bot：要が行き先に着いた後、縦の列の二十一人が (-53,12) で move のまま立った（中心は六歩の外）。要が着いて十二歩内なら着いたとする
+  const ah = g.anchor && Math.hypot(g.anchor.x - g.dest.x, g.anchor.z - g.dest.z) < 1;
+  if (Math.hypot(c.x - g.dest.x, c.z - g.dest.z) < (ah ? 12 : 6)) { g._osakaRelBack = false; g._osakaRel = false; g.order = 'hold'; g.stay = true; g.formation = 'yari'; g.facing = Math.PI; g.anchor = { x: c.x, z: c.z }; g.dest = null; g.keepMoveOrder = false; g.aggro = 3; }
+}
+// 11/18 05:44 act bot：撤収の後（471秒）、口の内の持ち場へ入れた伊木遠雄の隊の七人が (-27,-23) の一点に重なって立った。
+//   徳川編は口に着いた名の無い兵を「丸の内へ入った」として片付けるが、将が先に着いて持ち場（hold）に替わると行き先が消え、
+//   後から着いた名の無い兵は片付けられずに将の足元へ寄り集まる。持ち場へ入った組の名の無い兵は、持ち場の八歩内に着けば片付ける
+function gateTidy(rt) {
+  const F = rt.flags;
+  if (!(F.step >= 6) || (F._gateTidyT != null && rt.t - F._gateTidyT < 1)) return;
+  F._gateTidyT = rt.t;
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 1 || !g._inGate || !g.count || !g.anchor) continue;
+    for (const u of [...g.units]) if (u.alive && !u.gone && !u.name && Math.hypot(u.pos.x - g.anchor.x, u.pos.z - g.anchor.z) < 8) rt.army.despawn(u);
+  }
+  // 11/18 09:40 act bot：撤収の後（421秒）、丸へ戻る真田大助の隊の十三人が東の口の外 (32,-7) で一点に重なり、持ち場（三十歩先の内）へ入れずに立った。
+  //   ⑥⑦の間、丸の内の持ち場へ戻る真田の組（打って出の組）で、持ち場から十歩より遠く、一歩半の内に味方が二人いて六秒動けない兵は、口から丸へ入った物として片付ける（大将は残す）
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 1 || !g.count || !(g.sortie || /大助|伊木/.test(g.name || '')) || g.order !== 'hold' || !g.anchor) continue;
+    // 11/19 07:21 クラウド持ち主 act bot（501秒）：伊木遠雄の隊の九人が持ち場の七歩先 (-25,-19) で一点に重なり hold のまま立った（十歩の内なので数えなかった）。
+    //   打ち合っていない兵は持ち場の三歩より外で重なって六秒動かなければ片付ける（本人が十歩内に居る間は斬り合いの塊なので残す）
+    const pp = rt.player && rt.player.u && rt.player.u.pos;
+    for (const u of [...g.units]) {
+      if (!u.alive || u.gone || u.type === 'busho' || u === g.leader || u.target || u.atk || (pp && Math.hypot(u.pos.x - pp.x, u.pos.z - pp.z) < 10) || Math.hypot(u.pos.x - g.anchor.x, u.pos.z - g.anchor.z) < 3) { u._osakaPile = null; continue; }
+      const s = u._osakaPile;
+      if (!s || Math.hypot(u.pos.x - s.x, u.pos.z - s.z) > 1) { u._osakaPile = { x: u.pos.x, z: u.pos.z, t: rt.t }; continue; }
+      if (rt.t - s.t < 6) continue;
+      let n = 0;
+      for (const o of g.units) if (o !== u && o.alive && !o.gone && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < 1.5) n++;
+      if (n >= 2) rt.army.despawn(u);
+    }
+  }
+}
+// 11/18 07:51 act bot：撤収（⑥）の後、前田の新手・後の手の一人が (-47,47)(-7,54) で move の縦の列のまま要（anchor）の速さ0で四十秒余り立った。
+//   徳川編の withdraw は要を行き先そのものに置く。army_groups の move は要を行き先へ運び兵は要の持ち場へ歩くので、要が初めから着いていると
+//   遠くの兵は持ち場を引かれず立ち尽くす。要が行き先と同じ物で、組が四歩より離れていれば、要を今いる所へ戻して歩かせる（行き先は変えない）
+function anchorWalk(rt) {
+  const F = rt.flags;
+  if (F._anchorWalkT != null && rt.t - F._anchorWalkT < 2) return;
+  F._anchorWalkT = rt.t;
+  // 11/19 01:16 クラウド持ち主 chu bot：⑥⑦の間、寄せた後の手の残り二人ずつ（本多の後の手 (3,20)・前田の後の手 (-11,34)・富田の組 (1,39)）が
+  //   行き先の無い move のまま 431〜476秒 立った（型=行き先無し）。行き先の無い move の組は、その場で北へ向く控え（寄る敵には槍を合わせる）にする
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 0 || !g.count || g.routed || g.isPlayerSquad || g.order !== 'move' || g.dest) continue;
+    const c = g.center();
+    g.order = 'hold'; g.formation = 'line'; g.width = 6; g.facing = Math.PI; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z }; g.aggro = Math.max(g.aggro || 0, 12);
+    for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+  }
+  // 11/19 06:32・06:34 クラウド持ち主 act bot：柵を破る組の一人が (7,36)(8,35) で、要は歩く（0.27〜0.38）のに兵は歩き先も狙いも持たない move のまま
+  //   二十秒（356秒・321秒・型=行き先無し）。下の「要を戻す」は兵が少し揺れると数え直して届かなかった。兵のだれも歩き先と狙いを持たない move の組が
+  //   十秒で二歩と動かなければ、その場で北へ向く控えにする（退く組は survivorsBack が言い直さない印 _osakaStay を付ける）
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 0 || !g.count || g.routed || g.isPlayerSquad || g.order !== 'move' || g._arcWalk || g.units.some((u) => u.alive && (u.moveTo || u.target || u.atk))) { if (g) g._osakaNoMt = null; continue; }
+    const c = g.center(), m = g._osakaNoMt;
+    if (!m || Math.hypot(c.x - m.x, c.z - m.z) > 2) { g._osakaNoMt = { x: c.x, z: c.z, t: rt.t }; continue; }
+    if (rt.t - m.t < 10) continue;
+    g._osakaNoMt = null; g._osakaStay = true; g.order = 'hold'; g.formation = 'line'; g.width = 6; g.facing = Math.PI; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z }; g.dest = null; g.aggro = Math.max(g.aggro || 0, 12);
+    for (const u of g.units) u.aiT = 0;
+  }
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 0 || !g.count || g.routed || g.isPlayerSquad || g.order !== 'move' || !g.dest || g.anchor !== g.dest) continue;
+    const c = g.center();
+    if (Math.hypot(c.x - g.dest.x, c.z - g.dest.z) > 4) g.anchor = { x: c.x, z: c.z };
+  }
+  // 11/18 09:18 act bot：要（anchor）は写しでも、先に行き先へ着くと兵が置き去りのまま立つ（346秒 本多政重の二の手の四人 (-46,56)・
+  //   421秒 同じ六人 (-6,72)、要の速さ0）。要が行き先に着き、組が十歩より手前で六秒動かなければ、要を組の所へ戻してもう一度歩かせる
+  for (const g of rt.army.groups || []) {
+    // 11/18 09:21 act bot：⑦で山崎長徳の組の九人が (-2,46) で要の速さ0のまま二十秒（要は行き先の手前）。要の居所に係わらず、動けない組は要を戻す
+    if (g.team !== 0 || !g.count || g.routed || g.isPlayerSquad || g.order !== 'move' || !g.dest || !g.anchor) { if (g) g._osakaLag = null; continue; }
+    const c = g.center(), s = g._osakaLag;
+    // 11/19 01:55 クラウド持ち主 chu bot：④（526〜552秒）本多の後の手の二人が行き先の十歩内 (1,17) で、兵の歩き先が無いまま move で立った。
+    //   十歩内で八秒動かず、だれも歩き先を持たない組は、着いた物としてその場で北へ向く控えにする
+    if (Math.hypot(c.x - g.dest.x, c.z - g.dest.z) < 10) {
+      if (!s || Math.hypot(c.x - s.x, c.z - s.z) > 1.5) { g._osakaLag = { x: c.x, z: c.z, t: rt.t }; continue; }
+      if (rt.t - s.t < 8 || g.units.some((u) => u.alive && u.moveTo)) continue;
+      g._osakaLag = null; g._osakaStay = true; g.order = 'hold'; g.formation = 'line'; g.width = 6; g.facing = Math.PI; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z }; g.dest = null; g.aggro = Math.max(g.aggro || 0, 12);
+      for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+      continue;
+    }
+    if (!s || Math.hypot(c.x - s.x, c.z - s.z) > 1.5) { g._osakaLag = { x: c.x, z: c.z, t: rt.t, n: s && Math.hypot(c.x - s.x, c.z - s.z) < 4 ? s.n || 0 : 0 }; continue; }
+    if (rt.t - s.t < 6) continue;
+    // 11/19 06:20 クラウド持ち主 act bot：⑥（446秒）山崎長徳の組の八人が篠山の北の麓 (-2,33) で、兵は歩き先を持つのに歩けず
+    //   要を戻しても二十秒動かなかった（型=敵が遠く歩けず）。要を二度戻しても四歩と動けない組は、その場で北へ向く控えにする
+    if ((s.n || 0) >= 1) {
+      g._osakaLag = null; g._osakaStay = true; g.order = 'hold'; g.formation = 'line'; g.width = 6; g.facing = Math.PI; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z }; g.dest = null; g.aggro = Math.max(g.aggro || 0, 12);
+      for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+      continue;
+    }
+    g._osakaLag = { x: c.x, z: c.z, t: rt.t, n: (s.n || 0) + 1 }; g.anchor = { x: c.x, z: c.z }; g.formation = 'column'; g.noRing = true;
+    for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+  }
+}
+// 11/18 08:42 act bot：撤収（⑥⑦）の後、竹束の陣の際まで戻った組が move のまま立った（436秒 柵を破る組の九人 (18,104)・
+//   451秒 前田の手の新手の一人 (6,89)、要は動くのに兵は二十秒動かない）。竹束の陣の内（z が 85 より南）で八秒動けない組は、
+//   着いた物として丸の方（北）へ向いて休ませる（行き先の十数歩手前でも、そこはもう陣の内）
+function campRest(rt) {
+  const F = rt.flags;
+  if (!(F.step >= 6) || (F._campRestT != null && rt.t - F._campRestT < 2)) return;
+  F._campRestT = rt.t;
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 0 || !g.count || g.routed || g.isPlayerSquad || g.order !== 'move' || !g.dest) { if (g) g._osakaCamp = null; continue; }
+    const c = g.center(), s = g._osakaCamp;
+    // 11/18 17:19 act bot：⑥（356秒）で退く前田の新手の残り二人が竹束の陣の手前 (26,64) で move のまま二十秒（要の速さ0）。
+    //   三人までの残りは、陣の手前（z50 より南）でも八秒動けなければ、そこで丸の方へ向いて休ませる
+    const few = g.count <= 3 && c.z > 50;
+    if (!few && (c.z < 85 || g.dest.z < 85)) { g._osakaCamp = null; continue; }
+    // 11/19 08:25〜08:28 クラウド持ち主 act bot 三回とも：⑥⑦（376〜411秒）退く前田の新手の三人が竹束の陣の手前 (22〜29,62〜64) で
+    //   move のまま二十秒（兵が二歩ほど揺れて八秒の数えが毎回やり直しになった）。三人までの残りは三歩の内の揺れなら動けない物と数える
+    if (!s || Math.hypot(c.x - s.x, c.z - s.z) > (few ? 3 : 1.5)) { g._osakaCamp = { x: c.x, z: c.z, t: rt.t }; continue; }
+    if (rt.t - s.t < 8) continue;
+    g._osakaCamp = null;
+    g.order = 'hold'; g.formation = 'line'; g.width = Math.max(3, Math.min(8, g.count)); g.facing = Math.PI; g.keepMoveOrder = false;
+    g.anchor = { x: c.x, z: c.z }; g.dest = null; g.stay = true;
+    for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+  }
+}
+// 12/19 07:25 UTC クラウド b_osaka 持ち主（act bot --mobile 0709・0710 の二本：723秒 明石全登の備 八人が行き先の一m 内 (95,-101) で
+//   move のまま重なり十三組・★★）：本人から八十m より遠い敵の組が行き先の三m 内で八秒動かなければ、着いた物としてその場に横の列で構えさせる
+//   （惣構の奥の備・逆寄せは本人の遠くでだけ。数・強さは同じ。?osfararr=0 で前）
+const FARARR_OFF = typeof location !== 'undefined' && /[?&]osfararr=0\b/.test(location.search);
+function farArrive(rt) {
+  const F = rt.flags, me = rt.player?.u;
+  if (FARARR_OFF || !me || (F._farArrT != null && rt.t - F._farArrT < 2)) return;
+  F._farArrT = rt.t;
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 1 || !g.count || g.routed || g.order !== 'move' || !g.dest || g.popOk) { if (g) g._osFarArr = null; continue; }
+    const c = g.center();
+    if (Math.hypot(c.x - me.pos.x, c.z - me.pos.z) < 80 || Math.hypot(c.x - g.dest.x, c.z - g.dest.z) > 3) { g._osFarArr = null; continue; }
+    const s = g._osFarArr;
+    if (!s || Math.hypot(c.x - s.x, c.z - s.z) > 1.5) { g._osFarArr = { x: c.x, z: c.z, t: rt.t }; continue; }
+    if (rt.t - s.t < 8) continue;
+    g._osFarArr = null;
+    const fc = Math.atan2(me.pos.x - c.x, me.pos.z - c.z);
+    g.order = 'hold'; g.formation = 'line'; g.width = Math.max(3, Math.min(8, g.count)); g.facing = fc; g.keepMoveOrder = false;
+    g.anchor = { x: c.x, z: c.z }; g.dest = null;
+    for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+  }
+}
+// 11/18 09:58・14:24 act bot：西の (-70,46) で名の無い守り（備の大将を囲む円陣）が四人に減っても円陣のまま attack で二十秒立った。
+//   四人では大将を囲めない。円陣の組が四人以下になれば円陣をやめさせ（ai.js の noRing）、持ち場から打って出る形に返す
+function smallRing(rt) {
+  const F = rt.flags;
+  if (F._smallRingT != null && rt.t - F._smallRingT < 2) return;
+  F._smallRingT = rt.t;
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 0 || g.formation !== 'ring' || !g.count || g.count > 4 || g.isPlayerSquad) continue;
+    // noRing だけでは円陣が解けなかった（11/18 14:37・14:40 act bot：(-70,46) の四人が円陣のまま）。形も槍の横の列へ替える
+    g.noRing = true; g.formation = 'yari';
+    for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+  }
+}
+// 11/18 20:30 クラウド持ち主 act bot 3回：討ち取り7・16・19でも本人へ振られた刃は0〜2（刃の行方 {}）。本人の四歩内に来た真田の槍が、
+//   六〜十二歩先の前田の兵を狙ったまま本人の脇を素通りしていた（寄った訳「的味6〜12 attack」）。三歩半内で本人より遠い味方を狙う兵は、
+//   二人まで本人へ向き直る（本人の命が五割半を割ったら向けない・塀越しは向けない。四割では 20:44 の一回で⑤に西の口の予備に囲まれて倒れた）
+function closeSwing(rt, dt) {
+  const F = rt.flags;
+  if ((F._csT = (F._csT || 0) - dt) > 0) return;
+  F._csT = 0.5;
+  const P = rt.player && rt.player.u, A = rt.army;
+  if (!P || !P.alive || F.ending || F.step < 2 || F.step > 5 || P.hp < P.maxHp * 0.55) return;
+  let n = 0;
+  const cand = [];
+  for (const u of A.units) {
+    if (!u.alive || u.team !== 1 || u.isStruct || u.fleeing || u.woundOut || u.downed) continue;
+    const dx = u.pos.x - P.pos.x, dz = u.pos.z - P.pos.z;
+    if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue;
+    if (u.target === P) { n++; continue; }
+    if (!u.sidearm && (u.type === 'gun' || u.type === 'bow')) continue;
+    const g = u.group;
+    if (!g || g.routed || g.stay || (g.order !== 'attack' && g.order !== 'hold')) continue;
+    const d = Math.hypot(dx, dz), t = u.target;
+    if (d > 3.5 || !t || t.isStruct || t.isPlayer || Math.hypot(t.pos.x - u.pos.x, t.pos.z - u.pos.z) < d + 1.5) continue;
+    if (A.wallBetween(u.pos, u.team, P.pos)) continue;
+    cand.push(u);
+  }
+  for (const u of cand) { if (n >= 2) break; u.target = P; u.watch = null; u.aiT = 1.2; n++; }
+}
+// ⑤の後半（打って出を受ける・持ちこたえろ）の持ち場を東の口の方へ八歩・南へ二歩寄せる（11/18 21:40 クラウド持ち主 POSLOG：
+//   (8,20) では打って出の敵が前田の先手に先に当たり、本人の十二歩内に来るのは退く下知の十〜二十秒前だけ。⑤の本人の討ち取り0〜3）
+// ⑤の始めに東の口から出た真田の兵（十五人）が、二十秒ほどで一斉に逃げ散っていた（11/18 20:53 持ち主の残り・出所未特定）
+//   → 出所は柵を破る段の終わり（b_depth の hold の end の routAll）。柵が倒れると、まだ斬り合う最中の打って出の兵の士気を0にしていた。
+//   ⑤の正面の柵だけは、生きた組を罠の段（持ちこたえろ）へ引き継ぐ（逃げさせず、段の終わりに左右の口へ引く。兵は足さない）
+sanadamaru.breakStep = function (h, T, clamp) {
+  const r = k11_sanadamaru.breakStep.call(this, h, T, clamp);
+  const end = r.end;
+  r.end = function (rt, C, m) {
+    const F = rt.flags;
+    if (T === F.target && C.groups) {
+      F.carryFoes = C.groups.filter((g) => g && g.count > 0 && !g.routed && !g.spent);
+      C.groups = C.groups.filter((g) => !F.carryFoes.includes(g));
+    }
+    return end.call(this, rt, C, m);
+  };
+  return r;
+};
+// 上の OSK_LEN（12/05 16:50）の②③の柵の段の短縮。⑤の柵の引き継ぎ（breakStep の end）の上に重ねる
+if (OSK_LEN) {
+  const brk0 = sanadamaru.breakStep;
+  sanadamaru.breakStep = function (h, T, clamp) {
+    const st = brk0.call(this, h, T, clamp), tick = st.tick;
+    st.tick = (rt, C, m, ctx, el, dt) => {
+      if (tick.call(st, rt, C, m, ctx, el, dt)) {
+        // 12/12 23:50 UTC クラウド b_osaka 持ち主（act bot 携帯 2325 の三本に一本・338秒で K780 の負け）：②「柵を引き倒せ」で本人が東の口の槍を追って
+        //   丸の東の裏 (38,-73) へ回る間に、下の四十五秒の決まりで竹束の味方が柵を倒し、柵の印が消えた。本人はこの段で何もしていないので K780 が段を止めたまま、
+        //   行き先の印が一つも無いまま百九十秒迷って負けた → 柵が倒れても段が止まっている間は、柵の前（持ち場）の印を出し直す（敵の数・強さ・済む決まりは同じ。?osk2pin=0 で前）
+        if (!T.alive && T !== rt.flags.target && !C._osk2pin && C.at && !/[?&]osk2pin=0/.test(globalThis.location?.search || '')) {
+          C._osk2pin = true; rt.marker('dp', { x: C.at.x, z: C.at.z }, T.name || '柵の前', { h: 3 });
+        }
+        return true;
+      }
+      const p = rt.player.u;
+      // ⑤の柵（F.target）は打って出と組む山場を七十秒まで見せる窓があるので触らない（②③の柵だけ）
+      // 12/05 19:45 UTC クラウド b_osaka 持ち主（K582・一戦 4〜7分）：描かずの速回し三本で⑤『真田丸を突破せよ』の柵を破る小段が 39・55・42秒（戦 427〜445秒）。
+      //   ⑤の柵も、本人が三十歩内なら三十四秒で破れる（東の口の兵と三十秒斬り合い・二十秒目の横の櫓の一斉射は見せたまま。山場の窓は柵に掛かって七十秒のまま。?osk5brk=0 で前）
+      if (T === rt.flags.target && rt.flags.step === 5 && T.alive && !T.invuln && p.alive && el >= 34 && !/[?&]osk5brk=0/.test(globalThis.location?.search || '')
+        && Math.hypot(p.pos.x - (T.seg[0] + T.seg[2]) / 2, p.pos.z - (T.seg[1] + T.seg[3]) / 2) < 30) { rt.army.damage(T, T.hp + 1, null, { kind: 'melee' }); return false; }
+      if (T === rt.flags.target || !T.alive || T.invuln || !p.alive || el < 14) return false;
+      const tx = (T.seg[0] + T.seg[2]) / 2, tz = (T.seg[1] + T.seg[3]) / 2;
+      // 12/05 18:55 UTC クラウド b_osaka 持ち主 act bot --mobile POSLOG（1850 の一本）：②「正面の柵を引き倒せ」で本人が東の口の兵を追って
+      //   丸の東から北 (42,-88) まで離れ、柵の三十m 内へ戻るまで百三秒（91→194秒）。本人が離れていても四十五秒たてば、竹束の味方が引き倒した事に
+      //   （柵の数・敵の数と強さは同じ。?osk2far=0 で前）
+      if (Math.hypot(p.pos.x - tx, p.pos.z - tz) > 30 && (el < 45 || /[?&]osk2far=0/.test(globalThis.location?.search || ''))) return false;
+      if (el < 22 && (C.ramWorkT || 0) < 12) return false;
+      if (clamp) { T.hp = T.maxHp * 0.3; T.invuln = true; return true; }
+      rt.army.damage(T, T.hp + 1, null, { kind: 'melee' });
+      return false;   // 倒れた柵は次のコマで元の段の決まり（trap など）が見る
+    };
+    return st;
+  };
+}
+sanadamaru.holdStep = function (h, dur) {
+  { const st0 = h.start;
+    h.start = function (rt, C, m, ctx) {
+      const r = st0.call(this, rt, C, m, ctx);
+      const F = rt.flags, keep = (F.carryFoes || []).filter((g) => g.count > 0 && !g.routed);
+      F.carryFoes = null;
+      if (keep.length) {
+        C.groups = (C.groups || []).concat(keep);
+        for (const g of keep) { g.noRout = true; g.morale = Math.max(g.morale || 0, 60); rt.after(14, () => { g.noRout = false; }); }
+      }
+      return r;
+    };
+  }
+  if (dur === 50 && h.kind === 'hold') {
+    const st = h.start;
+    h.start = function (rt, C, m, ctx) {
+      const r = st.call(this, rt, C, m, ctx);
+      const at = { x: 16, z: 22 };
+      C.at = at; C.goal = at;
+      rt.marker('dp', at, '持ち場', { h: 3 });
+      rt.zone('dp', at.x, at.z, C.botRadius || 14);
+      return r;
+    };
+  }
+  const r = k11_sanadamaru.holdStep.call(this, h, dur);
+  // 12/05 17:00 UTC クラウド b_osaka 持ち主（K582・一戦 4〜7分）：act bot --mobile 1641 の一本で⑤『持ちこたえろ』が五十八秒
+  //   （本人が息切れで持ち場の輪の外を逃げ回り、段の刻限 dur+10＝六十秒まで）。他の二本は二十三・二十七秒。
+  //   前田編は⑤のこの小段を四十六秒で打ち切る（打って出の数・強さ・山場の窓は同じ。?osk5cap=0 で前）
+  if (dur === 50 && h.kind === 'hold' && !/[?&]osk5cap=0/.test(globalThis.location?.search || '')) {
+    const t5 = r.tick;
+    r.tick = (rt, C, m, ctx, el, dt) => t5(rt, C, m, ctx, el, dt) || (rt.flags.step === 5 && el >= 46);
+  }
+  // 12/05 17:50 UTC クラウド b_osaka 持ち主（K582・一戦 4〜7分）：act bot --mobile 描かず POSLOG 二秒（8775）で②「倒した柵の前で踏みとどまれ」（十秒）が
+  //   三十四秒（112→146秒）。本人は命二十余りで持ち場 (10,12) の輪（十四m）の十六m 外 (26,13) に立ち、輪の内で数える十秒が進まなかった
+  //   （戦は 452秒）。柵の前の一斉射を受けた後は退きの下知へ進む所なので、前田編は十四秒で打ち切る（一斉射・数・強さは同じ。?osk2cap=0 で前）
+  if (dur === 10 && h.kind === 'hold' && !/[?&]osk2cap=0/.test(globalThis.location?.search || '')) {
+    const t2 = r.tick;
+    r.tick = (rt, C, m, ctx, el, dt) => t2(rt, C, m, ctx, el, dt) || (rt.flags.step === 2 && el >= 14);
+  }
+  return r;
+};
+// 11/19 05:30 クラウド持ち主 act bot（十回に一回の1080秒の失敗）：⑦で本人が柵と塀の間の堀の帯に残り、破れ口へ向くピン「破れた柵」(0,3) の
+//   十三歩東 (13,4) で駆け足のまま二百秒動けなかった（834〜1028秒）。破れ口へ寄れずに十五秒その場なら、本人の脇の柵の一間を
+//   味方が引き倒して出口にする（退く兵が柵を倒して逃げ道を開ける。ピンはその一間へ向く＝徳川編の outStep が F.extraGaps を拾う）
+function outUnstick(rt, dt) {
+  const F = rt.flags, P = rt.player && rt.player.u;
+  if (!(F.step >= 6) || F.ending || !F.outWay || !P || !P.alive) { F._osStk = 0; F._osStkP = null; return; }
+  if ((F._osStkT = (F._osStkT || 0) + dt) < 3) return;
+  F._osStkT = 0;
+  const p = P.pos, lp = F._osStkP;
+  F._osStkP = { x: p.x, z: p.z };
+  F._osStk = lp && Math.hypot(p.x - lp.x, p.z - lp.z) < 2 ? (F._osStk || 0) + 3 : 0;
+  if (F._osStk < 15) return;
+  F._osStk = 0;
+  let T = null, bd = 8;
+  for (const s of F.fence || []) {
+    if (!s.alive || !s.seg) continue;
+    // 倒すのは外の柵の弧の一間だけ。端から惣構の堀へ延ばした柵・帯を横切る柵を倒すと、丸の裏の隅へ抜けて出られなくなった（06:25 の803秒の倒れ）
+    const mx = (s.seg[0] + s.seg[2]) / 2, mz = (s.seg[1] + s.seg[3]) / 2;
+    if (Math.abs(angM(mx, mz)) > SPAN_M - 0.15 || Math.abs(rOfM(mx, mz) - FENCE_M) > 1.5) continue;
+    const d = Math.hypot((s.seg[0] + s.seg[2]) / 2 - p.x, (s.seg[1] + s.seg[3]) / 2 - p.z);
+    if (d < bd) { bd = d; T = s; }
+  }
+  if (!T) return;
+  T.hp = 0; T.alive = false; rt.army.structFall(T);
+  (F.extraGaps || (F.extraGaps = [])).push(Math.atan2((T.seg[0] + T.seg[2]) / 2, (T.seg[1] + T.seg[3]) / 2 + 40));
+  rt.say('山崎長徳', '柵を引き倒したぞ！　ここから出よ！', 2.6);
+}
+// 11/19 07:31 クラウド持ち主 act bot：③（西から回り込む）百五十秒で本人の討ち取り0（「9分で6人」）。横の鉄砲衆（39秒）も押し返す予備の槍（24秒）も
+//   本人が寄る前に前田の手が討ち尽くした。③の二組は出てから四十五秒、本人が二十歩より遠いか本人が三人討つまで味方の刃に固い（b_k03_gifu の旗本と同じ型・本人の刃と鉄砲は掛からない）
+function flankHold(rt) {
+  const F = rt.flags, P = rt.player && rt.player.u;
+  if (!P) return;
+  if ((F.step === 3 || F.step === 5) && F._fhS !== F.step) { F._fhS = F.step; F._fhK = (rt.stats && rt.stats.kills) || 0; }
+  const pk = ((rt.stats && rt.stats.kills) || 0) - (F._fhK || 0);
+  for (const g of rt.army.groups || []) {
+    // 07:47 同じ回の続き：⑤最大の攻めも約百秒で本人の討ち取り0〜2の回がある（本人へ向かう東の口の兵・槍の二番手を前田の大勢が先に討つ）→ ⑤の二組も同じ型（本人が⑤で三人討つまで）
+    const st = /西の土塁の鉄砲衆|西の口の真田の予備/.test(g.name || '') ? 3 : /東の口の真田の兵|真田の槍の二番手/.test(g.name || '') ? 5 : 0;
+    if (g.team !== 1 || !g.count || !st) continue;
+    if (g._fhT == null) { g._fhT = rt.t; g._fhDef = g.defMult || 1; }
+    const c = g.center();
+    const hold = F.step === st && rt.t - g._fhT < 45 && pk < 3;
+    g.defMult = hold && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) > 20 ? g._fhDef * 3 : hold ? g._fhDef * 2 : g._fhDef;
+  }
+}
+// K582 11/28 10:25 UTC クラウド b_osaka 持ち主 act bot --mobile（3本のうち1本 771秒で倒れた）：⑦「味方を竹束の陣へ」に入って三百三十秒、
+//   本人が丸の正面の柵の外 (0,6〜19) で名の無い真田の侍の組（三人）に組み付かれ、構えて下がっては押し戻されるうちに塀と櫓の鉄砲に削られた。
+//   徳川編の引き綱は柵の六十歩外より先だけ。史実も真田は柵の外へ深追いせず、打って出た兵は丸へ引き揚げた
+//   → ⑦に入って二十秒たてば、柵の外に出たままの真田の組（筋書きで据えた組・持ち場へ戻る組は外す）を近い口へ引かせる（数・強さは変えない）
+const PORT_M = (s) => polarM(s * 0.97, FENCE_M + 1);   // b_k11_sanadamaru.js の PORT と同じ
+function recall7(rt) {
+  const F = rt.flags;
+  if (F.step !== 7 || F.ending) { F._s7T = null; return; }
+  if (F._s7T == null) F._s7T = rt.t;
+  if (rt.t - F._s7T < 20 || rt.t - (F._r7T || 0) < 1) return;
+  F._r7T = rt.t;
+  for (const g of rt.army.groups || []) {
+    // 11/28 13:40 UTC act bot --mobile（384秒で倒れた）：西の土塁の槍の守り（fixed）は外れていたので、⑦に柵の外 (0,7〜16) まで本人を追って命の一割二分を尽くした。この組も口へ引かせる
+    const fg = g === F.flankGuard;
+    if (g.team !== 1 || g.home || (g.fixed && !fg) || g.stay || !g.count || g.routed) continue;
+    const us = g.units.filter((u) => u.alive && !u.gone);
+    if (!us.length || us.some((u) => u.isStruct || u.type === 'gun' || u.type === 'bow')) continue;
+    const c = g.center();
+    if (rOfM(c.x, c.z) <= FENCE_M + 2) continue;
+    if (fg) g.fixed = false;
+    g.home = true; g.noRout = false; g.aggro = 0; g.focus = null; g.assault = null; g.fire = false; g.keepMoveOrder = true;
+    g.order = 'move'; g.dest = PORT_M(c.x < CM.x ? -1 : 1); g.anchor = { x: c.x, z: c.z };
+    for (const u of g.units) { u.takeNonPlayer = null; u.target = null; u.moveTo = null; u.aiT = 0; }
+  }
+}
+// K582 12/05 14:40 UTC クラウド b_osaka 持ち主 act bot --mobile 三本（POSLOG 二秒ごと・1419）：③は三本とも百七十七〜百八十一秒・討ち取り0〜3。
+//   一本は「真田丸の西へ回り込め」の三十五秒を、②で東の口から出た「東の口の真田の兵」（本人を狙う hunt）に追われて東 (27,29)→(57,-4) へ引き、
+//   西の脇の印へ一歩も寄れずに刻限が過ぎた。続く「横の鉄砲衆」の印は柵の外の弧を東の端から西の土塁まで百m 余り回り、七十秒が歩くだけになった。
+//   史実も打って出た兵は丸へ引き揚げた → ③に入って六秒たてば、柵の外に残る②の東の口の兵を東の口へ引かせる（本人の十二m 内で組み合う間は
+//   十五秒まで待つ。数・強さは変えない。?osk3home=0 で前）
+function recall3(rt) {
+  const F = rt.flags, P = rt.player?.u;
+  if (F.step !== 3 || F.ending || !P) { F._s3hT = null; return; }
+  if (/[?&]osk3home=0/.test(globalThis.location?.search || '')) return;
+  if (F._s3hT == null) F._s3hT = rt.t;
+  const el = rt.t - F._s3hT;
+  if (el < 6 || rt.t - (F._r3T || 0) < 1) return;
+  F._r3T = rt.t;
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 1 || g.name !== '東の口の真田の兵' || g.home || !g.count || g.routed) continue;
+    const us = g.units.filter((u) => u.alive && !u.gone);
+    if (!us.length) continue;
+    const c = g.center();
+    if (rOfM(c.x, c.z) <= FENCE_M + 2) continue;
+    if (el < 15 && us.some((u) => Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 12)) continue;
+    g.home = true; g.hunt = false; g.noRout = false; g.aggro = 0; g.focus = null; g.assault = null; g.keepMoveOrder = true;
+    g.order = 'move'; g.dest = PORT_M(1); g.anchor = { x: c.x, z: c.z };
+    for (const u of g.units) { u.takeNonPlayer = null; u.target = null; u.moveTo = null; u.aiT = 0; }
+  }
+}
+// 12/05 15:00 UTC クラウド b_osaka 持ち主 act bot --mobile（POSLOG に段の旗 F.step を足した三本・1454）：③の「西の柵の前まで寄せよ」の印に着いた刻、
+//   右上の目標が F.step 3 のまま「4 真田丸の柵前で前線を整理せよ」へ替わり、柵を打ち倒す・槍を受ける・退く間の三十〜七十秒、違う段の字が出ていた
+//   （共通の K473「行き先に着いたら見せる行を進める」：③の字の呼び名「真田丸」が印の名「真田丸の西の柵」に入るため）。この戦の右上は段の旗（F.step）で
+//   済を決めるので、着いた印で見せる行を進めない（negoro と同じ手・?oskarr=0 で前）
+function goalArrOff(rt) {
+  const G = rt._g5;
+  if (G && G.arr && G.arr.some(Boolean) && !/[?&]oskarr=0/.test(globalThis.location?.search || '')) G.arr.length = 0;
+}
+// K564 11/29 09:40 UTC クラウド b_osaka 持ち主：携帯の本物の兵を五秒ごとに数えると、開戦〜①（篠山へ登る間・0〜56秒）が 268〜262（上限250）。
+//   本人と道を行く行軍の列（十八人・飾りの列・筋書きに関わらない）が、①で本人が篠山へ登った後も六十m 後ろに立ったままの分（徳川編は段2から外す）。
+//   携帯だけ、①からも本人が四十m 離れたら外す（徳川編の refillMaru と同じ決まり・F._mgOff を立てるので二度は外さない）
+function marchOff(rt) {
+  const F = rt.flags, mg = F.marchG, P = rt.player?.u;
+  if (!isTouch || !mg || F._mgOff || (F.step || 0) < 1 || !P?.alive) return;
+  const us = (mg.units || []).filter((u) => u.alive && !u.gone);
+  if (!us.length) { F._mgOff = true; return; }
+  if (us.some((u) => Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 40)) return;
+  for (const u of us) { try { rt.army.despawn(u); } catch (e) { /* そのまま */ } }
+  F._mgOff = true;
+}
+// K582 12/05 04:40 UTC クラウド b_osaka 持ち主 act bot --mobile（498秒・POSLOG 二秒ごと）：⑤「真田丸を突破せよ」の柵打ちが六十秒（319→379秒）。
+//   柵に取り付いた組を狙って東の口から出た真田の兵を本人が追い、柵から三十八〜四十五m の東 (38,1)(43,-9) で斬り合う間、徳川編の
+//   「本人が柵の三十m 内に居る時だけ柵が傷む」で柵打ちが止まっていた。前田編の⑤だけ、柵を破る組が取り付いていれば、本人が五十m 内
+//   （柵を狙う東の口の兵を払っている所）でも同じ割合で傷ませる（三十m 内は徳川編のまま・敵は弱めない）
+function fenceAway(rt, dt) {
+  const F = rt.flags, T = F.target, p = rt.player && rt.player.u;
+  if (F.step !== 5 || F.ending || !F.breaking || F.breakT !== T || !T || !T.alive || T.invuln || !p || !p.alive || !T.seg) return;
+  const tx = (T.seg[0] + T.seg[2]) / 2, tz = (T.seg[1] + T.seg[3]) / 2, d = Math.hypot(p.pos.x - tx, p.pos.z - tz);
+  if (d < 30 || d > 50) return;
+  const ok = (F.rams || []).some((g) => g && g.count && !g.far && g.units.some((u) => u.alive && !u.gone && !u.dying && !u.downed && !u.fleeing && !u.woundOut && Math.hypot(u.pos.x - tx, u.pos.z - tz) < 12));
+  if (!ok) return;
+  F._fenceAwayT = (F._fenceAwayT || 0) + dt;
+  if (F._fenceAwayT < 1) return;
+  try { rt.army.damage(T, T.maxHp / 150 * F._fenceAwayT, null, { kind: 'melee' }); } catch (e) { /* そのまま */ }
+  F._fenceAwayT = 0;
+}
+// 12/05 04:55 UTC クラウド b_osaka 持ち主 act bot --mobile（414秒 達成）：⑦の後（431秒）「丸の内から出た真田の槍」十人が (16,5) で
+//   遠くの軽い動かしのまま一点に重なって立った（⑤の間だけ本人へ駆け寄らせる followJam の外）。⑥⑦（寄せ手が退いた後）は、本人から
+//   四十五m より遠く斬り合っていない打って出の槍を丸の内へ引き上げた事にして外す（史実も打って出の兵は丸へ戻った。本人の近くは残す）
+function spearHome(rt) {
+  const F = rt.flags, sp = F.osakaSpear, P = rt.player && rt.player.u;
+  if (!sp || !sp.count || !P || (F.step || 0) < 6) return;
+  for (const u of sp.units.slice()) {
+    if (!u.alive || u.gone || u.atk || u.target) continue;
+    if (Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 45) continue;
+    try { rt.army.despawn(u); } catch (e) { /* そのまま */ }
+  }
+}
+// 12/05 05:45 UTC クラウド b_osaka 持ち主 act bot --mobile 五本（POSLOG 二秒・打って出の組の居所）：⑤「持ちこたえろ」五十〜六十秒のうち、
+//   真田大助の隊は東の口の奥 (55,-37) から歩きで四十秒かけて寄り、本人の二十五m 内に来たのは段の残り十〜十五秒だけ（それまで本人の回りの敵0〜1・⑤の討ち取り1〜3）。
+//   打って出は駆けて寄せる物（史実も大助・伊木の手は丸から突いて出た）→ ⑤の間、打って出の組は本人から十六m より遠い間だけ駆け足（数と強さは同じ）
+function sallyRun(rt) {
+  const F = rt.flags, P = rt.player && rt.player.u;
+  if ((F._sallyRunT = (F._sallyRunT || 0) + 1) % 15) return;
+  const on = P && P.alive && F.step === 5 && !F.ending;
+  for (const g of rt.army.groups || []) {
+    if (g.team !== 1 || !g.count || !(g.sortie || /大助|伊木|二番手/.test(g.name || ''))) continue;
+    const far = on && !g.routed && !g.home && Math.hypot(g.center().x - P.pos.x, g.center().z - P.pos.z) > 16;
+    if (far) {
+      if (g._osRun == null) g._osRun = { sp: g.speed, all: g.allOutRun };
+      g.speed = Math.max(g._osRun.sp || 0, 3.6); g.allOutRun = true;
+    } else if (g._osRun) { g.speed = g._osRun.sp; g.allOutRun = g._osRun.all; g._osRun = null; }
+  }
+}
+// K564 12/12 03:30 UTC クラウド b_osaka 持ち主：携帯の半秒ごとの数え（_osk_peak.mjs・描かず）で、生まれた時 286・開戦 0.15秒と 1.15秒に 259・21秒に 252（上限250）。
+//   徳川編の roomFar は斬り合いの狙いを持つ者を外さないので、開戦の数コマは丸の内の真田の予備（本人から二百m 余り奥・塀の内で見えない）が残っていた。
+//   開戦〜①（篠山へ登る間）は、徳川編の update の前と後の両方で、越えた分を本人から百m より遠い丸の内の真田の予備の名無しから外す（八人は残す・狙いの有無は問わない）。
+//   足りなければ本人から百三十m より遠い名の無い味方の後備え（筋書きの組・本人の組・将・撃ち手は残す）。前線と斬り合いは減らさない。?osopen=0 で前
+const OPEN_TRIM = !/[?&]osopen=0/.test(globalThis.location?.search || '');
+function openTrim(rt) {
+  const F = rt.flags, me = rt.player && rt.player.u;
+  if (!OPEN_TRIM || !isTouch || !me || F.ending || (F.step || 0) > 1) return;
+  const cap = rt.def?.realCap ?? 250;
+  let n = 0; for (const x of rt.army.units) if (x.alive && !x.gone) n++;
+  let over = n - cap;
+  if (over <= 0) return;
+  const d = (u) => Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z);
+  const R = (rt.army.groups || []).filter((q) => q.name === '丸の内の真田の予備');
+  const all = R.flatMap((q) => q.units || []);
+  let live = all.filter((u) => u.alive && !u.gone).length;
+  for (const u of all.filter((v) => v.alive && !v.gone && !v.name && v.type !== 'busho' && d(v) > 100).sort((a, c) => d(c) - d(a))) {
+    if (over <= 0 || live <= 8) break;
+    try { rt.army.despawn(u); over--; live--; } catch (e) { /* そのまま */ }
+  }
+  for (const q of R) q._cap = Math.min(q._cap ?? 8, (q.units || []).filter((u) => u.alive && !u.gone).length);
+  if (over > 0) {
+    const L = [], left = new Map();
+    for (const u of rt.army.units) {
+      if (!u.alive || u.gone || u.team !== me.team || u.isPlayer || u.name || u.type === 'busho' || u.isStruct || u.civ || u.group?.isPlayerSquad || u.type === 'gun' || u.type === 'bow') continue;
+      const dd = d(u);
+      if (dd > 130) L.push([dd, u]);
+    }
+    L.sort((a, c) => c[0] - a[0]);
+    for (const [, u] of L) {
+      if (over <= 0) break;
+      const g = u.group;
+      if (g && !left.has(g)) left.set(g, (g.units || []).filter((v) => v.alive && !v.gone).length);
+      if (g && left.get(g) <= 4) continue;
+      try { rt.army.despawn(u); over--; if (g) left.set(g, left.get(g) - 1); } catch (e) { /* そのまま */ }
+    }
+  }
+}
+// K582 12/12 03:50 UTC クラウド b_osaka 持ち主 act bot 携帯（四本に一本 338秒で失敗）：②「柵を引き倒せ」の間、本人が東の口から出た真田の槍（hunt）を追って
+//   丸の西の裏の空堀 (-22,-64)（柵の印から七十m 余り）へ回り込み、塀の鉄砲に撃たれ続けて柵へ戻らず、上限 240秒で負け（K780）。
+//   真田の兵は柵から遠くへは追わない（徳川編 rescueTick の leash と同じ考え）→ ②の柵の小段で本人が破る柵から四十五m より離れて丸の際（中心から五十m 内）に入ったら、
+//   その槍の組を東の口へ引かせ、本人の狙いも解く（敵の数と強さは同じ・柵の前へ戻れば次の段の敵はそのまま）。?osleash2=0 で前
+const LEASH2 = !/[?&]osleash2=0/.test(globalThis.location?.search || '');
+function leash2(rt) {
+  const F = rt.flags, me = rt.player && rt.player.u, T = F.breakT;
+  // 12/12 16:45 UTC クラウド b_osaka 持ち主（act bot 携帯 1620 の三本に一本・233秒で K780 の負け）：柵を倒した後の「倒した柵の前で踏みとどまれ」（守る段・十秒）でも
+  //   本人が東の口の槍を追って丸の西の裏 (-34,-74)（印 (10,12) から九十m）へ回り、百六十八秒戻らず負け → 倒した後の守る段も、印から同じく引かせる。?osleash2h=0 で前
+  const cur = F.dp && F.dp.cur;
+  const holdAt = !F.breaking && cur && cur.s && cur.s.kind === 'hold' && cur.at && !/[?&]osleash2h=0/.test(globalThis.location?.search || '') ? cur.at : null;
+  if (!LEASH2 || F.step !== 2 || F.ending || !me || !me.alive || !holdAt && (!F.breaking || !T || !T.seg)) return;
+  if ((F._lsh2T || 0) > rt.t) return;
+  F._lsh2T = rt.t + 1;
+  const tx = holdAt ? holdAt.x : (T.seg[0] + T.seg[2]) / 2, tz = holdAt ? holdAt.z : (T.seg[1] + T.seg[3]) / 2;
+  // 12/12 23:50 UTC 同じ持ち主（act bot 携帯 2325）：本人は柵の外の裏 (40,-71)（中心から五十一m）で槍と斬り合い、五十m の輪の外で引かせが掛からなかった → 六十m（柵の十四m 外まで）。?osleash2r=0 で前
+  const lr = /[?&]osleash2r=0/.test(globalThis.location?.search || '') ? 50 : 60;
+  if (Math.hypot(me.pos.x - tx, me.pos.z - tz) < 45 || Math.hypot(me.pos.x, me.pos.z + 40) > lr) return;
+  for (const g of rt.army.groups || []) {
+    if (g.team === me.team || g._lsh2 || !g.count || g.name !== '東の口の真田の兵') continue;
+    g._lsh2 = true; g.home = true; g.hunt = false; g.focus = null; g.assault = null; g.fixed = false; g.aggro = 0; g.noRout = false; g.keepMoveOrder = true;
+    const c = g.center();
+    g.order = 'move'; g.dest = { x: 36, z: -15 }; g.anchor = { x: c.x, z: c.z };
+    for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; u.noTarget = true; if (me.target === u) me.target = null; }
+  }
+}
+// K582 12/12 16:30 UTC クラウド b_osaka 持ち主（15:08 の［未］act bot 1459：⑥「篠山の北の麓へ味方を退かせろ」で本人が丸の東の口の外 (44,-12)〜(50,-38) を
+//   二十秒ごとに回り、491→656秒の百六十五秒で刻限切れ・負け）：柵の際へ帰る真田の槍（東の口の帰り先の辺り）に本人の狙いが引かれ、麓へ向かっては柵へ戻った。
+//   b_osaka の六十秒の締め（minEl）も、本人が麓に着いていない（K780 depthDid）ので共通の判定に取り消されていた。
+//   → ⑥の退く段（行き先に未着）で本人が柵の外に居る間、柵の際（柵から八m 内）にいて本人の三十m 内の真田の槍・刀の組は丸の内へ引かせ、本人の狙いから外す
+//   （leash2 と同じ形。敵の数・強さは同じ。退く段が済めば狙いを戻す）。?osleash6=0 で前
+const LEASH6 = !/[?&]osleash6=0/.test(globalThis.location?.search || '');
+function leash6(rt) {
+  const F = rt.flags, me = rt.player && rt.player.u, cur = F.dp && F.dp.cur;
+  if (!LEASH6 || (F._lsh6T || 0) > rt.t) return;
+  F._lsh6T = rt.t + 0.5;
+  const on = !F.ending && F.step === 6 && me && me.alive && cur && !cur.arr && cur.s && cur.s.kind === 'move' &&
+    rOfM(me.pos.x, me.pos.z) > FENCE_M - 1;
+  if (!on) {
+    if (F._lsh6U) { for (const u of F._lsh6U) u.noTarget = false; F._lsh6U = null; }
+    return;
+  }
+  for (const g of rt.army.groups || []) {
+    if (g.team === me.team || g._lsh6 || !g.count || g.routed || g.name === '取って返す新手') continue;
+    const us = (g.units || []).filter((u) => u.alive && !u.gone && !u.isStruct);
+    if (!us.length || us.filter((u) => u.type === 'gun' || u.type === 'bow').length * 2 >= us.length) continue;
+    const c = g.center();
+    if (rOfM(c.x, c.z) > FENCE_M + 8 || Math.hypot(c.x - me.pos.x, c.z - me.pos.z) > 30) continue;
+    g._lsh6 = true; g.home = true; g.hunt = false; g.focus = null; g.assault = null; g.fixed = false; g.aggro = 0; g.noRout = false; g.keepMoveOrder = true;
+    g.order = 'move'; g.dest = polarM(angM(c.x, c.z), FENCE_M - 12); g.anchor = { x: c.x, z: c.z };
+    F._lsh6U = F._lsh6U || [];
+    for (const u of us) { u.takeNonPlayer = null; u.target = null; u.moveTo = null; u.aiT = 0; u.noTarget = true; F._lsh6U.push(u); if (me.target === u) me.target = null; }
+  }
+}
+// K780 12/12 04:40 UTC クラウド b_osaka 持ち主 act bot 携帯 POSLOG（0425・605秒）：共通の逆寄せ（533秒に始め）の新手は九十五m 先の見えない所に立ち、
+//   本人の二十二m 内へ着くまで四十五秒、行き先のピンが一つも無く、本人は竹束の陣の裏 (19,166) で立ったまま（速0）。⑦の退きの息継ぎの旗（dpBack）が
+//   逆寄せの間も残り（戦の update が止まるので消えない）、bot は構えず二十人に囲まれて命百→二十で退いた（討0）。
+//   → 逆寄せの始めに、取って返す新手の塊へ行き先のピンを付け（塊が尽きれば消える・字は足さない）、⑦の退きの旗を下ろす（敵の数・強さは同じ。?osk780pin=0 で前）
+const OSK780PIN = !/[?&]osk780pin=0/.test(globalThis.location?.search || '');
+const OSK780EDGE = !/[?&]osk780edge=0/.test(globalThis.location?.search || '');
+const k780Start0 = sanadamaru.k780Start;
+sanadamaru.k780Start = function (rt) {
+  k780Start0?.call(this, rt);
+  if (!OSK780PIN) return;
+  rt.flags.dpBack = false;
+  const waveC = () => {
+    let best = null, bd = 1e9;
+    const me = rt.player?.u;
+    for (const g of rt.army?.groups || []) {
+      if (g.name !== '取って返す新手' || !g.count || g.routed) continue;
+      const c = g.center(), d = me ? Math.hypot(c.x - me.pos.x, c.z - me.pos.z) : 0;
+      if (d < bd) { bd = d; best = c; }
+    }
+    if (!best || bd <= 8) return null;
+    // 12/12 21:00 UTC 同じ持ち主（19:55 の［未］・act bot 1928/1942/2009：印が波の真ん中に付き、本人は二十五人の塊の芯へ歩いて五歩内に四人を越え、退くだけで討0）：
+    //   印は波の端＝本人に一番近い波の兵（味方と斬り合う兵を先に）へ付ける（敵の数・強さは同じ・?osk780edge=0 で前）
+    if (OSK780EDGE && me) {
+      let e = null, ed = 1e9;
+      for (const g of rt.army?.groups || []) {
+        if (g.name !== '取って返す新手' || !g.count || g.routed) continue;
+        for (const u of g.units) {
+          if (!u.alive || u.fleeing || u.gone) continue;
+          const d = Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) - (u.target && u.target !== me && u.target.team === me.team ? 6 : 0);
+          if (d < ed) { ed = d; e = u; }
+        }
+      }
+      if (e) return { x: e.pos.x, z: e.pos.z };
+    }
+    return { x: best.x, z: best.z };
+  };
+  rt.marker('osk780', waveC, '取って返す新手', { h: 3 });
+};
+// 12/12 07:58 UTC クラウド b_osaka 持ち主（act bot --mobile 0747 495秒 ★「富田の組の足軽が竹束の陣 (-14,152) で行き先の十六m 手前で二十秒・態[軽外・遠止箱]」）：
+//   逆寄せの間は戦の update が止まり（k780_jikan の frozen）、遠い兵を箱から出す osFarBoxWay も回らない。波の間に回る k780WaveTick から同じ物を回す（二秒おき・数・強さ・行き先は同じ）。?osk780box=0 で前
+const OSK780BOX = !/[?&]osk780box=0/.test(globalThis.location?.search || '');
+const k780WaveTick0 = sanadamaru.k780WaveTick;
+// K780 12/12 14:40 UTC クラウド b_osaka 持ち主（04:55 の残り［未］「逆寄せの一波二十五人が本人一人へ一度に寄り、命百→二十を十秒で削る」・bot の感想「斬り合う相手が少ない」）：
+//   竹束の陣へ退いた前田の組は戦の update が止まって move・hold のまま立ち、波は本人一人に当たっていた（史実も竹束の陣の前田勢は追い討ちを受け止めた）。
+//   波が本人の四十m 内へ来たら、本人の四十五m 内の前田の組（三人より多い・崩れていない・二組まで）を波の塊へ寄せて斬り合わせ、波を割る。
+//   敵の数・強さ・出所は同じ。逆寄せが済めば元の下知へ戻す。?osk780ally=0 で前
+const OSK780ALLY = !/[?&]osk780ally=0/.test(globalThis.location?.search || '');
+// 12/12 20:10 UTC 同じ持ち主（act bot 1928・1942 の五本：本人は竹束の陣の三十m 前で波に当たり、四十五m 内の前田の組が足りず一人で囲まれて命二割で「退」・波からの討0）：
+//   波へ寄せる味方の組を本人の七十五m 内・三組までに広げる（敵の数・強さは同じ・?osk780wide=0 で前）
+const OSK780WIDE = !/[?&]osk780wide=0/.test(globalThis.location?.search || '');
+const OSK780A30 = /[?&]osk780a30=1/.test(globalThis.location?.search || '');
+const OSK780BACK = !/[?&]osk780back=0/.test(globalThis.location?.search || '');
+function osk780Ally(rt, W) {
+  const me = rt.player?.u; if (!me || !W?.g?.count || W.g.routed) return;
+  const now = rt.t; if ((W._allyT ?? -9) > now - 2) return; W._allyT = now;
+  const c = W.g.center();
+  // 12/19 22:55 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず 2226 の一本：一波目の十一人のうち十人が、寄せる先を移された前田の組の前 (21,20) の柵の際に
+  //   七十五秒留まり、本人 (6,99) は七十〜百m 離れて一人とだけ斬り合った。波の真ん中が本人の四十m より遠いと、寄せる先は移した組の所のまま戻らない）
+  //   → 波の真ん中が本人の四十m より遠く、寄せる先も本人の四十m より遠い時は、寄せる先を本人の所へ戻す（数・強さは同じ・?osk780back=0 で前）
+  if (Math.hypot(c.x - me.pos.x, c.z - me.pos.z) > 40) {
+    const a = W.g.anchor;
+    if (OSK780BACK && !W.g.focus && a && Math.hypot(a.x - me.pos.x, a.z - me.pos.z) > 40) W.g.anchor = { x: me.pos.x, z: me.pos.z };
+    return;
+  }
+  const tm = me.team, L = (W._ally || (W._ally = []));
+  const cand = [];
+  for (const g of rt.army?.groups || []) {
+    if (g.team !== tm || g.isPlayerSquad || g.routed || g.civ || (g.count || 0) <= 3 || L.some((e) => e.g === g)) continue;
+    const q = g.center(), d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z);
+    if (d < (OSK780WIDE ? 75 : 45)) cand.push({ g, d });
+  }
+  cand.sort((a, b) => a.d - b.d);
+  for (const { g } of cand) {
+    if (L.length >= (OSK780WIDE ? 3 : 2)) break;
+    L.push({ g, o: { order: g.order, dest: g.dest, anchor: g.anchor, keepMoveOrder: g.keepMoveOrder, aggro: g.aggro, seekRange: g.seekRange, stay: g.stay, fixed: g.fixed, formation: g.formation } });
+  }
+  // 12/12 21:00 UTC 同じ持ち主（19:55 の［未］）：波の寄せる先（anchor・本人の辺り）を、寄せた前田の組の中で波に一番近い組の真ん中へ移し、
+  //   波の塊は前田の組の正面へ当たり、本人は横から当たれる形にする（本人が五秒止まれば共通の focus で本人へ寄るのは同じ・?osk780edge=0 で前）
+  if (OSK780EDGE && !W.g.focus) {
+    let a = null, ad = 1e9;
+    for (const { g } of L) {
+      if (!g.count || g.routed) continue;
+      const q = g.center(), d = Math.hypot(q.x - c.x, q.z - c.z);
+      // 12/12 23:05 UTC 同じ持ち主：寄せる先を本人の三十m 内の組だけにする試し（?osk780a30=1）は、波が本人に張り付いて命二割の「退」が早まり、
+      //   戦が 553〜582秒に縮んだ（前の三本は 607〜826秒）ので既定では切る
+      if (OSK780A30 && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) > 30) continue;
+      if (d < ad) { ad = d; a = q; }
+    }
+    if (a) W.g.anchor = { x: a.x, z: a.z };
+    else if (OSK780A30) W.g.anchor = { x: me.pos.x, z: me.pos.z };
+  }
+  for (const { g } of L) {
+    if (!g.count || g.routed) continue;
+    g.order = 'attack'; g.dest = null; g.anchor = { x: c.x, z: c.z }; g.keepMoveOrder = false; g.stay = false; g.fixed = false; g.aggro = 25; g.seekRange = 40;
+    if (!g._osk780a) { g._osk780a = true; for (const u of g.units) { u.moveTo = null; u.aiT = 0; } }
+  }
+}
+function osk780AllyBack(rt) {
+  for (const g of rt.army?.groups || []) {
+    if (!g._osk780a) continue;
+    g._osk780a = false;
+    const o = g._osk780o; g._osk780o = null; if (o) Object.assign(g, o);
+  }
+}
+// 12/12 15:00 UTC クラウド b_osaka 持ち主（act bot 1442・1452 の★「行き先があるのに20秒動かない兵」）：逆寄せの間、竹束の陣の裏で
+//   「前田の後の手」「井伊直孝の赤備え」が行き先の十一〜十八m 手前で move・遠止箱のまま二十秒。道（solidGap）が見つからない回。
+//   逆寄せの間、行き先の二十二m 内で遠止箱の兵が半ばを越えて八秒続いた組は、着いた事にしてその場で構えさせる（数・強さは同じ・?osk780arr=0 で前）
+const OSK780ARR = !/[?&]osk780arr=0/.test(globalThis.location?.search || '');
+function osk780Arrive(rt) {
+  const F = rt.flags, me = rt.player?.u;
+  if (!me || (F._osk780ArrT || 0) > rt.t) return;
+  F._osk780ArrT = rt.t + 2;
+  for (const g of rt.army?.groups || []) {
+    if (g.team !== me.team || g.isPlayerSquad || g.routed || g.civ || g.order !== 'move' || !g.dest || !g.count) continue;
+    const c = g.center();
+    // 12/12 16:52 UTC 同じ持ち主（act bot 1642 の★「富田の組の足軽二人が (-14,152) で行き先 (-17,168) の十六m 手前・遠止箱で二十秒」）：組の残りは着いていて
+    //   箱の兵が半ばに届かず、この見極めを抜けていた → 行き先の二十二m 内で箱に止まる兵が二人以上（組の真ん中が行き先の四十m 内）か、一人でも組の真ん中が二十二m 内なら同じく着いた事に（1648 の★「井伊直孝の赤備えの侍一人が十一m 手前」）。?osk780arr2=0 で前
+    const loose = !/[?&]osk780arr2=0/.test(globalThis.location?.search || '');
+    if (Math.hypot(c.x - g.dest.x, c.z - g.dest.z) > (loose ? 40 : 22)) { g._osk780Box = 0; continue; }
+    let n = 0, b = 0, bn = 0;
+    for (const u of g.units) {
+      if (!u.alive || u.gone) continue;
+      n++;
+      if (u._farWhy === '箱') { b++; if (Math.hypot(u.pos.x - g.dest.x, u.pos.z - g.dest.z) < 22) bn++; }
+    }
+    const near = Math.hypot(c.x - g.dest.x, c.z - g.dest.z) <= 22;
+    if (!n || !(near && b * 2 >= n || loose && (bn >= 2 || near && bn >= 1))) { g._osk780Box = 0; continue; }
+    if (!g._osk780Box) { g._osk780Box = rt.t; continue; }
+    if (rt.t - g._osk780Box < 8) continue;
+    g._osk780Box = 0;
+    g.order = 'hold'; g.dest = null; g.anchor = { x: c.x, z: c.z }; g.keepMoveOrder = false;
+    for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
+  }
+}
+// K780 12/12 19:20 UTC クラウド b_osaka 持ち主（act bot --mobile 四本 1903＝四本とも達成でも★「斬り合う相手が少なくて退屈」三本・十二分で2〜7人）：
+//   逆寄せ（取って返す新手）の間、本人の七m 内で本人を狙う波の兵が三〜五人いて命百→二十六を二十秒で削られ、bot も人も退き続けて波からの討ち取り0（1903-4 の 652〜748秒）。
+//   命六割半を切ったら、本人を狙う波の兵は近い二人（三割半を切れば一人）だけ残し、ほかは八m 内の味方へ向け直す（味方が居なければ一息・一人四秒に一度まで）。
+//   木津川口（b_k08_osaka_kizu.js の thinMob）と同じ割り方。敵の数・強さ・出所は同じ。?osk780thin=0 で前
+const OSK780THIN = !/[?&]osk780thin=0/.test(globalThis.location?.search || '');
+const OSK780FC = !/[?&]osk780fc=0/.test(globalThis.location?.search || '');
+const OSK780THIN2 = !/[?&]osk780thin2=0/.test(globalThis.location?.search || '');
+const OSK780MATE = !/[?&]osk780mate=0/.test(globalThis.location?.search || '');
+function osk780Thin(rt, W) {
+  const me = rt.player?.u, t = rt.t || 0;
+  // 19:30 同じ持ち主（POSLOG_MS=1000 の二本 1924）：命九十七の時から波の八人が本人の七m 内で本人を狙い（on8）、十七秒で命四十四。割った兵も〇・三秒で本人へ狙い直していた
+  //   → 波の間はいつも三人まで（六割半を切れば二人・三割半で一人）。割った兵は一秒半その相手を保つ（味方が居なければ二秒の間）。?osk780thin=0 で前
+  if (!me || !me.alive || (W._thinT ?? -9) > t - 0.5) return;
+  W._thinT = t;
+  const on = [];
+  for (const o of rt.army.units) {
+    if (!o.alive || o.team === me.team || o.target !== me || o.isStruct || o.fleeing || o.woundOut || o.perch || o.name) continue;
+    const d = Math.hypot(o.pos.x - me.pos.x, o.pos.z - me.pos.z);
+    if (d < 7) on.push([d, o]);
+  }
+  // 12/12 21:15 UTC 同じ持ち主（POSLOG_MS=1000 2101 の三本：本人が構えて止まると共通の K511（五秒止まれば波の focus を本人へ）が波の二十五人を本人一人へ向け、
+  //   七m 内で本人を狙う兵が十二人・割りを毎コマ上書きした）→ 本人がもう波の兵と斬り合っている間（七m 内に本人を狙う兵が居る）は、その focus を本人へ付けない。
+  //   本人が離れて立ち尽くす時の寄せ（K511 の元の訳）はそのまま。?osk780fc=0 で前
+  if (OSK780FC && on.length) {
+    W._eng = t;
+    const g = W.g;
+    if (!g._oskFc) {
+      g._oskFc = true; let fc = g.focus;
+      Object.defineProperty(g, 'focus', { configurable: true, get() { return fc === me && rt.t - (W._eng ?? -9) < 2 ? null : fc; }, set(v) { fc = v; } });
+    }
+  }
+  const keep = me.hp < me.maxHp * 0.35 ? 1 : me.hp < me.maxHp * 0.65 ? 2 : 3;
+  if (on.length <= keep) return;
+  on.sort((a, b) => a[0] - b[0]);
+  for (const [, o] of on.slice(keep)) {
+    // 12/12 21:10 UTC 同じ持ち主（POSLOG_MS=1000 2056：波の間 本人を狙う七m 内の兵が八人・五歩内に十人。割った兵は一秒半で本人へ戻り、三秒はもう割らないので
+    //   割りが効かず、bot は打ち込みの切れ目が無く構えたまま一太刀も振れなかった）→ 割った兵が三秒の内に戻って来たら、また割る（味方の相手は付け直さない）。?osk780thin2=0 で前
+    const re = t - (o._oskThinT ?? -99) < 3;
+    if (re && !OSK780THIN2) continue;
+    // 12/19 19:25 UTC 同じ持ち主（act bot 1801：本人のそばの取って返す新手二人が六秒何もしない★★・行無・aiT1）：
+    //   八m 内に味方が居ないと target=null で立たせ、三秒の内に戻るとまた null にしていた＝割られた兵が本人の傍で突っ立つ。
+    //   → 割る兵は二十五m 内の一番近い味方へ向ける（戻って来た兵も同じ）。二十五m 内にも居ない時だけ一息。?osk780mate=0 で前
+    if (re && !OSK780MATE) { o.atk = null; o.target = null; o.aiT = Math.max(o.aiT || 0, 1); continue; }
+    if (!re) o._oskThinT = t;
+    let mate = null, md = OSK780MATE ? 25 : 8;
+    for (const a of rt.army.units) {
+      if (!a.alive || a.team !== me.team || a === me || a.isStruct || a.fleeing || a.woundOut || a.civ) continue;
+      const d = Math.hypot(a.pos.x - o.pos.x, a.pos.z - o.pos.z);
+      if (d < md) { md = d; mate = a; }
+    }
+    o.atk = null;
+    if (!mate) { o.target = null; o.aiT = Math.max(o.aiT || 0, re ? 1 : 2); continue; }
+    o.target = mate; o.aiT = 1.5;
+    if (!(mate.atk && mate.target?.alive)) { mate.target = o; mate.aiT = Math.min(mate.aiT || 0, 0.3); }
+  }
+}
+// 12/12 23:10 UTC クラウド b_osaka 持ち主 act bot --mobile（2301 の三本に一本・637秒）：逆寄せの間（戦の update が止まる）、本人の百七十m 先の丸の柵の前 (0,-5) で
+//   前田の新手（十二人・attack・行き先無・思考の間引き十一人）が一点に重なって止まり、共通の散らしの十二秒後にまた重なった（敵が近くに居ないのに attack のまま anchor の一点へ寄る）。
+//   → 波の間、本人の九十m より遠く、二十五m 内に敵の居ない attack の味方の組は、その場の hold（並びで立つ）にする（数・強さは同じ・?osk780far=0 で前）
+const OSK780FAR = !/[?&]osk780far=0/.test(globalThis.location?.search || '');
+function osk780FarHold(rt, W) {
+  const me = rt.player?.u; if (!me) return;
+  const F = rt.flags; if ((F._oskFarT ?? -9) > rt.t - 3) return; F._oskFarT = rt.t;
+  for (const g of rt.army?.groups || []) {
+    if (g.team !== me.team || g.isPlayerSquad || g.routed || g.civ || g.order !== 'attack' || (g.count || 0) <= 3) continue;
+    if ((W._ally || []).some((e) => e.g === g)) continue;
+    const c = g.center();
+    if (Math.hypot(c.x - me.pos.x, c.z - me.pos.z) < 90) continue;
+    if (rt.army.units.some((o) => o.alive && o.team !== me.team && !o.isStruct && !o.fleeing && Math.abs(o.pos.x - c.x) < 25 && Math.abs(o.pos.z - c.z) < 25)) continue;
+    g.order = 'hold'; g.dest = null; g.anchor = { x: c.x, z: c.z }; g.focus = null;
+  }
+}
+// 12/19 20:50 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず 2038 の三本に一本：逆寄せの一波が二十五→六人に減り、残りは本人の八十m 先、
+//   本人は二十三秒立ったまま次の波を待った（525:63m/8 → 540:80m/6/止23）。共通の次の波は「二人以下」か「本人が四分の一を討つ」までは来ない）：
+//   → 波が三割より少なく減り、残りの真ん中が本人の四十五m より遠く、本人が四秒より長く止まっている時は、その残りを崩れさせて次の波を早く呼ぶ
+//   （減った組は崩れる・数と強さは同じ。?osk780sp=0 で前）
+const OSK780SP = !/[?&]osk780sp=0/.test(globalThis.location?.search || '');
+function osk780Spent(rt, W) {
+  const g = W.g, me = rt.player?.u;
+  if (!g || g.routed || !me || !(g.count > 0) || g.count > Math.ceil((W.n || 25) * 0.3) || (rt.player.idleIn || 0) <= 4) return;
+  const c = g.center();
+  if (Math.hypot(c.x - me.pos.x, c.z - me.pos.z) < 45) return;
+  g.routed = true; g.focus = null; g.noRout = false; g.order = 'flee';
+  rt.army.routStep?.(g, 0);
+}
+sanadamaru.k780WaveTick = function (rt, W, dt) {
+  if (OSK780SP) osk780Spent(rt, W);
+  if (OSK780FAR) osk780FarHold(rt, W);
+  if (OSK780THIN) osk780Thin(rt, W);
+  if (OSK780BOX) osFarBoxWay(rt);
+  if (OSK780ARR) osk780Arrive(rt);
+  farArrive(rt);   // 12/19 07:25：逆寄せの間は update が止まるので、ここからも回す
+  if (OSK780ALLY) { osk780Ally(rt, W); for (const e of W._ally || []) if (!e.g._osk780o) e.g._osk780o = e.o; }
+  return k780WaveTick0?.call(this, rt, W, dt);
+};
+// 12/12 22:55 UTC クラウド b_osaka 持ち主 act bot --mobile 三本（2232）：逆寄せの新手は共通の出所（spawn_sight.js k830WaveSpot）でカメラの裏の九十五m 先に出て、
+//   本人の十五m 内へ着くまで五十〜六十秒歩き（五十m 内は歩き）、その間 本人は竹束の陣で立ったまま（★「斬り合う相手が少ない」三本に二本・12分で7人）。
+//   → 新手の出所を本人の三十四〜四十八m・丸の側（北）を先に、画面に映らない・柵や塀に隔てられない所へ寄せる（兵の数・強さ・波の数は同じ・?osk780near=0 で前・見つからなければ共通の出所）
+const OSK780NEAR = !/[?&]osk780near=0/.test(globalThis.location?.search || '');
+// 12/19 22:45 UTC クラウド b_osaka 持ち主（21:20 の［未］・act bot --mobile 描かず 2217 の三本に一本：逆寄せの二波目が本人の三十m 先で三十秒動かず数も減らない）：
+//   一秒ごとの跡で、上で選んだ出所（本人の三十四〜四十八m・柵の外・塀に隔てられない所）は共通の隠し（spawn_hide.js）に掛かり、新手二十五人は丸の南の真田の陣
+//   (49,-167)＝本人の二百九十m 先へ移されて出所へ歩いた。道は丸の内を抜け、本人（bot は波の印を追って丸の東から裏 (36,-75) へ回る）とは柵を隔てて
+//   丸の内 (36,-46) に留まり、塀越しで刃が届かなかった（二十五人のうち二十三人が本人との間に塀）。
+//   → 信貴山と同じく、この戦が選んだ見えない出所にそのまま組ませる（k780_jikan.js の k780PlacePop・兵の数・強さ・波の数は同じ・?osk780pop=0 で前）
+// 12/19 23:00 UTC 同じ持ち主（act bot --mobile 描かず 2240 の一本：一波目が本人 (9,131) の竹束の陣から九十八m 先に出て、共通の寄せ（近い敵へ）で
+//   丸の前の前田の組へ南へ歩き、二十四人が遠止箱のまま本人から離れた）→ 波の真ん中が本人の六十m より遠い間は、波を本人へ寄せる
+//   （k780_jikan.js の k780FocusMe・六十m 内へ来れば共通の寄せへ戻す・数・強さは同じ・?osk780fm=0 で前）
+const OSK780FM = !/[?&]osk780fm=0/.test(globalThis.location?.search || '');
+sanadamaru.k780FocusMe = function (rt, W) {
+  if (!OSK780FM) return false;
+  const me = rt.player?.u, c = W?.g?.count && W.g.center ? W.g.center() : null;
+  return !!(me && c && Math.hypot(c.x - me.pos.x, c.z - me.pos.z) > 60);
+};
+sanadamaru.k780PlacePop = OSK780NEAR && !/[?&]osk780pop=0/.test(globalThis.location?.search || '');
+sanadamaru.k780WavePlace = function (rt, P) {
+  if (!OSK780NEAR || !P) return null;
+  const lim = 234;
+  let best = null, bz = 1e9;
+  for (const k of [48, 41, 34]) {
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8, q = { x: P.x + Math.cos(a) * k, z: P.z + Math.sin(a) * k };
+      if (Math.abs(q.x) > lim || Math.abs(q.z) > lim || rt.world?.walkable?.(q.x, q.z) === false) continue;
+      if (rOfM(q.x, q.z) < FENCE_M + 4) continue;   // 丸の柵の内からは湧かせない
+      try { if (rt.army?.wallBetween?.(q, -1, P)) continue; } catch (e) { continue; }
+      if (rt.camera && seenSpot(rt, q.x, q.z)) continue;
+      if (q.z < bz) { bz = q.z; best = q; }
+    }
+    if (best) return best;
+  }
+  return null;
+};
+// 12/12 23:00 UTC クラウド b_osaka 持ち主（21:15 の［未］の訳・act bot --mobile POSLOG 2232・2239 の三本に二本）：⑤⑥で塀の内の鉄砲に狙われると、
+//   共通の遊び手の避け足（playbot.js の botCovering）が射手と直角の横へ三歩ずつ逃げ、丸を囲む鉄砲に対して毎回 丸の周りを回る向きになり、
+//   柵の外を回って丸の東の裏 (52,-49)・西の裏 (-31,-75) へ入り、裏の塀の鉄砲に撃たれ続けて刻限切れ・負け。
+//   → ③〜⑥で丸の柵の六十m 内に居る間は、北（丸の裏の側）へ一歩より寄る避け足を取らない（両側とも塞がれば避けずに斬り合い・任務へ。敵の数・撃つ所は同じ・?oskcover=0 で前）
+const OSKCOVER = !/[?&]oskcover=0/.test(globalThis.location?.search || '');
+const coverBlocked0 = sanadamaru.botCoverBlocked;
+sanadamaru.botCoverBlocked = function (b, from, to) {
+  const st = b.flags?.step;
+  // 12/12 23:58 UTC 同じ持ち主（act bot 携帯 2325・2347 の六本の内三本）：②の正面の攻めでも同じ避け足で丸の東を回り、柵の印 (9,6) から七十m の東の裏 (38〜62,-44〜-73) へ入った（2325 の一本は負け）。
+  //   下の北へ寄らない決まりを②に当てると柵へも寄れず四十m 手前で止まった（2353 の三本）→ ②は、今の段の行き先から一歩より遠ざかる避け足だけを取らない（?oskcover2=0 で前）
+  if (OSKCOVER && st === 2 && !/[?&]oskcover2=0/.test(globalThis.location?.search || '')) {
+    const cur = b.flags.dp && b.flags.dp.cur, g = cur && (cur.goal || cur.at);
+    if (g && Math.hypot(to.x - g.x, to.z - g.z) > Math.hypot(from.x - g.x, from.z - g.z) + 1) return true;
+  }
+  // 12/23 03:50 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず POSLOG 二秒 0324 の二本）：③「西へ回り込め」の通り道の印 (-38,16) へ向かう間、
+  //   同じ避け足が射手と直角の横＝東へ三歩ずつ逃げ、(14,32)→(32,32) と五秒で十八m 戻った（二本とも三十五秒の刻限まで通り道に着かず、印が弧の上 (3,12) へ移って正面へ戻ったように見えた）
+  //   → ③の西へ回る小段（push）の間も、②と同じく今の行き先から一歩より遠ざかる避け足だけを取らない（?oskcover3=0 で前）
+  if (OSKCOVER && st === 3 && !/[?&]oskcover3=0/.test(globalThis.location?.search || '')) {
+    const cur = b.flags.dp && b.flags.dp.cur, g = cur && cur.s?.kind === 'push' && (cur._oskPin || cur.at);
+    if (g && Math.hypot(to.x - g.x, to.z - g.z) > Math.hypot(from.x - g.x, from.z - g.z) + 1) return true;
+  }
+  if (OSKCOVER && st >= 3 && st <= 6 && to.z < from.z - 1 && rOfM(from.x, from.z) < FENCE_M + 60) return true;
+  // 12/19 22:50 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず 2240 の一本：⑦の逆寄せの間に同じ避け足で丸の東 (41,54)→(86,8)→(100,-50) へ回り、
+  //   波も本人を追って東の裏へ散り、逆寄せの討は0・戦の討は4）→ ⑦の逆寄せの間も、丸の柵の六十m 内では北（丸の裏の側）へ寄る避け足を取らない（?oskcover7=0 で前）
+  if (OSKCOVER && st === 7 && b._k780j?.wave && to.z < from.z - 1 && rOfM(from.x, from.z) < FENCE_M + 60 && !/[?&]oskcover7=0/.test(globalThis.location?.search || '')) return true;
+  return coverBlocked0 ? coverBlocked0.call(this, b, from, to) : false;
+};
+// 逆寄せが済んで締め（和議）へ戻る時はピンを外し、波へ寄せた前田の組を元の下知へ戻す
+const k780Resume0 = sanadamaru.k780Resume;
+sanadamaru.k780Resume = function (rt) { rt.unmark('osk780'); if (OSK780ALLY) osk780AllyBack(rt); return k780Resume0 ? k780Resume0.call(this, rt) : false; };
+// 12/19 13:40 UTC クラウド b_osaka 持ち主（天王寺の関所 ✕ 点45：①篠山の段 六十五秒の斬り合う兵の中央値0）：描かずの跡（五秒ごとの組の写し）で、
+//   篠山の殿（十七人）は出てから五十秒 move のまま本人の二十五〜五十m 先を行き来し、先手の山崎・本多の組（寄る間合い八歩）も hold のまま十〜四十m 後ろで、
+//   斬り合いは五秒に一度 0〜4。史実も前田の先手が篠山へ攻め上り、殿が退きを守って槍を合わせた（docs/sanadamaru_spec_1109.md）→
+//   ①で殿が出ている間、二秒ごとに殿を一番近い山崎・本多の兵へ向け、二組の持ち場も殿の真ん中へ寄せて槍を合わせる（本人を狙う殿の兵は三・五m 内なら先に本人へ応戦する共通の決まりのまま・数・強さは同じ）。?osk1r=0 で前
+const OSK1R = !/[?&]osk1r=0/.test(globalThis.location?.search || '');
+function osk1Rear(rt) {
+  const F = rt.flags;
+  if (F.step !== 1 || F.ending || rt.t - (F._osk1T || 0) < 2) return;
+  F._osk1T = rt.t;
+  const pu = rt.player && rt.player.u;
+  const tg = (rt.army.groups || []).find((g) => g.team === 1 && g.name === '篠山の真田の殿' && g.count > 0 && !g.routed);
+  if (!tg || !pu || !pu.alive) return;
+  const tc = tg.center();
+  if (Math.hypot(tc.x - pu.pos.x, tc.z - pu.pos.z) > 70) return;
+  const mine = [F.yam, F.second].filter((g) => g && g.count > 0 && !g.routed);
+  let fo = null, bd = 60;
+  for (const g of mine) for (const v of g.units) {
+    if (!v.alive || v.gone) continue;
+    const d = Math.hypot(v.pos.x - tc.x, v.pos.z - tc.z);
+    if (d < bd) { bd = d; fo = v; }
+  }
+  if (!fo) return;
+  tg.order = 'attack'; tg.focus = fo; tg.anchor = { x: fo.pos.x, z: fo.pos.z }; tg.dest = tg.anchor; tg.keepMoveOrder = false;
+  for (const g of mine) { g.aggro = 24; g.order = 'attack'; g.dest = { x: tc.x, z: tc.z }; g.anchor = { x: tc.x, z: tc.z }; g.focus = null; }
+}
+// 12/23 14:40 UTC クラウド b_osaka 持ち主（台帳 12523・12532 の未：④「柵前で前線を整理せよ」の四十〜五十秒が斬0）：④の入りに立つ後の手三組（十四人×三）は
+//   共通の決まり（途中の備は戦場の端の群れから歩く・spawn_hide.js・kaito 12/14）で丸の南百m 余りから出て、本人は印を追って百m 南へ歩き敵の七十m 外で四十秒。
+//   端から歩く決まりは守り、後の手を③の入りの八秒後に先に立てて竹束の陣の後ろ（柵の三十m 余り南）まで歩かせて控えさせ、④で柵前へ突っ込ませる
+//   （数・並び・強さは同じ・立つ刻だけ早める・携帯は立てる分だけ遠い名無しの味方を外す）。?osk4pre=0 で前
+const OSK4PRE = !/[?&]osk4pre=0/.test(globalThis.location?.search || '');
+const JAM_NAMES = ['前田の後の手', '本多の後の手', '富田の組'];
+function preJam(rt) {
+  const F = rt.flags;
+  if (!OSK4PRE || F.step !== 3 || F.ending || F._oskPreJam) return;
+  if (F._oskS3T == null) F._oskS3T = rt.t;
+  if (rt.t - F._oskS3T < 8) return;
+  F._oskPreJam = true;
+  F.jam = (F.jam || []).filter((g) => g && g.count > 0);
+  const need = 3 - F.jam.length;
+  if (need <= 0) return;
+  const me = rt.player && rt.player.u;
+  if (isTouch && me) {
+    let tot = 0; for (const x of rt.army.units) if (x.alive && !x.gone) tot++;
+    let over = tot + 14 * need - (rt.def?.realCap ?? 250);
+    const idle = (x) => x.team === me.team && !x.group?.isPlayerSquad && !x.atk && !x.target;
+    if (over > 0) over -= pruneFar(rt, me, over, idle, 130);
+    if (over > 0) pruneFar(rt, me, over, idle, 90);
+  }
+  const lk = { flag: 'maeda' };
+  for (let i = F.jam.length; i < 3; i++) {
+    const g = allyGroup(rt, { faction: 'tokugawa', name: JAM_NAMES[i], anchor: { x: [-14, 10, -2][i], z: -40 + 46 + 32 - i * 4 }, facing: Math.PI, width: 6, aggro: 4, noRout: true, formation: 'column', speed: 4 },
+      [{ type: 'samurai', n: 1, o: lk }, { type: 'ashigaru', n: 13, o: lk }]);
+    g.order = 'hold'; g._oskPre = true;
+    F.jam.push(g);
+  }
+}
+if (OSK4PRE) {
+  const rush0 = sanadamaru.rush;
+  sanadamaru.rush = function (rt) {
+    const pre = (rt.flags.jam || []).filter((g) => g && g._oskPre && g.count > 0);
+    rush0.call(this, rt);
+    for (const g of pre) {
+      const i = rt.flags.jam.indexOf(g), a = (i - 1) * 0.1;
+      const d = { x: Math.sin(a) * 52, z: -40 + Math.cos(a) * 52 };
+      if (g._hideWalk) g._hideWalk.keep = { ...g._hideWalk.keep, order: 'move', dest: d, onArrive: null, path: null, speed: 4 };
+      g.order = 'move'; g.dest = d; g.keepMoveOrder = true; g.formation = 'column'; g.speed = 4; g.aggro = 4;
+      for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; }
+    }
+  };
+}
+
+sanadamaru.update = function (rt, dt) {
+  preJam(rt);
+  if (OSK2OUT) osk2Tick(rt);
+  if (OSK2OUT && OSK3KEEP && rt.flags.step >= 4) osk2Home(rt);
+  if (OSK1R) osk1Rear(rt);
+  sallyRun(rt);
+  spearHome(rt);
+  fenceAway(rt, dt);
+  marchOff(rt);
+  recall7(rt);
+  recall3(rt);
+  goalArrOff(rt);
+  outUnstick(rt, dt);
+  flankHold(rt);
+  smallRing(rt);
+  campRest(rt);
+  farArrive(rt);
+  anchorWalk(rt);
+  gateTidy(rt);
+  ramsRest(rt);
+  reserveEngage(rt);
+  campTrim(rt);
+  quietSanada(rt);
+  followJam(rt);
+  survivorsBack(rt, rt.player && rt.player.u && rt.player.u.alive && rt.player.u.pos);
+  osFarBoxWay(rt);
+  huntPlayer(rt, dt);
+  closeSwing(rt, dt);
+  turnBack(rt, dt);
+  openTrim(rt);
+  leash2(rt);
+  leash6(rt);
+  const r = k11_sanadamaru.update.call(this, rt, dt);
+  openTrim(rt);   // 徳川編の update が一コマ目に立てる分（0.15秒の 262）もそのコマで戻す
+  // K582 11/28 09:31 UTC クラウド b_osaka 持ち主 act bot --mobile（516秒で倒れた・⑥⑦の百秒を破れ口 (0,6) の前で打って出の槍と斬り合い、
+  //   ⑥の下限一割二分で残った命を⑦の四十五秒に塀の鉄砲と櫓が尽くした）：⑦でも本人が丸の柵から十八歩の内にいる間は⑥と同じ一割二分を残す
+  //   （徳川編の下限の決まりが毎コマ0へ戻すので、その後に置く。離れれば0・敵は弱めない）
+  { const F = rt.flags, PF = rt.player && rt.player.u;
+    if (PF && PF.alive && F.step === 7 && !F.ending && rOfM(PF.pos.x, PF.pos.z) < FENCE_M + 18) { PF.hpFloor = Math.max(PF.hpFloor || 0, 0.12); F._s3Floor = true; }
+    // 12/05 18:40 UTC クラウド b_osaka 持ち主 act bot --mobile（1836 の三本に一本・174秒で倒れた）：②の柵の前で東の口の兵の突き（20）の後、
+    //   櫓と塀の内の鉄砲に七秒で命80→25、退く背を櫓に撃たれ（22）倒れた。③④⑤⑥⑦は下限一割二分〜三割があるのに②（最初の攻め）だけ0だった。
+    //   ②も一割二分を残す（鉄砲も槍もそのまま撃ち・突き、傷も受ける。敵は弱めない。?osk2fl=0 で前）
+    if (PF && PF.alive && F.step === 2 && !F.ending && !/[?&]osk2fl=0/.test(globalThis.location?.search || '')) { PF.hpFloor = Math.max(PF.hpFloor || 0, 0.12); F._s3Floor = true; } }
+  // 12/05 03:35 UTC クラウド b_osaka 持ち主 act bot --mobile 四本のうち三本：「押し返してくる真田の槍を受けよ」が出た同じ秒に退き（177・165・251秒）。
+  //   槍が出た刻に徳川編の下限が三割から一割二分へ落ち、三十前後の命が塀の一斉射の一度で二十五を割って、槍と組む前に退きが掛かっていた。
+  //   槍が出てから八秒だけは三割を残し、本人が槍と組み合う所までは必ず見せる（その後は今まで通り一割二分・退きは命二十五。敵は弱めない）
+  //   前田編の命四十五の退きもこの八秒は待つ（12/05 03:54 三本のうち二本で槍の段が三秒）
+  { const F = rt.flags, PF = rt.player && rt.player.u;
+    if (F.s3Push && F.s3PushT == null) F.s3PushT = rt.t;
+    if (PF && PF.alive && F.step === 3 && F.s3Push && !F.s3Bail && !F.ending && rt.t - F.s3PushT < 8) { PF.hpFloor = Math.max(PF.hpFloor || 0, 0.3); F._s3Floor = true; } }
+  s5Meet(rt);
+  { const PF = rt.player && rt.player.u;
+    if (PF && PF.alive && s5Window(rt)) { PF.hpFloor = Math.max(PF.hpFloor || 0, 0.3); rt.flags._s3Floor = true; } }
+  ringPin(rt, dt);
+  // K564 12/05 11:40 UTC クラウド b_osaka 持ち主：携帯の半秒ごとの数え（prototype/tools/_osk_peak.mjs・描かず）で上限250 越えは開戦0.1秒の 252（丸の内の真田の予備）と
+  //   ⑤ 320秒の 257（伊木遠雄の隊が立つ一瞬）。徳川編の roomFar は半秒ごとなので、その間は越えたまま → 越えたコマの次のコマで roomFar を回す（空ける手は同じ・前線は減らさない）
+  if (isTouch && !rt.flags.ending && (rt.flags._osOverT || 0) <= rt.t) {
+    let n = 0; for (const x of rt.army.units) if (x.alive && !x.gone) n++;
+    if (n > (rt.def?.realCap ?? 250)) { rt.flags._roomT = 0; rt.flags._osOverT = rt.t + 0.1; rt.flags._osOverN = (rt.flags._osOverN || 0) + 1; } else rt.flags._osOverN = 0;
+    // 直した後の数えで⑤ 351秒の 261 は〇・八秒残った（本人の九十m 内に皆いて roomFar の外せる名無しが尽きる）。三度続けて越えたら、
+    //   前を埋めた前田の新手・後の手（筋書きの組）のうち斬り合っていず本人から二十五m より遠い名無しの味方を遠い順に外す（一組四人は残す・敵と前線は減らさない）
+    if (rt.flags._osOverN >= 3 && rt.flags.step >= 3 && rt.flags.step <= 7) {
+      const me = rt.player && rt.player.u;
+      let over = n - (rt.def?.realCap ?? 250);
+      if (me && over > 0) {
+        const L = [], left = new Map();
+        for (const g of rt.army.groups || []) {
+          if (g.team !== me.team || g.isPlayerSquad || !/前田の新手|前田の後の手|本多の後の手|富田の組/.test(g.name || '')) continue;
+          left.set(g, g.units.filter((u) => u.alive && !u.gone).length);
+          for (const u of g.units) {
+            if (!u.alive || u.gone || u.name || u.type === 'busho' || u.atk || u.target) continue;
+            const d = Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z);
+            if (d > 25) L.push([d, u]);
+          }
+        }
+        L.sort((a, c) => c[0] - a[0]);
+        for (const [, u] of L) {
+          if (over <= 0) break;
+          if (left.get(u.group) <= 4) continue;
+          try { rt.army.despawn(u); over--; left.set(u.group, left.get(u.group) - 1); } catch (e) { /* そのまま */ }
+        }
+      }
+    }
+  }
+  return r;
+};
+
+// 12/19 18:00 UTC クラウド b_osaka 持ち主（act bot 1733 の三本に一本・612秒 sortie ★★：逆寄せの『取って返す新手』二十三人が (43,-101) の一点に重なって止まる・qualityAbstract 二十）：
+//   岐阜城・関ヶ原と同じ型（考えの間引きの兵が押し合いを通らず座へ潰れる）。攻める組の遠い兵の重なりを解く（army_move.js farSeparateIdleAttack・守りの立ち位置は動かさない・数と強さは同じ）。?oskfs=0 で前
+sanadamaru.farSeparateIdleAttack = !(typeof location !== 'undefined' && /[?&]oskfs=0\b/.test(location.search));
+export { sanadamaru };
