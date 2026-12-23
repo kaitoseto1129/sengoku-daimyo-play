@@ -1405,7 +1405,7 @@ export class PlayerView {
   }
 
   poleSplitsScreen(part, cam) {
-    if (!part?.visible) return false;
+    if (!part?.visible || globalThis.__f59shot) return false;   // 12/23 F59：__f59shot は写真の道具だけが立てる（撮る時に近い隊旗を隠さない）
     part.updateWorldMatrix(true, true);
     const pt = this.flagCoverPoint || (this.flagCoverPoint = new THREE.Vector3());
     let left = 9, right = -9, top = -9, bottom = 9, any = false;

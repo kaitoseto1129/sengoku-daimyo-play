@@ -302,7 +302,9 @@ function signEnemySeen(rt, enemy, me) {
 //   初めに隠して終わりに出し直していたので、毎コマ hidden が true→false と二度変わり、そのたびに画面の組み直しの印が付いていた。
 //   ?f63ui の時は、この更新の間の隠す・出すを ET に覚え、更新の終わりに最後の値を一度だけ書く（最後の値は同じ＝絵は同じ）
 export const ET = { on: false, v: undefined };
-export const F63UI = typeof location !== 'undefined' && /[?&]f63ui=1(&|$)/.test(location.search);
+export let F63UI = typeof location !== 'undefined' && /[?&]f63ui=1(&|$)/.test(location.search);
+// 照らし（tools/_f63_ui_same.mjs）だけが使う：同じ頁・同じ時刻のまま旗の切と入を入れ替えて撮る
+export function f63uiTest(v) { F63UI = !!v; }
 export function etBegin() { if (!F63UI) return; ET.on = true; ET.v = undefined; }
 export function etEnd() { if (!ET.on) return; ET.on = false; const v = ET.v; ET.v = undefined; const el = enemyTarget || (typeof document !== 'undefined' ? document.getElementById('mission-enemy-target') : null); if (v !== undefined && el && el.hidden !== v) el.hidden = v; }
 export function updateEnemyTarget(rt, allowed = true) {

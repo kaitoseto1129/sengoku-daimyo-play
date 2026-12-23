@@ -21,6 +21,9 @@ export const KADO2 = KADO && /[?&]f19kado=2/.test(location.search);
 //   兵の札で一部だけ残すと札の形の切れ端になるので、残さない（前の通り丸ごと抜く）。面の向きは画素の奥行きの傾き（dFdx・dFdy）で見る
 // 12/20 F19（?f19tooku=1・?f17maru=1 の中・既定は切）：壁から 14m より奥の兵でも 40m まで壁を残す（上杉 小田原 u04 で近い柵の 15〜20m 奥の兵が透けた。14m の決めは一宮の細い柱を止めるため）
 export const TOOKU = MARU && typeof location !== 'undefined' && /[?&]f19tooku=1/.test(location.search);
+// 12/23 クラウド F87（?f87suke=1・?f17maru=1 の中・既定は切）：見せの兵（crowd_vat.js の VAT_GHOST・Unit を持たない束の兵）も兵の札に入れる。
+//   札は army.units だけだったので、塀・柵の奥に立つ見せの兵の前の壁は帯で抜け、見せの兵が透けた（野田・福島の冠木門の脇の板塀の奥の列）
+export const F87 = MARU && typeof location !== 'undefined' && /[?&]f87suke=1/.test(location.search);
 export const TOBIRA = MARU && typeof location !== 'undefined' && /[?&]f19tobira=1/.test(location.search);
 export const FUCHI = typeof location === 'undefined' || !/[?&]sukefuchi=0/.test(location.search);
 export const SOLD_FAR = 60;   // 奥行き（m）を 0〜1 に詰める幅。8bit で 0.24m 刻み
@@ -73,6 +76,7 @@ function kumiZones(cam, units, self) {
   if ((TOBIRA || TOOKU) && !KADO) CAM_NEAR_F19.value.y = globalThis.__f19kadoOff ? 1 : 0;   // 道具の比べ用の切り替え（KADOAB）
   if (KADO) { let lift = 0; const y0 = self && self.pos ? self.pos.y : 0; for (const u of units) { if (!u || u === self || !u.pos || !u.alive) continue; const dx = u.pos.x - cx, dz = u.pos.z - cz; if (dx * dx + dz * dz > 16 * 16) continue; const l = u.pos.y - y0; if (l > lift) lift = l; } CAM_NEAR_F19.value.x = lift > 1 ? Math.min(8, lift) : 0; CAM_NEAR_F19.value.y = globalThis.__f19kadoOff ? 1 : 0; }   // ?f19kado：残す壁の高さの上限に一律に足す分（camNearKumi[0].w）
 }   // 12/18 F19：本人の足元の高さ（札の青＝兵の足元の高さをここからの差で書く。±8m）
+const GH = F87 ? Array.from({ length: 64 }, () => ({ pos: { x: 0, y: 0, z: 0 }, alive: true })) : [], GH_ALL = []; let GH_N = 0;   // ?f87suke：門の組の選びに足す見せの兵の仮の兵（使い回す）
 let target = null, mesh = null, scene = null;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _sz = new THREE.Vector2(), _c = new THREE.Color();
 
@@ -128,7 +132,14 @@ export function soldierMask(renderer, cam, units, self, into) {
     }
     mesh.setMatrixAt(n++, _m.compose(_p, _q, _s));
   }
-  if (MARU) kumiZones(cam, units, self);
+  let kumiUnits = units;
+  if (F87 && globalThis.__VAT_GHOST && globalThis.__VAT_GHOST.on && !globalThis.__f87Off) for (const g of globalThis.__VAT_GHOST.list) {   // 見せの兵（立つ兵の札。カメラの 6m 内は描かれないので入れない）
+    if (n >= MAX) break; const t = g.tpl; if (!t || t.gone) continue;
+    const dx = g.x - cx, dz = g.z - cz, d2 = dx * dx + dz * dz; if (d2 < 36 || d2 > NEAR2) continue;
+    if (d2 < 30 * 30 && GH_N < GH.length) { if (kumiUnits === units) { GH_ALL.length = 0; for (const u of units) GH_ALL.push(u); kumiUnits = GH_ALL; } const q = GH[GH_N++]; q.pos.x = g.x; q.pos.y = g.y; q.pos.z = g.z; GH_ALL.push(q); }   // 門の組の「奥に兵が居るか」にも入れる（札だけだと門の木組みが札の形に切れ切れに残り、宙に浮いた・岩村）
+    const i3 = n * 3, i2 = n * 2, mo = !!t.mounted; aF.array[n] = g.y; aC.array[i3] = g.x; aC.array[i3 + 1] = g.y + (mo ? 1.35 : 0.95); aC.array[i3 + 2] = g.z; aS.array[i2] = mo ? 0.89 : 0.67 * 1.4; aS.array[i2 + 1] = mo ? 2.0 : 1.41; n++;
+  }
+  if (MARU) kumiZones(cam, kumiUnits, self); GH_N = 0;
   if (MARU) { mesh.geometry.instanceCount = n; aC.needsUpdate = true; aS.needsUpdate = true; aF.needsUpdate = true; FOOT0.value = self && self.pos ? self.pos.y : 0; } else { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; }
   CAM_NEAR_SOLD_SIZE.value.copy(_sz);
   const prev = renderer.getRenderTarget(), pa = renderer.getClearAlpha(); renderer.getClearColor(_c);

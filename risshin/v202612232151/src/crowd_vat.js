@@ -2130,6 +2130,7 @@ export function vatDraw(army, cam) {
 //   見せの兵は同じ隊の本物の姿・得物・焼いた動き（VAT・立体）をそのまま借りて描くだけ（Unit を作らない＝考え・当たり・骨は無い）。
 //   置き場と数は online/army4k.js の ghostTick が毎コマ決める（VAT_GHOST.list）。?ghost=0 で前の見え方
 export const VAT_GHOST = { on: !/[?&]ghost=0/.test(qs), list: [], drawn: 0, want: [], drawMs: 0, tickMs: 0, drawnSum: 0 };
+if (/[?&]f87suke=1/.test(qs)) globalThis.__VAT_GHOST = VAT_GHOST;   // 12/23 クラウド F87（?f87suke=1・既定は切）：見せの兵も兵の札（camnear_mask.js）に入れるため
 const GV = { out0: 0, out1: 0, outW: 0, var: null, clip: -1 }, _ge = new Float32Array(16);
 const GH_FAR3 = !/[?&]ghfar3=0/.test(qs), GH_FAR3_D2 = (+(/[?&]ghfar3d=(\d+)/.exec(qs) || [])[1] || 30) ** 2, GH_WPN_D2 = (+(/[?&]ghwpnd=(\d+)/.exec(qs) || [])[1] || 20) ** 2;
 const GH_FAR3_R = +(/[?&]ghfar3r=([\d.]+)/.exec(qs) || [])[1] || 0.05, GH_FAR3_ERR = +(/[?&]ghfar3e=([\d.]+)/.exec(qs) || [])[1] || 2.5, GH_WPN_R = +(/[?&]ghwpnr=([\d.]+)/.exec(qs) || [])[1] || 0.3;

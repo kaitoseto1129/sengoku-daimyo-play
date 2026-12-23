@@ -300,6 +300,16 @@ export function b3OwnKeyOf(nm3, oc = null) { return 'busho3d_own' + (!B3OWN_OLD 
 // 12/15 20 UTC クラウドわ（重さ・全戦共通・森部 開戦0秒 busho3d_own(c) 42〜99ms）：武将ごとの具足は着せた後に裏で読み、読めた最初のコマ（k705_bushou.js の onBeforeRender）で
 //   材質を替えるので、その描き方は支度で組まれず開戦の一コマ目に組まれていた（信長 busho3d_ownc・柴田 busho3d_own）。支度（battle_programs.js）が読み終わりを待てるよう、読みの約束を残す
 const OWN_P = new Map();
+// 12/23 F51（K564 一つの頁で続けて遊ぶと JS と絵が戦ごとに増える・?f51leak=1 の時だけ）：名のある将ごとの具足（B3.own）と、具足の型ごとに読んだ形と絵を
+//   Promise ごと持つ置き場（KATA_LOAD・OWN_P）が、遊んだ戦の将の分だけ頁の間ずっと残り、iPhone の道の十戦で題へ戻した後の JS が一戦約 +18MB 増えた
+//   （写しの差：形の頂点の配列 216→256MB の一番は KATA_LOAD の Promise の答え〔raw〕9→33 個）。戦を出る時に将ごとの具足を手放す（次の戦はその戦の将を読み直す）
+const F51LEAK = typeof location !== 'undefined' && /[?&]f51leak=1(&|$)/.test(location.search);
+if (F51LEAK) (globalThis.__f51leakHooks ||= []).push(() => {
+  for (const [, o] of B3.own) { for (const g of o.raw || []) g?.dispose?.(); for (const g of Array.isArray(o.lod) ? o.lod : []) g?.dispose?.(); o.mat?.dispose?.(); }
+  B3.own.clear(); OWN_P.clear(); OWN_ASKED.clear();
+  for (const p of KATA_LOAD.values()) p.then((k) => { for (const t of [k?.col, k?.nrm, k?.orm]) t?.dispose?.(); }, () => {});
+  KATA_LOAD.clear();
+});
 export async function b3OwnWait(names, ms = 1500) {
   const ps = [...names].map((n) => OWN_P.get(n)).filter(Boolean);
   if (!ps.length) return;

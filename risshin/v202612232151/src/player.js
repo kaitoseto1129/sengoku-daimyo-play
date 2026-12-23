@@ -399,6 +399,9 @@ export function camNearMesh(o) {
     // 12/19 F66（?f66tri=1）：小さい並べた形だけ、材質の写しに「一つ丸ごと」の抜きを付ける（元の材質は木・塀などと分け合うので触らない）。写しは元の継ぎ足し前の描き方から作る
     const m0 = o.material, src = camNearSources.get(m0), c = m0.clone();
     if (src) { c.onBeforeCompile = src.compile; c.customProgramCacheKey = () => src.sourceKey; }
+    // 12/23 F54（長篠城 d10 の手前の杉の幹の真っ黒）：元の記しが無い材質（木肌の barkMat ほか）は three の clone が継ぎ足し（木肌の沈め・霞・?f54miki）を落とし、
+    //   素の描き方の幹になっていた（鍵が「onBeforeCompile(){}|camNear…」）。記しが無い時は元の継ぎ足しと鍵をそのまま写す（?f66tri=1 の時だけ通る所）
+    else { c.onBeforeCompile = m0.onBeforeCompile; c.customProgramCacheKey = m0.customProgramCacheKey; }
     c.userData = { ...m0.userData, f66tri: 1 }; o.material = c;
   }
   if (Array.isArray(o.material)) { for (const m of o.material) camNearMaterial(m, o); }

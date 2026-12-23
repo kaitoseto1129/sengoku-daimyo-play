@@ -409,7 +409,9 @@ export class WorldVegetation {
         //   奥ほど樹冠の陰の暗さへ沈める。霞も葉と同じ薄め方にそろえる（treeHaze）。
         // 12/18 F54（1.11 黒い三角・九つの家）：日の裏の幹は空と地の照り返しだけになり、暗い木肌では (5,4,2)/255 の真っ黒の楔に写る（二俣・生野山）。
         //   幹だけ照り返しを四倍に（日の当たる側・夜の暗さ・形・絵・描く回数は同じ）。?f54miki=1 で入（既定は前の通り）。
-        if (typeof location !== 'undefined' && /[?&]f54miki=1/.test(location.search)) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += reflectedLight.indirectDiffuse * 3.0;\n#include <opaque_fragment>');
+        // 12/23 F54（F74 の見つけ・長篠城 d10 の手前の杉の幹 5022 画素）：日の裏の杉の幹は照り返しも零に近く、四倍にしても (5,4,2) のまま。
+        //   照らしの後に、木肌の色の三割を明るさの下限に置く（F74 の木の板の ?f74tri と同じ型。日向の幹は下限より明るいので変わらない）。
+        if (typeof location !== 'undefined' && /[?&]f54miki=1/.test(location.search)) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += reflectedLight.indirectDiffuse * 3.0;\noutgoingLight = max(outgoingLight, diffuseColor.rgb * 0.3);\n#include <opaque_fragment>');
         sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           diffuseColor.rgb *= mix(1.0, 0.5, smoothstep(25.0, 80.0, length(vViewPosition)));
           ${typeof location !== 'undefined' && /[?&]armortex=0/.test(location.search) ? '' : `

@@ -149,6 +149,7 @@ const K1223MP = !(typeof location !== 'undefined' && /[?&]k1223mp=0\b/.test(loca
 const K1223MC = !(typeof location !== 'undefined' && /[?&]k1223mc=0\b/.test(location.search));   // 切れ口の時の寄せは前の寄せが四人を切ってから（重ねない）
 const K1223MV = !(typeof location !== 'undefined' && /[?&]k1223mv=0\b/.test(location.search));   // 切れ口の寄せは土手を辿る間、囲みの矢玉にも固く
 const K1223CK = !(typeof location !== 'undefined' && /[?&]k1223ck=0\b/.test(location.search));   // 戦の途中の寄せの組は本物の兵の上限（K1270）で二人に削らない
+const K1223RD = !(typeof location !== 'undefined' && /[?&]k1223rd=0\b/.test(location.search));   // 夜討ちは土手を辿る間 本人でない刃と矢玉に固く（本人の獲物を味方が先に斬らない）
 const K1223MQ = !(typeof location !== 'undefined' && /[?&]k1223mq=0\b/.test(location.search));   // 切れ口の段：寄せが本人に十秒来なければ次の寄せ
 const K1212MK = !(typeof location !== 'undefined' && /[?&]k1212mk=0\b/.test(location.search));   // 切れ口の段は本人が四人討つまで進まない
 const K1220EG_OFF = typeof location !== 'undefined' && /[?&]k1220eg=0\b/.test(location.search);   // 兵の数が増えたコマは端へすぐ引き戻す
@@ -1045,7 +1046,11 @@ const t10_oshi = {
     if (!rt.army.queueSpawn) place(g); else g._oshiQ = true;
     g.oshiRetreat = [[RAIDAT.x, RAIDAT.z], [FORD.x, FORD.z], [FRONT.x, FRONT.z]];
     g.ai = false; g.raidStartT = rt.t;
-    g.onArrive = (q) => { q.onArrive = null; q.order = 'attack'; q.seekRange = 12; q.aggro = 12; };
+    // 12/23 21 UTC クラウド 忍城の持ち主（act bot --mobile 4戦で夜討ちの段の本人の討 0・0・0・0。POSLOG：二度目の夜討ち七人は浅瀬の土手を辿る間（本人の二十六〜三十二歩先）に
+    //   囲みの弓・鉄砲と味方に三人まで減らされ、一度目も本人の二歩先で区の足軽に九秒で斬り尽くされた）：切れ口の寄せ（K1223MP・MV）と同じく、土手を辿る間は本人でない刃と矢玉に十二倍固く、
+    //   口に着いて斬り合いへ移ったら三倍（本人がこの段で三人討つまで・下の見回りで外す）。人数・寄せの度・本人の刃は同じ。?k1223rd=0 で前
+    if (K1223RD) { g.defMultNpc = 12; g.missileCover = 12; }
+    g.onArrive = (q) => { q.onArrive = null; q.order = 'attack'; q.seekRange = 12; q.aggro = 12; if (K1223RD) { q.defMultNpc = 3; q.missileCover = 3; } };
     F.raids.push(g);
     if (i === 1) rt.after(6, () => rt.say('石田三成', '堤は半ばまで出来た。夜明けまでに西の堰まで繋げよ', 3.4));
     if (last) rt.say('石田勢の足軽', '正木丹波の旗じゃ！　城の口の守り頭が出てきた！', 3.2);
@@ -1772,6 +1777,7 @@ const t10_oshi = {
       //   本人の二歩先の夜討ち五人が二十秒で討たれ切った＝本人の獲物を味方が先に斬る）：本人がこの段で三人討つまで（段の百七十秒まで・K1212RK と同じ）、区の足軽と口の新手の刃を三分の一に。
       //   掛かって止める形は同じ（斬り合いは見える）。三人討ったら戻す。切れ口の段の _mendDm と同じ形。?k1212gd=0 で前
       if (K1212GD) { const hold = K1212RK && (rt.stats?.kills || 0) - (F.raidK0 || 0) < 3 && rt.t - F.stepT <= 170;
+        if (K1223RD) for (const g of F.raids) { if (!hold) { g.defMultNpc = null; g.missileCover = null; } else if (g.order !== 'path' && g.defMultNpc === 12) { g.defMultNpc = 3; g.missileCover = 3; } }   // 夜討ちの固さ（K1223RD）：斬り合いへ移ったら三倍・本人が三人討ったら外す
         for (const G of [F.guard, F.guard3]) if (G) { if (hold && G._nightDm == null) { G._nightDm = G.dmgMult ?? 1; G.dmgMult = G._nightDm * 0.35; } else if (!hold && G._nightDm != null) { G.dmgMult = G._nightDm; G._nightDm = null; } } }
       // 12/05 18:40 UTC クラウド 忍城の持ち主：ここは半秒ごとの見回り（scanT）の中なので、一コマの dt を足すと一秒に届くのが三十秒ほど後だった（夜の段の区の足軽が寄せを前に立ち続けた元）→見回りの間の時（scanDt）を足す
       if (GS.length && (F._gT = (F._gT || 0) + scanDt) > 1) {

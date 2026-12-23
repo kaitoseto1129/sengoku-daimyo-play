@@ -60,6 +60,7 @@ function f20Prep(rt, R = 80, capBytes = 3 * 1048576) {
   if (typeof window !== 'undefined') window.__f20prep = S;
 }
 const F21LATE = typeof location !== 'undefined' && /[?&]f21late=[12](&|$)/.test(location.search);
+const F51LEAK = typeof location !== 'undefined' && /[?&]f51leak=1(&|$)/.test(location.search);   // 12/23 F51：戦の後に溜まる将の具足の控えを手放す（busho3d.js の __f51leakHooks）
 const F41FJL = typeof location !== 'undefined' && /[?&]f41fjl=1(&|$)/.test(location.search);   // 12/19 F41：広い戦場の行の大将も支度で温める（wide_field.js wideLeaders・既定は切）   // 12/12 F21：布陣の表の大将も支度で温める（既定は切）
 import { preSpareHorses } from './horse_more.js';
 import { simpleControls } from './simple_controls.js';
@@ -3935,6 +3936,7 @@ export class Battle extends BattleShape {
     //   兵・形を掴み、Battle と型付き配列（約 200MB）が次の戦まで残っていた。片付けの時に、その控えを空にする（描く物は変わらない）
     // 12/19 K365 F18（?f18leak=1・既定は切）：F56 の手放しに加え、モジュールの変数（world_water の F41W_DEF・b_shitaragahara の shArmy）が前の戦の定め・軍勢を掴んでいたのも外す
     if (F18LEAK) for (const f of (globalThis.__f18leakHooks || [])) { try { f(this); } catch (e) { /* 手放せなくても片付けは進む */ } }
+    if (F51LEAK) for (const f of (globalThis.__f51leakHooks || [])) { try { f(this); } catch (e) { /* 手放せなくても片付けは進む */ } }   // 12/23 F51：将ごとの具足の控えを手放す（busho3d.js）
     if (F56LEAK || F18LEAK) for (const f of (globalThis.__f56leakHooks || [])) { try { f(this); } catch (e) { /* 手放せなくても片付けは進む */ } }
     this.ended = true;
     if (!this.game.battle || this.game.battle === this) { markInBattle(false); noteBattleEnd(); }

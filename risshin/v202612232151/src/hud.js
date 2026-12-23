@@ -1,4 +1,5 @@
 import { fieldSignsTick } from "./field_signs.js";
+import { F63UI } from './mission_pin_target.js';
 import { isEn, tr } from "./i18n.js";
 import { fieldMapTick } from "./field_map.js";
 import { jkTick } from "./hud_jk.js";
@@ -371,7 +372,21 @@ export class Hud {
     // 11/17 クラウド kaito2：右上の任務の札（#h-prog）が三行に折り返すと、その下の知らせ（#battle-message）の頭が札に重なった（三木 65秒・874×402）。
     //   札と横に重なる時だけ、知らせの欄の上端（--notice-top）を札の下 8px まで下げる。札が短くなれば元の 60px に戻す
     // 11/18 クラウド29：hud_update.js はどこからも読まれていない写しだったので、生きている hud.js へ移した
-    if (periodic & 1) {
+    // 12/19 クラウド F63（重さ e09 の UI・?f63ui=1・既定は切）：下の札の重なり避けは一コマおきに四つの札の箱（getClientRects・getComputedStyle・getBoundingClientRect）を読み、
+    //   そのたびに組みの計算をその場でさせていた。札の中身・見た目の印・画面の大きさが変わらない間は前の答えのまま（札に書いた top もそのまま残る）。
+    //   変わった時（札の class・hidden・style の字・#hud と body の class・頁の作りの字の数・画面の幅と高さ・札の大きさ〔ResizeObserver〕）は、その後の一秒は毎回測り直し、
+    //   動きの途中（CSS の移り変わり）でも直りが遅れないようにする。念のため 0.5 秒に一度は測る（見張りの外の変わりも 0.5 秒の内に直る）
+    let f63skip = false;
+    if (F63UI && (periodic & 1)) {
+      const now = performance.now(), ids = ['h-prog', 'armybar', 'jk-map', 'battle-notices'];
+      let sig = VIEW.w + 'x' + VIEW.h + '|' + this.root.className + '|' + document.body.className + '|' + document.styleSheets.length;
+      const F = this._f63 || (this._f63 = { sig: '', until: 0, last: -1e9, dirty: true, ro: null, seen: [] });
+      for (let i = 0; i < 4; i++) { const el = document.getElementById(ids[i]); sig += '|' + (el ? (el.hidden ? 'h' : 's') + el.className + '~' + el.style.cssText : '-');
+        if (el && F.seen[i] !== el && typeof ResizeObserver !== 'undefined') { F.ro ||= new ResizeObserver(() => { F.dirty = true; }); if (F.seen[i]) F.ro.unobserve(F.seen[i]); F.ro.observe(el); F.seen[i] = el; } }
+      if (sig !== F.sig || F.dirty) { F.sig = sig; F.dirty = false; F.until = now + 1000; }
+      if (now > F.until && now - F.last < 500) f63skip = true; else F.last = now;
+    }
+    if ((periodic & 1) && !f63skip) {
       const pg = document.getElementById('h-prog'), bn = document.getElementById('battle-notices');
       // 11/18 クラウド29：両軍の人数の棒（#armybar）と右上の札が横に重なる時（墨俣 874×402：棒 184〜590・札 434〜754）は、札を棒の下 6px へ下げる。
       //   棒が札の中に収まる作り（札の上段に棒を入れる戦）は重ねる形がわざとなので触らない

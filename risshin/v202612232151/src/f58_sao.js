@@ -6,6 +6,7 @@ import * as THREE from 'three';
 //   置く所は三つ：orphan_flags.js の付いて歩く所（手の体の根からの差を今の u.pos へ足す）・腕を動かし終えた所（humans_animate.js）・描く直前（units.js の vatDraw の後）。既定は切（?f58sao=1 で入れる）
 // 読み込みの輪を作らないよう、ほかの部品は import しない（焼いた動きの手は crowd_vat.js が setF58VatHand で渡す・持たれた竿は付いて歩く所で覚える）
 export const F58_SAO = typeof location !== 'undefined' && /[?&]f58sao=1\b/.test(location.search);
+const F59_F66 = typeof location !== 'undefined' && /[?&]f66std=1\b/.test(location.search);   // 12/23 F59：F66 の隊旗の寄せが入っている時（下の _std）
 let vatHandAt = () => null; export function setF58VatHand(fn) { vatHandAt = fn; }
 // 手が体の根（竿の元の根）からこれより遠い時は寄せない（倒れ・引きずりの途中）。焼いた動きの歩き・構えで手が 0.8〜0.95m 前に出る姿があり 0.8 では届かなかった（上杉 八幡原）
 const REACH = 1.0;
@@ -45,7 +46,9 @@ function _std(u) {
   let s = u._f58s; if (!s || s.parent !== u.mesh || s.userData.carrier !== u) { s = u._f58s = u.mesh && u.mesh.children.find((c) => c.userData && c.userData.std && c.userData.carrier === u) || null; if (!s) return; }
   const d = s.userData.std; if (!d || d.down || !s.visible) return;
   if (d.x0 == null) { d.x0 = s.position.x; d.z0 = s.position.z; }
-  if (humShown(u)) { if (d.f58) { d.f58 = false; s.position.x = d.x0; s.position.z = d.z0; s.updateMatrixWorld(true); } return; }
+  // 12/23 F59（?f66std=1 と一緒の時だけ）：焼いた動きから骨の体へ替わったコマは、F66（f66StdDraw・この前に呼ぶ）が骨の手へ寄せた竿をここで元の根（体の横 0.34m）へ戻し、
+  //   その一コマだけ竿が手から 0.17〜0.35m 離れて描かれていた（九つの家の iPhone 844×390・描いた後の行列で数えて 43 戦に 200 回余り・蓑輪・八幡原・八流など）。骨の旗持ちは F66 の持ち場なので印だけ下ろす
+  if (humShown(u)) { if (d.f58) { d.f58 = false; if (!F59_F66) { s.position.x = d.x0; s.position.z = d.z0; s.updateMatrixWorld(true); } } return; }
   if (!u.vatOn || !u.vat) return;
   s.updateMatrix(); const e = s.matrix.elements; if (e[5] < 0.2) return;
   const sc = Math.abs(u.mesh.scale.x) || 1, free = freeOf(u);
