@@ -914,7 +914,9 @@ export function k697ZKind(u, L) { return k697ZWoman(u, L) ? K697ZW : k697Tachi(u
 //   古い部品の人形のままだった。小袖の体（K697Z）に、僧兵と同じ裹頭の形（k697Kazuki・目だけ出す open 0）を頭の骨へ。
 //   出所：大谷吉継は病のため白い頭巾で顔を覆い輿で指揮した（『関原軍記大成』・敦賀市立博物館の解説）。?k697zukin=0 で前
 const K697ZUKIN = typeof location === 'undefined' || !/[?&]k697zukin=0/.test(location.search);
-export const k697Zukin = (u, L) => K697ZUKIN && !!L && !!L.kato && !!L.kosode && !!u?.name && !u.mounted && !u.isPlayer && typeof L.face === 'string' && L.face.startsWith('g:') && !WOMAN.test(u.name);
+// 12/22 K1304（kaito「大谷とか前作ったやつ良かったじゃん何で戦になるとこうなる」）：手本どおり頭巾まで形の中に作った具足の人（busho3d.js の SEKI_H）は小袖の体へ回さない
+export const K697_B3OWN = new Set();
+export const k697Zukin = (u, L) => K697ZUKIN && !K697_B3OWN.has(u?.name) && !!L && !!L.kato && !!L.kosode && !!u?.name && !u.mounted && !u.isPlayer && typeof L.face === 'string' && L.face.startsWith('g:') && !WOMAN.test(u.name);
 // 12/05 F24（古い人形の残り：山崎の安国寺恵瓊＝毛利の使いの僧が馬上）：小袖の体は馬上を外す決まりで、古い部品の人形のままだった。
 //   馬上の名のある僧（look.bozu・小袖）は小袖の体（K697Z）のまま鞍へ（乗り方は侍の騎馬と同じ rideHuman の骨の曲げ）。墨の衣の色は ogaeshi.js のまま。
 //   出所：恵瓊は安芸安国寺の住持で毛利の外交僧（『安国寺恵瓊』河合正治・吉川弘文館）、使いの姿は僧衣。?k697ekei=0 で前

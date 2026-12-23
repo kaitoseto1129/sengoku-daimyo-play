@@ -453,8 +453,8 @@ function buildCamGrid(pos, idx, first, triN, bb, vb = 0) {
   const fill = count.slice(0, nx * nz), list = new Int32Array(count[nx * nz]);
   for (let t = 0; t < triN; t++) for (let j = span[t * 4 + 2]; j <= span[t * 4 + 3]; j++) for (let i = span[t * 4]; i <= span[t * 4 + 1]; i++) list[fill[j * nx + i]++] = t;
   const parr = pos.array, iarr = idx ? idx.array : null;
-  const fast = !!parr && parr instanceof Float32Array && !pos.isInterleavedBufferAttribute && !pos.normalized && pos.itemSize >= 3 && (!idx || (!idx.isInterleavedBufferAttribute && !!iarr && (iarr instanceof Uint16Array || iarr instanceof Uint32Array)));
-  return { x0, z0, nx, nz, start: count, list, triN, vi, pos, first, fast, parr, iarr, vb, bb: [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z] };
+  const fast = !!parr && (parr instanceof Float32Array || (pos.camQ && parr instanceof Uint16Array)) && !pos.isInterleavedBufferAttribute && !pos.normalized && pos.itemSize >= 3 && (!idx || (!idx.isInterleavedBufferAttribute && !!iarr && (iarr instanceof Uint16Array || iarr instanceof Uint32Array)));
+  return { x0, z0, nx, nz, start: count, list, triN, vi, pos, first, fast, parr, iarr, vb, q: pos.camQ || null, bb: [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z] };
 }
 // 11/9 重さ：束ねた建物（BatchedMesh）は three の raycast が中の形ごとに面を全部見ていた（越前で一コマの約 2 割）。
 //   形ごと（drawRange ごと）に升の表を作り、同じ線の判定を升で絞る。表は形の位置の版が変われば作り直す
@@ -487,8 +487,11 @@ function camBatchRaycast(o, ray, hits) {
   }
   o.updateMatrixWorld?.();
   const WS = F24CB ? camBatchSpheres(o, pos, C ? -1 : idx ? idx.version : 0) : null;
-  for (let i = 0, n = o._geometryCount; i < n; i++) {
-    if (!vis[i] || !act[i]) continue;
+  const CQ = gm.userData.camQ;   // K1326 せ：16bit の当たりの写し（props.js kitCamQ）。粗い形が描かれている所は、対の細かい形で当たりを取る
+  for (let i0 = 0, n = o._geometryCount; i0 < n; i0++) {
+    if (!vis[i0] || !act[i0]) continue;
+    const i = CQ && CQ.hiOf[i0] >= 0 ? CQ.hiOf[i0] : i0;
+    if (CQ && (!act[i] || !CQ.g[i])) continue;
     const r = ranges[i], triN = Math.floor(r.count / 3);
     if (triN < 1) continue;
     if (WS) {
@@ -513,6 +516,12 @@ function camBatchRaycast(o, ray, hits) {
     }
     const key = r.start + ":" + r.count;
     let G = byRange.get(key);
+    if (!G && CQ) { o.getBoundingBoxAt(i, _cbBox); const e = CQ.g[i]; const c = C && C.at.get(r.start);
+      if (!e.pos) { const q = e.q, dd = e.d; e.pos = { camQ: Float64Array.from(dd), array: q, itemSize: 3, count: e.n, normalized: false, isInterleavedBufferAttribute: false,
+        getX(j) { return q[j * 3] * dd[3] + dd[0]; }, getY(j) { return q[j * 3 + 1] * dd[4] + dd[1]; }, getZ(j) { return q[j * 3 + 2] * dd[5] + dd[2]; } }; }
+      G = c ? buildCamGrid(e.pos, c.view, 0, triN, _cbBox, 0) : idx ? buildCamGrid(e.pos, idx, r.start, triN, _cbBox, -e.vb) : null;
+      if (!G) continue;
+      byRange.set(key, G); }
     if (!G) { o.getBoundingBoxAt(i, _cbBox);
       // F21：当たり用の 16bit の番号（形ごと）がある束は、その形の取り分と頂点の始まりで同じ面を作る
       if (C) { const c = C.at.get(r.start); G = c ? buildCamGrid(pos, c.view, 0, triN, _cbBox, c.vb) : null; if (!G) continue; }
@@ -603,9 +612,11 @@ function camGridRaycast(o, G, ray, hits, mw = null, batchId = undefined) {
   // 直に読める形（Float32 の三つ組・束ねていない・正規化なし）だけ速い道を使う。それ以外は three の道のまま。
   const parr = pos.array, iarr = G.iarr, is = pos.itemSize;
   // 位置の配列が同じ長さの Float32 に替わった時（static_batch.js の sharePositions：束の同じ値の取り分）は、新しい配列を直に読む（遅い道と同じ値を読む）
-  if (G.fast === true && parr !== G.parr && parr instanceof Float32Array && G.parr && parr.length === G.parr.length) G.parr = parr;
+  if (G.fast === true && !G.q && parr !== G.parr && parr instanceof Float32Array && G.parr && parr.length === G.parr.length) G.parr = parr;
   const fast = G.fast === true && parr === G.parr;
   const ox = _cgRay.origin.x, oy = _cgRay.origin.y, oz = _cgRay.origin.z, rx = _cgRay.direction.x, ry = _cgRay.direction.y, rz = _cgRay.direction.z;
+  // K1326 せ：16bit に詰めた城の束の写し（G.q＝囲みの始まりと刻み）は、線を詰めた側の座標へ写して同じ式で解く（線の割合 tt は写しても同じ。当たりの点は元の座標で出す）
+  const Q = G.q, qox = Q ? (ox - Q[0]) / Q[3] : ox, qoy = Q ? (oy - Q[1]) / Q[4] : oy, qoz = Q ? (oz - Q[2]) / Q[5] : oz, qrx = Q ? rx / Q[3] : rx, qry = Q ? ry / Q[4] : ry, qrz = Q ? rz / Q[5] : rz;
   // 11/11 重さ：線の外接の四角の升を全部見ず、線が通る升（各行で線が横切る x の幅）だけを調べる（斜めの長い線で升が三〜四分の一）
   const axl = _cgA.x, azl = _cgA.z, dxl = _cgB.x - axl, dzl = _cgB.z - azl;
   for (let j = j0; j <= j1; j++) {
@@ -635,15 +646,15 @@ function camGridRaycast(o, G, ray, hits, mw = null, batchId = undefined) {
         const ax = parr[ia], ay = parr[ia + 1], az = parr[ia + 2];
         const e1x = parr[ib] - ax, e1y = parr[ib + 1] - ay, e1z = parr[ib + 2] - az;
         const e2x = parr[id] - ax, e2y = parr[id + 1] - ay, e2z = parr[id + 2] - az;
-        const px = ry * e2z - rz * e2y, py = rz * e2x - rx * e2z, pz = rx * e2y - ry * e2x;
+        const px = qry * e2z - qrz * e2y, py = qrz * e2x - qrx * e2z, pz = qrx * e2y - qry * e2x;
         const det = e1x * px + e1y * py + e1z * pz;
         if (det > -1e-12 && det < 1e-12) continue;
         const inv = 1 / det;
-        const tx = ox - ax, ty = oy - ay, tz = oz - az;
+        const tx = qox - ax, ty = qoy - ay, tz = qoz - az;
         const u = (tx * px + ty * py + tz * pz) * inv;
         if (u < 0 || u > 1) continue;
         const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
-        const v = (rx * qx + ry * qy + rz * qz) * inv;
+        const v = (qrx * qx + qry * qy + qrz * qz) * inv;
         if (v < 0 || u + v > 1) continue;
         const tt = (e2x * qx + e2y * qy + e2z * qz) * inv;
         if (tt < 0) continue;

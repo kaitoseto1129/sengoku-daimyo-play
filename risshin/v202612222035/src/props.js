@@ -752,6 +752,39 @@ export function kitBatchMesh(list, mat) {
   if (los2.some(Boolean)) bm.userData.lodPair2 = pair2;
   return bm;
 }
+// 12/23 クラウドせ K1326（佐和山 64秒で城の束の位置 19.8MB を CPU に残していた＝カメラの当たりが読むので keepCpu）：iPhone（MEM_TIGHT）は、
+//   当たりに要る細かい形だけの位置を、形ごとの囲みで 16bit に詰めた写し（誤差は囲みの 13 万分の 1＝100m の形で 0.8mm）にして持ち、束の位置は GPU へ送った後に手放す。
+//   粗い形（lodPair）が描かれている時の当たりは、対の細かい形で取る（player.js camBatchRaycast）。束を組んだすぐ後（まだ描く前・CPU に位置がある間）に呼ぶ。?k1326camq=0 で前の通り
+const K1326CAMQ = typeof location === 'undefined' || !/[?&]k1326camq=0/.test(location.search);
+const _kqBox = new THREE.Box3(), _kqSph = new THREE.Sphere();
+export function kitCamQ(bm) {
+  if (!K1326CAMQ || !MEM_TIGHT || !bm?.isBatchedMesh || !bm.userData.camBlock) return false;
+  const gm = bm.geometry, pos = gm.attributes.position, R = bm._reservedRanges, n = bm._geometryCount;
+  if (!pos || pos.isInterleavedBufferAttribute || pos._gpuRef || pos.keepCpu || pos.itemSize !== 3 || pos.normalized || !R || gm.morphAttributes?.position) return false;
+  const d = Object.getOwnPropertyDescriptor(pos, 'array'), a = d && 'value' in d ? d.value : null;
+  if (!(a instanceof Float32Array)) return false;
+  const hiOf = new Int32Array(n).fill(-1), isLo = bm.userData.lodLo, g = new Array(n).fill(null);
+  for (const P of [bm.userData.lodPair, bm.userData.lodPair2]) if (P) for (let h = 0; h < P.length; h++) if (P[h] >= 0) hiOf[P[h]] = h;
+  let bytes = 0;
+  for (let i = 0; i < n; i++) {
+    const r = R[i]; if (!r || (isLo && isLo[i])) continue;
+    const v0 = r.vertexStart * 3, vn = r.vertexCount;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let k = v0, e = v0 + vn * 3; k < e; k += 3) { const x = a[k], y = a[k + 1], z = a[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    if (!(x1 >= x0 && y1 >= y0 && z1 >= z0)) return false;   // 数でない値がある形は詰めない（前の通り CPU に残す）
+    const sx = (x1 - x0) / 65535 || 1, sy = (y1 - y0) / 65535 || 1, sz = (z1 - z0) / 65535 || 1;
+    const q = new Uint16Array(vn * 3);
+    for (let k = 0, s = v0; k < q.length; k += 3, s += 3) { q[k] = Math.round((a[s] - x0) / sx); q[k + 1] = Math.round((a[s + 1] - y0) / sy); q[k + 2] = Math.round((a[s + 2] - z0) / sz); }
+    g[i] = { q, d: [x0, y0, z0, sx, sy, sz], vb: r.vertexStart, n: vn };
+    bytes += q.byteLength;
+  }
+  // 形ごとの囲み（箱・球）は、位置を手放す前に求めておく（three は位置を読んで求める）
+  for (let i = 0; i < n; i++) if (R[i]) { try { bm.getBoundingBoxAt(i, _kqBox); bm.getBoundingSphereAt(i, _kqSph); } catch (e) { /* 消した形 */ } }
+  gm.userData.camQ = { g, hiOf };
+  const st = globalThis.__k1326camq || (globalThis.__k1326camq = { n: 0, keepMB: 0, freeMB: 0 });
+  st.n++; st.keepMB += bytes / 1048576; st.freeMB += a.byteLength / 1048576;
+  return true;
+}
 // 戦の側で組んだ柵の形を、城の kit の入れ物へ積む（積めない時は null。呼び手が一つの Mesh にする）
 export function kitFence(batch, geo, mat) {
   if (batch && batch.pending && !batch.done) return pushSimpleBatch(batch.simple || (batch.simple = makeSimpleBatch()), geo, mat);
@@ -783,7 +816,7 @@ export function finalizeSimpleBatch(rt, batch) {
     // 頂点の数だけでなく、面（index）の数も渡す：既定（頂点の数の2倍）では足りない形
     // （丸太を組んだ柵・馬防柵など）があり、長い柵（設楽原の馬防柵）で積み切れず落ちていた
     const bm = kitBatchMesh(list, mat);
-    bm.userData.camBlock = true;
+    bm.userData.camBlock = true; kitCamQ(bm);
     rt.scene.add(bm);
   }
   batch.byMat.clear();
@@ -5599,7 +5632,9 @@ export function jinCamp(world, cx, cz, o = {}) {
   // 個人の馬印が分からない陣では、戦の指定で省き、所属旗を目印に残す。
   //   家の確かな馬印だけを既定にする（織田の金の唐傘・徳川の金扇）。ほかの家は戦が o.uma を渡した時だけ（11/6 共通の係・賤ヶ岳の頼み）
   const umaKind = o.uma || (mon === 'oda' || mon === 'eiraku' ? 'kasa' : mon === 'tokugawa' ? 'ogi' : mon === 'akechi' ? 'shide' : null);
-  if (o.uma !== false && !o.noUma && umaKind) grp.add(umajirushi(world, cx + 0.6, cz - d / 2 - 1.2, 0, umaKind));
+  // 12/22 K1304（kaito「三成の指物が顔にかかる」）：馬印は床几の真後ろだと、前から見た大将の頭と顔に団扇・笠が重なった。床几の右奥へ 2.8 寄せる。?umaside=0 で前
+  const UMAX = typeof location !== 'undefined' && /[?&]umaside=0/.test(location.search) ? 0.6 : 2.8;
+  if (o.uma !== false && !o.noUma && umaKind) grp.add(umajirushi(world, cx + UMAX, cz - d / 2 - 1.2, 0, umaKind));
   // 口の両脇に家紋の幟
   for (const sx of [-1, 1]) grp.add(nobori(world, cx + sx * ((o.gap || 6) / 2 + 0.6), cz + d / 2 + 0.6, mon, 5.5));
   if (o.people !== false && world.addDistantArmy) {
@@ -7300,7 +7335,7 @@ export function finalizeKitBatch(rt, batch) {
     bm.name = 'kit:' + key;   // 測り（記憶の予算）で束の材質の名を引く
     let anyCam = false, anyNear = false;
     for (const { cam, near } of list) { if (cam) anyCam = true; if (near) anyNear = true; }
-    bm.userData.camBlock = anyCam; bm.userData.camNear = anyNear;
+    bm.userData.camBlock = anyCam; bm.userData.camNear = anyNear; kitCamQ(bm);
     rt.scene.add(bm);
     batch.meshes.push(bm);
   }

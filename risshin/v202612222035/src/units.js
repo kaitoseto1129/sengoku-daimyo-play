@@ -1740,6 +1740,8 @@ export class Army extends ArmyShape {
       const want = list.reduce((a, sp) => a + (sp.o?.name || sp.name ? 0 : sp.n ?? 1), 0);
       const empty = !g.units.some((u) => u.alive) && !list.some((sp) => sp.o?.name || sp.name);
       let room = Math.max(empty ? Math.min(want, 2) : 0, REALCAP_Q - alive);
+      // 12/23：筋書きが中の兵を名指しで使う隊（capKeep＝残す人数）は上限を越えても出す。削ると刀根坂・小谷城は支度で止まり、設楽原の馬場は一人で立っていた
+      if (g.capKeep) { room = Math.max(room, Math.min(want, g.capKeep)); g.capKeep = 0; }   // 一度きり（fujin_layout が隊の設定を写して控えの隊を作る時に移さない）
       list = list.map((sp) => { if (sp.o?.name || sp.name) return sp; const k = Math.min(sp.n ?? 1, room); room -= k; capDrop += (sp.n ?? 1) - k; return k === (sp.n ?? 1) ? sp : { ...sp, n: k }; }).filter((sp) => (sp.n ?? 1) > 0);
     }
     // 戦が始まった後の敵は、見える所に湧かせない（battle.js の guardSpawn が出る所をずらす）

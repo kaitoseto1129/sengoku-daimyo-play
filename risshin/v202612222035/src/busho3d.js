@@ -9,7 +9,7 @@
 //   ?busho3d=0 で前（kacchu7 の武将の形）。
 import * as THREE from 'three';
 import { K4, loadK4 } from './kacchu4.js';
-import { MONC, monCell } from './k697_body.js';
+import { MONC, monCell, K697_B3OWN } from './k697_body.js';
 import { GLTFLoader } from './glb_loader.js';
 import { assetBytes, compressedTex, astcCan } from './bin_assets.js';
 import { B3_TEX_VAR } from './b3_tex_same.js';
@@ -48,7 +48,8 @@ export const B3_HITO = { '徳川家康': 'b3_ieyasu', '羽柴秀吉': 'b3_hideyo
   // 12/10 kaito 12/09「コードで書いた甲冑は二度と見たくない」：関ヶ原の五人も kacchu4 の形を Blender で（b3_hito.py・兜と立物まで形の中）。手本 docs/status/k705/b3_hito_1210.md
   '福島正則': 'b3_masanori', '黒田長政': 'b3_nagamasa_k', '井伊直政': 'b3_naomasa', '島左近': 'b3_sakon', '島清興': 'b3_sakon', '石田三成': 'b3_mitsunari' };
 // 12/17 関ヶ原の武将を手本の写真どおりに仕上げた版（b3_hito.py の _h）。重さの帳を通すまで ?b3seki=1 の陰
-const B3SEKI = typeof location !== 'undefined' && /[?&]b3seki=1/.test(location.search);
+// 12/22 K1304 kaito「大谷とか前作ったやつ良かったじゃん」「本田も」「小早川も」：kaito の手本で作った関ヶ原の版を既定に。?b3seki=0 で前
+const B3SEKI = typeof location === 'undefined' || !/[?&]b3seki=0/.test(location.search);
 const SEKI_H = { '福島正則': 'b3_masanori_h', '石田三成': 'b3_mitsunari_h', '島左近': 'b3_sakon_h', '島清興': 'b3_sakon_h', '本多忠勝': 'b3_tadakatsu_h', '大谷吉継': 'b3_yoshitsugu_h', '黒田長政': 'b3_nagamasa_h', '徳川家康': 'b3_ieyasu_h', '加藤嘉明': 'b3_yoshiaki_h', '小早川秀秋': 'b3_hideaki_h', '藤堂高虎': 'b3_takatora_h', '明石全登': 'b3_akashi_h', '細川忠興': 'b3_tadaoki_h', '宇喜多秀家': 'b3_hideie_h' };
 export const B3_HAORI = new Set([]);   // 12/18 小早川の陣羽織は具足の形の中（b3_hito.py の jinbaori）へ移した   // 12/18 kaito の手本 k04/k05：具足の上に陣羽織を着る人
 export const B3_TEKKO = new Set(['b3_hideie_h', 'b3_takatora_h', 'b3_akashi_h', 'b3_tadaoki_h', 'b3_hideaki_h', 'b3_ieyasu_h', 'b3_yoshiaki_h', 'b3_masanori_h', 'b3_mitsunari_h', 'b3_sakon_h', 'b3_tadakatsu_h', 'b3_yoshitsugu_h']);
@@ -78,6 +79,7 @@ if (B3SHIRO) Object.assign(B3_HITO, { '本多忠勝': 'b3_tadakatsu', '明智光
   // 12/12 kaito E3「宇喜多勢の武将も全員、関ヶ原の具足」：宇喜多の先手・明石全登は主家の秀家の塗り（同じ家・同じ年の当世具足で推した）
   '明石全登': 'b3_hideie' });
 if (B3SEKI) Object.assign(B3_HITO, SEKI_H);
+if (B3SEKI) for (const n of Object.keys(SEKI_H)) K697_B3OWN.add(n);
 // 12/14 kaito「本多忠勝とか、実際の甲冑があるじゃん」：忠勝は信繁の形を借りず、本人の形（b3_hito.py の kazuno_t：重文の写真どおり高い鹿角に三本の枝・肩から大数珠）。Rodin で直に作った形は縁が欠けて劣ったので使わない（docs/status/k705/b3_tadakatsu_1214.md）
 // 12/16 kaito「黒田長政と福島、細川の甲冑みたい」：三人とも kacchu4 の同じ体の塗り替えで、脚・胴が同じ型だった→ 人ごとに体ごと別の具足（Rodin）。
 //   MET の CC0 の具足（黒田 894743・福島 25586・細川 22082）の上半身に MET 25640 の立ち姿の脚をつなぎ、兜の立物（一の谷の板・大水牛の角・山鳥の尾）を描き足した一枚から Rodin が作り、
@@ -95,7 +97,9 @@ if (B3HITO) for (const [nm, f] of Object.entries(B3_HITO)) if (!B3_ARMOR[nm]) { 
 //   鉢・板・威の色と立物を一行ずつ決め（tools/b3_gen_1216.py）、b3_hito.py --kata で色の絵（<鍵>_y_col）だけを人ごとに書く。形・凹凸・照りは同じ立物の人の物。?b3gen=0 で前（コードの具足）
 const B3_GEN = {"長宗我部盛親":["b3_g01","b3_k_zunari"],"後藤又兵衛":["b3_g02","b3_yoshimoto"],"長寿院盛淳":["b3_g03","b3_k_nichirin_l"],"吉川広家":["b3_g04","b3_k_kuwa_l"],"池田輝政":["b3_g05","b3_k_momo"],"小川祐忠":["b3_g06","b3_k_kuwa_ken"],"浅野幸長":["b3_g07","b3_ujisato"],"朽木元綱":["b3_g08","b3_k_kuwa_ken"],"佐久間信盛":["b3_g09","b3_k_kuwa_ken"],"佐久間信栄":["b3_g10","b3_k_kuwa_l"],"伊賀伊賀守":["b3_g11","b3_k_kuwa_l"],"松永久秀":["b3_g12","b3_yoshimoto"],"丹羽長秀":["b3_g13","b3_ujisato"],"滝川一益":["b3_g14","b3_yoshimoto"],"細川藤孝":["b3_g15","b3_k_kuwa_l"],"荒木村重":["b3_g16","b3_nobushige"],"三好康長":["b3_g17","b3_yoshimoto"],"下間頼廉":["b3_g18","b3_yoshimoto"],"鈴木孫一":["b3_g19","b3_mitsunari"],"蜂屋頼隆":["b3_g20","b3_k_kuwa_l"],"安藤守就":["b3_g21","b3_yoshimoto"],"稲葉良通":["b3_g22","b3_takatora"],"雑賀孫一":["b3_g23","b3_yoshimoto"],"原田直政":["b3_g24","b3_mitsunari"],"塙直政":["b3_g25","b3_masamune"],"真柄十郎左衛門":["b3_g26","b3_masanori"],"木下藤吉郎":["b3_g27","b3_masanori"],"稲葉一鉄":["b3_g22","b3_takatora"],"榊原康政":["b3_g30","b3_sakon"],"酒井忠次":["b3_g31","b3_nobushige"],"石川数正":["b3_g32","b3_nobushige"],"磯野員昌":["b3_g33","b3_k_kuwa_l"],"遠藤直経":["b3_g34","b3_sakon"],"朝倉景健":["b3_g35","b3_yoshimoto"],"阿閉貞征":["b3_g36","b3_yoshiaki"],"真柄直隆":["b3_g37","b3_yoshimoto"],"坂井政尚":["b3_g38","b3_yoshimoto"],"浅井政澄":["b3_g39","b3_k_kuwa_l"],"氏家卜全":["b3_g40","b3_yoshimoto"],"前波新八":["b3_g41","b3_yoshimoto"],"新庄直頼":["b3_g42","b3_k_kuwa_l"],"真柄直澄":["b3_g43","b3_k_kuwa_l"],"森可成":["b3_g44","b3_naomasa"],"藤吉郎":["b3_g45","b3_k_kuwa_l"],"小山田昌行":["b3_g46","b3_yoshimoto"],"武田勝頼":["b3_g47","b3_k_kuwa_l"],"山県昌景":["b3_g48","b3_naomasa"],"武田信豊":["b3_g49","b3_naomasa"],"奥平信昌":["b3_g50","b3_takatora"],"中川金右衛門":["b3_g51","b3_yoshimoto"],"山田新右衛門":["b3_g52","b3_masamune"],"佐久間大学":["b3_g53","b3_k_kuwa_l"],"服部小平太":["b3_g54","b3_k_kuwa_l"],"木下雅楽助":["b3_g55","b3_k_kuwa_l"],"松井宗信":["b3_g56","b3_k_kuwa_l"],"毛利新介":["b3_g57","b3_masamune"],"井伊直盛":["b3_g58","b3_naomasa"],"由比正信":["b3_g59","b3_k_kuwa_l"],"松平元康":["b3_g60","b3_yoshimoto"],"千秋季忠":["b3_g61","b3_k_kuwa_l"],"佐々政次":["b3_g62","b3_sakon"],"岡部元信":["b3_g63","b3_masanori"],"簗田政綱":["b3_g64","b3_nagamasa_k"],"織田信忠":["b3_g65","b3_nagamasa_k"],"村井貞勝":["b3_g66","b3_yoshimoto"],"菅屋長頼":["b3_g67","b3_ujisato"],"福富秀勝":["b3_g68","b3_yoshiaki"],"斎藤利三":["b3_g69","b3_yoshiaki"],"明智秀満":["b3_g70","b3_takatora"],"溝尾茂朝":["b3_g71","b3_k_kuwa_l"],"斎藤利治":["b3_g72","b3_masanori"],"高橋虎松":["b3_g73","b3_masamune"],"菅屋角蔵":["b3_g74","b3_ujisato"],"矢代勝介":["b3_g75","b3_takatora"],"森蘭丸":["b3_g76","b3_yoshimoto"],"森坊丸":["b3_g77","b3_yoshimoto"],"森力丸":["b3_g78","b3_yoshimoto"],"森成利":["b3_g76","b3_yoshimoto"],"柴田源左衛門":["b3_g80","b3_yoshimoto"],"中川清秀":["b3_g81","b3_yoshimoto"],"羽柴秀長":["b3_g82","b3_yoshimoto"],"並河易家":["b3_g83","b3_k_kuwa_l"],"加藤光泰":["b3_g84","b3_yoshimoto"],"御牧兼顕":["b3_g85","b3_k_kuwa_l"],"松田政近":["b3_g86","b3_naomasa"],"津田信春":["b3_g87","b3_mitsunari"],"池田元助":["b3_g88","b3_masanori"],"伊勢貞興":["b3_g89","b3_yoshimoto"],"中村一氏":["b3_g90","b3_yoshimoto"],"織田信孝":["b3_g91","b3_mitsunari"],"堀秀政":["b3_g92","b3_masanori"]};
 const GENK = new Set();
-if (B3HITO && (typeof location !== 'undefined' && /[?&]b3gen=1/.test(location.search)))   /* 12/17 帳を通るまで既定は切る・?b3gen=1 で入れる */ for (const [nm, [k, kt]] of Object.entries(B3_GEN)) if (!B3_ARMOR[nm]) { B3_ARMOR[nm] = k; B3_HELM.add(nm); B3_KATA[k] = kt; GENK.add(k); }
+// 12/21 K1304 kaito「織田豊臣徳川の戦全てに出陣してる武将全員3dにしてね」：手本の写真に寄せた 91 人の塗りを既定に。?b3gen=0 で前（家の主の具足を借りる姿）
+const B3GENON = typeof location === 'undefined' || !/[?&]b3gen=0/.test(location.search);
+if (B3HITO && B3GENON) for (const [nm, [k, kt]] of Object.entries(B3_GEN)) if (!B3_ARMOR[nm]) { B3_ARMOR[nm] = k; B3_HELM.add(nm); B3_KATA[k] = kt; GENK.add(k); }
 for (const [k, kt] of Object.entries(B3_KATA)) if (B3_MEN.has(kt)) B3_MEN.add(k);   // 面頬のある形を借りる人も K705 の顔を隠す
 // 12/17 メイン「SW 版のほうが体が人らしいので全武将を移す。既定は今の版のまま ?b3sw=1 の下で」：買った Samurai Warriors（Fab Standard）の体 C と兜 Lv2 を今の骨へ（tools/sw_build.py）、
 //   人ごとの立物と色（tools/sw_people.py）。鍵（b3_<人>）→ 形（b3_sw_<型>[_m 面頬][_d 漆の立物]）。絵は b3_sw_<人>_col と全員で一つの b3_sw_nrm・b3_sw_orm

@@ -5320,7 +5320,7 @@ html:root body #hud[data-odani] #battle-notices:not(.choosing) {
     //   門兵は持ち場（門の内）を離れない（屋敷の守りと同じ guard・紐6m）。門の前へ来た者とは槍を合わせる
     F.kyoGate.guard = true; F.kyoGate.guardSight = 12; F.kyoGate.guardLeash = 6; F.kyoGate.noFrontline = true;
     // 11/19 n-nagashino（長・kaito「全ての戦に敵の手加減外して」）：ここの弱さの掛けを外した
-    F.ono = enemyGroup(rt, { faction: 'azai', name: '大野木屋敷の守り', fixed: true, formation: 'yari', anchor: { x: ONOGI.x, z: ONOGI.z + 3 }, facing: Math.PI, width: 9, aggro: 12, morale: 90, fleeDir: { x: 0.5, z: 1 } },
+    F.ono = enemyGroup(rt, { faction: 'azai', name: '大野木屋敷の守り', capKeep: 16, fixed: true, formation: 'yari', anchor: { x: ONOGI.x, z: ONOGI.z + 3 }, facing: Math.PI, width: 9, aggro: 12, morale: 90, fleeDir: { x: 0.5, z: 1 } },
       // 11/18 K358③ クラウド k365-cloud-50（200秒の大野木屋敷の庭に敵が数人で、大軍対大軍に見えない）：屋敷の守りを六→十一人の厚い塊に。
       //   夜の奇襲の段なので京極丸より薄いまま（布陣図の300人の推定は変えない）
       //   11/18 司令塔の頼みで追い：足軽のうち四人は「屋敷から押す小隊」へ移るので、庭に残る守りを携帯でも十人ほどに（足軽 8→12・弓 1→2）

@@ -2907,7 +2907,7 @@ const tonezaka = {
     });
     retreat(F.hurtG);
     // 義景は峠の向こうへ退く本隊の内。静止した陣幕・床几は置かない。
-    F.yoshikage = enemyGroup(rt, { fixed: true, noAI: true, faction: 'asakura', name: '朝倉義景と旗本', anchor: at(-4, -200), facing: Math.PI + TURN,
+    F.yoshikage = enemyGroup(rt, { fixed: true, noAI: true, faction: 'asakura', name: '朝倉義景と旗本', capKeep: 6, anchor: at(-4, -200), facing: Math.PI + TURN,
       order: 'hold', formation: 'column', colW: 2, width: 6, aggro: 2, morale: 60, noRout: true, arriveNoncombat: true, fleeDir: { ...NORTHWEST } },
       dress([S(3), chief('朝倉義景', true, true), S(3), ...(isTouch ? [] : [A(3)])], ASA));
     F.yoshikageU = F.yoshikage.units.find((u) => u.name === '朝倉義景');

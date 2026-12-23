@@ -259,7 +259,7 @@ export class PlayerView {
       // 当たりの線は形の位置と番号を CPU で読む。iPhone（MEM_TIGHT）で手放すと、カメラが近づくたびに GPU から読み戻して
       //   描き終わりを待っていた（11/18 K365 箕作：二十秒に十三回）。位置と番号だけ手放さない（main.js の keepCpu）
       const gm = o.geometry;
-      if (gm.attributes?.position && !o.isInstancedMesh) { gm.attributes.position.keepCpu = true; if (gm.index) gm.index.keepCpu = true; }
+      if (gm.attributes?.position && !o.isInstancedMesh && !gm.userData.camQ) { gm.attributes.position.keepCpu = true; if (gm.index) gm.index.keepCpu = true; }
       if (!o.userData.camBlock) return;
       camBlockWorld(o); camBlockSphere(o);
       if (o.isMesh) camGrid(o);
@@ -296,7 +296,7 @@ export class PlayerView {
         const top = nodes.length - 1, o = nodes[top];
         if (indices[top] === -1) {
           if (scan.phase === 0 && o.geometry) {
-            if ((o.userData.camBlock || o.userData.camNear) && o !== rt.world.terrain) { scan.all.push(o); if (!first && !o.isInstancedMesh && !globalThis.__apx?.camrbnow) { const gp = o.geometry.attributes?.position; if (gp && !gp._gpuRef) gp.keepCpu = true; const gi = o.geometry.index; if (gi && !gi._gpuRef) gi.keepCpu = true; }   // 12/12 t44 改修01：後から足した当たりの形も位置と番号を手放さない（支度の prepareCameraBlocks と同じ）
+            if ((o.userData.camBlock || o.userData.camNear) && o !== rt.world.terrain) { scan.all.push(o); if (!first && !o.isInstancedMesh && !globalThis.__apx?.camrbnow) { const gp = o.geometry.attributes?.position; if (gp && !gp._gpuRef && !o.geometry.userData.camQ) gp.keepCpu = true; const gi = o.geometry.index; if (gi && !gi._gpuRef) gi.keepCpu = true; }   // 12/12 t44 改修01：後から足した当たりの形も位置と番号を手放さない（支度の prepareCameraBlocks と同じ）
               if (o.isBatchedMesh && o.userData.camBlock) camIdxLean(o); }   // F21：城の束の番号を当たり用の 16bit へ
             if (o.userData.camBlock || o.userData.camNear || o.userData.ext) camNearMesh(o);
             else if (F66_TRI && o.isInstancedMesh) f66TriMesh(o);   // 12/19 F66 ?f66tri=1：印の無い小さい並べた形（材質だけ分け合う竹束）

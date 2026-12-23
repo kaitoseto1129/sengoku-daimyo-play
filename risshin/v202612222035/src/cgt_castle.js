@@ -7,7 +7,7 @@
 // 部品の向き：部品の座標で幅は +x へ 2m、外は +z、足もとが y=0（cgt.js）。建物の座標（Lr と同じ）の局所 +z が建物の前。
 import * as THREE from 'three';
 import { cgtOn, cgtParts, cgtMat, cgtMatName, whenCgt, cgtScene, cgtDist, castleFog } from './cgt.js';
-import { kitBatchMesh } from './props.js';
+import { kitBatchMesh, kitCamQ } from './props.js';
 import { onF44Exit } from './f44_leak.js';
 
 // ---- 戦ごとの壁の仕上げ ----
@@ -293,7 +293,7 @@ function flush() {
   for (const [mat, list] of Q.pend) {
     if (!list.length) continue;
     const bm = kitBatchMesh(list, mat);
-    bm.userData.camBlock = true; bm.userData.cgtCastle = true;
+    bm.userData.camBlock = true; bm.userData.cgtCastle = true; kitCamQ(bm);
     if (WATCH.length) { const ob = bm.onBeforeRender; let f = -1; bm.onBeforeRender = function (r, sc, cam, g, m) { const k = r.info.render.frame; if (k !== f) { f = k; tick(); } ob.call(this, r, sc, cam, g, m); }; }
     scene.add(bm);
   }
