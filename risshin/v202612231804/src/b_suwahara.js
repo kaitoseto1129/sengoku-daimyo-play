@@ -68,6 +68,7 @@ const K1223SW6 = !(typeof location !== 'undefined' && /[?&]k1223sw6=0/.test(loca
 const K1223SW7 = !(typeof location !== 'undefined' && /[?&]k1223sw7=0/.test(location.search));   // 12/23 09時：空堀の底の者は岸の点を散らしの分だけ南へ（大久保組@15,−27 の着いて待つ）
 const K1223SW8 = !(typeof location !== 'undefined' && /[?&]k1223sw8=0/.test(location.search));   // 12/23 11時：中継ぎ点は散らしを打ち消して踏ませる（先手・左@−5,−16 の着いて待つ）
 const K1223SW9 = !(typeof location !== 'undefined' && /[?&]k1223sw9=0/.test(location.search));   // 12/23 14時：本曲輪の奥から取って返す新手は館・蔵の角を回る（館の北 (−21,−79) で二十秒止まり）
+const K1223SW10 = !(typeof location !== 'undefined' && /[?&]k1223sw10=0/.test(location.search));   // 12/23 17時：本曲輪の段に陣の前へ残った囲みの残り（数人）を本曲輪へ寄せる（酒井忠次の囲み 二@2,6 が八十秒 行き先無し）
 const K1219SW8 = !(typeof location !== 'undefined' && /[?&]k1219sw8=0/.test(location.search));   // 12/19 13時：本曲輪の城兵を眠らせない（門の段に百m 内の敵が減る）   // 12/19 09時：枡形の隅から二の門の口の前へ先に寄る
 let swRT = null;   // 12/19 本人の足の案内（world.moveWay）が城の道すじ（route）を引くための今の戦
 const TIME_LIMIT = 540;                              // 日暮れまで（秒）
@@ -1472,6 +1473,20 @@ const suwahara = {
       if (rt.t - F.stepT > 70) { const gt = curGate(F); if (gt && gt.alive && (!K1211SW || Math.hypot(p.x - (gt === F.gate ? GATE : GATE2).x, p.z - (gt === F.gate ? GATE : GATE2).z) < 35)) { if (!F.malletSaid) { F.malletSaid = true; rt.say('大久保忠世', '大槌を持て！　門を打ち破れ！', 3); } rt.army.damage(gt, 90 * dt, null, { kind: 'gateWork' }); } }
     }
     if (F.step === 4) {
+      // 12/23 17時 クラウド suwahara の持ち主（act bot --mobile 1725 足軽 storm 221〜301秒「行き先無し:酒井忠次の囲み 二@2,6」・11:20 の行の②と同じ所）：
+      //   布陣の表の囲みの組は order=attack のまま討たれて数人に減ると、陣の前 (0,6) へ下がって届く敵が無く立った。本曲輪の段の間、馬出より南（z>−10）に
+      //   六人以下で残り、二十五m 内に敵のいない囲みの組は、本曲輪の道すじ（routeU）で浄閑へ寄せる。囲みの持ち場にいる組（城の脇・奥）は前のまま。?k1223sw10=0 で前
+      if (K1223SW10 && rt.t > (F.sw10T || 0)) { F.sw10T = rt.t + 2;
+        const sq = new Set(rt.squadGroups || []);
+        for (const g of rt.army.groups) {
+          if (g.team !== 0 || !g.count || g.count > 6 || sq.has(g) || g.order !== 'attack' || g.routed || !/の囲み/.test(g.name || '') || g._sw10) continue;
+          const us = g.units.filter((u) => u.alive && !u.fleeing);
+          if (!us.length || us.some((u) => u.pos.z < -10 || u.target)) continue;
+          g._sw10 = true; g.order = 'assault'; g.aggro = 9; g.dest = null; g.stay = false; g.fixed = false; g._far = false;
+          g.assault = (u) => routeU(rt, u, F.jokan.alive ? { x: F.jokan.pos.x, z: F.jokan.pos.z } : F.hon.center());
+          for (const u of us) u.aiT = 0;
+        }
+      }
       // 11/18 クラウドし：今福浄閑に付く旗本の輪（taisho_guard.js の名の無い組・侍五人）が、寄った本人を枡形から馬出の前 (0,-11) まで追い、
       //   倍の掛からない一太刀31ずつで倒した（act bot 296・383秒、「侍」の傷の持ち主が空）。浄閑の旗本と同じ重さにし、空堀より外へは追わせない
       const rg = F.jokan.oGuardG;

@@ -393,6 +393,9 @@ const k12_kashii = {
   resumeAt: (rt, n) => { const p = [null, YASU, LINE, VILLAGE, EAST, VILLAGE][n]; return p ? { x: p.x, z: p.z + 14, heading: Math.PI } : null; },
   playerAtkMax: 3,
   playerTaken: 0.45,
+  // 12/23 13:50 UTC クラウド 樫井の持ち主（act bot --mobile 1340：①の 76〜82秒、塙の先手の足軽に三人がかりで命 93→1 を六秒。本人への刃を六割にしても
+  //   一太刀の床（player_hurt・命の五割×倍の半分まで）が残り一太刀十余り）：①②の間は床の倍の下限を四分の一に（下の dmgMultPlayer が床にも効く・?k1223k12gw=0 で前）
+  floorGmMin: (rt) => (rt.flags && (rt.flags.step === 1 || rt.flags.step === 2) && !/[?&]k1223k12gw=0\b/.test(globalThis.location?.search || '') ? 0.25 : 0.5),
   playerRegen: 0.025,
   closeCombatAssist: true,
   noWinCrane: true,
@@ -1707,8 +1710,17 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
     const g4 = F.step === 2 && !/[?&]k1220k12g4=0\b/.test(globalThis.location?.search || '');
     if ((F.step === 1 || g4) && !(F._k12g3 > rt.t) && !/[?&]k1220k12g3=0\b/.test(globalThis.location?.search || '')) {
       F._k12g3 = rt.t + 0.5;
+      // 12/23 13:40 UTC クラウド 樫井の持ち主（main の act bot --mobile 1321・1326：①の 70〜94秒、二十五人に厚くなった塙の先手と「豊臣の先手 1東」に一〜二m で囲まれ、
+      //   鉄砲足軽の打ちと足軽の刃で命 92→37 を六秒・二本に一本が九十秒余りで倒れた。11:35 の①96秒・12:35 の枝 k12-bk の見立てと同じ所）：①の間
+      //   は塙・岡部の先手と陣立ての先手（1〜3 の東西）の本人への刃と弾を六割（dmgMultPlayer・弾にも効く）、命六割を割れば四割に。待ちの間だけにした一本（1331）は
+      //   百秒で待ちが明けた途端に「豊臣の先手 2西・3西」に囲まれ 84→33 を六秒で倒れたので①の間ずっと。②の撃ちながら退く間も同じ（1336：①を抜けた 113秒に「豊臣の先手 1西 二」の二十二m の弾 14・7・4 で倒れた）。数・味方への刃・弾は同じ・?k1223k12gw=0 で前
+      const gw = (F.step === 1 || g4) && !/[?&]k1223k12gw=0\b/.test(globalThis.location?.search || '');
       const cap = P?.alive && P.hp < P.maxHp * 0.4 ? 0.25 : 0.5;
-      for (const g of rt.army.groups) if (g.team === 1 && (g === F.hana1 || g === F.oka1 || /^豊臣の先手/.test(g.name || '') || (g4 && (g === F.chase || g === F.chase2 || /^塙の(追手|新手)/.test(g.name || ''))))) g.gunCapPlayer = cap;
+      const pm = P?.alive && P.hp < P.maxHp * 0.6 ? 0.4 : 0.6;
+      for (const g of rt.army.groups) if (g.team === 1 && (g === F.hana1 || g === F.oka1 || /^豊臣の先手/.test(g.name || '') || (g4 && (g === F.chase || g === F.chase2 || /^塙の(追手|新手)/.test(g.name || ''))))) {
+        g.gunCapPlayer = cap;
+        if (gw) { g._k12gw = 1; g.dmgMultPlayer = (g.dmgMult ?? 1) * pm; } else if (g._k12gw) { g._k12gw = 0; delete g.dmgMultPlayer; }
+      }
     }
     // 11/19 02:10 クラウド（act bot・位置の記録 pos2）：貝塚の側で動かなかった大野治房・治胤の後続（陣立ての表の hold の備が本物になった物）が、
     //   ②の始め（百三秒）に共通の寄せで stay を外され attack（探す広さ六十八歩）に替わり、畷の北で退く本人を追った（②で本人の二十五歩内に敵五十余り・本人は避け続けて村へ戻れず②が百二十秒）。
