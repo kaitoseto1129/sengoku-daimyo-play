@@ -7,15 +7,17 @@ export default [
   ['美濃国 木曽川・岐阜（もしも', 'Mino, Kiso River & Gifu (what-if)'],
 ];
 
-// ?f83pc=1（既定切・英語の時だけ読み込まれる）：パソコンの英語で、戦を選ぶ札の名・所の字が切れない・地図の丸い釦が 44px 以上
+// ?f83pc=1（パソコン）・?f83pk=1（携帯）・既定切・英語の時だけ読み込まれる：戦を選ぶ札の名・所の字が切れない。?f83pc=1 は地図の丸い釦と旗も 44px 以上
 try {
-  if (typeof document !== 'undefined' && /[?&]f83pc=1(&|$)/.test(location.search)) {
-    const s = document.createElement('style');
-    s.textContent = '.pk-pl{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.15;text-align:right;max-width:72%!important}'
-      + '.pk-nm{-webkit-line-clamp:5!important}'
-      + '.j3-ban.min{min-width:46px!important;min-height:46px!important}'
-      + '.k74-dot{width:44px!important;height:44px!important;min-height:44px!important}.k74-dot.on{width:48px!important;height:48px!important}';
-    document.head.appendChild(s);
+  if (typeof document !== 'undefined') {
+    const pc = /[?&]f83pc=1(&|$)/.test(location.search), pk = pc || /[?&]f83pk=1(&|$)/.test(location.search);
+    if (pk) {
+      const s = document.createElement('style');
+      s.textContent = '.pk-pl{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.15;text-align:right;max-width:72%!important}'
+        + '.pk-nm{-webkit-line-clamp:5!important}'
+        + (pc ? '.j3-ban.min{min-width:46px!important;min-height:46px!important}.k74-dot{width:44px!important;height:44px!important;min-height:44px!important}.k74-dot.on{width:48px!important;height:48px!important}' : '');
+      document.head.appendChild(s);
+    }
   }
 } catch (e) { /* 無ければそのまま */ }
 

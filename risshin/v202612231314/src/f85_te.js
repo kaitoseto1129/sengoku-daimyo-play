@@ -1,0 +1,42 @@
+import * as THREE from 'three';
+// 12/23 F85（1.11「槍が手から浮く」三本目・パソコン 1600×900 と iPad 1180×820・?f85te=1 で入・既定は切）：
+//   ?f44bow・?f24yari・?f58sao・?f66std を重ねても、描いた姿で手のひらと得物（槍・刀・薙刀・弓・鉄砲）の柄が 0.1〜0.29m 離れるコマが残った
+//   （姉川 0 秒の歩く槍足軽 0.27m・小谷 2.3 秒 0.27m／0 秒 0.15m。tools/_f85_te.mjs）。元は「骨を動かし終えた後に得物の束（u.hand）が置き直され、
+//   その後で骨を動かさないまま描かれる」コマ：開戦の始めの数コマで、骨の人を見せた所（幕の内の下稽古・F18 の作り直し）の骨は units.js が
+//   束を置き直す前に動いていて、F12 の寄せ（humans_animate.js の終わり）も束を置き直す前の値で済んでいた（寄せの印 f12on=0・束は自動の行列のまま）。
+//   描く直前（units.js の束ねの前・行列が新しくなった後）に、今の骨の手（＝描く姿）で F12 と同じ測りをもう一度して、離れていれば束の行列だけを寄せる。
+//   形・色・大きさ・兵の体・束の位置の値・当たりは変えない。自分で止めた行列は次のコマの初めに自動へ戻す（他の留め〔gripHold・F12〕が書いた行列には触らない）
+export const F85_TE = typeof location !== 'undefined' && /[?&]f85te=1(&|$)/.test(location.search);
+const _P = new THREE.Vector3(), _M = new THREE.Vector3(), _A = new THREE.Vector3(), _D = new THREE.Vector3(), _G = new THREE.Vector3();
+export const F85_STAT = { n: 0, fix: 0, ms: 0 };
+export function f85TeDraw(army) {
+  if (!F85_TE || !army || (typeof window !== 'undefined' && window.__f85off)) return;
+  const t0 = performance.now();
+  const U = army.units;
+  for (let i = 0, n = U.length; i < n; i++) {
+    const u = U[i], h = u.human; if (!h || !h.bones || !h.root || !h.drove || h.poseHidden || h.root.visible === false) continue;
+    const hd = u.hand, wp = u.wpn;
+    // 前のコマに自分で止めた行列は、誰も書いていなければ自動へ戻す（units.js の置き方へ）
+    if (h.f85m) { const e = hd && hd.matrix.elements; if (hd && !hd.matrixAutoUpdate && e[12] === h.f85m[0] && e[13] === h.f85m[1] && e[14] === h.f85m[2]) { hd.matrixAutoUpdate = true; hd.updateMatrix(); hd.matrixWorldNeedsUpdate = true; if (h.mtMat) h.mtMat = false; } h.f85m = null; }
+    if (!hd || !wp || !hd.parent || wp.parent !== hd || wp.visible === false || !u.alive || u.dying || u.dragging || u.ramGrip || h.cmdHid) continue;
+    if (u.isPlayer && (u.fpk || 0) > 0.5) continue;
+    const w = u.wpnKind || u.lookWeapon; if (w !== 'spear' && w !== 'sword' && w !== 'gun' && w !== 'bow' && w !== 'naginata') continue;
+    if (!h.root.parent) continue;
+    const B = h.bones, sd = w === 'bow' ? 'Left' : 'Right', Hb = B[sd + 'Hand'], Mb = B[sd + 'HandMiddle1']; if (!Hb) continue;
+    F85_STAT.n++; h.f85g = 0;
+    Hb.getWorldPosition(_P); if (Mb) _P.lerp(Mb.getWorldPosition(_M), 0.8);
+    hd.updateWorldMatrix(true, false);
+    const e = hd.matrixWorld.elements; _A.set(e[12], e[13], e[14]); _D.set(e[8], e[9], e[10]).normalize();
+    _G.copy(_P).sub(_A); if (w !== 'sword') _G.addScaledVector(_D, -_G.dot(_D));
+    const gap = _G.length(); h.f85g = gap;   // 寄せる前の離れ（tools/_f85_te.mjs が描いた後の離れと並べて数える）
+    if (!(gap > 0.07 && gap < 0.9)) continue;
+    _G.multiplyScalar((gap - 0.04) / gap);
+    _D.copy(_A).add(_G); hd.parent.worldToLocal(_D); hd.parent.worldToLocal(_A); _D.sub(_A);
+    if (hd.matrixAutoUpdate) { hd.updateMatrix(); hd.matrixAutoUpdate = false; h.mtMat = true; }
+    const me = hd.matrix.elements; me[12] += _D.x; me[13] += _D.y; me[14] += _D.z;
+    h.f85m = [me[12], me[13], me[14]];
+    hd.matrixWorldNeedsUpdate = true; hd.updateMatrixWorld(true);
+    F85_STAT.fix++;
+  }
+  F85_STAT.ms += performance.now() - t0;
+}

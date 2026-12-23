@@ -664,6 +664,7 @@ function nextBoardingBoat(rt) {
 //   筒先の下へ潜る（大筒は寄る船の横腹を狙う物で、舷に付く小舟は撃てない）ので、①②の大筒の的から外し、乗り口で槍で迎えさせる。舟の数・人数・強さは同じ。?k1219kzu=0 で前
 const K1219KZU = !/[?&]k1219kzu=0(&|$)/.test(globalThis.location?.search || '');
 const K1223KZT = !/[?&]k1223kzt=0(&|$)/.test(globalThis.location?.search || '');
+const K1223KZH = !/[?&]k1223kzh=0(&|$)/.test(globalThis.location?.search || '');
 function cannonTarget(F, c) {
   let best = null, distance = F.step === 4 ? 60 : 95;
   for (const b of F.boats) {
@@ -4434,6 +4435,10 @@ html body #hud.kizugawa-deck .bl #h-hp.hp:is(.blood-loss,.deep) em {
         //   味方の傷を四分の一に（本人が迎える間を残す。人数・強さ・本人の受ける傷は同じ。味方も振り続ける）。?k1223kzt=0 で前
         if (K1223KZT && a > 0 && src && src.team === 0 && !src.isPlayer && u.team === 1 && u.group?.kzRaid && rt.flags.step <= 2 && !u.shipBoat && P.alive &&
             Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 6) return a * 0.25;
+        // 12/23 13:00 クラウド 木津川口の一時間の持ち主（12/23 05:50 の残り：兵糧船の段は本人が大筒に立つ間に、乗り口へ上がった護衛の組を甲板の味方が討ち尽くし、
+        //   段の百八十秒の本人の討ち取り0 の回がある）：⑥で甲板に上がった毛利方が本人の六m 内にいる間は、味方の傷を四分の一に（人数・強さ・本人の受ける傷は同じ）。?k1223kzh=0 で前
+        if (K1223KZH && a > 0 && src && src.team === 0 && !src.isPlayer && u.team === 1 && rt.flags.step === 6 && !u.shipBoat && !u.fleeing && P.alive &&
+            Math.abs(u.pos.y - DECK.y) < 0.6 && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 6) return a * 0.25;
         if (a > 0 && u.group && u.group === rt.flags.gunners && u.shipPost && Math.hypot(u.pos.x - u.shipPost.x, u.pos.z - u.shipPost.z) < 1.5) return a * 0.5;
         return a;
       };

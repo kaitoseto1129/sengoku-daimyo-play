@@ -2698,7 +2698,7 @@ tobinosu.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
   } else if (f && f.key === 'tobi' && F.hqOut && F.nobuzane && F.nobuzane.alive &&
     // 11/18 クラウド kaito2（19:49・20:07 act bot）：殿の bot が、槍組が中山・久間山から来る前に打って出た信実へ一人で向かい、曲輪の守兵十五人に囲まれて倒れた（2回／7）。
     //   殿は味方の槍組が六人曲輪に入るまで虎口の外で下知する（足軽は今のまま）
-    (!b.G.lord && !tobiAshiCrowd(b, f) || inFort(u.pos, f, -1) || (K1212TP && F.tobiFleePath) || F.spears.reduce((a, g) => a + g.units.filter((s) => s.alive && inFort(s.pos, f)).length, 0) >= 6)) {   // 12/05 08:10：曲輪に入った殿は、中の槍組が減っても外へ戻らない
+    (!b.G.lord && !tobiAshiCrowd(b, f) || inFort(u.pos, f, -1) || (K1212TP && F.tobiFleePath && !tobiLordCrowd(b, f)) || F.spears.reduce((a, g) => a + g.units.filter((s) => s.alive && inFort(s.pos, f)).length, 0) >= 6)) {   // 12/05 08:10：曲輪に入った殿は、中の槍組が減っても外へ戻らない
     // 11/18 クラウド kaito2（POSLOG）：信実が打って出ても、殿は七十歩の控え場・足軽は遠くで待ち、首は味方討ちになった。打って出たら信実へ向かう
     tgt = { f, x: F.nobuzane.pos.x, z: F.nobuzane.pos.z };
     // 12/05 クラウド 鳶ヶ巣の一時間の持ち主（act bot 0540-2 POSLOG 302〜321秒・信長で出陣）：信実が陣幕（11×8・南だけ口）の北の裏 (-94,-48) にいる時、
@@ -2721,7 +2721,7 @@ tobinosu.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
     // 12/05 08:10 クラウド 鳶ヶ巣の一時間の持ち主（act bot 0803 信長で出陣 POSLOG 336〜386秒）：殿が鳶ヶ巣山の曲輪に入った後、中の槍組が六人を切ると
     //   「虎口の外で下知」へ戻り、曲輪の内 (-91,-44) から外の控えへ真っすぐ歩いて陣幕の南東の角に当たり五十秒止まった。一度入った殿は外へ戻らない
     const lordIn = lordOut && inFort(u.pos, f, -1);
-    const lordGo = K1212TP && lordOut && F.tobiFleePath;   // 12/12 20:10：外の守りが崩れて逃げ出したら、殿も槍組を待たずに入る（信実の待ちの時計は本人が三十歩内の間だけ回る）
+    const lordGo = K1212TP && lordOut && F.tobiFleePath && !tobiLordCrowd(b, f);   // 12/23 12:50 K1223LN：守兵が十人以上立つ間は入らない   // 12/12 20:10：外の守りが崩れて逃げ出したら、殿も槍組を待たずに入る（信実の待ちの時計は本人が三十歩内の間だけ回る）
     // 12/19 23:46 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 2343-3 足軽 POSLOG 430〜456秒）：木戸が破れて二十秒の後、味方の槍組が曲輪に一人も入らないまま
     //   足軽の本人が一人で鳶ヶ巣山の虎口の内 (-92,-30) へ入り、守兵十三人と物見櫓の守りに囲まれて十秒で倒れた（hp100→0・寄り味方0）。
     //   足軽も、曲輪の内に立つ守兵が十人以上で中の槍組が三人を切る間は、木戸が破れて七十秒までは虎口の外六歩で待つ（?k1219tw2=0 で前）
@@ -2818,6 +2818,17 @@ function tobiAshiCrowd(b, f) {
   if (F.botGateT?.[F.fi] != null && b.t - F.botGateT[F.fi] > 150) return false;
   const inside = F.spears.reduce((a, g) => a + g.units.filter((s) => s.alive && inFort(s.pos, f)).length, 0);
   return inside < 3 && f.def.reduce((a, g) => a + g.units.filter((s) => s.alive && !s.fleeing && inFort(s.pos, f)).length, 0) >= 10;
+}
+// 12/23 12:50 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 1236-2 殿 299秒 任務失敗：受けた傷 侍76・武将71＝打って出た信実（命345）と曲輪の守兵十五人に
+//   虎口の前 (-95,-24) で囲まれて倒れた。1244-2 POSLOG 245〜267秒 も同じ形で hp120→14）。根＝外の守りの逃げ（tobiFleePath）が立つと、殿は
+//   曲輪の内に守兵が十五人立ったままでも信実へ一人で向かっていた（K1212TP）。殿も、曲輪の内に立つ守兵が十人以上で中の槍組が六人を切る間は
+//   逃げの旗だけで信実を追わず、虎口の外二十八歩で下知する（?k1223ln=0 で前）
+const K1223LN = !(typeof location !== 'undefined' && /[?&]k1223ln=0\b/.test(location.search));
+function tobiLordCrowd(b, f) {
+  if (!K1223LN || !b.G.lord || f.key !== 'tobi') return false;
+  const F = b.flags;
+  const inside = F.spears.reduce((a, g) => a + g.units.filter((s) => s.alive && inFort(s.pos, f)).length, 0);
+  return inside < 6 && f.def.reduce((a, g) => a + g.units.filter((s) => s.alive && !s.fleeing && inFort(s.pos, f)).length, 0) >= 10;
 }
 function tobiWaveFoe(b, R) {
   if (!K1223WV || b.phase !== 'relief') return null;

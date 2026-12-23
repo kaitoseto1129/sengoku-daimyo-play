@@ -1640,11 +1640,18 @@ html:root body #hud.nejiro-goals:has(#center-call .cc) #goal-sign .gs-tag { opac
     //   二戦で近習の傷 209・147）：近習で本人を的にしてよいのは近い順に二人まで（残りは忠隣の脇で味方の備と斬り合う）。
     //   忠隣その人と、近習の数・強さは変えない。?k1219t08kj=0 で前
     if (di === 7 && K1219KJ) tadaGuardCap(rt, F);
-    else if ((di === 13 || di === 15) && K1213SR) sortieMob(rt, F, C, true, K1219FR && !!rt.player?.u && rt.player.u.pos.z > 85, K1219SI);
+    // 12/23 09:55 UTC クラウド t08（act bot --mobile 0722 584秒：殿の段〈段8・di15〉で命六割台の本人を表の足し『猿渡信光の先手』の侍二人が
+    //   坂 (-3,74) で交互に斬り、三人までの間引きの内で倒れた）：打って出た二段で本人の命が七割を切ったら、段の外の表の塊・新手で
+    //   本人を的にしてよいのは一番近い一人だけ。段の寄せ・殿・兵の数・強さは変えない。?k1223t08lh=0 で前
+    else if ((di === 13 || di === 15) && K1213SR) { const pu = rt.player?.u; sortieMob(rt, F, C, true, (K1219FR && !!pu && pu.pos.z > 85) || (K1223LH && !!pu && pu.hp < pu.maxHp * 0.7), K1219SI); }
     // 12/23 03:30 UTC クラウド t08（act bot --mobile 0314 626秒：殿の段〈段7・di15〉で命四割の本人を、段の寄せ『義珍の旗本の殿』の槍・侍が
     //   四方から囲み〈囲み・背の傷〉、三十秒で倒れた）：打って出た二段（13・15）は、段の寄せの槍・侍で本人を的にしてよいのは近い順に三人
     //   （命が半分を割ったら二人）まで。残りは横の味方の備と斬り合う。殿の鉄砲衆・段の鉄砲は変えない。兵の数・強さは変えない。?k1223t08sc=0 で前
     if ((di === 13 || di === 15) && C && K1223SC) stageMeleeCap(rt, F, C);
+    // 12/23 12:25 UTC クラウド t08（act bot --mobile 1206 444秒：土橋へ戻る段〈段5・di11〉で段の寄せ『島津義珍の旗本』の侍・足軽が
+    //   本人を囲み〈距1.4〜2.2〉、430秒の足軽の一突きで命46→22、444秒に倒れた。段の外は db・dm で間引いたが段の寄せは手つかずだった）：
+    //   土橋へ戻る段（10・11）も、段の寄せの槍・侍で本人を的にしてよいのは近い三人（命半分で二人・三割で一人）まで。兵の数・強さは変えない。?k1223t08ds=0 で前
+    if ((di === 10 || di === 11) && C && K1223DS) stageMeleeCap(rt, F, C);
     // 12/19 07:20 UTC クラウド t08（act bot --mobile 0707 の二戦目 506秒：土橋へ戻る段〈段5・di11〉に塀の内 (14,0)〜(28,-19) で
     //   共通の待つ備の『新手』三十一人と表の『島津義弘の備』九人が段の義珍の旗本と一度に本人へ寄せ、二十五m 内の敵67・囲みで倒れた）：
     //   土橋へ戻る段（10・11）は塀の内でも、段の外の表の塊と共通の新手で本人を的にしてよいのは近い順に三人まで。段の寄せ（義珍の旗本）は変えない。
@@ -1968,6 +1975,9 @@ function sortieMob(rt, F, C, rsv, back, inside) {
     v.aiT = Math.max(v.aiT || 0, 2.5);
   }
 }
+const K1223DS = !(typeof location !== 'undefined' && /[?&]k1223t08ds=0\b/.test(location.search));
+const K1223S1 = !(typeof location !== 'undefined' && /[?&]k1223t08s1=0\b/.test(location.search));
+const K1223LH = !(typeof location !== 'undefined' && /[?&]k1223t08lh=0\b/.test(location.search));
 const K1223DB = !(typeof location !== 'undefined' && /[?&]k1223t08db=0\b/.test(location.search));
 const K1223FG = !(typeof location !== 'undefined' && /[?&]k1223t08fg=0\b/.test(location.search));
 const K1223SC = !(typeof location !== 'undefined' && /[?&]k1223t08sc=0\b/.test(location.search));
@@ -1981,7 +1991,10 @@ function stageMeleeCap(rt, F, C) {
     if (!v.alive || v.type === 'gun' || v.type === 'bow') continue;
     if (v.target === P || v.atk?.target === P || v.swing?.target === P) L.push(v);
   }
-  const cap = P.hp < (P.maxHp || 100) * 0.5 ? 2 : 3;
+  // 12/23 12:05 UTC クラウド t08（act bot --mobile 1158 497秒：打って出る段で命一割の本人を『坂に踏みとどまる島津勢』の足軽二人が囲み〈距2.2〉倒れた）：
+  //   命が三割を割ったら段の寄せで本人を的にしてよいのは一番近い一人だけ。兵の数・強さは変えない。?k1223t08s1=0 で前
+  const hr = P.hp / (P.maxHp || 100);
+  const cap = K1223S1 && hr < 0.3 ? 1 : hr < 0.5 ? 2 : 3;
   if (L.length <= cap) return;
   const d2 = (v) => (v.pos.x - P.pos.x) ** 2 + (v.pos.z - P.pos.z) ** 2;
   L.sort((a, b) => d2(a) - d2(b));

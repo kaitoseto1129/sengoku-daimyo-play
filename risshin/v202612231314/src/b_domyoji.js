@@ -1500,6 +1500,17 @@ domyoji.k780WaveTick = (rt, W, dt) => {
     const P = rt.player?.u;
     if (P?.alive && P.hp >= P.maxHp * 0.4 && !L.fleeing && Math.hypot(L.pos.x - P.pos.x, L.pos.z - P.pos.z) < 30 && L.target !== P) { L.target = P; L.aiT = 0; }
   }
+  // 12/23 12:20 UTC クラウド domyoji の持ち主（12994 の残り『0839 は逆寄せで退＝十二分前（616秒）に締まる』）：徳川編の道明寺（12439）と同じ手。
+  //   一秒ごとに本人の命を見て、五秒のうちに命の三割より多く削られたら一・五秒だけ周りの刃を構え直させる（天王寺の playerCounterUntil と同じ口。
+  //   同時に打つ数・波の数と強さ・本人の太刀は同じ・?k1223dmb=0 で前）
+  if (!/[?&]k1223dmb=0/.test(globalThis.location?.search || '') && (W.dmbT = (W.dmbT || 0) - dt) <= 0) {
+    W.dmbT = 1;
+    const me = rt.player?.u, A = rt.army, hs = W.dmhs || (W.dmhs = []);
+    if (me?.alive) {
+      hs.push(me.hp); if (hs.length > 5) hs.shift();
+      if (hs[0] - me.hp > me.maxHp * 0.3 && !(A.playerCounterUntil > A.time)) { A.playerCounterUntil = A.time + 1.5; hs.length = 0; hs.push(me.hp); }
+    }
+  }
   if (rt.flags.step < 5 || DM3_OFF() || (W.dmT = (W.dmT || 0) - dt) > 0) return;
   W.dmT = 3;
   const p = rt.player?.u?.pos;
@@ -1527,3 +1538,12 @@ domyoji.k780WaveTick = (rt, W, dt) => {
 // 12/20 00:55 UTC クラウド domyoji の持ち主（act bot --mobile 描かず 0051：任務は 321秒に果たし、逆寄せの八波が一波四十五秒ほどで崩れ 681秒〔十一分〕で締まった＝
 //   K804 の十二〜十八分に届かない。前の回 753〜836秒は波が遅かった時だけ）：波の上限を十四にし、十三分（k780_jikan の END）に届くまで重ねる（長篠 sune・樫井と同じ口・?k1220dmw=0 で前）
 if (!/[?&]k1220dmw=0(&|$)/.test(globalThis.location?.search || '')) domyoji.k780MaxWaves = 14;
+// 12/23 12:20 UTC クラウド domyoji の持ち主（12994 の残り・逆寄せで命が波を重ねる間に削れ続け二割を切って『退』で十二分前に締まる）：
+//   組頭の『息を整えよ』の波の間（gap）に、本人の命を一割五分だけ戻す（徳川編の道明寺 12439 と同じ手。一つの間に一度だけ・八割五分より上は足さない・
+//   波の数と強さ・本人の太刀は同じ・?k1223dmh=0 で前）
+domyoji.k780HoldTick = (rt) => {
+  const J = rt._k780j, u = rt.player?.u;
+  if (!J || J.done || J.wave || J.gap == null || !u?.alive || J.dmhI === J.i || /[?&]k1223dmh=0/.test(globalThis.location?.search || '')) return;
+  J.dmhI = J.i;
+  if (u.hp < u.maxHp * 0.85) u.hp = Math.min(u.maxHp * 0.85, u.hp + u.maxHp * 0.15);
+};
