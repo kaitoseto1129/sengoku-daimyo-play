@@ -72,7 +72,6 @@ const CLIP = { idle: 0, walk: 1, run: 2, guard: 3, atk: 4, hit: 5, dieF: 6, dieB
 // 12/04 motion_aaa 46（倒れ方を全員同じにしない）：膝から崩れる倒れ（dieK）を焼き足す。横倒れ（dieS）は前の録った倒れの使い回しをやめ、横へ崩れる作りで焼く。?k46die=0 で前
 const FABWAIT = !(typeof location !== 'undefined' && /[?&]fabwait=0/.test(location.search));
 const K46 = !(typeof location !== 'undefined' && /[?&]k46die=0/.test(location.search));
-const K717CV = !/[?&]k717c=0(&|$)/.test(qs);   // 12/23 K717②：台本の膝つき（u._crouch）を焼いた兵にも
 const CLIPS = ['idle', 'walk', 'run', 'guard', 'atk', 'hit', 'dieF', 'dieB', 'dieS', 'idleUp', 'walkUp', 'idleHedge', 'kneel'].concat(K46 ? ['dieK'] : []);
 const VARIANT = { idleUp: 'idle', walkUp: 'walk', idleHedge: 'idle' };
 // 12/05 クラウド F13（司令塔【難】）：鉄砲の座って込める姿を焼き足す（前は込めている中景の鉄砲も「構え」の立って狙う姿で、近い者だけが膝をついて込めた）。
@@ -1607,8 +1606,7 @@ function stateOf(army, u, R, dt) {
   else if (u.hit && u.hit.t < u.hit.dur) { clip = CLIP.hit; t = u.hit.t / u.hit.dur * R.clips[CLIP.hit].len; }
   else if (melee) { clip = CLIP.atk; t = u.swing.t; }
   else if (u.atk && (u.atk.ranged || u.atk.bow)) { clip = CLIP.atk; t = (u.atk.dur - u.atk.t) / u.atk.dur * R.clips[CLIP.atk].len; }
-  // 12/23 クラウドさ K717②：台本が座らせる兵（u._crouch＝木崎原の林の伏兵・退き口の捨て奸など）は、焼いた兵でも舟の上でなくても膝をついて待つ（前は立ったまま・?k717c=0 で前）
-  else if (u._crouch && (u.perch || u.tatake || K717CV) && sp < 0.3 && R.clips[CLIP.kneel]) { clip = CLIP.kneel; t = army.time + V.seed * 9; }
+  else if (u._crouch && (u.perch || u.tatake) && sp < 0.3 && R.clips[CLIP.kneel]) { clip = CLIP.kneel; t = army.time + V.seed * 9; }
   // 11/20 K393：鉄砲は骨の入った近い者だけが膝をつき（u.idl.sit）、焼いた束の者は立ったままで、一つの列に立つ者と膝の者が混ざった。
   //   膝をついて待つ・込める鉄砲は、狙う相手へ膝をついて構える焼いた動き（guard）で描く
   else if (w === 'gun' && sp < 0.3 && VLOAD && u.reload && R.clips[CLIP.load]) { clip = CLIP.load; t = Math.min(0.999, u.reload.t / Math.max(0.1, u.reload.dur)) * R.clips[CLIP.load].len; }   // 込めている鉄砲は座って込める焼いた動き（込めの進みに合わせる）
