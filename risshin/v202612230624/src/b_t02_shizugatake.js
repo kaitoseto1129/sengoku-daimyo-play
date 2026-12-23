@@ -1082,6 +1082,9 @@ const t02_shizugatake = {
         { team: 1, o: { ...SAKUMA }, list: [{ type: 'busho', n: 1, o: { name: '拝郷家嘉', horse: true, hat: 'kabuto_m', flag: SAKUMA.flag } }] },
       ]),
     ]);
+    // 12/23 重さ（_f19_hikkakari ADDLOG：開戦 1.6秒『高山右近の備』の高山右近〔騎馬〕の作り 145〜169ms＝K1345 の K697S の座り姿の写しを戦の中で初めて作る）：
+    //   読み込みの間に K697S・K697 の立ち姿と座り姿の写しを作っておく。侍の形が後から読めた時は戦の前の札の間か開戦一秒より前に作る（形・数・場所は同じ）。?szk13=0 で前
+    if (!/[?&]szk13=0(&|$)/.test(globalThis.location?.search || '')) { yield* k1345WarmSteps(); k1345WarmLate(rt); }
     phaseAfter(rt, 1.2, () => { if (!rt.over && !F.ending && F.phase === 0) { F.holdPlayer = false; Open.startOpen(rt, this.ctx(rt)); } });
     // 11/28 持ち主（関所の止まり 50秒・71秒）：列は②に入ってから岸を下り始め、東へ折れるまで43秒・本人は物見で54秒ただ立った。
     //   本人が物見へ歩く間（①）に、佐久間の勢は湖の西の岸を静かに下り始めておく（戦わず・狙われず）。②の物見の声で列はもう岸の上を進んでいる
@@ -2786,6 +2789,7 @@ export { waterMeshes as shizuWater };
 export const SHIZU_AT = { OIWA, LOOK, FORT, DAWN_AT, KATSUMASA, SHIGE, KATSUIE, SHORE_W, OIWA_WAY, KAIDO, SAKU_LINE, LAKE };
 import { keepOwnAllies } from './k1211t_keep.js';
 import { prewarmRunner } from './denrei.js';   // 12/13 使番の作り置き
+import { k1345WarmSteps, k1345WarmLate } from './k1345_buhin.js';   // 12/23 K697 の写しの作り置き
 keepOwnAllies(t02_shizugatake, { foes: true });
 // 12/11 クラウド lucid（kaito_play_1211 の 30・31「目の前に敵が多いのに味方が居ない」）：携帯の描かずで、大岩山へ走る道（③）と砦へ下がる道（⑧）の本人の六十m 内に
 //   共通の前を埋める備（depth_reserve.js の『新手』）が四十五〜百四人立ち、味方は四十m 内に 0〜15人、③が 211秒・⑧が 307秒に延びた。

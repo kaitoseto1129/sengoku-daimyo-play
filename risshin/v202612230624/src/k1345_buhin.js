@@ -5,7 +5,7 @@
 //   馬上は腿を前へ・膝を下へ曲げた座り姿で写す。?k1345b=0 で前（コードで組んだ部品の体）
 import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
-import { K697, K697S, K697T } from './k697_body.js';
+import { K697, K697S, K697T, K697_ON, loadK697S } from './k697_body.js';
 export const K1345B = typeof location === 'undefined' || !/[?&]k1345b=0(&|$)/.test(location.search || '');
 export const K1345_STAT = { made: 0, ms: 0, used: 0, notReady: 0 };
 const CACHE = new Map();
@@ -85,3 +85,23 @@ export function k1345Geo(D, lv, sit = false) {
 }
 // 何も描かない形（K697 の体に入った部品：頭・腿・脛・腕）
 export const K1345_EMPTY = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0); g.boundingBox = new THREE.Box3(); return g; })();
+// 12/23 重さ（賤ヶ岳 開戦 1.6秒・『高山右近の備』の騎馬の将の一人目が 145〜169ms＝K697S の座り姿の写し（三万二千の三角を骨で曲げる）を戦の中で初めて作っていた）：
+//   読み込みの間（戦の作りの yield の口）に、読めている形（K697S・K697）の立ち姿と座り姿の近い形・遠い形を先に作っておく。形・見た目は同じ（CACHE に先に入るだけ）
+export function* k1345WarmSteps(sits = [false, true]) {
+  if (!K1345B) return;
+  for (const K of [K697S, K697]) {
+    if (!K.ready || !K.src || !K.lod) continue;
+    const D = k1345Kind(K.samurai ? { tier: 1 } : {}, null);
+    if (!D || D.K !== K) continue;
+    let far = D.lod.length - 1;
+    for (let i = 1; i < D.lod.length; i++) { const g = D.lod[i]; if ((g.index ? g.index.count : g.attributes.position.count) / 3 <= 3500) { far = i; break; } }
+    for (const sit of sits) for (const lv of new Set([0, far])) if (!CACHE.has(D.key + Math.min(lv, D.lod.length - 1) + (sit ? 'q' : ''))) { k1345Geo(D, lv, sit); yield; }
+  }
+}
+// 侍の形（K697S）が読み込みの後に読めた時：戦の前の札（introWaiting・戦は止まっている）の間か開戦一秒より前なら、その場で写しを作る（札を読む間の止まりは見えない）
+export function k1345WarmLate(rt) {
+  if (!K1345B || !K697_ON.sam || K697S.err) return;
+  const go = () => { if (!rt || rt.over || !(rt.hud?.introWaiting || (rt.t || 0) < 1.0)) return; try { for (const _ of k1345WarmSteps()) { /* 一度に作る */ } } catch (e) { /* 戦の中で作る */ } };
+  if (K697S.ready) return go();
+  try { Promise.resolve(loadK697S()).then(go, () => {}); } catch (e) { /* 戦の中で作る */ }
+}
