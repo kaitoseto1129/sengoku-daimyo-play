@@ -15,6 +15,7 @@ const IDLE_OK_ORDERS = new Set(['hold', 'guard', 'yari', 'flee']);
 const IDLE_OK_TYPES = new Set(['dummy', 'porter', 'player']);
 // 画面の部品で、重なっていてよい物（全面の飾り・浮かぶ字・印）
 const OVERLAP_OK = new Set(['vignette', 'overlay', 'floats', 'killmark', 'combo', 'banner', 'hurt', 'dirhit', 'target', 'wipe', 'staring', 'bigmap', 'radial', 'photoui', 'crosshair', 'reticle', 'compass-marks', 'dmgdir', 'prompt', 'mission-target-lines', 'follow-guide', 'leader-guide', 'brinkfx']);   // 後の二つは画面全体の透明な svg に端の矢印だけ（11/9：k02・k04・志賀で「札が 100% を覆う」と誤って数えた）
+const K1223AU = typeof location === 'undefined' || !/[?&]k1223au=0\b/.test(location.search);   // 12/23：薄くした任務の札と▼の札の重なりを数えない
 // 遊び手を責める言い回し
 const BLAME = /(何をしておる|何をしている|愚か|たわけ|馬鹿|役立たず|だめだ|ダメだ|(?<![のにへ])下手(?![でにへのを])|失格|情けない|しっかりせい)/;
 // 断るだけで、どうすればいいかを言わない言い回し
@@ -552,6 +553,12 @@ export class Auditor {
         const ov = inter(a.r, c.r);
         const small = Math.min(a.r.width * a.r.height, c.r.width * c.r.height);
         const nm2 = (el) => (el.id ? '#' + el.id : name(el));
+        // 12/23 クラウド 鳶ヶ巣の持ち主（act bot --mobile 1617 220秒 ★「#h-prog と .gs-tag」10回）：K1348 で行き先が右上の任務の札の下に来た間は、
+        //   札を薄く（.v18-thru・不透明度〇・二二）して▼を本当の行き先の真上に出す作り。薄くした札と▼の札の重なりは読めるので数えない（?k1223au=0 で前）
+        if (K1223AU && (a.el.classList?.contains('v18-thru') || c.el.classList?.contains('v18-thru')) && (a.el.matches?.('.gs-tag') || c.el.matches?.('.gs-tag'))) continue;
+        // 12/23 クラウド b_osaka 持ち主（真田丸 act bot 1703 の425秒「#h-prog と .gs-tag」★4回）：K1348 は行き先が任務の札の下に来た時、
+        //   札を薄く（.v18-thru・不透明度0.22）して▼を札の上に重ねて出す決まり。薄くした札との重なりは読めなくならないので数えない
+        if (a.el.classList?.contains('v18-thru') || c.el.classList?.contains('v18-thru')) continue;
         if (ov > small * 0.15 && ov > 400) this.add('使いづらい', 'hudover:' + nm2(a.el) + '|' + nm2(c.el), 'HUD の札どうしが重なって読めない', `${nm2(a.el)} と ${nm2(c.el)}（${W}×${H}）${[a, c].map((q) => ' [' + Math.round(q.r.left) + ',' + Math.round(q.r.top) + ' ' + Math.round(q.r.width) + '×' + Math.round(q.r.height) + ']').join('')}`, '置き場所をずらすか、片方を出している間はもう片方を隠す');
       }
       if (covered > W * H * 0.34) this.add('使いづらい', 'covered:' + W, '戦場が札に食われている（画面の3分の1超）', `${W}×${H} で ${Math.round(covered / (W * H) * 100)}%（大きい札：${panels.slice().sort((a, c) => c.r.width * c.r.height - a.r.width * a.r.height).slice(0, 3).map((q) => (q.el.id ? '#' + q.el.id : name(q.el)) + ' ' + Math.round(q.r.width) + '×' + Math.round(q.r.height)).join('・')}）`, '札を小さくするか、平時は薄く・畳む');
