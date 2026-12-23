@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<!-- GitHub Pages 版（tools/mkpages.mjs が v202612231314 として写した） -->
+<!-- GitHub Pages 版（tools/mkpages.mjs が v202612230824 として写した） -->
 <title>戦国立身3D　足軽から天下へ、戦国の合戦アクション</title>
 <meta name="description" content="足軽から天下を目指す、戦国の三人称アクション。桶狭間から本能寺まで、織田信長の三十の合戦を、手に汗握る軍勢の中で戦い抜く。スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/">
@@ -69,7 +69,7 @@
 })();
 </script>
 <!-- /Meta Pixel -->
-<link rel="icon" type="image/png" sizes="32x32" href="./v202612231314/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612231314/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612231314/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612231314/assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./v202612230824/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612230824/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612230824/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612230824/assets/icon/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root {
@@ -1865,7 +1865,7 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 #hud #cheat { box-sizing:border-box; pointer-events:auto; max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
 #hud #cheat-close { position:sticky; top:0; background:var(--sumi-2); }
 </style>
-<link rel="stylesheet" href="./v202612231314/screens.css">
+<link rel="stylesheet" href="./v202612230824/screens.css">
 <script>/* K1371（kaito 12/23「チュートリアルを実際に体験できるように送って」）：12/23 の新しい直し（チュートリアル・陣触れ・問屋・登用の灯り）は、?try=1 で開いた端末だけで出す（実機で確かめるまで皆には出さない K576）。?try=0 で戻す。一度 ?try=1 で開けば、この端末では覚える */(function(){try{var q=location.search;if(/[?&]try=1(&|$)/.test(q))localStorage.setItem('risshin_try','1');if(/[?&]try=0(&|$)/.test(q))localStorage.removeItem('risshin_try');var on=localStorage.getItem('risshin_try')==='1';window.__k71off=function(k){return !on||new RegExp('[?&]'+k+'=0(&|$)').test(location.search);};}catch(e){window.__k71off=function(){return true;};}})();</script>
 <script>/* 12/19 和風の額の枠（?wafu=1 の時だけ） */if(/[?&]wafu=1(&|$)/.test(location.search)){document.documentElement.classList.add('wafu');document.write('<link rel="stylesheet" href="wafu.css">');}</script>
 
@@ -1955,6 +1955,11 @@ if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.
   try { rm = rm || (JSON.parse(localStorage.getItem('sengoku-risshin-settings-v1') || '{}') || {}).reduceMotion === true; } catch (e) { /* 既定 */ }
   document.body.classList.toggle('rm', rm);
   var bar = document.querySelector('#boot .ldbar i'), st = document.getElementById('boot-st'), lf = document.getElementById('boot-left');
+  // K516 12/23：英語の時（?lang=en か保存した選び。i18n.js の pick と同じ順）は読み込みの札も英語にする。i18n.js が動く前なので、ここで字を引く
+  var EN = false; try { var lq = (location.search.match(/[?&]lang=(en|ja)/) || [])[1]; EN = lq ? lq === 'en' : localStorage.getItem('risshin_lang') === 'en'; } catch (e) { /* 日本語 */ }
+  var BE = { '人と具足の形を読み込んでいます': 'Loading people and armor', '馬を読み込んでいます': 'Loading horses', '地形を読み込んでいます': 'Loading terrain', '絵と形を読み込んでいます': 'Loading graphics and models', '絵の道具を読み込んでいます': 'Loading the graphics engine', '画面の支度をしています': 'Preparing the screen', '支度を仕上げています': 'Finishing up', 'もう一度読み込む': 'Reload', '読み直しています': 'Reloading', '通信が切れています。つなぎ直すと読み込みを続けられます': 'You are offline. Reconnect to keep loading', '支度に時間がかかっています。待つか、もう一度読み込めます': 'This is taking a while. Wait, or reload', '支度に時間がかかっています。そのままお待ちください': 'This is taking a while. Please wait', '！ 読み込みに失敗しました。': '! Loading failed.', '通信が切れています。つなぎ直して、下のボタンを押してください。': 'You are offline. Reconnect, then press the button below.', '必要なファイルを読み込めませんでした。下のボタンで読み直してください。': 'Some files could not be loaded. Reload with the button below.', '画面を始める処理が途中で止まりました。下のボタンで読み直してください。': 'Starting the game stopped partway. Reload with the button below.', '読み直しても保存の記録は消えません。': 'Reloading will not erase your saves.' };
+  function BL(t) { return EN && BE[t] || t; }
+  if (EN) { document.title = 'Sengoku Risshin 3D'; document.documentElement.lang = 'en'; var bx = document.getElementById('boot'); if (bx) bx.setAttribute('aria-label', 'Getting ready'); var bt = document.querySelector('#boot .bt'); if (bt) bt.textContent = 'Sengoku Risshin 3D'; st.textContent = BL(st.textContent); var bh = document.getElementById('boot-help'); if (bh) bh.textContent = 'Please wait. The start screen appears when loading is done.'; }
   if (!rm) requestAnimationFrame(function () { requestAnimationFrame(function () { if (finished) return; bar.style.transition = 'transform ' + Math.round(est) + 'ms cubic-bezier(.25,.6,.45,1)'; bar.style.transform = 'scaleX(.94)'; }); });
   var observer = null, finished = false, retry = null;
   function offerRetry() {
@@ -1962,18 +1967,19 @@ if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.
     document.getElementById('boot').setAttribute('role', 'alert');
     retry = document.createElement('button'); retry.type = 'button';
     retry.className = 'btn'; retry.style.cssText = 'min-height:44px;margin-top:16px';
-    retry.textContent = 'もう一度読み込む';
-    retry.onclick = function () { retry.disabled = true; retry.textContent = '読み直しています'; location.reload(); };
+    retry.textContent = BL('もう一度読み込む');
+    retry.onclick = function () { retry.disabled = true; retry.textContent = BL('読み直しています'); location.reload(); };
     lf.after(retry);
   }
   var NAMES = [[/asset_(hum|dom|kab|men|yoroi|body|head)/, '人と具足の形を読み込んでいます'], [/asset_horse/, '馬を読み込んでいます'], [/(japan|dem|terrain|elev|gsi)/, '地形を読み込んでいます'], [/asset_/, '絵と形を読み込んでいます'], [/three/, '絵の道具を読み込んでいます'], [/\/src\//, '画面の支度をしています']];
-  try { observer = new PerformanceObserver(function (l) { if (document.hidden || finished) return; var es = l.getEntries(), n = es[es.length - 1] && es[es.length - 1].name; for (var k = 0; k < NAMES.length; k++) if (NAMES[k][0].test(n)) { st.textContent = NAMES[k][1]; break; } }); observer.observe({ type: 'resource', buffered: true }); } catch (e) { /* 名前は出さない */ }
+  try { observer = new PerformanceObserver(function (l) { if (document.hidden || finished) return; var es = l.getEntries(), n = es[es.length - 1] && es[es.length - 1].name; for (var k = 0; k < NAMES.length; k++) if (NAMES[k][0].test(n)) { st.textContent = BL(NAMES[k][1]); break; } }); observer.observe({ type: 'resource', buffered: true }); } catch (e) { /* 名前は出さない */ }
   function tick() {
     if (document.hidden || finished) return;
     var el = performance.now() - t0, left = est - el;
     document.getElementById('boot').style.setProperty('--boot-progress', (Math.min(.94, el / est) * 100).toFixed(1) + '%');
     if (el > Math.max(30000, est * 3)) offerRetry();
     var text = navigator.onLine === false ? '通信が切れています。つなぎ直すと読み込みを続けられます' : el > est * 2 + 2000 ? (retry ? '支度に時間がかかっています。待つか、もう一度読み込めます' : '支度に時間がかかっています。そのままお待ちください') : left > 900 ? '目安：あと約 ' + Math.ceil(left / 1000) + ' 秒' : '支度を仕上げています';
+    if (EN) text = /^目安/.test(text) ? 'About ' + Math.ceil(left / 1000) + ' s left' : BL(text);
     if (lf.textContent !== text) lf.textContent = text;
     if (rm) bar.style.transform = 'scaleX(' + Math.min(0.94, el / est).toFixed(3) + ')';
   }
@@ -1988,10 +1994,10 @@ if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.
     document.removeEventListener('visibilitychange', visibility);
     bar.style.transition = 'none';
     if (observer) observer.disconnect();
-    st.textContent = '！ 読み込みに失敗しました。';
+    st.textContent = BL('！ 読み込みに失敗しました。');
     var fileFailure = /fetch|module|network|load/i.test(String(error && error.message || ''));
-    lf.textContent = navigator.onLine === false ? '通信が切れています。つなぎ直して、下のボタンを押してください。' : fileFailure ? '必要なファイルを読み込めませんでした。下のボタンで読み直してください。' : '画面を始める処理が途中で止まりました。下のボタンで読み直してください。';
-    document.getElementById('boot-help').textContent = '読み直しても保存の記録は消えません。';
+    lf.textContent = BL(navigator.onLine === false ? '通信が切れています。つなぎ直して、下のボタンを押してください。' : fileFailure ? '必要なファイルを読み込めませんでした。下のボタンで読み直してください。' : '画面を始める処理が途中で止まりました。下のボタンで読み直してください。');
+    document.getElementById('boot-help').textContent = BL('読み直しても保存の記録は消えません。');
     offerRetry();
     document.getElementById('boot').setAttribute('role', 'alert');
     retry.focus({ preventScroll: true });
@@ -2022,5 +2028,5 @@ if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.
 </script>
 <script type="module">/* 12/19 和風の額の枠の絵（importmap の後で読む） */if (document.documentElement.classList.contains('wafu')) import('./src/wafu.js');</script>
 <script type="module">
-import('./v202612231314/src/main.js').catch((error) => window.__bootFail(error));
+import('./v202612230824/src/main.js').catch((error) => window.__bootFail(error));
 </script>
