@@ -1697,10 +1697,17 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
     //   (120,0) で七十秒までに討ち尽くされ（描かずの数え 0〜70秒）、日暮れから後は本人の周りに自分の隊がいなかった。日暮れの止み（攻めの止み）に、
     //   本人の近くの小早川の名の無い組（後備え・二陣・野の備。六人は元の組に残す）から兵を回して手勢を十六人まで立て直す
     //   （兵はその場のまま組だけ替える＝飛びも湧きも無い。数は回すだけで増やさない）。?k1249te=0 で前
-    if (K1249TE && F.mine && rt.player.u) {
+    if (K1249TE && F.mine && rt.player.u) this.refillMine(rt, 16, true);
+  },
+
+  // 12/20 K1249 ④ 手勢の立て直し（日暮れの十六人。12/23 からは三の丸の段で八人を割った時も十二人まで）。兵はその場のまま組だけ替える
+  refillMine(rt, n, dusk) {
+    const F = rt.flags, A = rt.army;
+    {
       const g = F.mine, P = rt.player.u.pos;
       const able = (u) => u.alive && !u.gone && !u.fleeing && !u.woundOut && !u.rearWound && !u.downed && !u.dying && !u.perch && !u.climb;
-      let want = 16 - g.units.filter(able).length;
+      let want = n - g.units.filter(able).length;
+      if (want <= 0) return 0;
       const donors = [...new Set(A.units.filter((u) => u.alive && u.team === 0 && u.group).map((u) => u.group))]
         .filter((d) => d !== g && !d.isPlayerSquad && !d.routed && /^小早川の(後備え|二陣|備)/.test(d.name || ''))
         .sort((p, q) => Math.hypot(p.center().x - P.x, p.center().z - P.z) - Math.hypot(q.center().x - P.x, q.center().z - P.z));   // 本人に近い組から（兵はその場のまま組だけ替える。遠くから回すと大手門の外で百m 遅れた）
@@ -1718,7 +1725,8 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
         want -= take.length; F._k1249n = (F._k1249n || 0) + take.length;
       }
       g.initial = Math.max(g.units.length, 1); g.routed = false; g.wavered = false; g.morale = Math.max(g.morale || 0, 80);
-      g.order = 'hold'; g.anchor = { x: P.x + 3, z: P.z + 3 };
+      if (dusk) { g.order = 'hold'; g.anchor = { x: P.x + 3, z: P.z + 3 }; }
+      return n - want;
     }
   },
 
@@ -1741,6 +1749,13 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
     if (K1249TE && F.mine && rt.player.u && rt.player.u.alive) {
       const P = rt.player.u.pos;
       for (const u of F.mine.units) if (u.alive && !u.isPlayer) { const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); u._catchRun = d > 28 ? 6.8 : d > 14 ? 6.0 : 0; }
+    }
+    // 12/23 K1249 ④ の四つ目（描かずの足跡 PHONE=1）：三の丸の東の門の前（196〜213秒）で手勢が討たれて十六→六人になり、本人の30m 内の味方 7〜12。
+    //   日暮れの後、手勢の戦える兵が八人を割ったら十五秒ごとに十二人まで、本人に近い小早川の名の無い組から回す（数は回すだけ）。?k1249te3=0 で前
+    if (K1249TE3 && F.dusk && !F.day18 && F.mine && rt.player.u && rt.player.u.alive && rt.t > (F._k1249rf || 0)) {
+      F._k1249rf = rt.t + 15;
+      const live = F.mine.units.filter((u) => u.alive && !u.gone && !u.fleeing && !u.woundOut && !u.downed && !u.dying).length;
+      if (live < 8) this.refillMine(rt, 12, false);
     }
     // 11/18 09:45 UTC クラウド持ち主：段4の二の丸の門が破れて十二秒の後も、後から着く名の無い攻めの組（七〜九人）が門の口（幅四・四歩）へ
     //   流れ込んで詰まり、本人が曲輪へ入れず討ち取り0〜1（act bot 足跡）。本人が門をくぐるまで（長くて四十秒）、手勢と先手のほかの寄せ手は

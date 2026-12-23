@@ -9,6 +9,10 @@ import { goalsTick } from './hud_goals.js';
 import { periodWords, pressWords } from './speech_clean.js';
 import { guideSymbol, GUIDE_ENEMY, GUIDE_ENEMY_FILL } from './field_guide_symbol.js';
 import { VIEW } from './viewport.js';   // 11/17 K365：innerWidth を毎コマ読まない（札を書き換えた後の配置のやり直しを避ける）
+
+// 12/23 F64（K516・?f64mis=1・既定切）：携帯の右上の任務の一行（.now>span）は 2 行までで切れる（-webkit-line-clamp:2・13px・幅 約 200px）。英語は 55 字を超える任務
+//   （長い 29 本／39 戦の見本で切れ）が 3 行になり下が切れるので、3 行まで見せる（札の高さは中身に合わせて伸びる・字の大きさは変えない）。訳を一本ずつ短くするより全戦に効く。
+try { if (typeof location !== 'undefined' && /[?&]f64mis=1(&|$)/.test(location.search) && typeof document !== 'undefined') { const st = document.createElement('style'); st.textContent = 'html:root body #hud#hud#hud .now > span { -webkit-line-clamp: 3 !important; }'; document.head.appendChild(st); } } catch (e) { /* 無くても遊べる */ }
 import { foeBehindAlly } from './field_signs.js';   // 12/05 戸次川：味方に頭を隠された奥の敵の▼
 const K845 = typeof location === 'undefined' || !/[?&]k845=0(&|$)/.test(location.search);
 const TRX_OLD0 = typeof location !== 'undefined' && /[?&]k1215trx=0(&|$)/.test(location.search);   // 12/15 21 UTC クラウドか：▼の位置が変わらない時は transform を書かない

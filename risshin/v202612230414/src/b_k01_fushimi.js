@@ -839,8 +839,16 @@ const roomy = (rt, ws) => ws.map((w) => ({ ...w, foes: (...a) => {
 function k01CapList(rt, specs, min = 4, types = ['ashigaru', 'bow', 'gun'], margin = 9) {
   if (!IMAC_TOUCH || !Array.isArray(specs)) return specs;
   let n = 0; for (const u of rt.army.units) if (u.alive && !u.gone) n++;
-  const room = realCapOf(rt.def) - margin - n;
   let want = 0; for (const sp of specs) for (const e of sp?.list || []) want += e.n || 0;
+  // 12/23 03 UTC クラウド 伏見の一時間の持ち主（act bot --mobile 描かず POSLOG 0311：①東の隅櫓の島津勢 十二人が五人に・二番手 八人が四人に削られて出て、
+  //   出た途端に「四人を切った組は崩す」（b_depth）で崩れ、段が十八秒・本人の討ち取り0で済んだ。一戦 482秒・八分）：削る前に、遠い待ちの兵
+  //   （本人から百m→六十m 外の斬り合っていない名の無い者）を先に外して空きを作る（上限・前線・斬り合いは同じ。__apx.k01pre=0 で前）
+  //   ①②の三の丸の段だけ（⑥二の丸の東まで掛けると甲賀衆・長束勢が削られずに三十余り揃い、0317 で本人が囲まれ倒れた）
+  if (globalThis.__apx?.k01pre !== 0 && (rt.flags.dp?.i ?? 0) <= 2 && n + want > realCapOf(rt.def) - margin) {
+    k01MemCap(rt, 0, want + margin - 8);
+    n = 0; for (const u of rt.army.units) if (u.alive && !u.gone) n++;
+  }
+  const room = realCapOf(rt.def) - margin - n;
   let cut = want - Math.max(0, room);
   if (cut <= 0) return specs;
   const cut0 = cut;

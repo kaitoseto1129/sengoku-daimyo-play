@@ -47,6 +47,10 @@ sanadamaru.bail3 = function (st) {
     if (F.s3Push && F.s3PushHp == null && u.alive) F.s3PushHp = u.hp;
     if (F.step === 3 && (F.s3Bail || (F.s3Push && u.alive && u.hp < 45 && u.hp < F.s3PushHp - 12 && rt.t - (F.s3PushT ?? rt.t) >= 8))) {
       if (!F.s3Bail) { F.s3Bail = true; rt.say('足軽', '傷が深い……このままでは撃ち殺される！', 3); }
+      // 12/23 03:45 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず POSLOG 0333 の三本に一本〔失〕）：この退きは段の型を hold のまま「済」を返し、
+      //   共通の K780 の物差し（depthDid）が「持ち場の務めを果たさず」と打ち消し続け、③「柵の内から出た真田の槍を討て」が二百四十秒の上限（297→539秒）まで止まって負けた。
+      //   徳川編の bail3 と同じく退きの型（sanadaRetreat）に替えて退きの段へ渡す（?osk3kind=0 で前）
+      if (!/[?&]osk3kind=0/.test(globalThis.location?.search || '')) { C.sanadaRetreat = true; st.kind = 'sanadaRetreat'; }
       return true;
     }
     return tick.call(st, rt, C, m, ctx, el, dt);
@@ -1863,6 +1867,13 @@ sanadamaru.botCoverBlocked = function (b, from, to) {
   //   下の北へ寄らない決まりを②に当てると柵へも寄れず四十m 手前で止まった（2353 の三本）→ ②は、今の段の行き先から一歩より遠ざかる避け足だけを取らない（?oskcover2=0 で前）
   if (OSKCOVER && st === 2 && !/[?&]oskcover2=0/.test(globalThis.location?.search || '')) {
     const cur = b.flags.dp && b.flags.dp.cur, g = cur && (cur.goal || cur.at);
+    if (g && Math.hypot(to.x - g.x, to.z - g.z) > Math.hypot(from.x - g.x, from.z - g.z) + 1) return true;
+  }
+  // 12/23 03:50 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず POSLOG 二秒 0324 の二本）：③「西へ回り込め」の通り道の印 (-38,16) へ向かう間、
+  //   同じ避け足が射手と直角の横＝東へ三歩ずつ逃げ、(14,32)→(32,32) と五秒で十八m 戻った（二本とも三十五秒の刻限まで通り道に着かず、印が弧の上 (3,12) へ移って正面へ戻ったように見えた）
+  //   → ③の西へ回る小段（push）の間も、②と同じく今の行き先から一歩より遠ざかる避け足だけを取らない（?oskcover3=0 で前）
+  if (OSKCOVER && st === 3 && !/[?&]oskcover3=0/.test(globalThis.location?.search || '')) {
+    const cur = b.flags.dp && b.flags.dp.cur, g = cur && cur.s?.kind === 'push' && (cur._oskPin || cur.at);
     if (g && Math.hypot(to.x - g.x, to.z - g.z) > Math.hypot(from.x - g.x, from.z - g.z) + 1) return true;
   }
   if (OSKCOVER && st >= 3 && st <= 6 && to.z < from.z - 1 && rOfM(from.x, from.z) < FENCE_M + 60) return true;

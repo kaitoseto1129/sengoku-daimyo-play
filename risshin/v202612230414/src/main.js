@@ -52,6 +52,7 @@ import { NAKA } from './naka.js';
 import { introMap } from './intro_map.js';
 import { replayMap } from './replay_map.js';
 import { replay3d } from './replay_3d.js';
+import { winFirstOn, winMapSnap, playWinMap, teardownNoReadback, WINMEM } from './k1223_winmem.js';
 import { setRenderer, FLAG_MOON } from './world.js';
 import { installGrade } from './grade.js';
 import { installCompileDefer, resetCompileDefer } from './compile_defer.js';
@@ -61,7 +62,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { AdaptPass, FinishPass, clearEdgeDark } from './post.js';
 import { hideSub } from './sound_k782.js';
-import { initAudio, silence, sfx, setVolume, duck, townMusic, playMusic, stopMusic, releaseBattleAudio, preWarTune } from './audio.js';
+import { initAudio, silence, sfx, setVolume, duck, townMusic, playMusic, stopMusic, releaseBattleAudio, preWarTune, winTrail } from './audio.js';
 import { kubijikken } from './kubijikken.js';
 import { titleScreen, storyCard, loadingStory, inkBand, evalScreen, spoilHorseInfo, aijirushiScreen, baseScreen, finalScreen, hideScreen, helpOverlay, settingsScreen, pauseMenu, notice, deathScreen, promoScreen, recordsScreen, dojoResult, epilogueScreen, ladderScreen } from './screens.js';
 import { icloudInit } from './native_bridge.js';
@@ -950,6 +951,7 @@ if (!/[?&]k1217m4=0\b/.test(location.search)) {
       } };
     const readBack = (attr) => {
       const g = attr._gpuRef; attr._gpuRef = null;
+      if (!bufAlive(g.buf)) { WINMEM.dead++; if (!WINMEM.last) WINMEM.last = (new Error().stack || '').split('\n').slice(2, 9).map((l) => l.trim().replace(/^at /, '').replace(/https?:\/\/[^)]*\/([\w.]+\.js)[^:]*:(\d+):\d+/, '$1:$2').slice(0, 50)).join(' < '); }   // 12/23 K564：返した後の形をもう一度使った数（0 のはず・k1223_winmem.js）
       if (window.__rbLog) { const k = (new Error().stack || '').split('\n').slice(3, 8).map((l) => l.trim().replace(/^at /, '').replace(/https?:\/\/[^)]*\/([\w.]+\.js):(\d+):\d+/, '$1:$2').slice(0, 60)).join(' < '); window.__rbLog[k] = (window.__rbLog[k] || 0) + g.len * g.ctor.BYTES_PER_ELEMENT; }
       const a = readInto(g, new g.ctor(g.len));
       Object.defineProperty(attr, 'array', { value: a, writable: true, configurable: true, enumerable: true });
@@ -1009,10 +1011,10 @@ if (!/[?&]k1217m4=0\b/.test(location.search)) {
         if (this._held && !heldFlushing) return;   // 控えてある形（二度目の dispose）
         if (!heldFlushing && (!flushing || !window.__apx?.dispflushrb) && !window.__apx?.disprb && inBattle() && needsRestore(this)) { const n = gpuBytes(this); if (heldBytes + n <= 50331648) { this._held = 1; held.push(this); heldBytes += n; STAT.held++; STAT.heldMB = +(heldBytes / 1048576).toFixed(2); return; } }
         if (this._dispDefer && !flushing) return;   // 待たせてある形（二度目の dispose）
-        if (!flushing && defQ.length < 48 && STAT.frame > 0 && !STAT.may() && !window.__apx?.nodeferdisp && needsRestore(this)) { this._dispDefer = STAT.frame; defQ.push(this); STAT.deferred++; return; }
+        if (!flushing && defQ.length < 48 && STAT.frame > 0 && !STAT.may() && !window.__apx?.nodeferdisp && !window.__k1223NoRb && needsRestore(this)) { this._dispDefer = STAT.frame; defQ.push(this); STAT.deferred++; return; }
         // 12/05 F02：GPU の中で写した形は、入れ物の場所がまだその形の物なら読み戻さず預けへ戻す（units.js の __soloRevert）
-        for (const k in this.attributes) { const a = this.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && a._borrowN === undefined && !(a._f02ref && window.__soloRevert?.(a))) void a.array; }   // 倒れた体が借りた属性（army_ground.js の _borrowN）は buffer を残すので読み戻さない
-        if (this.index && this.index._gpuRef && !this.index.gpuOnly) void this.index.array;
+        for (const k in this.attributes) { const a = this.attributes[k]; if (a && a._gpuRef && !a.gpuOnly && a._borrowN === undefined && !(a._f02ref && window.__soloRevert?.(a))) { if (window.__k1223NoRb) { WINMEM.skipRb++; WINMEM.skipRbMB += a._gpuRef.len * a._gpuRef.ctor.BYTES_PER_ELEMENT / 1048576; } else void a.array; } }   // 12/23 K564：戦の片付けの間は読み戻さない（k1223_winmem.js）   // 倒れた体が借りた属性（army_ground.js の _borrowN）は buffer を残すので読み戻さない
+        if (this.index && this.index._gpuRef && !this.index.gpuOnly) { if (window.__k1223NoRb) { WINMEM.skipRb++; WINMEM.skipRbMB += this.index._gpuRef.len * this.index._gpuRef.ctor.BYTES_PER_ELEMENT / 1048576; } else void this.index.array; }
         return gd.call(this);
       };
     }
@@ -3604,7 +3606,9 @@ const game = {
       try { releaseBattleAudio(); } catch (e) { /* 音の手放しで戦の後始末を止めない */ }
       this.memDirty = true;   // 重い場面を一度組んだ印（iPhone は次の重い場面の前に読み込み直す。memReloadGate）
       const scene = this.battle.scene;
+      teardownNoReadback(this.battle, true);   // 12/23 K564：片付けの間は形を GPU から読み戻さない（k1223_winmem.js・下で下ろす）
       this.battle.dispose(); this.battle = null;
+      if (window.__k1223NoRb) window.__gpuOnly?.flushDispose?.(true);   // 戦の中で後のコマへ回してあった形も、ここで読み戻さずに返す
       this.battleReleasePending = true;
       if (renderPass?.scene === scene) renderPass.scene = null;
       this.hud.reset();
@@ -3622,6 +3626,7 @@ const game = {
     }
     releaseBattleAssets();
     if (disposeFinish()) this.battleReleasePending = true;
+    teardownNoReadback(null, false);
     this.renderer.setRenderTarget(null);
     this.renderer.setScissorTest(false);
     // 12/09 おかしい所 000a（570・588・628・667・686・721・786・872・887・907・917・932・948・962・977）：次の戦の始まりに前の戦の絵が映った。
@@ -3670,7 +3675,10 @@ const game = {
     // 終幕（静かな城下・b_k17_shuumaku.js）は戦の結果の札を出さない。暗転と「戦国立身」の後、そのまま戻る（bot は結果を読むので通す）
     if (b.def.lifeEnd && !/[?&]bot/.test(location.search)) { this.stopBattle(); return this.leaveBattle(); }
     // 勝った戦は結果の前に、真上から見た点の地図で戦の流れを十秒ほど振り返る（replay_map.js。kaito 11/3）。触れば飛ばせる
-    if (!replayed && this.replayFirst(b)) return;
+    // 12/23 K564 伏見・岐阜の勝った直後の落ち（k1223_winmem.js）：記憶の細い端末は、戦を持ったまま地図と 3D の見返しを作らない。
+    //   地図に要る物だけ小さく写して先へ進み、戦を片付けた後（下の showResult の前）で地図を見せる。?k1223win=0 で前
+    const winSnap = !replayed ? winMapSnap(this, b) : null;
+    if (!replayed && !winFirstOn() && this.replayFirst(b)) return;
     if (!b.def.mapCastle) rememberWounds(this.G, b.player.u, b.def);
     const zk = ZKm ? ZKm.zukanRecord(b, this.G) : null;   // 図鑑：会った武将と実績を記す（戦の始めに読み込んである）
     if (b.def.mapCastle) { this.endMapBattle(b); return; }
@@ -3968,7 +3976,8 @@ const game = {
       afterAward();
     }, { skip: G.practice || !!BATTLES[i].noKubi }));   // noKubi：首実検を挟まない戦（淀の野。tokugawa_line.js）
     // 勝った後の版図の地図・稲生の後の史実の札は挟まない（kaito 11/1：戦の後に押させる数を減らす）。昇進の場面と結果の画面だけ
-    showResult();
+    if (winSnap) { winTrail('戦を片付けた'); playWinMap(winSnap, BATTLES[i]?.name || '', replayMap, showResult); }   // 12/23 K564：片付けた後に振り返りの地図（k1223_winmem.js）
+    else showResult();
   },
 
   base() {

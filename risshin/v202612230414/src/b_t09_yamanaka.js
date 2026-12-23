@@ -59,6 +59,8 @@ const K1219HK_OFF = typeof location !== 'undefined' && /[?&]k1219hk=0/.test(loca
 const K1219KG_OFF = typeof location !== 'undefined' && /[?&]k1219kg=0/.test(location.search);   // 12/19 21:50 退きになった康郷の手の重なりを落ち延びで消す
 const K1219DR_OFF = typeof location !== 'undefined' && /[?&]k1219dr=0/.test(location.search);   // 12/19 21:45 続きの段の組は本人に一度来るまで崩れない
 const K1219DF_OFF = typeof location !== 'undefined' && /[?&]k1219df=0/.test(location.search);   // 12/19 22:45 続きの段の遠い残り三人以下を落ち延びで外す
+const K1223WG_OFF = typeof location !== 'undefined' && /[?&]k1223wg=0/.test(location.search);   // 12/23 03:40 続きの段の塀越しで動けない組を本人の側へ
+const K1223YW_OFF = typeof location !== 'undefined' && /[?&]k1223yw=0/.test(location.search);   // 12/23 03:50 出丸の西の外の控えの見張りを障子堀の段にも・attack に戻った組を見張り直す
 const K1219MC_OFF = typeof location !== 'undefined' && /[?&]k1219mc=0/.test(location.search);   // 12/19 19:20 続きの段の深手で本人を狙う城方の上限
 const K1219DW_OFF = typeof location !== 'undefined' && /[?&]k1219dw=0/.test(location.search);   // 12/19 18:50 総掛かりで討つと決めた康長の六m の待ちに刻限
 const K1219MW_OFF = typeof location !== 'undefined' && /[?&]k1219mw=0/.test(location.search);   // 12/19 康長のとどめは本人か総掛かりだけ の前後の比べ
@@ -114,6 +116,7 @@ const K1212BK_OFF = typeof location !== 'undefined' && /[?&]k1212bk=0\b/.test(lo
 const K1220MV_OFF = typeof location !== 'undefined' && /[?&]k1220mv=0\b/.test(location.search || '');   // 12/20 03:20 出丸の西で止まった move の組も控えへ
 const K1220ST_OFF = typeof location !== 'undefined' && /[?&]k1220st=0\b/.test(location.search || '');   // 12/20 04:00 出丸の西で十五秒止まった寄せ手は狙いが近くても控えへ
 const K1220EN_OFF = typeof location !== 'undefined' && /[?&]k1220en=0\b/.test(location.search || '');   // 12/20 04:50 落城の後に止まった敵の攻めの組は構えさせる
+const K1223ST_OFF = typeof location !== 'undefined' && /[?&]k1223st=0\b/.test(location.search || '');   // 12/23 組から離れて止まった味方の者を組へ寄せる
 const K1223DW_OFF = typeof location !== 'undefined' && /[?&]k1223dw=0\b/.test(location.search || '');   // 12/23 出丸の西の柵の外の本人（bot）は南の端を回る
 const K1220WS_OFF = typeof location !== 'undefined' && /[?&]k1220ws=0\b/.test(location.search || '');   // 12/20 01:40 斜面の城兵を持ち場で待たせる
 const K1212YW_OFF = typeof location !== 'undefined' && /[?&]k1212yw=0\b/.test(location.search || '');
@@ -1845,6 +1848,39 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
       const C = F.dp.cur, pp = rt.player.u.pos, gs = C.groups || [];
       if (gs.length && gs.every((g) => !g || !g.count || g.routed) && Math.hypot(pp.x - C.at.x, pp.z - C.at.z) < 15) C.inT = (C.inT || 0) + dt;
     }
+    // 12/23 03:40 UTC クラウド 山中城の一時間の持ち主（02:50 の【未】①：act bot 0239 の662秒〔失〕＝続きの段で本人は本丸の内 (12,-113) に四十秒、
+    //   本人を狙う組の真ん中 (18,-121) は本丸の柵の北西の外で塀越し（足跡 W）。組は柵に沿って滑るだけで口（南の一つ）へ回れず、本人も柵を越えられない）：
+    //   続きの段の組の真ん中が本人の三十五m 内で塀を挟んだまま十秒動けない時は、塀の向こうの者を本人の側の八〜十六m の同じ高さ・塀を挟まない所へ移す
+    //   （組の数・強さ・刻限は同じ。?k1223wg=0 で前）
+    if (!K1223WG_OFF && F.dp?.on && F.dp.cur?.s?.kind === 'fight' && rt.player?.u?.alive && rt.army?.wallBetween && (F._yamWgT = (F._yamWgT || 0) - dt) <= 0) {
+      F._yamWgT = 1;
+      const PU = rt.player.u, pp = PU.pos, W = rt.world, A = rt.army;
+      for (const g of F.dp.cur.groups || []) {
+        if (!g || !g.count || g.routed) continue;
+        let gx = 0, gz = 0, n = 0;
+        for (const u of g.units) if (u.alive && !u.gone) { gx += u.pos.x; gz += u.pos.z; n++; }
+        if (!n) continue; gx /= n; gz /= n;
+        if (Math.hypot(gx - pp.x, gz - pp.z) > 35 || !A.wallBetween(pp, 0, { x: gx, z: gz })) { g._yamWgS = 0; continue; }
+        if ((g._yamWgS = (g._yamWgS || 0) + 1) < 10) continue;
+        g._yamWgS = 0;
+        const a0 = Math.atan2(gx - pp.x, gz - pp.z);
+        let q = null;
+        for (const r of [12, 9, 15, 8, 16]) { for (let k = 0; k < 16 && !q; k++) {
+          const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8), x = pp.x + Math.sin(a) * r, z = pp.z + Math.cos(a) * r;
+          if (W.walkable(x, z) === false || Math.abs(W.heightAt(x, z) - pp.y) >= 2) continue;
+          if (A.wallBetween(pp, 0, { x, z })) continue;
+          q = { x, z };
+        } if (q) break; }
+        if (!q) continue;
+        let i = 0;
+        for (const u of g.units) {
+          if (!u.alive || u.gone || !A.wallBetween(pp, 0, u.pos)) continue;
+          const x = q.x + ((i % 3) - 1) * 1.6, z = q.z + (Math.floor(i / 3) - 1) * 1.6; i++;
+          if (W.walkable(x, z) === false || A.wallBetween(pp, 0, { x, z })) continue;
+          u.pos.x = x; u.pos.z = z; u.pos.y = W.heightAt(x, z); u._cpx = undefined; u.warpedOnce = true; u.moveTo = null; u.aiT = 0; u.mesh?.position.copy(u.pos);
+        }
+      }
+    }
     // 12/12 04:45 UTC 持ち主 クラウド kaito2（act bot --mobile 描かず 572秒 honmaru 倒れ：広い戦場の「二の丸の備」の鉄砲が本人の背の一m から四秒ごとに二十ずつ撃ち、
     //   受けた傷 鉄砲 368（二の丸の備 300））：城の内の北条の備の鉄砲も、三の丸の守りの鉄砲と同じく当たりを二割五分に（後から立つ兵も一秒ごとに一度だけ）
     if (!K1212NS_OFF && F.wide?.rows && (F._wideGunT = (F._wideGunT || 0) - dt) <= 0) {
@@ -1972,6 +2008,18 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
         if (!us.length) { g._yamPathSt = null; continue; }
         const near = us.some((u) => Math.hypot(u.pos.x - me.x, u.pos.z - me.z) < 70 || Math.hypot(u.pos.x - cam.x, u.pos.z - cam.z) < 70);
         let cx = 0, cz = 0; for (const u of us) { cx += u.pos.x; cz += u.pos.z; } cx /= us.length; cz /= us.length;
+        // 12/23 02:30 UTC クラウド 山中城の持ち主（act bot --mobile 描かず 403秒 honmaru ★：田中吉政その人が道の下知のまま大手の外 (1,56) で、
+        //   塀越しの道の点 (18,34) へ二十秒動かず・組から十八m 離れて一人（12/20 の 346秒 (-4,54) と同じ所）。組の真ん中を見る下の送りには掛からない）：
+        //   組の真ん中から二十m 余り離れて十六秒半m も動かない者は、本人とカメラの七十m 外なら組の真ん中の歩ける所へ寄せる（?k1223st=0 で前）
+        if (!K1223ST_OFF && us.length > 1) for (const u of us) {
+          if (Math.hypot(u.pos.x - cx, u.pos.z - cz) < 20 || u.atk) { u._ystP = null; continue; }
+          const sp = u._ystP;
+          if (!sp || Math.hypot(u.pos.x - sp.x, u.pos.z - sp.z) > 0.5) { u._ystP = { x: u.pos.x, z: u.pos.z, t: rt.t }; continue; }
+          if (rt.t - sp.t < 16 || Math.hypot(u.pos.x - me.x, u.pos.z - me.z) < 70 || Math.hypot(u.pos.x - cam.x, u.pos.z - cam.z) < 70) continue;
+          const x = cx + (Math.random() - 0.5) * 3, z = cz + (Math.random() - 0.5) * 3;
+          if (!W.walkable(x, z) || rt.army.wallBetween?.({ x: cx, z: cz }, -1, { x, z })) continue;
+          u.pos.x = x; u.pos.z = z; u.pos.y = W.heightAt(x, z); u._cpx = undefined; u.warpedOnce = true; u.moveTo = null; u.aiT = 0; u._ystP = null; u.mesh?.position.copy(u.pos);
+        }
         // 11/29 03:30 UTC クラウド 山中城の一時間の持ち主（K582 携帯の歴史好き bot POSLOG 307〜322秒）：本丸の段の始めに中村・山内・一柳の隊（三十二人）が
         //   二の丸の口（16,-20）の六〜十六m 手前で口の点を目指したまま十秒余り動かず「敵が近いのに棒立ち」★★（本人は口の内 (12,-26)・七十m 内なので下の送りが効かない）。
         //   口の点そのものを目指すと先に着いた者が狭い口の中で止まり、後ろが詰まる→口（二の丸の口・本丸の口）の点の十m 内に来た組は、待たずに口の先の点へ向かわせる（歩いて抜ける。瞬きで飛ばさない）
@@ -2629,13 +2677,18 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
     // 12/12 08:10 UTC クラウド 山中城の持ち主（act bot --mobile 描かず 281秒 koguchi ★「堀尾の手 二」二十人が攻めの下知・行き先無のまま
     //   出丸の西の外 (-61,167) で二十八組重なり止まった＝出丸が落ちた後、刃の届く相手の無い表の寄せ手の塊が一点に寄った）：大手の段より後、
     //   出丸の西の外（x −50 より西・z 140〜200）で十二秒だれも斬り合わない寄せ手の塊は、その場で槍を揃えて控える（hold・槍衾。数と刃はそのまま）。?k1212dai=0 で前
-    if (!K1212_DAI_OFF && (rt.phase === 'koguchi' || rt.phase === 'honmaru') && rt.t >= (F._ywIdleAt || 0)) {
+    // 12/23 03:50 UTC クラウド kaito2 山中城の一時間の持ち主（act bot --mobile 描かず 0327 ★ 171秒・318秒「田中吉政の手 一」二人が attack のまま出丸の西の外 (-61,150) で
+    //   二十秒止まり「敵が遠く歩けず」＝障子堀の段（出丸が落ちた後）は見張りの外・一度控えに移した組が後の下知で attack に戻ると二度と見なかった）：
+    //   障子堀の段も見張り、控えの印は組が控え（hold）のままの間だけ効かせる（attack に戻ったら見張り直す。?k1223yw=0 で前）
+    const ywShoji = !K1223YW_OFF && rt.phase === 'shoji';
+    if (!K1212_DAI_OFF && (rt.phase === 'koguchi' || rt.phase === 'honmaru' || ywShoji) && rt.t >= (F._ywIdleAt || 0)) {
       F._ywIdleAt = rt.t + 2;
       for (const g of rt.army?.groups || YAM_NONE) {
         // 12/20 03:20 UTC クラウド kaito2 山中城の一時間の持ち主（戦略家 bot --mobile 描かず 406秒 honmaru ★★「蜂須賀の手 一」二十人が号令 move のまま
         //   門の無い出丸の西の土塁 (-61,166) に押し付いて三十一組重なった＝この見張りは attack の組しか見ていなかった）：move の組も、出丸の西の外で
         //   十二秒のあいだ真ん中が二m も動かず誰も斬り合わなければ、その場で槍を揃えて控える（歩いて通り過ぎる組は掛からない。?k1220mv=0 で前）
         const mvIdle = !K1220MV_OFF && g.order === 'move' && rt.phase === 'honmaru';
+        if (g._yamWestRest && !K1223YW_OFF && g.order === 'attack') { g._yamWestRest = false; g._ywT = undefined; g._ywStA = null; }
         if (g.team !== 0 || gone(g) || (g.order !== 'attack' && !mvIdle) || g.isPlayerSquad || g._yamWestRest) continue;
         const c = g.center(YAM_C0);
         if (mvIdle) { const a0 = g._ywMvA; if (!a0 || Math.hypot(c.x - a0.x, c.z - a0.z) > 2) { g._ywMvA = { x: c.x, z: c.z }; g._ywT = undefined; } }
@@ -3562,7 +3615,13 @@ t09_yamanaka.botBrain = (b, inp, { goTo, patientStrike }) => {
   //   描かずの探りで本人を (-62.2,176) に置くと同じ形で止まる）：出丸の段・障子堀の段で本人が西の柵の外にいる時は、柵の南の端の外 (-58,132) を回ってから先へ（?k1223dw=0 で前）
   if ((F.step === 1 || F.step === 2) && !K1223DW_OFF && u.pos.z > 141 && u.pos.z < 208) {
     const palX = u.pos.z > 184 ? -62 + (u.pos.z - 184) / 22 : u.pos.z > 162 ? -61 - (u.pos.z - 162) / 22 : -57 - (u.pos.z - 142) / 5;
-    if (u.pos.x < palX - 0.15 && u.pos.x > palX - 30) { inp.guardHold = false; goTo(p, inp, Math.min(u.pos.x + 2, -58), 132, 1.5); return; }
+    if (u.pos.x < palX - 0.15 && u.pos.x > palX - 30) b._ywOutT = b.t;
+  }
+  //   02:50 同じ（直した後の act bot 1080秒〔失〕：南の端の手前 (-64,141) で「柵の外」の境（z 141）を出入りし、南へ・口へを一コマごとに替えて九百秒）
+  //   →一度柵の外と見たら、南の端の外の点 (-58,132) の二m半の内に着くまで南へ回り続ける（四十秒で打ち切り）
+  if (b._ywOutT != null && (F.step === 1 || F.step === 2) && !K1223DW_OFF) {
+    if (Math.hypot(u.pos.x + 58, u.pos.z - 132) < 2.5 || b.t - b._ywOutT > 40) b._ywOutT = null;
+    else { inp.guardHold = false; goTo(p, inp, -58, 132, 1); return; }
   }
   if (b.botRest && F.step !== 2) {
     inp.guardHold = false;

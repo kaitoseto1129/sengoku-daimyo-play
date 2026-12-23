@@ -19,6 +19,8 @@ export const KADO = MARU && typeof location !== 'undefined' && /[?&]f19kado=[12]
 export const KADO2 = KADO && /[?&]f19kado=2/.test(location.search);
 // 12/19 F19（司令塔「長篠城の開いた門扉の斜めの板が宙の切れ端で残る」・?f19tobira=1・?f17maru=1 の中・既定は切）：見る向きとほぼ平らな面（開いた門扉・路地の脇の壁を斜めから見る所）は、
 //   兵の札で一部だけ残すと札の形の切れ端になるので、残さない（前の通り丸ごと抜く）。面の向きは画素の奥行きの傾き（dFdx・dFdy）で見る
+// 12/20 F19（?f19tooku=1・?f17maru=1 の中・既定は切）：壁から 14m より奥の兵でも 40m まで壁を残す（上杉 小田原 u04 で近い柵の 15〜20m 奥の兵が透けた。14m の決めは一宮の細い柱を止めるため）
+export const TOOKU = MARU && typeof location !== 'undefined' && /[?&]f19tooku=1/.test(location.search);
 export const TOBIRA = MARU && typeof location !== 'undefined' && /[?&]f19tobira=1/.test(location.search);
 export const FUCHI = typeof location === 'undefined' || !/[?&]sukefuchi=0/.test(location.search);
 export const SOLD_FAR = 60;   // 奥行き（m）を 0〜1 に詰める幅。8bit で 0.24m 刻み
@@ -32,6 +34,8 @@ const FOOT0 = { value: 0 };
 // 12/19 F19（司令塔の決め「柵・門の部材に印を付け、貫を残す時はその柱も残す＝残す単位を部材の組ごと」）：
 //   門と横木のある柵（gap_probe.js が置き場を残す）のうち、カメラから見て奥に兵が居る物を「組」として四つまで選び、
 //   その組の中の面（柱・貫・屋根）は ?sukemon=1 と同じく本人の周りの楕円の外を丸ごと残す（player.js）。兵の前だけ残って貫が帯で浮くのを止める
+// 12/23 F19：?f19kado・?f19tobira・?f19tooku の値（x＝壁を残す上限の一律の足し・y＝道具の比べ用の切り替え 1＝旗の切と同じ）。F17 の ?f17hari=2・?f17kabu が組の w（門の上の高さ）を使うので分けた
+export const CAM_NEAR_F19 = { value: new THREE.Vector4() };
 export const CAM_NEAR_KUMI = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] };
 const KUMI = { tok: null, gates: [], walls: [] };
 if (MARU) globalThis.__F19KUMI = KUMI;
@@ -66,8 +70,8 @@ function kumiZones(cam, units, self) {
     }
   }
   for (let k = n; k < 4; k++) Z[k].set(0, 0, 0, 0);
-  if (TOBIRA && !KADO) Z[1].w = globalThis.__f19kadoOff ? 1 : 0;   // 道具の比べ用の切り替え（KADOAB）
-  if (KADO) { let lift = 0; const y0 = self && self.pos ? self.pos.y : 0; for (const u of units) { if (!u || u === self || !u.pos || !u.alive) continue; const dx = u.pos.x - cx, dz = u.pos.z - cz; if (dx * dx + dz * dz > 16 * 16) continue; const l = u.pos.y - y0; if (l > lift) lift = l; } Z[0].w = lift > 1 ? Math.min(8, lift) : 0; Z[1].w = globalThis.__f19kadoOff ? 1 : 0; }   // ?f19kado：残す壁の高さの上限に一律に足す分（camNearKumi[0].w）
+  if ((TOBIRA || TOOKU) && !KADO) CAM_NEAR_F19.value.y = globalThis.__f19kadoOff ? 1 : 0;   // 道具の比べ用の切り替え（KADOAB）
+  if (KADO) { let lift = 0; const y0 = self && self.pos ? self.pos.y : 0; for (const u of units) { if (!u || u === self || !u.pos || !u.alive) continue; const dx = u.pos.x - cx, dz = u.pos.z - cz; if (dx * dx + dz * dz > 16 * 16) continue; const l = u.pos.y - y0; if (l > lift) lift = l; } CAM_NEAR_F19.value.x = lift > 1 ? Math.min(8, lift) : 0; CAM_NEAR_F19.value.y = globalThis.__f19kadoOff ? 1 : 0; }   // ?f19kado：残す壁の高さの上限に一律に足す分（camNearKumi[0].w）
 }   // 12/18 F19：本人の足元の高さ（札の青＝兵の足元の高さをここからの差で書く。±8m）
 let target = null, mesh = null, scene = null;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _sz = new THREE.Vector2(), _c = new THREE.Color();

@@ -120,6 +120,7 @@ for (const [k, v] of EN_JINCHU) if (!EN.has(k)) EN.set(k, v);
 //   数を含む字は [正規表現, (m) => 英語] の組で渡すと形の表（PAT）へ足す。
 const LOCK = new Set();   // F77（12/19）：訳を固定した日本語（戦の名）。後から読む表で上書きされない
 export function addEn(pairs) { for (const [j, e] of pairs || []) { if (j instanceof RegExp && typeof e === 'function') PAT.unshift([j, e]); else if (j && e && !LOCK.has(j)) EN.set(j, e); } memo.clear(); if (started && typeof document !== 'undefined') { done = new WeakMap(); walk(document.body); } }   // 戦の表を後から読んだ時、先に出た札（任務の段の一覧）も訳し直す（今福 11/21：「1　堤を西へ進み、砦の前へ」が残った）
+import K1323FMT from './en_k1323_fmt.js';   // 12/23 F64：読み込みの動画の決まった形の字（日付・軍勢・兵の字）の訳
 import ODA from './en_oda.js';   // K516 織田編の戦の札の訳（cloud-39・[日本語, 英語] の並びだけの表。下の memo の後で addEn に渡す）
 
 const DIR_EN = { 北: 'north', 南: 'south', 東: 'east', 西: 'west', 北東: 'northeast', 北西: 'northwest', 南東: 'southeast', 南西: 'southwest', 大手: 'main gate', 搦手: 'rear gate', 中: 'center', 本陣: 'HQ' };
@@ -240,6 +241,7 @@ function enGet(k) {
 }
 const memo = new Map();
 addEn(ODA);
+addEn(K1323FMT);
 addEn([['丹羽の後備え', 'Niwa rear reserve'], ['滝川の後備え', 'Takigawa rear reserve'], ['羽柴の備', 'Hashiba division'], ['羽柴の囲み', 'Hashiba siege line'], ['備', 'division'], ['平野の西', 'west of the plain'], ['大手の寄せ手の後ろ', 'behind the main-gate attackers'], ['大手の寄せ手の脇', 'beside the main-gate attackers']]);   // 備の名札の元の名（K516 Sanae 11/24）
 addEn([['日が暮れた', 'Night has fallen.'], ['夜の戦になる', 'The fight goes on into the night'], ['日が傾く', 'The sun sinks'], ['まもなく夜になる', 'Night is near']]);   // 12/20 戦の途中の夜の知らせ（battle.js nightNotice）
 addEn(EN_RANKUP.filter(([k]) => k instanceof RegExp || !EN.has(k)));   // 昇進の場面（形の札も）。上の表に同じ字があればそちらが先
@@ -366,6 +368,9 @@ if (LANG === 'en') import('./i18n_en_f15_1212.js').then((m) => { addEn(m.default
 if (LANG === 'en') import('./i18n_en_f42_1205.js').then((m) => { addEn(m.default); done = new WeakMap(); if (typeof document !== 'undefined' && document.body) walk(document.body); }).catch(() => {});   // K516 12/05 F42：編の替わり目の釦
 if (LANG === 'en') import('./i18n_en_tokugawa.js').then((m) => addEn(m.default)).catch(() => {});
 if (LANG === 'en') import('./i18n_f40_battle.js').then((m) => { addEn(m.default); done = new WeakMap(); if (typeof document !== 'undefined' && document.body) walk(document.body); }).catch(() => {});   // K516 12/04 Fable F40：徳川・武田・上杉・伊達編の戦の中で訳の無かった字（任務の札・組の名・台詞）
+if (LANG === 'en') import('./i18n_en_f75_nine.js').then((m) => { addEn(m.default); done = new WeakMap(); if (typeof document !== 'undefined' && document.body) walk(document.body); }).catch(() => {});   // K516 12/23 F75：九つの家の戦の中の台詞・任務・札の訳（約 1,300 本）
+if (LANG === 'en') import('./i18n_en_f75_senki_text.js').then((m) => { addEn(m.default); done = new WeakMap(); if (typeof document !== 'undefined' && document.body) walk(document.body); }).catch(() => {});   // K516 12/23 F75：読み込みの戦の動画の名・経過の文（611 本）
+if (LANG === 'en') import('./i18n_en_f75_senki.js').then((m) => { addEn(m.default); done = new WeakMap(); if (typeof document !== 'undefined' && document.body) walk(document.body); }).catch(() => {});   // K516 12/23 F75：読み込みの戦の動画（k1323）の日付・人数
 if (LANG === 'en') import('./i18n_en_f75_lines.js').then((m) => { addEn(m.default); done = new WeakMap(); if (typeof document !== 'undefined' && document.body) walk(document.body); }).catch(() => {});   // K516 12/23 F75：battle.js・kakare.js・yari_mae.js の台詞・手引きの字（約 380 本）
 if (LANG === 'en') import('./i18n_en_watch_1211.js').then((m) => { addEn(m.default); done = new WeakMap(); if (typeof document !== 'undefined' && document.body) walk(document.body); }).catch(() => {});   // K516 12/11 見張り：12/05 以後に入った字（途中保存の釦・森部と関ヶ原の目標・伏見の門）
 if (LANG === 'en') import('./i18n_en_k06_1212.js').then((m) => { addEn(m.default); done = new WeakMap(); if (typeof document !== 'undefined' && document.body) walk(document.body); }).catch(() => {});   // K516 12/12 F08：関ヶ原 k06 の任務の札
