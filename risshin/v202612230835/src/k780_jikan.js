@@ -250,8 +250,6 @@ function sendWave(rt, S) {
   const g = enemyGroup(rt, { name: '取って返す新手', faction: fac, order: 'attack', anchor: place || near || { x: P.x, z: P.z }, ...(place || near ? { fixed: true } : {}), aggro: 30, seekRange: 80, width: 12, morale: 80, ...(K780Q && rt.army.queueSpawn ? { queue: 'rest', onFull: (q) => { q._k780full = true; } } : {}) },
     [...(K1251 ? [{ type: 'samurai', n: 1, o: { name: `${foeName(rt)}の侍大将` } }] : []), ...(sam - (K1251 ? 1 : 0) > 0 ? [{ type: 'samurai', n: sam - (K1251 ? 1 : 0) }] : []), { type: 'ashigaru', n: n - sam - bow }, ...(bow ? [{ type: 'bow', n: bow }] : [])]);
   if (K780Q && rt.army.queueSpawn && !g._k780full) g._k780q = true;
-  // 12/23 クラウド suwahara の持ち主：戦が def.k780CapKeep（人数）を持つ時だけ、波をその人数までは本物の兵の上限（K1270・既定 150）で削らない（units.js spawnSteps の capKeep）。持たない戦は前のまま
-  if (rt.def.k780CapKeep > 0) g.capKeep = Math.min(n, rt.def.k780CapKeep);
   if (place) g.fixed = false;   // 出所だけ固定し、寄せる兵は動けるようにする。
   // 12/19 08時 クラウド 信貴山の持ち主（act bot 携帯 描かず 0751-2：新手の一波・二波が百十m 先で百秒止まり、締めの段に「四十五秒なにも起きない」）：
   //   戦が見えない出所を自分で選んだ時（def.k780PlacePop）は、共通の隠し（spawn_hide.js の端の陣から歩かせる）に掛けず、選んだ所に組む

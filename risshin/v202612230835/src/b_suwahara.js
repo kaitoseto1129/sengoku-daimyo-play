@@ -64,7 +64,6 @@ const K1223SW2 = !(typeof location !== 'undefined' && /[?&]k1223sw2=0/.test(loca
 const K1223SW3 = !(typeof location !== 'undefined' && /[?&]k1223sw3=0/.test(location.search));   // 12/23 06時：信長で出陣の回も本人が本曲輪へ入っていれば入ってから四十五秒は城兵を崩さない（前は段の百秒で必ず）
 const K1223SW4 = !(typeof location !== 'undefined' && /[?&]k1223sw4=0/.test(location.search));   // 12/23 06時：二の門の口の帯で南の脇に寄った者は、先に口の真ん中の筋へ寄る
 const K1223SW5 = !(typeof location !== 'undefined' && /[?&]k1223sw5=0/.test(location.search));   // 12/23 07時：締めの新手は本人が塀の内にいる間、城の外の兵だけ門の道を辿る
-const K1223SW6 = !(typeof location !== 'undefined' && /[?&]k1223sw6=0/.test(location.search));   // 12/23 08時：馬出の出撃を上限（K1270 の既定 150）で二人に削らせず、見えない所へ飛ばさない
 const K1219SW8 = !(typeof location !== 'undefined' && /[?&]k1219sw8=0/.test(location.search));   // 12/19 13時：本曲輪の城兵を眠らせない（門の段に百m 内の敵が減る）   // 12/19 09時：枡形の隅から二の門の口の前へ先に寄る
 let swRT = null;   // 12/19 本人の足の案内（world.moveWay）が城の道すじ（route）を引くための今の戦
 const TIME_LIMIT = 540;                              // 日暮れまで（秒）
@@ -415,8 +414,6 @@ function swMono(rt, at) {
   F.monoG = enemyGroup(rt, { faction: 'takeda', name: '城方の物見', anchor: at || { x: -14, z: 13 }, facing: 0.4, width: 10, aggro: 6, morale: 70, fixed: true, noRout: true, order: 'hold', fleeDir: { x: 0, z: -1 }, queue: () => {} },
     [{ type: 'samurai', n: 1 }, { type: 'gun', n: 3 }, { type: 'bow', n: 2 }, { type: 'ashigaru', n: 14 }]);
   F.monoG.dmgMult = 0.5;
-  // 12/23 08時 クラウド suwahara の持ち主：K1270 の上限（既定 150）で物見は二十人のうち二人だけ出ていた（描かずの探り 17秒「城方の物見 2/20」）。寄せの段で本人が掛かる筋書きの組なので二十人出す。?k1223sw6=0 で前
-  if (K1223SW6) F.monoG.capKeep = 20;
   F.monoG.defMultNpc = (typeof location !== 'undefined' && /[?&]k1219sw4=0/.test(location.search)) ? 0 : 2.6;   // 12/19 07:55：物見が立って八秒で討たれ尽くしたので、味方の兵の刃だけ和らげ二十秒ほど持たせる（本人の刃は前のまま）（?k1219sw4=0 で前）
   return F.monoG;
 }
@@ -425,8 +422,6 @@ const suwahara = {
   // 12/19 05:55 UTC クラウド suwahara の持ち主（act bot 0326・0349 の★『兵が戦場の外に出た』門の段 102〜122秒 (15〜23,236〜241)）：描かずで 76〜81秒 大久保の槍組 二十人が (−8〜39,226〜244) に出ていた。
   //   本人の脇の持ち場へ組まれた組を端の後詰の群れ (−8,197) へ移す時、ずれを持ち場から測り、生まれた所との差（三十六m）だけ端の外へずれた。共通の spawn_hide.js の f11Edge（このコマに出た兵の真ん中から測る）を入れる（?f11edge=0 で前）
   f11Edge: true,
-  // 12/23 08時：締めの逆寄せ（k780_jikan「取って返す新手」二十九人）が上限 150 で五〜十一人に削られ、本人の斬る相手が薄かった（描かずの探り 452〜482秒）。一波二十人までは削らない。?k1223sw6=0 で前
-  k780CapKeep: K1223SW6 ? 20 : 0,
   resumeSteps: [[1, 'approach'], [2, 'sortie'], [3, function (rt) { this.breach(rt, false); }], [4, 'storm']],   // 戦の途中の保存（battle_checkpoint.js）：段の関数を順に流して段の始まりを作り直す
   spawn: { x: 4, z: EDGE.z + 18, heading: Math.PI },
   // K564（11/21 クラウド）：城の小物が升（32m）ごとに六つ未満で束にならず一つずつ描いていた（iPhone 見なし 251 回）。升を広げ三つから束ねる
@@ -892,10 +887,6 @@ const suwahara = {
         const g = enemyGroup(rt, { faction: 'takeda', name: '馬出の出撃', anchor: { x: s * 4.5, z: -23.5 }, facing: s * Math.PI / 2, width: 5, aggro: 10, morale: 90, noAI: true, fleeDir: { x: s, z: 0.15 }, queue: (gg) => { gg._filling = false; } },
           [{ type: 'samurai', n: 1, o: { horse: true } }, { type: 'cavalry', n: 2 }, { type: 'samurai', n: 1 }, { type: 'ashigaru', n: 15 }]);
         if (!g.count) g._filling = true;
-        // 12/23 08時 クラウド suwahara の持ち主（天王寺の関所 点69・段2 斬り合う3）：K1270 の本物の兵の上限（既定 150）で、段2の初め（生きた本物 171）に出撃の組は
-        //   一組十九人のうち二人だけ出て、残りは遠くの見せの兵に替わり、その二人も「見える所に湧かせない」（battle.js guardSpawn）で城の外の遠く (-79,-52)・(133,-69) へ移され、
-        //   百十秒の段2に受け止める相手が来なかった（描かずの探り）。出撃は馬出の脇の口から打って出る筋書きの組なので、十九人を出し（capKeep）、馬出の内（土塁と柵の陰）から出す（noGuard）。?k1223sw6=0 で前
-        if (K1223SW6) { g.capKeep = 19; g.noGuard = true; }
         g.order = 'move'; g.dest = { x: s * 17, z: -23.5 }; g.speed = 3.4; g.dmgMult = 0.55;   // K358：0.8 から（act bot が出撃に囲まれて倒れた）
         // 脇口を押さえる先手と戦い、退いた主人公を援護の届かない所まで追わない。
         // 持ち場を基準に敵を選び、本人へ寄せる共通の処理にも持ち場を渡す。
@@ -1423,8 +1414,6 @@ const suwahara = {
         const g = allyGroup(rt, { faction: 'tokugawa', name: '門破りの組', anchor: { x: -16, z: 40 }, facing: Math.PI, width: 5, aggro: 3, noRout: true, order: 'assault',
           queue: (gg) => { if (F.ramBoost) for (const u of gg.units) u.dmg *= 1.5; } },
           [{ type: 'ashigaru', n: 12, o: { hat: 'jingasa_n' } }]);
-        // 12/23 08時：K1270 の上限 150 で次の門破りの組（十二人）が二人だけ出て、信長で出陣の門の段が三百十秒かかり日暮れ失敗（act bot --mobile 0813-2）。十二人出す。?k1223sw6=0 で前
-        if (K1223SW6) g.capKeep = 12;
         g.assault = (K1219SW5 && F.ramAssault) || F.ram.assault; g.defMult = 3;
         F.rams.push(g);
       }
@@ -1899,8 +1888,7 @@ let swRoomUp = false;
 Object.defineProperty(suwahara, 'depthRealRoom', { get: () => (swRoomUp ? 90 : 40), enumerable: true, configurable: true });
 function swMobileCap(rt, dt, room = 0) {
   const F = rt.flags, me = rt.player?.u;
-  // 12/23 08時：出撃の枠を先に空ける一度（room）は、携帯でなくても空ける（K1270 の上限 150 は全ての端末）
-  if ((!isTouch && !(K1223SW6 && room)) || !me) return;
+  if (!isTouch || !me) return;
   if (!room && (F._swCapT = (F._swCapT || 0) - dt) > 0) return;
   // 11/29 09時 K564：出撃の段（段2）は一秒ごとの見直しの間に、出撃の組み立て（一コマ二人）と外した者の足し戻しで 46〜48秒に山 265〜266（描かずの携帯の見なし 4本中3本）。
   //   段2の間は0.2秒ごとに見直す（数えるだけなら軽い）
