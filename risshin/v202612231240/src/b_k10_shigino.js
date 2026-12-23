@@ -132,6 +132,7 @@ function fenceAlive(list) {
   for (const s of list) if (s.alive) return true;
   return false;
 }
+const K10P1_OLD = /[?&]k10p1=old\b/.test(globalThis.location?.search || '');
 const K10DP_OLD = /[?&]k10dp=old\b/.test(globalThis.location?.search || '');
 let k10DpOn = false;   // 続きの段（k652m）の間だけ真（update で立てる）
 function dikeWay(army, u, want) {
@@ -731,6 +732,18 @@ const k10_shigino = {
     const firstFence = F.step === 1 && F.w1N[0] - aliveN(F.g1) < Math.round(F.w1N[0] * 0.6);
     PIN.x = F1; PIN.z = 0;
     if (F.step === 1) PIN.x = firstFence ? F1 - 6 : F2 - 6;
+    // 12/23 11:25 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 1102・1112・1112-3 の三本とも39〜53秒に「行き先の印に着いても6秒なにも起きない」★★：一の柵の西 (F1−6,0) に着いても、
+    //   残る一の柵の鉄砲衆は柵の持ち場から寄らない）：本人が一の柵の印の十m 内に着き、十二m 内に一の柵の衆が居ない時は、印を一番近い一の柵の衆へ移す（数・強さは同じ）。?k10p1=old で前
+    if (F.step === 1 && firstFence && !K10P1_OLD) {
+      const P = rt.player?.u?.pos;
+      if (F._p1u && !fighting(F._p1u)) F._p1u = null;
+      if (P && !F._p1u && Math.hypot(P.x - PIN.x, P.z) < 10) {
+        let nu = null, bd = Infinity;
+        for (const u of F.g1?.units || []) if (fighting(u)) { const d = (u.pos.x - P.x) ** 2 + (u.pos.z - P.z) ** 2; if (d < bd) { bd = d; nu = u; } }
+        if (nu && bd > 144) F._p1u = nu;   // 一度移したら、その者が討たれるか退くまで印を付けておく（行き来させない）
+      }
+      if (F._p1u) { PIN.x = F._p1u.pos.x; PIN.z = F._p1u.pos.z; }
+    }
     else if (F.step === 3) {
       // 達成判定と同じ鉄砲の列へ。須田の先手が塞ぐ列の奥へ誘導しない。
       PIN.x = MIZU.x + 2;

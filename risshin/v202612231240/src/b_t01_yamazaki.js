@@ -309,6 +309,9 @@ function allN(gs) {
 const broken = (g) => !g || g.routed || aliveN(g) < 4;
 const K1213YM3 = !/[?&]k1213ym3=0/.test(globalThis.location?.search || '');   // 12/13 段3 にも命の手当て（update の段3）
 const K1211YM = !/[?&]k1211ym=0/.test(globalThis.location?.search || '');
+// 12/23 クラウド 山崎の持ち主（act bot 05:28 622秒 倒れ★★＝受けた傷 124 の全部が松田政近の隊の騎馬の武将二人・一太刀 48）：並ぶ伊勢・斎藤の隊と同じく本人に当たる時だけ倍 0.6（味方との斬り合いは今のまま。?k1223mtd=0 で前）
+//   同じ 10:30 の act bot 906秒 倒れ★★＝受けた傷の多くが阿閉貞征の隊の侍（段5・一太刀三十余り）→阿閉の隊にも同じ 0.6（段5 の命四割五分を切った時の 0.2 は今のまま）
+const K1223MTD = !/[?&]k1223mtd=0/.test(globalThis.location?.search || '');
 const K1219SAI = !/[?&]k1219sai=0/.test(globalThis.location?.search || '');   // 12/19 段4 より後に斎藤の組を崩し直す   // 12/11 kaito_play_1211 の30・39（fujin_layout.js と同じ旗）
 // 12/11 kaito_play_1211 の30・31（act bot 603秒：味方360対敵254なのに、二十二人の中川・高山の隊が四人を切って負け）：
 //   前で支える隊は、その将の布陣の備（中川清秀の一の備 左・高山右近の先鋒 中央＝千五百の塊）も合わせて数える。備が立っていれば崩れていない。?k1211_17=0 で前
@@ -962,9 +965,8 @@ const t01_yamazaki = {
     yield;
     // 12/23 05:50 UTC クラウド 山崎の持ち主（act bot 622秒 倒れ★★＝受けた傷 124 の全部が松田政近の隊の騎馬の武将二人〔一太刀 48〕。並ぶ伊勢 0.5・斎藤 0.55 の隊と違い倍が無かった）：
     //   本人に当たる時だけの倍（dmgMultPlayer 0.6）を入れる。味方の隊との斬り合いは今のまま。?k1223mtd=0 で前
-    F.matsuda = enemyGroup(rt, { name: '松田政近の隊', faction: 'akechi', anchor: { x: -84 * WD, z: -46 * WD }, facing: 0, width: 10, formation: 'line', order: 'hold', aggro: 10, seekRange: 20, ...YQ },
+    F.matsuda = enemyGroup(rt, { name: '松田政近の隊', faction: 'akechi', anchor: { x: -84 * WD, z: -46 * WD }, facing: 0, width: 10, formation: 'line', order: 'hold', aggro: 10, seekRange: 20, ...(K1223MTD ? { dmgMultPlayer: 0.6 } : {}), ...YQ },
       ak(knot(12, [{ type: 'busho', n: 1, o: { name: '松田政近', horse: true } }, { type: 'busho', n: 1, o: { name: '並河易家', horse: true } }])));
-    if (F.matsuda && !/[?&]k1223mtd=0\b/.test(globalThis.location?.search || '')) F.matsuda.dmgMultPlayer = 0.6;
     // 川向こうに構える明智の先手（始まりから見える。①で川を渡って寄せる）
     //   伊勢貞興は中川の隊へ襲いかかって戦を始めた（学び 四）。斎藤の先手は高山の隊を押す
     yield;
@@ -1129,7 +1131,7 @@ const t01_yamazaki = {
       //   殿（御牧）は 12:20 に queue 'rest' にしたが、阿閉の隊 二十四人はまだ一コマで組んでいた→将だけその場・残りは一コマ二人ずつ。数え（atsN）は組む前の列の長さで持つ（?apx ymAtsQ0 で前）
       const atsList = ak(knot(24, [{ type: 'busho', n: 1, o: { name: '阿閉貞征', mustLive: true, horse: true } }]));
       const atsQ = !(typeof window !== 'undefined' && window.__apx?.ymAtsQ0);
-      F.atsuji = enemyGroup(rt, { name: '阿閉貞征の隊', faction: 'akechi', anchor: { x: ATSUJI.x + 4, z: ATSUJI.z - 36 }, facing: 0, width: 14, formation: 'line', order: 'move', aggro: 14, seekRange: 22, morale: 85, dmgMult: 0.55, ...(atsQ ? { queue: 'rest', onFull: () => { if (F.stage === 5) F.atsN = allN(F.atsGs); } } : {}) },
+      F.atsuji = enemyGroup(rt, { name: '阿閉貞征の隊', faction: 'akechi', anchor: { x: ATSUJI.x + 4, z: ATSUJI.z - 36 }, facing: 0, width: 14, formation: 'line', order: 'move', aggro: 14, seekRange: 22, morale: 85, dmgMult: 0.55, ...(K1223MTD ? { dmgMultPlayer: 0.6 } : {}), ...(atsQ ? { queue: 'rest', onFull: () => { if (F.stage === 5) F.atsN = allN(F.atsGs); } } : {}) },
         atsList);
       F.atsuji.dest = { ...ATSUJI }; F.atsuji.onArrive = (g) => { if (g.routed) return; g.order = 'attack'; g.aggro = 24; g.seekRange = 32; };
       F.atsGs = [F.atsuji];
@@ -1479,6 +1481,17 @@ const t01_yamazaki = {
       if (!g.routed && (g.order !== 'hold' || g.dest || !a || Math.abs(a.x - HIDE.x) > 1 || Math.abs(a.z - (HIDE.z - 6)) > 1)) {
         g.order = 'hold'; g.dest = null; g.path = null; g.onArrive = null; g.focus = null; g.stay = true; g.fixed = true;
         g.anchor = { x: HIDE.x, z: HIDE.z - 6 }; g.facing = Math.PI; g.seekRange = 8; g.aggro = 4;
+      }
+    }
+    // 12/23 10:15 UTC クラウド 山崎の持ち主（act bot --mobile 516秒★★『秀吉の旗本』27人・重なり16組・号令 hold・行き先の種類27・持ち場27・qualityAbstract26
+    //   ＝持ち場は別々で、本陣で構えて立つ兵が皆遠くの考えの間引き（押し合いを通らない軽い兵）になり、本陣の前の一点に詰んだまま二十秒）：
+    //   本陣の旗本（g.honjin・羽柴も明智も）が hold で立つ間は、軽い兵の重なりを共通の farSeparate で解く（0.7秒に一度 0.25m・歩けて塀を跨がない所だけ・
+    //   持ち場・数・強さは同じ＝本能寺・天王寺と同じ手）。?k1223hsp=0 で前
+    if (rt.army.farSeparate && (F.hspT = (F.hspT || 0) - dt) <= 0 && !/[?&]k1223hsp=0\b/.test(globalThis.location?.search || '')) {
+      F.hspT = 0.5;
+      for (const g of rt.army.groups) {
+        if (!g || !g.honjin || g.routed || g.order !== 'hold') continue;
+        for (const u of g.units) if (u.alive && !u.gone && u.qualityAbstract && !u.isPlayer && !u.mounted && !u.fleeing && !u.atk && !u.perch && !u.climb && !u.downed) rt.army.farSeparate(u, false);
       }
     }
     // 11/17 K358 iMac n-k15（長：味方の厚みで囲みを割る）：敵は強いまま（K360⑦）。本人が三人より多く囲まれたら、四十五歩の内の味方の組（二つまで）が本人の所へ駆け寄って囲みを割る

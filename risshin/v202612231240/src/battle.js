@@ -3,6 +3,7 @@ import { F66_STD, f66Std } from './f66_std.js';
 import { fillGateGaps } from './gate_fill.js';   // K665・K666 門の脇の隙間
 import { F63LEAK, runBattleExit } from './f63_leak.js';
 import { F44LEAK, runF44Exit } from './f44_leak.js';
+import { F84LEAK, runF84Exit } from './f84_leak.js';   // 12/23 F84（?f84leak=1）
 // 12/20 クラウド F72（K564 戦をまたいで溜まる記憶・?f72leak=1 の時だけ・既定は切）：下の update が戦の定め（this.def＝戦の並びの表の中の物で戦をまたいで残る）へ
 //   一太刀の床（floorGmMin）を、戦の中で作った関数で書いていた。その関数は update の中で作るので戦（this）を閉じ込め、定めに残って前の戦を丸ごと掴んだ
 //   （今川 i10 桶狭間を一戦出入りした後のヒープの写しで Battle を掴む道＝ def.floorGmMin の閉じ包み → Battle。?f44leak 入りでも Battle 1・Object3D 2 万が残った）。
@@ -3942,6 +3943,7 @@ export class Battle extends BattleShape {
     // 12/11 改修02：前の戦を掴み続ける模様の外の控え（mem_chain の MC_RETAIN=Battle で見つけた道）を戦と一緒に放す
     clean(hinstRelease); clean(hvatRelease); clean(kibaFarRelease);
     if (F63LEAK || F18LEAK) clean(runBattleExit);   // 12/19 F18：?f18leak=1 は F56・F63 の手放しも一緒に入れる。F63：戦の外の控えが前の戦を掴む道を断つ（?f63leak=1・F56 の ?f56leak と重ならない物・f63_leak.js に足した放す手を全部呼ぶ。紙 docs/status/f63_leak_1219.md）
+    if (F84LEAK) clean(runF84Exit);   // 12/23 F84：fence_busy.js の柵の控え ほか（f84_leak.js）
     if (F44LEAK) clean(runF44Exit);   // 12/19 F44：all_out.js の rankMap ほか（f44_leak.js）
     if (F57LEAK) clean(releaseNear10);   // 12/19 F57：最後の十人の兵（__near10.list）が戦ごと残る道を断つ（?f57leak=1）
     clean(() => { const M = globalThis.__memGuard; if (M && M.rt === this) memGuardReset(); });

@@ -338,6 +338,7 @@ const YW_CL2_OFF = typeof location !== 'undefined' && /[?&]k1219cl2=0\b/.test(lo
 const YW_RB_OFF = typeof location !== 'undefined' && /[?&]k1219rb=0\b/.test(location.search);
 const YW_PN_OFF = typeof location !== 'undefined' && /[?&]k1220pn=0\b/.test(location.search);
 const YW_S1P_OFF = typeof location !== 'undefined' && /[?&]k1223s1p=0\b/.test(location.search);   // 12/23 段1 の締め待ちの印を残る敵へ
+const YW_S3E_OFF = typeof location !== 'undefined' && /[?&]k1223s3=0\b/.test(location.search);   // 12/23 昼 若江の段2・段3 は持ち場の外で目標の隊を崩しても締める
 const YW_C2P_OFF = typeof location !== 'undefined' && /[?&]k1220c2p=0\b/.test(location.search);
 const YW_PK_OFF = typeof location !== 'undefined' && /[?&]k1219pk=0\b/.test(location.search);
 // 野の斬り合い・道の物見の敵のうち、本人の十五m 内の近い三人までを本人へ向ける（一秒ごと・本人の命が半分を切れば止める）
@@ -1773,6 +1774,12 @@ const k14_yao_wakae = {
       if (!F.kimuraDone && F.kimuraU && !F.kimuraU.alive) this.kimuraEnd(rt, F.kimuraByMe);
       return;
     }
+    // 12/23 11時半 クラウド八尾の持ち主（act bot 描かずの足跡 _k14_s3trace.mjs：段2 の締め〔F.next〕の後、二・五秒後の伝令の予約が来ず〔直前から再開の写しに予約は残らない〕、
+    //   段2 のまま二百五十秒止まった）→ 締めた後に次の段へ移らないまま十五秒〔段1 は討死の知らせの分で二十五秒〕たてば、伝令をもう一度出す（?k1223s3=0 で前）
+    if (F.next && !YW_S3E_OFF && F.step >= 1 && F.step <= 3) {
+      if (F._k14NxS !== F.step) { F._k14NxS = F.step; F._k14NxT = rt.t; }
+      else if (rt.t - F._k14NxT > (F.step === 1 ? 25 : 15)) { F._k14NxT = rt.t; this.toStep(rt, F.step + 1); return; }
+    }
     if (F.next) return;
     const g = F.stepG;
     if (!F.stepN) F.stepN = Math.max(1, g.units.length + (F.step === 1 ? F.fuseG.units.length : 0));
@@ -1794,6 +1801,13 @@ const k14_yao_wakae = {
     // 11/18 クラウド：若江の段は、味方と押して目標の隊を退け終えた時に本人が同じ若江の野（持ち場から八十歩内）にいれば進める。
     // 持ち場の三十四歩内だけを見ると、退いた後の無人の田へ歩くまで九十秒止まった（act bot 段3 155秒・札は 9/9）。
     if (cleared && F.step >= 2 && dist(P.pos, STEP_AT[F.step]) < 80) F.stepNear = true;
+    // 12/23 11時 クラウド八尾の持ち主（act bot 描かずの足跡 _k14_s3trace.mjs：山口の隊は段2 の間に持ち場の百二十m 南へ出て、段3 の始めから本人の二十〜三十m で打ち合い
+    //   十九人が二人まで減った〔六割を越えて崩れた〕のに、本人は持ち場（北の田）の百五十m 南にいて着いた扱いにならず、印は空の持ち場を指して段3 が二百秒を越えて止まった）
+    //   → 段2・段3 は、目標の隊の兵が本人の四十m 内に立っていた（打ち合った）三十秒の内に隊が六割崩れていれば、持ち場の外でも着いた扱いで締める（数・強さは同じ・?k1223s3=0 で前）
+    if (!YW_S3E_OFF && F.step >= 2 && F.step <= 3) {
+      if (g.units.some((u) => standing(u) && dist(u.pos, P.pos) < 40)) F._k14EngT = rt.t;
+      if (cleared && F._k14EngT != null && F._k14EngT >= F.stepT && rt.t - F._k14EngT < 30) F.stepNear = true;
+    }
     // 12/05 05:25 クラウド八尾の持ち主（せっかち --mobile「94秒 任務札が変わらず敵もいない」・04:35 の残り）：若江の段2・段3で本人が持ち場の四十歩内にいて、
     //   目標の隊の立つ兵が本人の四十歩内に一人もいない（退いた残兵だけが数に残る）まま二十秒たてば、刻限の後と同じく段を締める。
     //   04:35 に同じ形で倒れた二本は、木村の後ろの塊が段3の入りで囲んだもの（05:20 に綱で止めた）。?k14wh=0 で切る

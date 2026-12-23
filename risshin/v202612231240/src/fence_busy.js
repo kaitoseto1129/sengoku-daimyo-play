@@ -6,6 +6,7 @@
 //   12/06：描いて撮ると立つ兵の九割は本人から遠い軽い兵（farSim）で、持ち場に着いて・下知を待って立っていた。遠い兵は行き先（_farWant）は書き換えず、
 //   二秒だけの寄せ先（_fbWant・_fbFar）へ柵沿いに一、二歩ずれて持ち場へ戻る（army_move の advanceFar。書き換えた版は引き返す騎馬が柵前に溜まった）
 import { spearReach } from './weapon_reality.js';
+import { onF84Exit } from './f84_leak.js';
 
 const OFF = /[?&]fencebusy=0/.test(globalThis.location?.search || '');
 const DUEL_ON = !/[?&]k1212lg=0/.test(globalThis.location?.search || '');
@@ -63,6 +64,9 @@ function seeFoe(o) {
   const d = (o.pos.x - u.pos.x) ** 2 + (o.pos.z - u.pos.z) ** 2;
   if (d < foeBox.bd) { foeBox.bd = d; foeBox.foe = o; }
 }
+// 12/23 F84（?f84leak=1 の時だけ呼ばれる）：F.s（最後に近かった柵＝前の戦の構え）→ 柵の束の部品 → 柵の形の影の閉じ包み → World → allySide → 前の戦（Battle）が、
+//   題へ戻った後も残った（iPhone の見なし・旗を全部入れた d11 設楽原 90 秒のヒープの写しで、根からの道はこれ一本）。次の兵の見回りで必ず書き直す控えなので空にする
+onF84Exit(() => { F.s = null; foeBox.u = null; foeBox.foe = null; });
 const anyBox = { team: 0, yes: false };
 const seeAny = (o) => { if (o.team !== anyBox.team && o.alive && !o.gone && !o.fleeing && !o.civ) anyBox.yes = true; };
 

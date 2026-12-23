@@ -2,6 +2,7 @@
 //   英語の時だけ i18n.js から読む（日本語の時は読まない・重さ0）。クラウド k365-cloud-15 11/21。
 //   ?lang=en で天王寺砦・桶狭間・関ヶ原・戸次川を開き #hud に日本語のまま残った字から、全戦に出る物だけを入れた。
 //   戦ごとの任務の字そのもの（「戸次川の浅瀬を渡れ」など）は各戦の i18n_<戦>.js が受け持つ。ここは頭に付く「今：」などの形で、その表を引く。
+import { dayEn, monthEn } from './i18n_en_lunar.js';
 const WORDS = [
   ['任務の場に就かず、味方の備が崩れた', 'You never took your post, and our unit broke'], ['持ち場で一人も討たず、味方の備が崩れた', 'You held your post but struck no one, and our unit broke'],   // K780 の負けの訳（k780_guard.js・おかしい所 902）
   ['行軍の列', 'Marching column'],   // K516 共通：march_open.js の道の始めの味方の列の名（11/28 クラウド sune の持ち主：?lang=en の通しで10秒に残った）
@@ -131,7 +132,8 @@ const PATS = [
     const ERA = { 天文: 'Tenbun', 弘治: 'Koji', 永禄: 'Eiroku', 元亀: 'Genki', 天正: 'Tensho', 文禄: 'Bunroku', 慶長: 'Keicho', 元和: 'Genna' };
     const n = (k) => { if (!k) return 0; if (k === '元') return 1; const D = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }; let v = 0; const i = k.indexOf('十'); if (i < 0) return D[k] || 0; v = (i === 0 ? 1 : D[k[0]]) * 10; return v + (D[k[i + 1]] || 0); };
     const mo = n(m[4]), d = n(m[5]);
-    return `${ERA[m[1]]} ${n(m[2])}${m[3] ? ` (${m[3]})` : ''}${mo ? `, month ${mo}` : ''}${d ? `, day ${d}` : ''}`;
+    if (mo) { const y = +m[3] || ({ 天文: 1532, 弘治: 1555, 永禄: 1558, 元亀: 1570, 天正: 1573, 文禄: 1592, 慶長: 1596, 元和: 1615 })[m[1]] + n(m[2]) - 1; return d ? dayEn(y, mo, d) : monthEn(y, mo); }   // 12/23 F75：旧暦の月日は日付の部品（i18n_en_lunar.js）で一つの書き方に
+    return `${ERA[m[1]]} ${n(m[2])}${m[3] ? ` (${m[3]})` : ''}`;
   }],
   [/^(.+)・(.+)$/, (m, tr) => { const a = tr(m[1]), b = tr(m[2]); return a === m[1] || b === m[2] ? undefined : `${a}, ${b}`; }],   // 朝・霧 など（両方が表にある時だけ）
 ];

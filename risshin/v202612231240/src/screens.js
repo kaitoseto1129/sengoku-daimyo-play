@@ -1991,6 +1991,8 @@ function squadFateHtml(r) {
 // K729 当て込み③の中身（12/05 iMac 見た目の係・要件書 6-14「上官評価・次に起きること」）：結果の札に二行だけ足す。
 //   上官の評価＝数の動き（前 → 後）と上官の一言。次に起きる事＝勝ちは次の戦の名、負けは次にやる一つ（負けの訳の札と同じ文）。?k729rs=0 で前
 const K729RS = typeof location === 'undefined' || !/[?&]k729rs=0/.test(location.search);
+// K1339（kaito 12/20）：評定・戦功・実績を一枚の「結果」に＝勝ち負け・討ち取った数・上がった位・もらった物だけを大きく。畳んだ細かい記録は出さない（?k1339=0 で前）
+const K1339 = typeof location === 'undefined' || !/[?&]k1339=0/.test(location.search);
 function rsAfterHtml(G, r, lost) {
   if (!K729RS) return '';
   const rows = [];
@@ -2021,6 +2023,7 @@ function resultCardHtml(G, r, lost, sq) {
   const starRow = r.goals5 && !lost ? `<div class="rs-stars" role="img" aria-label="星 5つのうち ${nOn}つ">${[0, 1, 2, 3, 4].map((k) => `<i class="${k < nOn ? 'on' : ''}">${RS_STAR}</i>`).join('')}</div>` : '';
   // 獲得報酬：褒美の銭・戦功の点・組の兵・出世・家臣・品物
   const rows = [];
+  if (K1339) rows.push({ ic: 'sword', k: '討ち取り', v: `${r.stats?.kills ?? 0}人`, kill: true });   // K1339：討ち取った数を褒美の列の頭に
   rows.push({ ic: 'coin', k: '金', v: kanZeni(r.reward) });
   rows.push({ ic: 'flag', k: '戦功', v: isEn() ? `${r.total || 0} pts` : `${r.total || 0}点` });   // 12/23 F75：英語は『0Dot』（照準の『点』の訳に引かれた）になっていた。日本語は同じ
   const after = r.rankAfter ?? G.rank, before = r.rankBefore ?? after;
@@ -2035,7 +2038,7 @@ function resultCardHtml(G, r, lost, sq) {
   const gear = hy && hy.k === 'gear' ? String(hy.msg || '').replace(/を賜った$/, '') : (r.granted || []).map((id) => ITEMS[id]?.name).filter(Boolean)[0];
   if (gear) rows.push({ ic: 'sword', k: '特別装備', v: gear });
   // 11/8 critic60 稲葉山（常識）：負けた時は褒美・兵の増え・品物を出さない（得た銭と戦功だけ）
-  if (lost) rows.splice(0, rows.length, ...rows.filter((x) => x.ic === 'coin' || x.ic === 'flag'));
+  if (lost) rows.splice(0, rows.length, ...rows.filter((x) => x.ic === 'coin' || x.ic === 'flag' || x.kill));
   const rowHtml = rows.map((x) => `<li>${x.face ? `<canvas class="rs-face" width="64" height="64" data-rs-face="${esc(x.face)}"${x.self ? ' data-rs-self="1"' : ''} aria-hidden="true"></canvas>` : `<i class="rs-ic">${RS_ICON[x.ic]}</i>`}<span>${esc(x.k)}${x.face || x.ic === 'sword' ? '：' : '　'}<b>${esc(x.v)}</b></span></li>`).join('');
   // 11/8 critic60 佐和山（五1・常識）：負けの札に「敗北」だけで、何で負けたか分からなかった。大きな字の下に負けたわけを一行
   // 11/8 critic60（五6・長島ほか七戦）：画面は一枚だけ前に。勝ちの札の後ろへ次の戦の絵の札をはみ出させない
@@ -2314,7 +2317,7 @@ export function evalScreen(G, r, actions) {
   </div></section>`;
   const rel = (r.relChange || []).map((x) => `<p class="ev-rel"><b>${esc(REL_NAME[x.k] || x.k)}の覚え</b>${REL_KEYS.filter(([k]) => x.d[k]).map(([k, n]) => `<span class="${(k === 'wary' ? -x.d[k] : x.d[k]) > 0 ? 'up' : 'dn'}">${n} ${sgn(x.d[k])}（${x.after[k]}）</span>`).join('') || '<span>変わらず</span>'}</p>`).join('');
   const rsCard = resultCardHtml(G, r, lost, svAll ? { alive: svAlive, all: svAll } : null);
-  const screen = show(`${EVAL_CSS}${RS_CSS}<div class="eval ev2" data-no-glossary><div class="ev-body">
+  const screen = show(`${EVAL_CSS}${RS_CSS}${K1339 ? '<style>.eval.k1339 details.ek-more{display:none}.eval.k1339 .rs-rew li:first-child b{font-size:1.5em}</style>' : ''}<div class="eval ev2${K1339 ? ' k1339' : ''}" data-no-glossary><div class="ev-body">
     ${rsCard}
     <details class="ek-more rs-old"><summary>くわしい記録</summary>
     ${emaki}

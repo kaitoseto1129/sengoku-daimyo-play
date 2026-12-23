@@ -710,6 +710,9 @@ const t04_negoro = {
   // 三月の紀州攻めは七月の関白就任より前。年だけで身分を決める共通の説明を使わない。
   introPeople: [{ id: '秀吉', name: '羽柴秀吉', note: '信長亡き後の天下を争う羽柴家の大将。' }],
   minutes: 15, expectMin: 15,
+  // 12/23 クラウド 根来の持ち主（act bot 0624 の★★二つ：603秒「行人の組・意気盛ん」・749秒「崩れかけ」で印に着いても六秒なにも起きない＝
+  //   続きの段の印が組の真ん中の兵の居ない所に立ち、二十五m 内に組の兵0）：稲葉山・岐阜・山中と同じ共通の印で、本人に一番近い歩ける敵の足元に立てる。?k1223ngfm=0 で前
+  dpFootMark: !(typeof location !== 'undefined' && /[?&]k1223ngfm=0\b/.test(location.search)),
   depth: () => negoroDepth(NG), lethal: { max: 2, firstAt: 200, gap: 120 },   // 11/9 二巡（徳川D）：既定の lethal では縁と塀の鉄砲の中で bot が二回とも二〜五分で倒れた。突然の討死を二つ・三分過ぎからに絞る。 武将の備（t04_negoro/depth.js）と命懸けの戦場（lethal.js）
   forceBarAlways: true,   // 両軍の総勢と減りを、行き先の案内中も一本の棒で示す
   keepBattleSigns: true,   // 行き先の▼を出している間も、人数の棒と武将名を隠さない。
