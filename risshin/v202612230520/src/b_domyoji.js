@@ -1482,6 +1482,15 @@ domyoji.k780WaveTick = (rt, W, dt) => {
   //   逆寄せ（k780 の取って返す新手）の間は戦の update が止まる（jikanFrozen・高遠と同じ元）ので、update の中の『move のまま十二秒止まった隊を構えさせる』見張りも止まり、
   //   後続の組が行き先へ歩けないまま move で二百〜四百秒立ち続けた（(84,12)→(-12,6)・(-81,48)→(-161,48)）。update が止まっている間だけ、ここから同じ見張りを回す（兵は足さない・減らさない・?k1219dw=0 で前）
   if (jikanFrozen(rt) && !/[?&]k1219dw=0/.test(globalThis.location?.search || '')) { try { domyoji.stuckWatch(rt, dt); domyoji.leashWatch(rt, dt); } catch (e) { /* そのまま */ } }
+  // 12/23 03:20 UTC クラウド domyoji の持ち主（act bot --mobile 描かず 0301：818秒 達成・感想『簡単すぎる・もっと強い奴と斬り合いたい』・名のある将 本人0／他1。
+  //   逆寄せの波の頭の「豊臣方の侍大将」〔K1251〕は並の侍の扱いで、東岸の味方の刃でも討たれ、本人の前に出て来なかった）：その侍大将を名のある将として扱い、
+  //   本人でない者の傷は一割五分に（又兵衛と同じ takeNonPlayer）・本人が三十m 内で命が四割より多い間は本人へ向かって斬り合う。波の数・刃は同じ。?k1223dml=0 で前
+  const L = W.lead;
+  if (L && L.alive && !L.gone && !/[?&]k1223dml=0/.test(globalThis.location?.search || '')) {
+    if (L.takeNonPlayer == null) { L.takeNonPlayer = 0.15; L.namedFoe = true; }
+    const P = rt.player?.u;
+    if (P?.alive && P.hp >= P.maxHp * 0.4 && !L.fleeing && Math.hypot(L.pos.x - P.pos.x, L.pos.z - P.pos.z) < 30 && L.target !== P) { L.target = P; L.aiT = 0; }
+  }
   if (rt.flags.step < 5 || DM3_OFF() || (W.dmT = (W.dmT || 0) - dt) > 0) return;
   W.dmT = 3;
   const p = rt.player?.u?.pos;

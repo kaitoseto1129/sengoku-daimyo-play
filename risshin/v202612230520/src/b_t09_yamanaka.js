@@ -61,6 +61,7 @@ const K1219DR_OFF = typeof location !== 'undefined' && /[?&]k1219dr=0/.test(loca
 const K1219DF_OFF = typeof location !== 'undefined' && /[?&]k1219df=0/.test(location.search);   // 12/19 22:45 続きの段の遠い残り三人以下を落ち延びで外す
 const K1223WG_OFF = typeof location !== 'undefined' && /[?&]k1223wg=0/.test(location.search);   // 12/23 03:40 続きの段の塀越しで動けない組を本人の側へ
 const K1223YW_OFF = typeof location !== 'undefined' && /[?&]k1223yw=0/.test(location.search);   // 12/23 03:50 出丸の西の外の控えの見張りを障子堀の段にも・attack に戻った組を見張り直す
+const K1223TK_OFF = typeof location !== 'undefined' && /[?&]k1223tk=0/.test(location.search);   // 12/23 04:40 隊から離れて動けない寄せ手の名のある将を隊の側へ
 const K1219MC_OFF = typeof location !== 'undefined' && /[?&]k1219mc=0/.test(location.search);   // 12/19 19:20 続きの段の深手で本人を狙う城方の上限
 const K1219DW_OFF = typeof location !== 'undefined' && /[?&]k1219dw=0/.test(location.search);   // 12/19 18:50 総掛かりで討つと決めた康長の六m の待ちに刻限
 const K1219MW_OFF = typeof location !== 'undefined' && /[?&]k1219mw=0/.test(location.search);   // 12/19 康長のとどめは本人か総掛かりだけ の前後の比べ
@@ -1878,6 +1879,36 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
           const x = q.x + ((i % 3) - 1) * 1.6, z = q.z + (Math.floor(i / 3) - 1) * 1.6; i++;
           if (W.walkable(x, z) === false || A.wallBetween(pp, 0, { x, z })) continue;
           u.pos.x = x; u.pos.z = z; u.pos.y = W.heightAt(x, z); u._cpx = undefined; u.warpedOnce = true; u.moveTo = null; u.aiT = 0; u.mesh?.position.copy(u.pos);
+        }
+      }
+    }
+    // 12/23 04:40 UTC クラウド kaito2 山中城の一時間の持ち主（act bot --mobile 描かず 0409 ★★ 600秒 honmaru：味方の田中吉政その人が号令 move のまま
+    //   二の丸の柵の北 (0,-17) で二十秒、行き先 (-2,-25)・(4,-50) へ毎秒0.3m しか進めず＝隊の真ん中は柵の南 (2,-30)、将だけ柵と二の丸の縁の外に残った）：
+    //   本丸の段・落城の後、寄せ手の名のある将が自分の隊の真ん中から八m 余り離れ、十秒で一m 半も動かず、本人から四十m 外なら、
+    //   隊の真ん中の側の塀を挟まない歩ける所へ移す（将は討たれない身・数と刃は同じ。?k1223tk=0 で前）
+    if (!K1223TK_OFF && (rt.phase === 'honmaru' || rt.phase === 'end') && rt.army?.wallBetween && (F._yamTkT = (F._yamTkT || 0) - dt) <= 0) {
+      F._yamTkT = 1;
+      const pp = rt.player?.u?.pos, W = rt.world, A = rt.army;
+      if (pp) for (const g of F.toyo || YAM_NONE) {
+        if (gone(g) || g.isPlayerSquad) continue;
+        for (const u of g.units) {
+          if (!u.name || !u.alive || u.gone || u.isPlayer || u.atk || u.swing) continue;
+          const a = u._yamTkA;
+          if (!a || Math.hypot(u.pos.x - a.x, u.pos.z - a.z) > 1.5) { u._yamTkA = { x: u.pos.x, z: u.pos.z, t: rt.t }; continue; }
+          if (rt.t - a.t < 10 || Math.hypot(u.pos.x - pp.x, u.pos.z - pp.z) < 40) continue;
+          let cx = 0, cz = 0, n = 0;
+          for (const v of g.units) if (v !== u && v.alive && !v.gone) { cx += v.pos.x; cz += v.pos.z; n++; }
+          if (!n) continue; cx /= n; cz /= n;
+          if (Math.hypot(cx - u.pos.x, cz - u.pos.z) < 8) continue;
+          let q = null;
+          for (const r of [2, 3.5, 5]) { for (let k = 0; k < 8 && !q; k++) {
+            const x = cx + Math.sin(k * Math.PI / 4) * r, z = cz + Math.cos(k * Math.PI / 4) * r;
+            if (W.walkable(x, z) === false || A.wallBetween({ x: cx, z: cz }, -1, { x, z })) continue;
+            q = { x, z };
+          } if (q) break; }
+          u._yamTkA = null;
+          if (!q || Math.hypot(q.x - pp.x, q.z - pp.z) < 40) continue;
+          u.pos.x = q.x; u.pos.z = q.z; u.pos.y = W.heightAt(q.x, q.z); u._cpx = undefined; u.warpedOnce = true; u.moveTo = null; u.target = null; u.aiT = 0; u.mesh?.position.copy(u.pos);
         }
       }
     }

@@ -5644,7 +5644,12 @@ arioka.history = '天正六年（1578）十月、摂津の荒木村重は信長�
 // 素直な遊び手：木戸から入り、辻で戦い、奪った木戸を守る
 arioka.botBrain = (b, inp, o) => { ariBot(b, inp, o); wallSteer(b, inp); };
 // 官兵衛との対面も操作する任務。終幕中も迎え終えるまでは歩く判断を続ける。
-arioka.botDuringEnding = (b) => !!b.flags.kanbePending && !b.flags.kanbeMet;
+// 12/23 04時 クラウド 有岡の持ち主（act bot --mobile 0426：官兵衛を迎えた後の逆寄せの間、締め（F.ending）に入った bot の頭が何もせず、
+//   波が本人の四十〜六十m に居る間 百秒止まった＝波で討ち取り0〜1）：越前一向・天王寺と同じく、波の間も下の頭を回し、
+//   七十m 内の新手の兵へ寄って突く（居なければ新手の印 ari780 へ歩く）。遊び手の側だけ・敵の数と強さは同じ。?k1223bw=0 で前
+const ARI_BW_ON = !/[?&]k1223bw=0(&|$)/.test(globalThis.location?.search || '');
+const ariWaveOn = (b) => ARI_BW_ON && !!(b._k780j && !b._k780j.done && b._k780j.wave);
+arioka.botDuringEnding = (b) => (!!b.flags.kanbePending && !b.flags.kanbeMet) || ariWaveOn(b);
 arioka.botSteer = wallSteer;
 // 負けて退く時も、惣構えと水堀は木戸の土橋から抜ける。
 // 殿の向きだけで退き先を決めると、城下の塀や堀に突き当たり追手に捕まる。
@@ -5661,6 +5666,22 @@ function ariBot(b, inp, { goTo, patientStrike, strikeTarget }) {
     // 善助は官兵衛の横一・二メートルに立つ。二・五メートル手前で
     // 止まると、斜めから迎えた時に善助だけ対面の三・五メートル外へ残る。
     goTo(p, inp, at.x, at.z, at === F.kanbeAt ? 1.5 : .5);
+    return;
+  }
+  if (u.alive && F.ending && ariWaveOn(b)) {
+    const e = b.army.nearestEnemy(u, 70, (o) => !o.fleeing && !o.isStruct && !o.noTarget && !o.invuln && !o.downed && o.type !== 'dummy');
+    if (e) {
+      const d = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
+      if (d > 2.6) { const at = gateWay(b.army, u, e.pos); goTo(p, inp, at.x, at.z, at === e.pos ? 2 : .5); }
+      else {
+        p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
+        if (patientStrike) patientStrike(p, inp, e, d);
+        if (!inp.leftPressed && u.hp > u.maxHp * 0.5 && d < (p.weapon === 'sword' ? 1.9 : 2.8) && p.cd <= 0 && !p.pending && p.sta > p.maxSta * 0.35) inp.leftPressed = true;
+      }
+      return;
+    }
+    const m = b.markers.find((x) => x.id === 'ari780'), q = m && (typeof m.pos === 'function' ? m.pos() : m.pos);
+    if (q && Number.isFinite(q.x)) { const at = gateWay(b.army, u, q); goTo(p, inp, at.x, at.z, 2); }
     return;
   }
   if (!u.alive || F.ending) return;
