@@ -2800,7 +2800,11 @@ t02_shizugatake.reserveFold = (rt) => K1212S8 && rt.flags.phase === 2.3 || SZR12
 // 12/20 01:45 UTC クラウド 賤ヶ岳の持ち主（act bot --mobile 0105 の733秒：『中川の手負い』（命四割・狙われない手負いの足軽）が西の端 (-622,252) まで逃げる佐久間勢を追っていた。
 //   POSLOG＝364秒から共通の全力の寄せ（all_out.js の corps・honjin・front）が手負いの組を寄せ手に数え、aggro20・seek86 の attack で戦場を駆けさせていた）：
 //   手負いは全力の寄せに使わない（賤ヶ岳の砦の口で休む筋のまま）。?sz1220ao=0 で前
-t02_shizugatake.allOutSkip = (rt, g) => !/[?&]sz1220ao=0(&|$)/.test(globalThis.location?.search || '') && !!g && g === rt.flags?.hurtG;
+// 12/23 03 UTC クラウド 賤ヶ岳の持ち主（12/20 05:45 の [未]：段13 に布陣の表の『木下一元の堂木山』十三人が共通の全力の寄せで四百m 先の大岩山の傍の坂へ出され、
+//   遠くの軽い兵のまま一点に重なって止まった★★）：史実で戦わずに守った・退いた二線（秀長・木村・木下・堀・前田・金森・不破・徳山・原）は全力の寄せに使わず持ち場に据える。?sz1223st=0 で前
+const SZ1223ST = !/[?&]sz1223st=0(&|$)/.test(globalThis.location?.search || '');
+const SZ_STILL2 = /羽柴秀長|木村|木下|堀秀政|前田|金森|不破|徳山|原長頼/;
+t02_shizugatake.allOutSkip = (rt, g) => !!g && ((!/[?&]sz1220ao=0(&|$)/.test(globalThis.location?.search || '') && g === rt.flags?.hurtG) || (SZ1223ST && SZ_STILL2.test(g.name || '')));
 // 12/20 02:20 UTC クラウド 賤ヶ岳の持ち主（act bot --mobile 0134 の二戦目：終の逆寄せ三波が本人の三十〜六十m で秀吉の小姓衆ほか手前の味方と斬り合って崩れ、
 //   逆寄せの本人の討ち取りが三波とも0・737秒に「行き先の印に着いても六秒なにも起きない」★★＝波の一番近い兵へ着いた時に波が崩れ、次の波は九十五m 先から歩く）：
 //   天王寺砦・河田と同じ共通の口（k780_jikan の def.k780FocusMe）で、波が本人の五十m 内に着いた後、本人が波の四分の一を討つまでは寄せる的を本人に

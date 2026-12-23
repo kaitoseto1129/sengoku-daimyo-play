@@ -11,7 +11,7 @@ import { weatherSees } from './weather_gameplay.js';
 import { terrainFx, uphillAt } from './terrain_tags.js';
 import * as THREE from 'three';
 import { compileBattleSlice } from './compile_wait.js';
-import { LANE2, MARU, KADO, KADO2, TOBIRA, SOLD_FAR, CAM_NEAR_SOLD, CAM_NEAR_SOLD_SIZE, CAM_NEAR_KUMI } from './camnear_mask.js';
+import { LANE2, MARU, KADO, KADO2, TOBIRA, TOOKU, SOLD_FAR, CAM_NEAR_SOLD, CAM_NEAR_SOLD_SIZE, CAM_NEAR_KUMI, CAM_NEAR_F19 } from './camnear_mask.js';
 import { ITEMS, equipDef, ladderStep, canRide, myHorse, scenario, rankLabel } from './state.js';
 import { footBattle } from './foot_battles.js';
 import { tegaraStep, tegaraSeed } from './merit.js';
@@ -219,11 +219,12 @@ export const F17HARI = { v: MARU && typeof location !== 'undefined' ? +((locatio
 // 12/19 F17（司令塔「黒い四角い板の元を名指しして、それだけ抜けるか」）：中の案で残る黒い板＝冠木門の板葺きの小屋根（props.js kabukimon・幅 w+2.6m・奥行き 2.9m・軒 H+0.32〜棟 H+1.2m＝足もとから 3.6m より上）。
 //   ?f17hari=2 は、足もとから 3.55m より上（小屋根）は前の通り抜き、その下の冠木・貫（3.5m まで）だけを兵の真奥で残す
 // 12/19 F19（?f19kado=1/2・camnear_mask.js の KADO）：残す壁の高さの上限の足し・壁の穴の埋め・カメラの 2m 内の壁を残さない
-const KADO_LIFT = KADO ? '(camNearKumi[1].w > 0.5 ? step(1.0, (soldM.b - 0.5) * 16.0) * (soldM.b - 0.5) * 16.0 : camNearKumi[0].w)' : 'step(1.0, (soldM.b - 0.5) * 16.0) * (soldM.b - 0.5) * 16.0';
-const KADO_ANA = KADO ? ' if (camNearKumi[1].w < 0.5 && soldD >= 14.0 && (1.0 - soldM.r) * ' + SOLD_FAR.toFixed(1) + ' + q.z > -4.0) soldD = 13.0;' : '';
-const KADO_CHIKA = KADO2 ? ' (camNearKumi[1].w > 0.5 || vCamNear.z < -2.0) &&' : '';   // camNearKumi[1].w＝道具の比べ用の切り替え（1 で旗の切と同じ）
+const TOOKU_LIM = TOOKU ? '(camNearF19.y > 0.5 ? 14.0 : 40.0)' : '14.0';   // 12/20 F19 ?f19tooku：壁から 40m までの兵で残す（camNearF19.y＝道具の比べ用の切り替え）
+const KADO_LIFT = KADO ? '(camNearF19.y > 0.5 ? step(1.0, (soldM.b - 0.5) * 16.0) * (soldM.b - 0.5) * 16.0 : camNearF19.x)' : 'step(1.0, (soldM.b - 0.5) * 16.0) * (soldM.b - 0.5) * 16.0';
+const KADO_ANA = KADO ? ' if (camNearF19.y < 0.5 && soldD >= 14.0 && (1.0 - soldM.r) * ' + SOLD_FAR.toFixed(1) + ' + q.z > -4.0) soldD = 13.0;' : '';
+const KADO_CHIKA = KADO2 ? ' (camNearF19.y > 0.5 || vCamNear.z < -2.0) &&' : '';   // camNearF19.y＝道具の比べ用の切り替え（1 で旗の切と同じ）
 // 12/19 F19（?f19tobira=1・camnear_mask.js の TOBIRA）：開いた門扉（props.js の kabukimon が印 camNearDoor を付けた別の形）は、兵の札で一部だけ残すと札の形の切れ端が宙に残ったので（長篠城）、
-//   門の奥に兵が居る時（組 kumiIn）は門扉を丸ごと残し、居ない時は前の通り丸ごと抜く。camNearKumi[1].w＝道具の比べ用の切り替え（1 で旗の切と同じ）
+//   門の奥に兵が居る時（組 kumiIn）は門扉を丸ごと残し、居ない時は前の通り丸ごと抜く。camNearF19.y＝道具の比べ用の切り替え（1 で旗の切と同じ）
 // 12/19 F08（1.11 黒い三角・伏見・岐阜の石垣の欠片・?f08ishi=1・既定は切）：手前の帯（slab）の抜きは奥行きの面で画面の全部を切るので、門の脇の石垣（城の部品の野面積み・打込接＝石を一つずつ積んだ形）は
 //   切り口で石が半端に残り、黒っぽいぎざぎざの欠片・とげになって石垣に沿って並んだ（伏見 本丸の口 (0,-34)・岐阜の石垣の間）。石垣の材質だけ、帯の抜きを画面の上で本人の周りの楕円（F17 の ?sukemon=1 と同じ
 //   横 1.1m・縦 1.9m）に絞り、脇の石垣は丸ごと残す。体の周りの抜き・見下ろしの抜き・軒裏の抜き・ほかの材質（板塀・白壁・門・屋根）の抜きは前のまま
@@ -272,7 +273,7 @@ function camNearMaterial(m, o = null) {
     const HARI = F17HARI.v > 0, HARI2 = F17HARI.v === 2;
     const SUKE = F17SUKE.v, TRI2 = MARU && LANE2 && tri && F17TRI.v > 0;
     const KABU = MARU && F17KABU.v > 0, KABU2 = F17KABU.v === 2, KABU3 = F17KABU.v === 3;
-    const TOBIRA_KEEP = f19door ? ' camNearKumi[1].w > 0.5 &&' : '';
+    const TOBIRA_KEEP = f19door ? ' camNearF19.y > 0.5 &&' : '';
     compile.call(this, sh, renderer);
     // 写した材質（clone）は前の継ぎ足しを持ったまま来る。二度足すと vCamNear の重ね書きで形が組めない（11/1 iPad の記録）
     if (sh.vertexShader.includes('varying vec3 vCamNear;')) return;
@@ -285,7 +286,7 @@ function camNearMaterial(m, o = null) {
     sh.uniforms.camNearSlab = CAM_NEAR_SLAB;
     sh.uniforms.camNearUnder = CAM_NEAR_UNDER;
     sh.uniforms.camNearLane = CAM_NEAR_LANE;
-    if (LANE2) { sh.uniforms.camNearSold = CAM_NEAR_SOLD; sh.uniforms.camNearSoldSize = CAM_NEAR_SOLD_SIZE; } if (MARU) sh.uniforms.camNearKumi = CAM_NEAR_KUMI;
+    if (LANE2) { sh.uniforms.camNearSold = CAM_NEAR_SOLD; sh.uniforms.camNearSoldSize = CAM_NEAR_SOLD_SIZE; } if (MARU) { sh.uniforms.camNearKumi = CAM_NEAR_KUMI; sh.uniforms.camNearF19 = CAM_NEAR_F19; }
     // 棟を指定した材質だけ、外から見た壁を残す。通常の材質は従来どおり。
     if (roomInside) sh.uniforms.camRoomInside = roomInside;
     // 揺れる木（world.js の sway）は project_vertex を展開済みで、印が残らない。その時は gl_Position の後ろへ足す。
@@ -311,7 +312,7 @@ function camNearMaterial(m, o = null) {
     // 滑らかに薄くする材質は diffuseColor の後（color_fragment）で掛ける。clipping の所ではまだ diffuseColor が無く、三方ヶ原などで shader が組めなかった。
     const smooth = !!(m.userData.igaSmoothNear || m.userData.sgSmoothNear || m.userData.camNearSmooth);
     const fs = sh.fragmentShader, canSmooth = smooth && fs.includes('#include <clipping_planes_fragment>') && fs.includes('#include <color_fragment>');
-    sh.fragmentShader = (roomInside ? 'uniform float camRoomInside;\n' : '') + (LANE2 ? 'uniform sampler2D camNearSold;\nuniform vec2 camNearSoldSize;\n' : '') + (MARU ? 'uniform vec4 camNearKumi[4];\n' : '') + 'uniform vec3 camNearBody;\nuniform float camNearSlab;\nuniform float camNearUnder;\nuniform float camNearLane;\nuniform float camNearFade;\nuniform float camNearFoot;\nuniform float camNearScreenCut;\nuniform float camNearClearDepth;\nuniform vec2 camNearProjection;\nvarying vec3 vCamNear;\nvarying vec2 vCamSurface;\n' + (tri ? 'varying vec3 vCamInst;\n' : '') + fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    sh.fragmentShader = (roomInside ? 'uniform float camRoomInside;\n' : '') + (LANE2 ? 'uniform sampler2D camNearSold;\nuniform vec2 camNearSoldSize;\n' : '') + (MARU ? 'uniform vec4 camNearKumi[4];\nuniform vec4 camNearF19;\n' : '') + 'uniform vec3 camNearBody;\nuniform float camNearSlab;\nuniform float camNearUnder;\nuniform float camNearLane;\nuniform float camNearFade;\nuniform float camNearFoot;\nuniform float camNearScreenCut;\nuniform float camNearClearDepth;\nuniform vec2 camNearProjection;\nvarying vec3 vCamNear;\nvarying vec2 vCamSurface;\n' + (tri ? 'varying vec3 vCamInst;\n' : '') + fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
             // 自分より手前で、体と足元を覆う画素だけ点描で薄くする。
       // 束ねた屋根や木でも材質・描画回数を増やさず、床と背後の景色を残す。
       if (camNearBody.z < -0.5 && vCamNear.z > camNearBody.z + 0.25 && vCamNear.z < 0.0) {
@@ -336,11 +337,11 @@ function camNearMaterial(m, o = null) {
         ${f08ishi ? 'if (slabOver < 0.5) slabCover *= 1.0 - smoothstep(0.9, 1.0, length(bodyDelta / vec2(1.1, 1.9)));   // F08 ?f08ishi=1：石垣だけ' : ''}
         // 12/12 F17（?sukemon=2）：帯で抜く画素のうち、その奥に兵がいる所（兵の居場所の小さな絵＝camnear_mask.js）だけ抜かずに残す。画面の端の手前の壁は前の通り抜く
         ${MARU ? `bool kumiIn = false; if (camNearLane > 1.5 && slabOver < 0.5 && slabCover > 0.5 && abs(vCamSurface.y) < 0.5) { vec2 kumiXZ = (cameraPosition + vCamNear * mat3(viewMatrix)).xz; for (int k = 0; k < 4; k++) if (camNearKumi[k].z > 0.0 && distance(kumiXZ, camNearKumi[k].xy) < camNearKumi[k].z) kumiIn = true;
-          if (kumiIn) { vec3 upK = viewMatrix[1].xyz; for (int r = 0; r < 7; r++) for (int c = 0; c < 2; c++) { vec3 q = vCamNear + upK * (0.8 * float(r - 3)) + vec3(c == 0 ? -1.2 : 1.2, 0.0, 0.0); if (q.z < -0.1) { vec4 soldM = texture2D(camNearSold, q.xy * camNearProjection / -q.z * 0.5 + 0.5); float soldD = (1.0 - soldM.r) * ${SOLD_FAR.toFixed(1)} + q.z; if (soldD <= 0.2) { soldD = soldM.a * ${SOLD_FAR.toFixed(1)} + q.z;${KADO_ANA} } if (soldM.g > 0.5 && soldD > 0.2 && soldD < 14.0 &&${KADO_CHIKA}${TOBIRA_KEEP} vCamSurface.x < camNearFoot + 2.3 + ${KADO_LIFT}) slabCover = 0.0; } } } }   // 12/19 F19：奥に兵が居る門・横木のある柵の「組」の中は、兵の札を横へ 1.2m ずらした左右でも読む（縦は 0.8m 刻みの七段）＝貫が隣の柱まで残り、帯だけで浮かない。初めは横四点×上下 1.6m の三段にしたが、伏した兵の低い札では段の間が抜けて門扉の切れ端が宙に残った（小田原）。丸ごと残す形（?sukemon=1 と同じ）は門の前が塞がって見えなくなったので止めた
-        ${f19door ? 'if (camNearKumi[1].w < 0.5 && kumiIn && length(bodyDelta / vec2(1.5, 1.9)) > 1.0) slabCover = 0.0;   // ?f19tobira：門の奥に兵が居れば門扉を丸ごと残す。本人の周り（横 1.5m・縦 1.9m の楕円＝騎馬の頭まで）だけは抜く（高遠で残した扉が本人の馬の頭の前を覆った。門の口で扉ごと抜く手は扉の奥の兵が透け戻ったので止めた）' : ''}
+          if (kumiIn) { vec3 upK = viewMatrix[1].xyz; for (int r = 0; r < 7; r++) for (int c = 0; c < 2; c++) { vec3 q = vCamNear + upK * (0.8 * float(r - 3)) + vec3(c == 0 ? -1.2 : 1.2, 0.0, 0.0); if (q.z < -0.1) { vec4 soldM = texture2D(camNearSold, q.xy * camNearProjection / -q.z * 0.5 + 0.5); float soldD = (1.0 - soldM.r) * ${SOLD_FAR.toFixed(1)} + q.z; if (soldD <= 0.2) { soldD = soldM.a * ${SOLD_FAR.toFixed(1)} + q.z;${KADO_ANA} } if (soldM.g > 0.5 && soldD > 0.2 && soldD < ${TOOKU_LIM} &&${KADO_CHIKA}${TOBIRA_KEEP} vCamSurface.x < camNearFoot + 2.3 + ${KADO_LIFT}) slabCover = 0.0; } } } }   // 12/19 F19：奥に兵が居る門・横木のある柵の「組」の中は、兵の札を横へ 1.2m ずらした左右でも読む（縦は 0.8m 刻みの七段）＝貫が隣の柱まで残り、帯だけで浮かない。初めは横四点×上下 1.6m の三段にしたが、伏した兵の低い札では段の間が抜けて門扉の切れ端が宙に残った（小田原）。丸ごと残す形（?sukemon=1 と同じ）は門の前が塞がって見えなくなったので止めた
+        ${f19door ? 'if (camNearF19.y < 0.5 && kumiIn && length(bodyDelta / vec2(1.5, 1.9)) > 1.0) slabCover = 0.0;   // ?f19tobira：門の奥に兵が居れば門扉を丸ごと残す。本人の周り（横 1.5m・縦 1.9m の楕円＝騎馬の頭まで）だけは抜く（高遠で残した扉が本人の馬の頭の前を覆った。門の口で扉ごと抜く手は扉の奥の兵が透け戻ったので止めた）' : ''}
         ${HARI2 ? 'if (camNearLane > 1.5 && slabOver < 0.5 && slabCover > 0.5) { vec2 hXZ = (cameraPosition + vCamNear * mat3(viewMatrix)).xz; for (int k = 0; k < 4; k++) if (camNearKumi[k].z > 0.0 && distance(hXZ, camNearKumi[k].xy) < camNearKumi[k].z && vCamSurface.x < (camNearKumi[k].w > 0.5 ? camNearKumi[k].w - 1000.0 + 0.005 : camNearFoot + 3.55)) slabCover = 0.0; }' : ''}   // 12/19 F17 ?f17hari=2（司令塔「木の棒が宙に浮く所を直す」）：兵の真奥の一点だけで冠木・貫を残すと、柱が帯で抜けて棒が宙に浮いた。奥に兵が居る門の組（camNearKumi）の中は、小屋根より下（冠木の上の端まで・門の地面から測る。高さの分からない門は本人の足もとから 3.55m）の柱・冠木・貫・扉を向きによらず丸ごと残し、組の外では 2.3m より上を残さない＝棒はいつも柱で地面まで付く
         ${KABU ? 'if (camNearLane > 1.5 && slabCover > 0.5 && length(bodyDelta / vec2(1.1, 1.9)) > 1.0) { vec2 kbXZ = (cameraPosition + vCamNear * mat3(viewMatrix)).xz; for (int k = 0; k < 4; k++) if (camNearKumi[k].z > 0.0 && camNearKumi[k].w > 0.5 && distance(kbXZ, camNearKumi[k].xy) < camNearKumi[k].z' + (KABU2 ? ' && cameraPosition.y < camNearKumi[k].w - 1000.0 + 1.0' : '') + '' + (KABU3 ? ' && -vCamNear.z > 3.0' : '') + ') slabCover = 0.0; }' : ''}   // 12/20 F17 ?f17kabu=1：奥に兵が居る冠木門の組の中は屋根まで丸ごと残す（本人の楕円の中は抜く）
-        if (camNearLane > 1.5 && ${HARI ? 'slabOver < 0.5' : 'slabOver < 0.5 && abs(vCamSurface.y) < 0.5'} && slabCover > 0.5) { vec3 upV = viewMatrix[1].xyz; for (int k = 0; k < 7; k++) { vec3 q = vCamNear + upV * (0.8 * float(k - 3)); if (q.z < -0.1) { vec4 soldM = texture2D(camNearSold, q.xy * camNearProjection / -q.z * 0.5 + 0.5); float soldD = (1.0 - soldM.r) * ${SOLD_FAR.toFixed(1)} + q.z; if (soldD <= 0.2) { soldD = soldM.a * ${SOLD_FAR.toFixed(1)} + q.z;${KADO_ANA} } if (soldM.g > 0.5 && soldD > 0.2 && soldD < 14.0 &&${KADO_CHIKA}${TOBIRA_KEEP} (${HARI ? (HARI2 ? 'false ' : 'k == 3 ') + '|| abs(vCamSurface.y) < 0.5 && ' : ''}vCamSurface.x < camNearFoot + 2.3 + ${KADO_LIFT})) slabCover = 0.0; } } }` /* 12/18 F17（?f17maru=1）：G＝兵の札の濃さ（半分の線で残す＝丸い縁）・R＝一番近い兵の近さ。真上近くからの見下ろしの間（camNearSlab 1.5 以上）は残さない＝屋根・梁の上の面は丸ごと抜けるので、立った面だけ残すと蓋の無い箱の欠片が浮いた（野田・福島の冠木門）。
+        if (camNearLane > 1.5 && ${HARI ? 'slabOver < 0.5' : 'slabOver < 0.5 && abs(vCamSurface.y) < 0.5'} && slabCover > 0.5) { vec3 upV = viewMatrix[1].xyz; for (int k = 0; k < 7; k++) { vec3 q = vCamNear + upV * (0.8 * float(k - 3)); if (q.z < -0.1) { vec4 soldM = texture2D(camNearSold, q.xy * camNearProjection / -q.z * 0.5 + 0.5); float soldD = (1.0 - soldM.r) * ${SOLD_FAR.toFixed(1)} + q.z; if (soldD <= 0.2) { soldD = soldM.a * ${SOLD_FAR.toFixed(1)} + q.z;${KADO_ANA} } if (soldM.g > 0.5 && soldD > 0.2 && soldD < ${TOOKU_LIM} &&${KADO_CHIKA}${TOBIRA_KEEP} (${HARI ? (HARI2 ? 'false ' : 'k == 3 ') + '|| abs(vCamSurface.y) < 0.5 && ' : ''}vCamSurface.x < camNearFoot + 2.3 + ${KADO_LIFT})) slabCover = 0.0; } } }` /* 12/18 F17（?f17maru=1）：G＝兵の札の濃さ（半分の線で残す＝丸い縁）・R＝一番近い兵の近さ。真上近くからの見下ろしの間（camNearSlab 1.5 以上）は残さない＝屋根・梁の上の面は丸ごと抜けるので、立った面だけ残すと蓋の無い箱の欠片が浮いた（野田・福島の冠木門）。
         //   12/18 F19（宙に浮く欠片を残さない）：壁の画素そのものと、その 0.8・1.6・2.4m 上の所で兵の札を読み、どれかに奥の兵が居れば残す＝兵の影が壁に沿って 2.4m 下まで伸び、
         //   地面から立つ面になる（兵の形の板が宙に残らない）。札の青＝その兵の足元の高さ。兵の足元と本人の足元の高い方から 2.3m より上の壁と、屋根・梁の上や下を向いた面は前の通り丸ごと抜く
         //   （初めは本人の足元の高さを物差しにしたが、斜面の下の塀〔一宮〕で外れたので兵ごとの足元に替えた）

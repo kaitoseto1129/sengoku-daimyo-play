@@ -948,6 +948,9 @@ function makeSally(rt, dmg) {
   if (SALLY0) van.popOk = true;
   van.onArrive = (q) => { q.order = 'attack'; q.formation = 'yari'; q.roadColumn = false; q.aggro = 14; q.seekRange = 30; q._fitAt = 0; };
   van.dmgMult = dmg ?? 0.58; van.defMultNpc = 2.5;
+  // 12/20 03:50 UTC クラウド 八王子の持ち主（天王寺の関所 曳橋の段 斬り合い0 の元：描かずの探りで、先に打って出た勢十五人が冠木門の内 (56,5) で
+  //   列の後ろを待って二十秒余り動かず（共通の path の「列の伸びを待つ」）、本人は袂で誰とも斬り合わなかった）：門の内の折れた石段で列は伸びるので、伸びを十四m 多めに許す。?k1220t11d=0 で前
+  if (!(typeof location !== 'undefined' && /[?&]k1220t11d=0/.test(location.search))) { g.tailTol = 14; van.tailTol = 14; }
   return { g, van };
 }
 function sallyStep() {
@@ -1671,6 +1674,18 @@ const t11_hachioji = {
         P._t11NakaCap = true;
         P.takeDamage = function (a, s) {
           if (a > 0 && s && F.nakaG && s.group === F.nakaG && this.u?.hitKind !== 'gun') { const mx = this.u?.maxHp || 100, top = mx * (this.u.hp < mx * 0.45 ? 0.2 : 0.3); if (a > top) a = top + (a - top) * 0.1; }
+          return td.call(this, a, s);
+        };
+      }
+    }
+    // 12/20 05:25 UTC クラウド 八王子の持ち主（act bot --mobile 0511 の一本 823秒 倒れ：落城の段で本人が最後の的 i9 (-98,-143) を攻める間、詰の城の兵の足軽・侍が
+    //   一・二m から三十一〜三十七を三秒ごとに重ね、命61→0 を三十五秒＝誰 詰の城の兵119）：落城の段は最後の城兵との斬り合いが主。最後の城兵の組でない刃の本人への傷も
+    //   鉄砲（?k1220t11a）と同じく半分（振りの数・音・怯み・組どうしは同じ）。?k1220t11e=0 で前
+    if (!(typeof location !== 'undefined' && /[?&]k1220t11e=0/.test(location.search))) { const P = rt.player, td = P?.takeDamage;
+      if (td && !P._t11RakuBlade) {
+        P._t11RakuBlade = true;
+        P.takeDamage = function (a, s) {
+          if (a > 0 && s?.group && ((F.dp?.on && F.dp.i === IX.rakujo && s.group !== F.dp.cur?.last) || (F._t11Fell && s.group.name === '詰の城の兵')) && this.u?.hitKind !== 'gun' && this.u?.hitKind !== 'arrow') a *= 0.5;   // 続きの段『詰の城』の組も同じ
           return td.call(this, a, s);
         };
       }
@@ -2603,7 +2618,12 @@ export const HACHI_AT = { start: START, ote: OTE, bridgeS: BRIDGE_S, bridgeN: BR
 export { t11_hachioji };
 export default t11_hachioji;
 
-import { toyotomiMore } from './toyotomi_more.js';
+import { toyotomiMore, MORE as T11_MORE } from './toyotomi_more.js';
+// 12/20 05時 UTC クラウド 八王子の持ち主（act bot --mobile 0511 の729秒〔失〕K780：続きの段「松木曲輪から撃つ鉄砲組」で本人が命百のまま
+//   本丸の西 (-77,-137) で四十秒振り続け、鉄砲組が寄らず崩れず「持ち場の務めを果たせず」で負けた＝小牧 12/19 21:30 と同じ形）→小牧と同じく、
+//   寄せない残りの段も本人へ寄せる（hunt・出て四十秒は崩れない）。段の数・敵の数・強さは同じ。?k1220t11h=0 で前
+//   12/23 共通の toyotomi_more.js を変えると重さの帳が代表の九戦を測るので、八王子の物だけここで当てる
+if (T11_MORE.t11_hachioji && !(typeof location !== 'undefined' && /[?&]k1220t11h=0\b/.test(location.search || ''))) for (const r of T11_MORE.t11_hachioji.rows.filter((r) => r.fight)) { const f = r.fight.foes[0]; if (f && !f.hunt) Object.assign(f, { hunt: true, noRout: 40 }); }
 toyotomiMore(t11_hachioji, 't11_hachioji');   // K674：勝った後の続きの段（一戦10任務）
 // 12/15 kaito「名所が分かる」：軍配の地図に名所の名
 addMeisho(t11_hachioji, [['山下曲輪', OTE], ['曳橋', BRIDGE_S], ['御主殿', GOSHU], ['金子丸', KANEKO], ['高丸', TAKA], ['小宮曲輪', MATSUKI], ['本丸', HON]]);

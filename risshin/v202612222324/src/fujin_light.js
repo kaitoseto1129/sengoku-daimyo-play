@@ -17,6 +17,7 @@ const F01EDGE = !(typeof location !== 'undefined' && /[?&]f01edge=0\b/.test(loca
 // 12/12 クラウドさ（重さ・全戦）：一秒に一度の見回りで軽い描きを三つまで一度に組んでいた（戸次川 iPhone 真似の開戦 44ms）。
 //   一度の見回りで一つだけ組み、残りがあれば三分の一秒後にもう一度見る（一秒に三つまでは同じ・描きの場所と数は同じ）。?k1212fl=0 で前
 const K1212FL = !(typeof location !== 'undefined' && /[?&]k1212fl=0\b/.test(location.search));
+const THB = !(typeof location !== 'undefined' && /[?&]k1223thb=0\b/.test(location.search));
 const THIN = typeof location !== 'undefined' && /[?&]k823thin=0\b/.test(location.search) ? 0 : 20;   // これより少ない本物の行は軽い描きを残す   // 軽い描きを描かない輪（本人とカメラから）
 
 export function fujinLightTick(rt) {
@@ -86,7 +87,9 @@ export function fujinLightTick(rt) {
     const g = thin.get(k);
     if (g && !want.has(k)) {
       if (L.visible === false) L.visible = true;
-      const c = g.center?.(); if (c && L._fjAt && L.moveTo && Math.hypot(L._fjAt.x - c.x, L._fjAt.z - c.z) > 12) { try { L.moveTo(c.x, c.z, 1.5); L._fjAt = { x: c.x, z: c.z }; } catch (e) { /* 動かせなければそのまま */ } }
+      // 12/23 クラウド t01：真ん中へ歩かせると本物の兵が軽い描きの中に埋もれる（山崎 #27 加藤光泰）→本物の隊の後ろ（向きの逆へ 軽い描きの半幅＋八m）へ置く。?k1223thb=0 で前
+      const c0 = g.center?.(), fw = THB && c0 && g.forward ? g.forward() : null, bk = fw ? (L._fjE || 10) + 8 : 0;
+      const c = c0 && fw ? { x: c0.x - fw.x * bk, z: c0.z - fw.z * bk } : c0; if (c && L._fjAt && L.moveTo && Math.hypot(L._fjAt.x - c.x, L._fjAt.z - c.z) > 12) { try { L.moveTo(c.x, c.z, 1.5); L._fjAt = { x: c.x, z: c.z }; } catch (e) { /* 動かせなければそのまま */ } }
       const U = L.army && L.army.U; if (U && U.uFakeNear && U.uFakeNear.value !== 40) U.uFakeNear.value = 40;
       continue;
     }

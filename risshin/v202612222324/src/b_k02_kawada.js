@@ -2229,6 +2229,7 @@ const K1220FO_OFF = typeof location !== 'undefined' && /[?&]k1220fo=0\b/.test(lo
 // 12/23 01:50 UTC クラウド（持ち主 k02・act bot --mobile 0136 の 531秒 型＝着いて待つ：一柳直盛の手 十二人が attack・的なしのまま (-138,-254) で二十秒）
 //   六人以下だけ見ていたので十二人の組が外れていた → 二十四人以下の組まで同じく探す間合いを広げ六十m 内の敵を的にする（数・刃は同じ・?k1223fc=0 で前）
 const K1223FC_OFF = typeof location !== 'undefined' && /[?&]k1223fc=0\b/.test(location.search);
+const K1223ST_OFF = typeof location !== 'undefined' && /[?&]k1223st=0\b/.test(location.search);
 const K1220SH_OFF = typeof location !== 'undefined' && /[?&]k1220sh=0\b/.test(location.search);
 function k02FreshGo(rt, dt) {
   if ((rt._k02shT = (rt._k02shT || 0) - dt) > 0) return;
@@ -2236,6 +2237,18 @@ function k02FreshGo(rt, dt) {
   const A = rt.army, P = rt.player?.u; if (!A || !P) return;
   for (const g of A.groups) {
     if (g._k02fo && g.focus && (!g.focus.alive || g.focus.gone || g.focus.fleeing || g.focus.downed)) { g.focus = null; g._k02fo = false; }
+    // 12/23 03:05 UTC クラウド（持ち主 k02・act bot --mobile 0240／0252 の『敵を前に二十秒止まった』の半ば＝組の残り一人が止まる：
+    //   手勢 (-144,-294)・浅野幸長の後ろの備 一 (-237,-130) 二百九十一〜三百三十一秒・一柳直盛の手 (-90,-275)・味方の新手 (-72,-283)）
+    //   → 二人以下の残りの組が十秒続けて誰も斬り合わなければ、本人の脇（後ろ六m）へ駆けて寄り、着いたら攻めに戻す（数・刃は同じ・?k1223st=0 で前）
+    if (!K1223ST_OFF && g.team === P.team && !g.fixed && !g.keep && !g.isPlayerSquad && !g.routed && g.count && g.count <= 2 && (g.order === 'attack' || g.order === 'hold') && (rt.flags.dp?.on || (rt._k780j && !rt._k780j.done))) {
+      if (g.units.some((x) => x.alive && x.atk)) g._k02idle = 0;
+      else if ((g._k02idle = (g._k02idle || 0) + 2) >= 10) {
+        const u = g.units.find((x) => x.alive && !x.gone);
+        if (u && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) > 12 && !A.nearestEnemy(u, 8, (o) => !o.fleeing && !o.isStruct && !o.downed)) { const x = P.pos.x + (g.id % 2 ? 5 : -5), z = P.pos.z + 6; g.focus = null; g._k02fo = false; k02Move(g, x, z); g.onArrive = (gg) => { gg.order = 'attack'; gg.anchor = { x, z }; }; }
+        g._k02idle = 0;
+      }
+      continue;
+    }
     // 03:45 同じ持ち主（0331：一柳直盛の手の残り四人が ord=attack のまま (-116,-358) で『着いて待つ』二十秒）：続きの段の間は、攻めの組で的を持つ兵が一人も無い時も同じく探す間合いを広げる
     if (g.team === P.team && g.order === 'attack' && rt._k780j && !rt._k780j.done && !g.fixed && !g.keep && !g.isPlayerSquad && !g.routed && g.count && g.count <= (K1223FC_OFF ? 6 : 24) &&
       !g.units.some((x) => x.alive && (x.target || x.atk))) {

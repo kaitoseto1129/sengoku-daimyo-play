@@ -5,6 +5,7 @@
 //   山場の点：名のある将を討った 6・大将の討死 5・斉射／騎馬／門 4・勝った時 4・崩れ 2〜3。同じか高い点の新しい物で置き換える。
 //   見返し：残した輪の姿を兵に当て直し、山場の前後だけ四分の一の速さ。カメラは山場の周りをゆっくり回る。戦はこの後に片付けるので戻さない。
 import { reduceMotion } from './settings.js';
+import { noReplay3d } from './k1223_winmem.js';
 
 const HZ = 8, PRE = 2.2, POST = 1.4, CLIP = Math.ceil((PRE + POST) * HZ) + 1;
 const MAXU = 32, MAXALL = 200, MAXN = 1300, NEAR = 22, FAR = 45, F = 8;
@@ -17,7 +18,7 @@ function slot() {
 function ring() { const r = new Array(CLIP); for (let i = 0; i < CLIP; i++) r[i] = slot(); return { s: r, head: 0, count: 0 }; }
 
 // 置いてよい戦か（振り返りの地図と同じ）
-function skip(rt) { return rt.def.town || rt.def.dojo || rt.def.duel || rt.def.mapCastle || rt.def.onlineMatch; }
+function skip(rt) { return noReplay3d() || rt.def.town || rt.def.dojo || rt.def.duel || rt.def.mapCastle || rt.def.onlineMatch; }
 
 // K675 Sanae：前は一秒八度 seen（Set）を clear して入れ直し、近い順の並べも map と閉包を作っていた（JSC は clear した Set へ入れ直すたびに入れ物を作る）。
 //   拾った印は兵に押す番号（_r3dSeen）で、並べは使い回しの配列と作り置きの比べで（拾う兵と順は同じ）

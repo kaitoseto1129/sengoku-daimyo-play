@@ -337,6 +337,7 @@ const YW_CL2_OFF = typeof location !== 'undefined' && /[?&]k1219cl2=0\b/.test(lo
 //   振り・寄せを解き、背を向ける順（routStep）を付ける（数・強さは同じ）。?k1219rb=0 で前
 const YW_RB_OFF = typeof location !== 'undefined' && /[?&]k1219rb=0\b/.test(location.search);
 const YW_PN_OFF = typeof location !== 'undefined' && /[?&]k1220pn=0\b/.test(location.search);
+const YW_S1P_OFF = typeof location !== 'undefined' && /[?&]k1223s1p=0\b/.test(location.search);   // 12/23 段1 の締め待ちの印を残る敵へ
 const YW_C2P_OFF = typeof location !== 'undefined' && /[?&]k1220c2p=0\b/.test(location.search);
 const YW_PK_OFF = typeof location !== 'undefined' && /[?&]k1219pk=0\b/.test(location.search);
 // 野の斬り合い・道の物見の敵のうち、本人の十五m 内の近い三人までを本人へ向ける（一秒ごと・本人の命が半分を切れば止める）
@@ -709,6 +710,24 @@ const k14_yao_wakae = {
     // 横の備の全十八人が倒れても合計三十二人の六割に届かず、印が切り替わらない。
     if (F.step === 1 && F.fuseG?.ambush && aliveN(F.stepG) <= Math.floor(F.stepG.units.length * KEEP)) p = FUSE;
     if (F.step === 4 && F.kimuraU && standing(F.kimuraU)) p = F.kimuraU.pos;
+    // 12/23 クラウド八尾の持ち主（act bot --mobile 2本とも 162・190秒「行き先の印に着いても6秒なにも起きない」★★。足跡 _k14_s23probe：
+    //   152〜172秒、横の備が崩れて逃げ散り〔逃げる者も数に残るので締めは刻限待ち〕、印は空の持ち場を指し本人は二十秒 敵二十m 内 0 の田に立っていた。
+    //   長宗我部の後詰 七〜八人は五十〜八十m 先に立つ）→ 段1 で伏せ槍が立った後、横の備・伏せ槍の戦う兵が本人の六十m 内に一人もいなければ、
+    //   本人の百m 内で一番近い戦う敵（逃げていない）を指す（段の締め・数・強さは同じ・?k1223s1p=0 で前）
+    if (!YW_S1P_OFF && F.step === 1 && F.fuseG && !F.fuseG.ambush) {
+      const pos = shMe(rt).pos, myT = shMe(rt).team;
+      let fighting = false;
+      for (const q of [F.stepG, F.fuseG]) if (q) for (const u of q.units) if (standing(u) && !u.fleeing && dist(u.pos, pos) < 60) { fighting = true; break; }
+      if (!fighting) {
+        let bd = 100 * 100, bu = null;
+        for (const u of rt.army.units) {
+          if (u.team === myT || u.isStruct || u.gone || u.fleeing || !standing(u)) continue;
+          const dx = u.pos.x - pos.x, dz = u.pos.z - pos.z, d = dx * dx + dz * dz;
+          if (d < bd) { bd = d; bu = u; }
+        }
+        if (bu) p = bu.pos;
+      }
+    }
     PIN.x = p.x; PIN.z = p.z; PIN.r = 8;
     PIN.label = PIN.destinationName = g === F.fuseG ? '長瀬川の伏せ槍' : PIN_NAME[F.step];
     PIN.destinationDistance = Math.ceil(dist(shMe(rt).pos, PIN));

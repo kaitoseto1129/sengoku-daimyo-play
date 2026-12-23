@@ -2915,6 +2915,30 @@ const EC_FC_OFF = typeof location !== 'undefined' && /[?&]k1219efc=0/.test(locat
 const EC_FC2_OFF = typeof location !== 'undefined' && /[?&]k1219efc2=0/.test(location.search);   // 12/19 20時 行き先無の move も柵の待ちへ・待ちへ替えた組に寄せの出し直しを四十五秒止める
 const EC_MS2_OFF = typeof location !== 'undefined' && /[?&]k1220ems=0/.test(location.search);   // 12/20 行き先の遠い move のまま重なって止まる一揆の組も待ちへ
 const EC_FP_OFF = typeof location !== 'undefined' && /[?&]k1219efp=0/.test(location.search);   // 12/19 15時 並べ直した絵の兵を置いた所に留める
+// 12/23 03時 クラウド 越前の持ち主（act bot --mobile 0312 の★ 126秒 kinome：『鉢伏から木戸内へ加勢の門徒』の足軽二人が move・行き先10m のまま本人のすぐそばで六秒なにもしない）：
+//   郭へ歩く（move）一揆の組の兵が本人の六m 内に来て相手が無ければ、本人へ向かせる（本人に掛かる者が三人までの間だけ・数と強さは同じ・?k1223emn=0 で前）
+const EC_MD_OFF = typeof location !== 'undefined' && /[?&]k1223emd=0/.test(location.search);
+const EC_DF_OFF = typeof location !== 'undefined' && /[?&]k1223edf=0/.test(location.search);
+const EC_MN_OFF = typeof location !== 'undefined' && /[?&]k1223emn=0/.test(location.search);
+function echizenMoveNearFoe(rt) {
+  const F = rt.flags, me = rt.player?.u;
+  if (EC_MN_OFF || !me?.alive || me.noTarget || rt.t < (F.ecMnAt || 0)) return;
+  F.ecMnAt = rt.t + 0.5;
+  const P = me.pos;
+  let onMe = 0;
+  for (const g of rt.army.groups) {
+    if (g.team !== 1 || g.order !== 'move' || g.routed || !g.units?.length) continue;
+    for (const u of g.units) {
+      if (!u.alive || u.gone || u.fleeing || u.downed || u.noTarget || u.isStruct || u.civ) continue;
+      const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z);
+      if (d > 6 || Math.abs(u.pos.y - P.y) > 3) continue;
+      if (u.target === me) { onMe++; continue; }
+      if (u.target || u.atk || onMe >= 3) continue;
+      if (rt.army.wallBetween(u.pos, -1, P, false)) continue;
+      u.target = me; u.aiT = Math.min(u.aiT || 0, 0.3); onMe++;
+    }
+  }
+}
 function echizenFarStackHold(rt) {
   const F = rt.flags, me = rt.player?.u?.pos;
   if (EC_FS_OFF || !me || rt.t < (F.ecFsAt || 0)) return;
@@ -3021,7 +3045,10 @@ function echizenFarStackHold(rt) {
     // 12/20 00:45 UTC クラウド 越前の持ち主（act bot --mobile 0028 の★★ 236秒『鉢伏城の衆徒 一』六人・絵の兵5 が attack・行き先無のまま (-100,30) に十五組重なる）：
     //   hold と行き先無の move だけ並べ直していた→行き先も道も無い attack の組も同じく並べ直す（席の決まり・数・強さは同じ・?k1220efa=0 で前）
     const atN = !EC_FA_OFF && g.order === 'attack' && !g.dest && !g.path?.length;
-    if (g.team !== 1 || (g.order !== 'hold' && !mvN && !atN) || g._sgAt == null || rt.t - g._sgAt < (EC_FS2 ? 2 : 5) || rt.t - g._sgAt > 20 || g._ecFsWarp === g._sgAt || g.isPlayerSquad) continue;
+    // 12/23 03時 クラウド 越前の持ち主（act bot --mobile 0304 の★★ 326秒『本覚寺・西光寺の衆徒（前郭）』六人・絵の兵6 が move・行き先3m のまま (49,39) に十組重なる・散らし三秒前）：
+    //   行き先に着いた（真ん中が五m 内）move の組も、行き先無の move と同じに並べ直す（席の決まり・数・強さは同じ・?k1223emd=0 で前）
+    const mvD = !EC_MD_OFF && g.order === 'move' && g.dest && (() => { const c = g.center?.(); return c && Math.hypot(c.x - g.dest.x, c.z - g.dest.z) < 5; })();
+    if (g.team !== 1 || (g.order !== 'hold' && !mvN && !atN && !mvD) || g._sgAt == null || rt.t - g._sgAt < (EC_FS2 ? 2 : 5) || rt.t - g._sgAt > 20 || g._ecFsWarp === g._sgAt || g.isPlayerSquad) continue;
     // 12/13 00:58 UTC（act bot 0053 の★★ 296秒『鉢伏城の衆徒 二』二十人が hold で重なる・絵の兵13・振る者1＝皆が絵の兵でないので並べ直さなかった）：
     //   本人から四十五m より遠い組なら、振っていない絵の兵が五人以上・六割以上の時は、その者だけを並べ直す（振る者・本物の兵は触らない。?k1213efs=0 で前）
     const al0 = g.units.filter((u) => u.alive && !u.gone && !u.fleeing && !u.downed);
@@ -3078,6 +3105,7 @@ echizen.update = function (rt, dt) {
   echizenMemCap(rt, dt);
   echizenMarchSettle(rt);
   echizenFarStackHold(rt);
+  echizenMoveNearFoe(rt);
   if (rt.player && !rt.player._ekCallBack) {   // 号令の時に崩れた組を呼び戻す（squadCallBack）
     const cmd = rt.player.command?.bind(rt.player);
     if (cmd) { rt.player._ekCallBack = true; rt.player.command = (id, ...a) => { try { squadCallBack(rt, id); } catch (e) { /* 号令は通す */ } return cmd(id, ...a); }; }
@@ -4574,8 +4602,11 @@ echizen.fuchuDone = function (rt) { EC_FUCHU.yoin(rt); };
   const dpFoe = (rt) => { const P = rt.player.u.pos; let best = null, bd = 1e9;
     // 11/29 クラウド 越前の持ち主（act bot 0213-3 の678秒 府中への道「印に着いても六秒なにも起きない」★★）：狙えない兵（noTarget・invuln・外した兵）も指していた→外す
     for (const g of rt.flags.dp?.cur?.groups || []) for (const u of g.units || []) { if (!u.alive || u.fleeing || u.gone || u.noTarget || u.woundOut || (u.invuln && !u.allyOk)) continue; const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (d < bd) { bd = d; best = u; } }
+    // 12/23 03:40 クラウド 越前の持ち主（act bot --mobile POSLOG 0330 の 522〜579秒：続きの段『鉢伏の山道へ逃れる一揆の殿を討て 4/5』の残り一人が逃げ（attack逃）で、
+    //   逃げる兵を外していたので印が『持ち場』に替わり、本人は五十七秒立つだけ）：戦える兵が尽きて逃げる兵だけ残る時は、九十m 内の一番近い逃げる兵を指す（追い討ち・?k1223edf=0 で前）
+    if (!best && !EC_DF_OFF) for (const g of rt.flags.dp?.cur?.groups || []) for (const u of g.units || []) { if (!u.alive || !u.fleeing || u.gone || u.noTarget || u.woundOut || (u.invuln && !u.allyOk)) continue; const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (d < bd && d < 90) { bd = d; best = u; } }
     // 本人が十二m 内へ来たのに相手の無い指された敵は、本人へ向かせる（鉄砲・弓も撃ちに向く。崩れて退く組は向かせない）
-    if (best && bd < 12 && !best.target && !best.group?.routed && best.group?.order !== 'flee' && rt.player.u.alive && !rt.player.u.noTarget) { best.target = rt.player.u; best.aiT = 0; }
+    if (best && bd < 12 && !best.fleeing && !best.target && !best.group?.routed && best.group?.order !== 'flee' && rt.player.u.alive && !rt.player.u.noTarget) { best.target = rt.player.u; best.aiT = 0; }
     return best; };
   echizen.missionPin = function (rt, ...a) {
     if (rt.flags.k652m === 'on') { const u = dpFoe(rt); if (!u) return null; const q = rt.flags.dpPin || (rt.flags.dpPin = { x: 0, z: 0, r: 3, hide: 3 }); q.x = u.pos.x; q.z = u.pos.z; return q; }
