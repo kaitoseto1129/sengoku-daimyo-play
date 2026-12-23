@@ -298,6 +298,7 @@ const LOW = !!(MEM_BUDGET.real || isTouch);
 const lowTrim = (rt) => !!MEM_BUDGET.real || (isTouch && (rt.flags.step || 0) >= 2);
 let camHigh = 0;   // ①の始めの見下ろし（0〜1）
 const K12_PT_OFF = typeof location !== 'undefined' && /[?&]k1220k12pt=0\b/.test(location.search);
+const K12_YW_OFF = typeof location !== 'undefined' && /[?&]k1220k12yw=0\b/.test(location.search);
 const k12_kashii = {
   realCap: isTouch ? 250 : 250 + fujinRealN('k12_kashii'),   // 11/19 iMac army-13（kaito「天王寺レベルの軍勢」）：パソコンは布陣の表の分を上限に足す。携帯は今まで
   botStat(b) { return k281Stat(b); },   // 11/19 クラウド kaito2：K281 の段ごとの数え（bot の記録だけ）
@@ -1325,11 +1326,11 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
     //   始めの数秒で肩越しへ戻っていた）。塙・岡部の先手が本人の三十五歩内に来るまで上から見せ、寄れば二秒ほどで戻す
     {
       const u0 = rt.player?.u;
-      let want = 0;
+      let want = 0, nearU = null;
       if (u0?.alive && !F.ending && (F.step || 0) <= 1) {
         let near = 1e9;
         // K738：毎コマの二つの組の入れ物と空の配列を作らない（同じ順・同じ答え）
-        for (let gi = 0; gi < 2; gi++) { const us = (gi ? F.oka1 : F.hana1)?.units; if (us) for (let i = 0; i < us.length; i++) { const v = us[i]; if (v?.alive) near = Math.min(near, (v.pos.x - u0.pos.x) ** 2 + (v.pos.z - u0.pos.z) ** 2); } }
+        for (let gi = 0; gi < 2; gi++) { const us = (gi ? F.oka1 : F.hana1)?.units; if (us) for (let i = 0; i < us.length; i++) { const v = us[i]; if (v?.alive) { const d2 = (v.pos.x - u0.pos.x) ** 2 + (v.pos.z - u0.pos.z) ** 2; if (d2 < near) { near = d2; nearU = v; } } } }
         // 12/12 12時 クラウド 樫井の持ち主（okashii_1000_tokugawa T112「視点が遠く、自分が画面の真ん中の小さな赤い点・甲冑も見えない」8〜60秒）：
         //   広い戦場（K834）で本人の出だしから畷の先手まで百m 余りあり、歩く三十〜四十秒ずっと見下ろしのままだった。見下ろしは先手が三十五〜七十五歩に見えている間だけ（遠い間は肩越し）。?k1212cam=0 で前
         if (near > 35 * 35 && (K12_CAM_OFF || near < 75 * 75)) want = 1;
@@ -1338,6 +1339,15 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
       // 12/20 02時 UTC クラウド 樫井の持ち主（物差し⑥・_k12_camy.mjs：見下ろしの間、塙の先手の頭が画面の高さ 0.80〜1.13＝上の端の外。カメラは下へ十〜二十度向き、
       //   見る先を前へ延ばしても下向きのまま地面を見ていた）：見下ろしの間だけ、上下の見回しの下向きを一秒に〇・六ずつ水平近く（−0.04）まで戻す（自分で上を向いた時はそのまま・?k1220k12pt=0 で前）
       if (!K12_PT_OFF && camHigh > 0.3 && rt.player && rt.player.pitch < -0.04) rt.player.pitch = Math.min(-0.04, rt.player.pitch + dt * 0.6);
+      // 12/20 03時 UTC クラウド 樫井の持ち主（02:30 の［未］・_k12_camy.mjs：見下ろしの間、塙・岡部の先手が本人の向きの横＝画面の横の外 x 1.0〜1.5 の回がある）：
+      //   見下ろしの間だけ、自分で目を回していない時（一秒半触らない）、一番近い先手が向きから二十六度より外なら、一秒に〇・七ずつ向きを寄せる（?k1220k12yw=0 で前）
+      const PL = rt.player;
+      if (!K12_YW_OFF && camHigh > 0.3 && nearU && PL && !PL.lock && (PL.lookIdle ?? 9) > 1.5) {
+        const cy = PL.yaw + (PL.camYawOff || 0);
+        let d = Math.atan2(nearU.pos.x - u0.pos.x, nearU.pos.z - u0.pos.z) - cy;
+        d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+        if (Math.abs(d) > 0.45) PL.yaw += Math.sign(d) * Math.min(Math.abs(d) - 0.3, dt * 0.7);
+      }
     }
       // 12/12 クラウド 樫井の持ち主（写真 24秒「①の本人の周りの野が空く」・_k12_nocount.mjs）：手勢十六は組み立ての持ち場（START の脇）に残り、
       //   本人は道の始め（共通の進軍の列で動いた所）に居て、始めから六十歩離れていた。①の二十五秒まで追い付かず、本人の四十歩の味方は0〜6
@@ -1666,10 +1676,13 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
     // 12/20 01時 UTC クラウド 樫井の持ち主（act bot --mobile 0101 の一本：①の 64〜81秒、岡部の先手に囲まれ一〜一m半の鉄砲 14・20・14・19・20 と
     //   陣立ての「豊臣の先手 1東 二」の一発で命 93→13→0。kaito T111「85秒で討たれる」と同じ所）：①でも陣立ての先手の弾を半分の止めに（④からと同じ）、
     //   ①の間は命が四割を割れば、①の先手の弾の止めを四分の一に（河田の米野と同じ手当て。刃・敵の数・味方への弾は同じ・?k1220k12g3=0 で前）
-    if (F.step === 1 && !(F._k12g3 > rt.t) && !/[?&]k1220k12g3=0\b/.test(globalThis.location?.search || '')) {
+    // 12/20 04:40 UTC 同じ持ち主（act bot --mobile 0424・0432 の二本：②の撃ちながら退く 118〜154秒、塙の追手・新手の鉄砲 21・28 ほかで命百が十秒余りで零）：
+    //   ②の退きの間も同じ止め（塙の追手・新手も入れる。刃・敵の数・味方への弾は同じ・?k1220k12g4=0 で前）
+    const g4 = F.step === 2 && !/[?&]k1220k12g4=0\b/.test(globalThis.location?.search || '');
+    if ((F.step === 1 || g4) && !(F._k12g3 > rt.t) && !/[?&]k1220k12g3=0\b/.test(globalThis.location?.search || '')) {
       F._k12g3 = rt.t + 0.5;
       const cap = P?.alive && P.hp < P.maxHp * 0.4 ? 0.25 : 0.5;
-      for (const g of rt.army.groups) if (g.team === 1 && (g === F.hana1 || g === F.oka1 || /^豊臣の先手/.test(g.name || ''))) g.gunCapPlayer = cap;
+      for (const g of rt.army.groups) if (g.team === 1 && (g === F.hana1 || g === F.oka1 || /^豊臣の先手/.test(g.name || '') || (g4 && (g === F.chase || g === F.chase2 || /^塙の(追手|新手)/.test(g.name || ''))))) g.gunCapPlayer = cap;
     }
     // 11/19 02:10 クラウド（act bot・位置の記録 pos2）：貝塚の側で動かなかった大野治房・治胤の後続（陣立ての表の hold の備が本物になった物）が、
     //   ②の始め（百三秒）に共通の寄せで stay を外され attack（探す広さ六十八歩）に替わり、畷の北で退く本人を追った（②で本人の二十五歩内に敵五十余り・本人は避け続けて村へ戻れず②が百二十秒）。
@@ -2359,6 +2372,21 @@ k12_kashii.k780WaveTick = (rt, wave, dt) => {
   }
 };
 const K12_NP_OFF = typeof location !== 'undefined' && /[?&]k1219k12np=0\b/.test(location.search);
+// 12/20 04時 UTC クラウド 樫井の持ち主（act bot --mobile 0406：818秒 達成・討20 だが逆寄せ 550〜817秒の七波で本人の討ちは1。波は本人の三十八〜六十四m に留まり、
+//   寄せる先（anchor）は本人でも、手前の上田・知近・亀田の組へ寄って斬り合っていた＝00:40 からの［未］「逆寄せの中の本人の討ちが少ない」）：
+//   天王寺・河田・越前と同じ共通の口（k780_jikan の def.k780FocusMe）で、波の真ん中が本人の八十m 内に来たら、本人が波の四分の一を討つまでは寄せる的を本人に
+//   （本人の五m 内に波の兵が五人より多い間は外す）。波の数・強さ・出所・刃は同じ・?k1220k12fm=0 で前
+const K12_FM_OFF = typeof location !== 'undefined' && /[?&]k1220k12fm=0\b/.test(location.search);
+k12_kashii.k780FocusMe = (rt, W) => {
+  if (K12_FM_OFF || (rt.stats?.kills || 0) - W.k0 >= Math.max(3, Math.ceil(W.n * 0.25))) return false;
+  const pu = rt.player.u, P = pu.pos; let n = 0;
+  // 0428：一波目二十五人が本人に寄り 584秒で命が二割を切って『退』（十二分に届かず）→ 本人の命が半分を割った間は寄せず、前の通り手前の味方と斬り合わせる（一息）
+  if (pu.maxHp && pu.hp < pu.maxHp * 0.5) return false;
+  // 樫井の波は本人の北四十五m（組の真ん中は五十五〜六十二m）に出るので、共通の「五十m 内に着いた」（W.arr）を待つと着く前に味方に崩された（0417）→ 真ん中が八十m 内なら寄せる
+  if (W.arr == null) { const c = W.g.center?.(); if (!c || Math.hypot(c.x - P.x, c.z - P.z) > 80) return false; }
+  for (const v of W.g.units) if (v.alive && !v.fleeing && Math.abs(v.pos.x - P.x) < 5 && Math.abs(v.pos.z - P.z) < 5 && ++n > 5) return false;
+  return true;
+};
 const K12_KK_OFF = typeof location !== 'undefined' && /[?&]k1219k12kk=0\b/.test(location.search);
 const K12_UW_OFF = typeof location !== 'undefined' && /[?&]k1219k12uw=0\b/.test(location.search);
 const K12_KW_OFF = typeof location !== 'undefined' && /[?&]k1219k12kw=0\b/.test(location.search);

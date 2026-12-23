@@ -56,6 +56,7 @@ const K1219NM = !/[?&]k1219nm=0\b/.test(globalThis.location?.search || '');
 const K1220O1 = !/[?&]k1220o1=0\b/.test(globalThis.location?.search || '');   // 12/20 段1 は本人が大手の曲輪に入るまで味方の刃を下げる
 const K1249TE = !/[?&]k1249te=0\b/.test(globalThis.location?.search || '');   // 12/20 K1249 ④ 手勢を日暮れに立て直し、本人に付いて歩かせる
 const K1249TE2 = K1249TE && !/[?&]k1249te2=0\b/.test(globalThis.location?.search || '');   // 12/23 K1249 ④ の続き：遅れた手勢の道の先への送りを三十六m・三秒ごと（?k1249te2=0 で 12/20 の五十m・六秒）
+const K1249TE3 = K1249TE2 && !/[?&]k1249te3=0\b/.test(globalThis.location?.search || '');   // 12/23 K1249 ④ の三つ目：三の丸の坂で本人より道の後ろに十六m 遅れた手勢の要を、本人の五m 後ろの道の上へ（?k1249te3=0 で前）
 const K1220NW = !/[?&]k1220nw=0\b/.test(globalThis.location?.search || '');   // 12/20 本丸の段で西の丸の東の塀に当たった本人を西の口から入れる（bot の舵）
 // 12/19 08 UTC クラウド 佐和山の一時間の持ち主（act bot --mobile 0746〔失〕538秒）：段5 の本丸で、本人が宇多の段の直後に一人で本丸の門 (-8,-18) を抜け、
 //   旗本十二と天守の前の組に一人で囲まれて二十秒で倒れた（命 100→58→19→0・共通の sideGuard は命四割五分を切ってからで間に合わない）。
@@ -1696,10 +1697,17 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
     //   (120,0) で七十秒までに討ち尽くされ（描かずの数え 0〜70秒）、日暮れから後は本人の周りに自分の隊がいなかった。日暮れの止み（攻めの止み）に、
     //   本人の近くの小早川の名の無い組（後備え・二陣・野の備。六人は元の組に残す）から兵を回して手勢を十六人まで立て直す
     //   （兵はその場のまま組だけ替える＝飛びも湧きも無い。数は回すだけで増やさない）。?k1249te=0 で前
-    if (K1249TE && F.mine && rt.player.u) {
+    if (K1249TE && F.mine && rt.player.u) this.refillMine(rt, 16, true);
+  },
+
+  // 12/20 K1249 ④ 手勢の立て直し（日暮れの十六人。12/23 からは三の丸の段で八人を割った時も十二人まで）。兵はその場のまま組だけ替える
+  refillMine(rt, n, dusk) {
+    const F = rt.flags, A = rt.army;
+    {
       const g = F.mine, P = rt.player.u.pos;
       const able = (u) => u.alive && !u.gone && !u.fleeing && !u.woundOut && !u.rearWound && !u.downed && !u.dying && !u.perch && !u.climb;
-      let want = 16 - g.units.filter(able).length;
+      let want = n - g.units.filter(able).length;
+      if (want <= 0) return 0;
       const donors = [...new Set(A.units.filter((u) => u.alive && u.team === 0 && u.group).map((u) => u.group))]
         .filter((d) => d !== g && !d.isPlayerSquad && !d.routed && /^小早川の(後備え|二陣|備)/.test(d.name || ''))
         .sort((p, q) => Math.hypot(p.center().x - P.x, p.center().z - P.z) - Math.hypot(q.center().x - P.x, q.center().z - P.z));   // 本人に近い組から（兵はその場のまま組だけ替える。遠くから回すと大手門の外で百m 遅れた）
@@ -1717,7 +1725,8 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
         want -= take.length; F._k1249n = (F._k1249n || 0) + take.length;
       }
       g.initial = Math.max(g.units.length, 1); g.routed = false; g.wavered = false; g.morale = Math.max(g.morale || 0, 80);
-      g.order = 'hold'; g.anchor = { x: P.x + 3, z: P.z + 3 };
+      if (dusk) { g.order = 'hold'; g.anchor = { x: P.x + 3, z: P.z + 3 }; }
+      return n - want;
     }
   },
 
@@ -1740,6 +1749,13 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
     if (K1249TE && F.mine && rt.player.u && rt.player.u.alive) {
       const P = rt.player.u.pos;
       for (const u of F.mine.units) if (u.alive && !u.isPlayer) { const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); u._catchRun = d > 28 ? 6.8 : d > 14 ? 6.0 : 0; }
+    }
+    // 12/23 K1249 ④ の四つ目（描かずの足跡 PHONE=1）：三の丸の東の門の前（196〜213秒）で手勢が討たれて十六→六人になり、本人の30m 内の味方 7〜12。
+    //   日暮れの後、手勢の戦える兵が八人を割ったら十五秒ごとに十二人まで、本人に近い小早川の名の無い組から回す（数は回すだけ）。?k1249te3=0 で前
+    if (K1249TE3 && F.dusk && !F.day18 && F.mine && rt.player.u && rt.player.u.alive && rt.t > (F._k1249rf || 0)) {
+      F._k1249rf = rt.t + 15;
+      const live = F.mine.units.filter((u) => u.alive && !u.gone && !u.fleeing && !u.woundOut && !u.downed && !u.dying).length;
+      if (live < 8) this.refillMine(rt, 12, false);
     }
     // 11/18 09:45 UTC クラウド持ち主：段4の二の丸の門が破れて十二秒の後も、後から着く名の無い攻めの組（七〜九人）が門の口（幅四・四歩）へ
     //   流れ込んで詰まり、本人が曲輪へ入れず討ち取り0〜1（act bot 足跡）。本人が門をくぐるまで（長くて四十秒）、手勢と先手のほかの寄せ手は
@@ -1904,6 +1920,18 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
         if (K1249TE && g === F.mine && pu && Math.hypot(c.x - pu.pos.x, c.z - pu.pos.z) > 25) {
           const ax = dest.x - g.anchor.x, az = dest.z - g.anchor.z, al = Math.hypot(ax, az);
           if (al > 0.5) { const s = Math.min(8, al); g.anchor.x += ax / al * s; g.anchor.z += az / al * s; wayNext(g.anchor, C.at, dest); }
+        }
+        // 12/23 K1249 ④ の三つ目（クラウド 佐和山の持ち主・描かずの足跡 PHONE=1 _k07_k1249probe.mjs）：携帯の上限の経路では三の丸の坂（116〜133秒）で
+        //   手勢が本人の二十三〜三十四m 後ろに残り、本人の三十m 内の味方 5〜8（要が毎秒八m しか出ず、兵は要の持ち場へ駆けるだけ）。
+        //   本人が道の上にいて、手勢の中心より道の先へ十六m より離れたら、要を本人の五m 後ろの道の上へ置く（兵は _catchRun で駆けて付く。飛びは無い）
+        //   長谷川の手（本人の前を行く味方）は本人の六m 前の道の上へ
+        if (K1249TE3 && (g === F.mine || g === F.hasegawa) && pu && Math.hypot(c.x - pu.pos.x, c.z - pu.pos.z) > 16) {
+          const gs = routeAt(c.x, c.z, RA).s, pp = routeAt(pu.pos.x, pu.pos.z, RB), fw = g === F.hasegawa;
+          if (pp.d < 6 && pp.s > gs + 0.3) {
+            const i = Math.max(0, Math.min(ROUTE.length - 2, Math.floor(pp.s) + (fw ? 1 : 0))), [qx, qz] = ROUTE[i];
+            const bx = qx - pp.x, bz = qz - pp.z, bl = Math.hypot(bx, bz), k = bl > 0.5 ? Math.min(fw ? 6 : 5, bl) / bl : 0;
+            g.anchor.x = pp.x + bx * k; g.anchor.z = pp.z + bz * k; wayNext(g.anchor, C.at, dest);
+          }
         }
       } else if (g._k07Go) {
         g._k07Go = null; g.speed = g._k07Sp; g.fire = g._k07Fire;

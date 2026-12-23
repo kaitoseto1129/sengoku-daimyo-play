@@ -117,6 +117,14 @@ sanadamaru.botEvacuating = (b) => {
 sanadamaru.ctx = function (rt) {
   const c = k11_sanadamaru.ctx.call(this, rt);
   if (c.restHp == null) c.restHp = 0.85;
+  // 12/23 02:40 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず 0223 三本・段5〔⑤最大の攻め〕75〜94秒で 内0〜3 が二本）：描かずの探り prototype/tools/_osk_s5probe.mjs で、
+  //   ⑤の柵を打つ間に出るはずの「東の口の真田の兵」が本人の百二十m 内に一度も来ず、続く「打って出た大助の隊を押し返せ」でも大助の隊は丸の裏 (45,-80) から北へ離れて行き、
+  //   本人は柵前 (13,22) で四十五秒ひとりで立った（共通の湧きの関所 spawn_hide の lastGate が、口から出た打って出を戦場の端の陣へ移していた）。
+  //   ⑤の打って出の四組は口から出る物（本の通り・④の西の口の打って出と同じ popOk）なので、出所の口にそのまま組む（数・強さ・刻は同じ・?osk5gate=0 で前）
+  if (!c.foeBorn && !/[?&]osk5gate=0/.test(globalThis.location?.search || '')) {
+    const F5 = rt.flags;
+    c.foeBorn = (r, from, spec) => (F5.step === 5 && /^(真田大助の隊|伊木遠雄の隊|真田の槍の二番手|東の口の真田の兵)$/.test(spec?.name || '') ? { x: from.x, z: from.z } : null);
+  }
   // K582 11/22 06:30 UTC：⑥⑦で柵の外の横・裏に居る時は、丸を抜ける直線でなく柵の外を回る道（ringWay）を歩く（素直な遊び手も bot も）
   if (!c._ringWrap) {
     c._ringWrap = true;

@@ -656,6 +656,7 @@ const K1219BS_OFF = typeof location !== 'undefined' && /[?&]k1219bs=0\b/.test(lo
 //   三つとも陣幕の南西の角（丸墓山の幕 (114,69.5)・堤の外の陣の幕 (19,29)）。幕の当たりが寄せ手の組の通り道を塞ぎ、角に押し込まれて一点に重なった）：
 //   二つの陣幕は本人だけを止め、味方の組は通す（K168 の enemy_jin と同じ solid:'player'）。?k1220jm=0 で前
 const K1220JM_OFF = typeof location !== 'undefined' && /[?&]k1220jm=0\b/.test(location.search);
+const K1220SM_OFF = typeof location !== 'undefined' && /[?&]k1220sm=0\b/.test(location.search);
 const K1219GR = !(typeof location !== 'undefined' && /[?&]k1219gr=0\b/.test(location.search));
 const F_STEP_GR = (rt) => K1219GR && (rt.flags.step ?? 1) >= 3 && (rt.flags.step ?? 1) <= 7;
 // 佐間口の扉を開く（打って出る時。退く時も閉め切れない）
@@ -1416,7 +1417,11 @@ const t10_oshi = {
     if ((rt.flags._smOshiT || 0) <= rt.t) {
       rt.flags._smOshiT = rt.t + 1;
       for (let gi = 0, GA = rt.army.groups; gi < GA.length; gi++) { const g = GA[gi];
-        if (g.team !== 1 || !g.units || g.routed || g.focus || g.order !== 'move' || g.dest || (g.path && g.path.length) || g.onArrive) { g._smOshi = null; continue; }
+        // 12/20 02時 UTC クラウド 忍城の持ち主（act bot --mobile 0031 226秒 堰の段 ★★「石田の先手 三 一 10人が (113,69) で重なり止まる・号令 move・行き先無」・
+        //   0152 733秒「行き先無し：石田の後備え 東 一 ord=move」）：味方の寄せ手の組（布陣の表の塊から分かれた組）も同じ「歩け」の行き先無しで固まっていた→
+        //   本人の組・筋書きの組（人夫・守り・退く組）・号令を受ける組を除いた味方の組も、四秒でその場の中心に構え直す（?k1220sm=0 で前）
+        const F0 = rt.flags, mine = !K1220SM_OFF && g.team === rt.player?.u?.team && !g.isPlayerSquad && !g.directOrders && g !== F0.porters && g !== F0.guard && g !== F0.guard2 && g !== F0.guard3 && !(F0.evac || []).includes(g);
+        if ((g.team !== 1 && !mine) || !g.units || g.routed || g.focus || g.order !== 'move' || g.dest || (g.path && g.path.length) || g.onArrive) { g._smOshi = null; continue; }
         if (g._smOshi == null) { g._smOshi = rt.t; continue; }
         if (rt.t - g._smOshi < 4) continue;
         g._smOshi = null; let x = 0, z = 0, n = 0; for (const u of g.units) if (u.alive && !u.gone) { x += u.pos.x; z += u.pos.z; n++; }

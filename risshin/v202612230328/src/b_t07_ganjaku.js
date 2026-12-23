@@ -48,6 +48,7 @@ import { jikanOn, jikanPin } from './k780_jikan.js';
 const K1219GAN13_OFF = typeof location !== 'undefined' && /[?&]k1219gan13=0\b/.test(location.search);
 const K1219GAN22_OFF = typeof location !== 'undefined' && /[?&]k1219gan22=0\b/.test(location.search);
 const K1219GAN23_OFF = typeof location !== 'undefined' && /[?&]k1219gan23=0\b/.test(location.search);
+const K1220GAN27_OFF = typeof location !== 'undefined' && /[?&]k1220gan27=0\b/.test(location.search);   // 12/20 04時 クラウド t07：段6 の小屋の衆を小屋の戸口に出す（共通の端の群れへ移さない）
 const K1220GAN26_OFF = typeof location !== 'undefined' && /[?&]k1220gan26=0\b/.test(location.search);   // 12/20 01時 クラウド t07：段2 門の口で二度目の待ちにも声
 const K1220GAN25_OFF = typeof location !== 'undefined' && /[?&]k1220gan25=0\b/.test(location.search);   // 12/20 01時 クラウド t07：続きの段の bot の頭が塀・岩の上の敵を狙わない・窪みで届く敵が無ければ出る
 const K1219GAN24_OFF = typeof location !== 'undefined' && /[?&]k1219gan24=0\b/.test(location.search);   // 12/19 23時 クラウド t07：散らした城方の塊を、共通の武将への付き従い（fujin_place）で動かし直さない
@@ -1152,7 +1153,10 @@ ${P} .pg-goals :is(h3 b, li em) { display:none !important; }`;
       rt.say('蒲生郷成', '熊井越中守、討ち取ったり！　……まだじゃ、小屋の者が降らぬ', 3.5);
       // 12/05 10:20 UTC クラウド t07（POSLOG 描かず：⑥の小屋の侍が本人の目の先に出るので共通の guardSpawn が本丸の外四十m (26,-36)・(-4,-45) へずらし、
       //   本人は本丸の小屋の前 (0,0) で七十秒立ち討ち取り0、⑥が打ち切りまで延びた）→ 小屋から斬って出るので小屋の戸口に出す（noGuard・数と強さは同じ）
-      const kf = (name, at, list) => enemyGroup(rt, { fixed: true, noGuard: true, name, faction: 'akizuki', flag: 'nadeshiko', armor: AKI, anchor: { x: at.x, z: at.z }, facing: Math.atan2(HON.x - at.x, HON.z - at.z), order: 'attack', aggro: 16, seekRange: 22, width: 4, noRout: true, dmgMult: 0.5 }, list);
+      // 12/20 04:40 UTC クラウド t07（act bot --mobile 描かず 0435 の POSLOG：段6 の小屋の衆が小屋の戸口 (8,-8) でなく、共通の端の群れ（spawn_hide・12/14）へ移され
+      //   本丸の西の下 (-88,-30) から百m を七十秒歩いて来て、本人の討0 のまま段が済んだ）：初めから小屋の中の者なので popOk でその場に出す（数・強さは同じ・?k1220gan27=0 で前）
+      //   12/23 03時 クラウド t07：枝 claude/t07-gan27-1220 の直しを main へ。
+      const kf = (name, at, list) => { const g = enemyGroup(rt, { fixed: true, noGuard: true, name, faction: 'akizuki', flag: 'nadeshiko', armor: AKI, anchor: { x: at.x, z: at.z }, facing: Math.atan2(HON.x - at.x, HON.z - at.z), order: 'attack', aggro: 16, seekRange: 22, width: 4, noRout: true, dmgMult: 0.5 }, list); if (g && !K1220GAN27_OFF) g.popOk = true; return g; };
       F.koya = [kf('本丸の小屋の秋月の侍', { x: HON.x + 8, z: HON.z - 8 }, [{ type: 'samurai', n: 4 }, { type: 'ashigaru', n: 6 }])];
       rt.after(18, () => { if (F.stage === 6 && !F.ending) { F.koya.push(kf('小屋の奥の秋月勢', { x: HON.x + 10, z: HON.z + 4 }, [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 6 }])); rt.say('前田利勝', '奥の小屋からも出て来た！　囲まれるな', 3); } });
       for (const ga of [...F.allies, F.maeda]) if (ga && !ga.routed) { ga.order = 'attack'; ga.aggro = 14; ga.seekRange = 22; }

@@ -320,7 +320,9 @@ const k15_tennoji_okayama = {
   // 行き先は段ごとに地図の場所で固定（三2・critic60「▼の距離が動く」）。頭上の▼は場所の一つだけで、名のある味方（西尾宗次）へ金の▼を付けない（五3）
   actionGuideTarget: () => null,
   routeGuidePriority: () => true,   // 行き先の印を優先し、画面の端の敵将への矢印を出さない
-  goalSignTarget: (rt) => (rt.flags.ending ? null : DEST[rt.flags.step] ? { ...DEST[rt.flags.step](rt), hideAfterArrival: true, arrivalId: rt.flags.step } : null),
+  // 12/23 クラウド k15持ち主（act bot 0237 描かず：岡山口が済んで印が「本陣の前」へ移った後も、行き先の札（goalSignTarget）は岡山口の「秀忠本陣の西口」(64,72) を指したまま。
+  //   本人の務め（k1211_jibun.js）はこの札で「着いた」を見るので、本陣の前に立っても段2 が預かりのまま二千百秒止まり任務失敗）→ 岡山口が済んだら札も本陣の前（DEST[2]）。?k1223gs=0 で前
+  goalSignTarget: (rt) => { const s = rt.flags.step === 'oka' && rt.flags.oka?.passed && !/[?&]k1223gs=0\b/.test(globalThis.location?.search || '') ? 2 : rt.flags.step; return rt.flags.ending ? null : DEST[s] ? { ...DEST[s](rt), hideAfterArrival: true, arrivalId: s === 2 && rt.flags.step === 'oka' ? 'oka2' : s } : null; },
   pacingCap: 2100,   // 全戦共通の十八分の打ち切りを、この戦は三十五分に（一戦20〜30分。battle_pacing.js）
   thinkFarHalf: 60,     // 11/19 クラウド（持ち主・K374 の重さ）：比叡山と同じ決め。本人から60m より遠い名の無い兵の判断を二コマに一度（生きた兵二千余りに比例する重さを削る。近くの手ざわりと兵の数は同じ）
   playerRegen: 0.012,   // 一戦が二十分を超えるので、退いて息を整える間の戻りを全戦の上限まで（11/8）
@@ -2041,6 +2043,12 @@ html:root body #hud:has(#h-prog[data-battle="k15_tennoji_okayama"]) #center-call
       }
       // 二度目からは、斬り込んだ兵が家康を討てば負け（onKill）。数で負けにしない（11/8 kaito「家康か秀忠が討たれたら負け」）
     }
+    // 12/23 クラウド k15持ち主（act bot 0232・0222 描かず・POSLOG：段1 の間に茶臼山の前で越前勢と絡んだ赤備えが十六人から二〜三人まで減り、大谷も
+    //   百六十二秒に味方に討たれ（本人は八十二m 先）、段3「赤備えを止め、大谷を討つ」は赤備え0・印に敵が来ないまま二百五十秒・本人の討0 で★★）
+    //   → 赤備えが茶臼山を出る（goSanada）までは、本人が十五m 内に来ない限り、赤備えの命は七割より下がらない（斬り合いは今のまま・数と強さは同じ）。?k1223sd=0 で前
+    if (!K1223SD_OFF && !F.sanadaGo && alive(F.sanada)) for (const u of F.sanada.units) if (u.alive && u.hp < (u.maxHp || 100) * 0.7 && !near(P, u.pos, 15)) u.hp = (u.maxHp || 100) * 0.7;
+    //   act bot 0241：段3 の間は守られた大谷が、段4（二の突撃）に入ると本人の八十六m 先で味方に討たれた（名のある将 味方1）→ 段4 の間も本人が十二m 内に来るまで大谷の命は四割より下がらない（段3 と同じ手）
+    if (!K1223SD_OFF && F.step === 3 && F.otaniU?.alive && !near(P, F.otaniU.pos, 12) && F.otaniU.hp < (F.otaniU.maxHp || 100) * 0.4) F.otaniU.hp = (F.otaniU.maxHp || 100) * 0.4;
     // 真田の兵は走りながら目当て（家康の居所）を追い直す
     if (!(F.reT > rt.t)) { F.reT = rt.t + 2; for (const g of [F.sanada, F.sanada2, F.sanada3, F.nobu, F.nobu2, F.nobu3, ...(F.nobuX || []), F.mori, F.katsu, F.kimura, F.mori2, F.goto, ...(F.newE || [])]) if (alive(g) && g._charge && g.order === 'hold') this.charge(rt, g, g._chA || 6); const tg = F.step === 4 && !['rush', 'hold', 'done'].includes(F.k325?.ph) ? F.nobu : F.step === 3 && F.echi3 ? F.sanada2 : null; if (alive(F.echizen) && alive(tg)) this.chase(F.echizen, tg); }   // 11/15 K325：狙いは家康の居所に固定（信繁の手も）
     // ⑤の間、崩れた旗本は信繁のもとへ戻らず城へ落ちる（隊の持ち場へ戻って杜で信繁を囲み、主人公が近寄れなかった）
@@ -2243,6 +2251,8 @@ if (!K15WP_OFF) {
   };
 }
 const K1220WE_OFF = /[?&]k1220we=0\b/.test(globalThis.location?.search || '');
+const K1223OK_OFF = /[?&]k1223ok=0\b/.test(globalThis.location?.search || '');   // 12/23 クラウド k15持ち主：岡山口が済んだ後の bot の行き先（下の botBrain）の前
+const K1223SD_OFF = /[?&]k1223sd=0\b/.test(globalThis.location?.search || '');   // 12/23 クラウド k15持ち主：茶臼山を出る前の赤備えの命の底（update）の前
 k15_tennoji_okayama.botDuringEnding = (b) => !!(b._k780j && !b._k780j.done && b._k780j.wave);   // 12/12：逆寄せの波の間は締めでも下の頭を回す（playbot.js は締めの間 botBrain を呼ばない）
 k15_tennoji_okayama.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
   inp.quickCmd = null;
@@ -2382,6 +2392,10 @@ k15_tennoji_okayama.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) =
     if (x > -14 * WD && x < 0 && z > -2 && z < 21 * WD && q.z < HON.z) { goTo(p, inp, HON.x - 18, HON.z - 4, 2); return; }
     goTo(p, inp, q.x, q.z, r);
   };
+  // 12/23 クラウド k15持ち主（act bot 0228 描かず・POSLOG：岡山口が二百五秒に済んで印が「本陣の前」(-50,115) に移った後、段は 'oka' のまま
+  //   （jibunGate が本人の着くのを待つ）、下の段ごとの口がどれも当たらず、本人は南西 (-87,-36) へ流れて百四十秒立ち尽くし段2 の討0）
+  //   → 岡山口が済んだ後は、人と同じく印（本陣の前）へ向かい、道の十二m 内の敵は斬る。?k1223ok=0 で前
+  if (F.step === 'oka' && !K1223OK_OFF) { if (e) { hit(e, 2.4); return; } at(DEST[2](b), 4); return; }
   if (F.step <= 1) { const g = (F.s1 || []).find(alive); at(g && near(g.center(), FRONT, 30) ? g.center() : FRONT, 4); return; }   // 先手の持ち場から離れた敵の群れを追って西の茶臼山の前まで流れた
   if (F.step === 2) { const g = F.s2.find(alive); at(alive(g) && near(g.center(), HONF, 30) ? g.center() : DEST[2](b), 4); return; }   // 11/19 01:58 の持ち主：本陣の前（HONF）に立ち続け、敵が四十〜九十m で百十秒だれも来なかった→ 印（寄せる群れの手前）へ出て、印の二十四m 内では斬る
   // 本陣（HON）は陣幕の内。幕の前（HONF）で受ける（幕に向かって立ち止まっていた）

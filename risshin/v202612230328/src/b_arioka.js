@@ -52,7 +52,7 @@ import { SOLIDS, solidSeg, farFireDots } from './props.js';
 import { kitReplace, castleStyle, kitGateObj4 } from './cgt_castle.js';
 import { timeslipField } from './timeslip_field.js';
 import { S as SETTINGS, MEM_TIGHT } from './settings.js';
-import { realCapOf } from './device_tier.js';
+import { realCapOf, REALCAP_Q } from './device_tier.js';
 import { pruneFar } from './depth_reserve.js';
 // 11/28 18:20 クラウド 有岡の持ち主（K564 記憶・iPhone 4GB 見なし ?mem=4＝本物の兵の予算205）：開幕295人・後詰の足し手も228まで足していた。
 //   予算のある携帯だけ、後から足す上限（228）と開幕の滝川の控え・旗本を予算へ寄せる。予算なし（250）は今まで通り228・控え・旗本25。
@@ -5564,12 +5564,39 @@ arioka.k780WavePlace = (rt, p) => {
 };
 // 波が本人へ届くようになったので、波の間に息を整える十秒を置く（長篠 sune と同じ口・?k1212akw=0 で前の四秒）
 if (ARI_AKW_ON) arioka.k780Gap = 10;
+// 12/23 クラウド 有岡（act bot --mobile 0241・0242 の三本：逆寄せの八つの波のうち四〜六つが一〜二人しか立たず、出た十秒で尽きた扱い＝K1270 の本物の兵の上限（既定百五十）に
+//   有岡の陣が詰まり、新手の名の無い兵が削られていた。討0〜2・本人は四十〜百二十秒止まった）：川田と同じく、波を出す前に本人から九十m 先・画面の外で斬り合っていない
+//   味方の兵（組が三人より多い・名の無い者）を遠景へ退かせ（討ち取りに数えない）、波の十四人の枠を空ける。足りなければ同じ形の荒木の兵も。?k1223wl=0 で前
+arioka.k780Live = (rt, all) => {
+  if (!REALCAP_Q || !rt.army?.despawn || /[?&]k1223wl=0(&|$)/.test(globalThis.location?.search || '')) return all;
+  let alive = 0;
+  for (const u of rt.army.units) if (u.alive && !u.gone && !u.isPlayer) alive++;
+  const want = alive - (REALCAP_Q - 2 - 14);
+  if (want <= 0) return all;
+  const P = rt.player.u.pos, tm = rt.player.u.team, pick = [];
+  for (const u of rt.army.units) {
+    if (!u.alive || u.gone || u.isPlayer || u.name || u.type === 'busho' || u.isStruct || u.civ || u.keep || u.mustLive || u.invuln || u.isStandard || u.atk || u.swing || u.target) continue;
+    if (!u.offscreen && (u.camD ?? 0) < 90) continue;
+    const g = u.group; if (!g || g.isPlayerSquad || g.isRunner || g.name === '取って返す新手' || (g.count || 0) <= 3) continue;
+    const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (d < 90) continue;
+    pick.push([u, d + (u.team === tm ? 1000 : 0)]);
+  }
+  pick.sort((a, b) => b[1] - a[1]);
+  let freed = 0;
+  for (const [u] of pick) { if (freed >= want) break; if ((u.group.count || 0) <= 3) continue; rt.army.despawn(u); freed++; }
+  if (freed && rt._k780j) (rt._k780j.log || (rt._k780j.log = [])).push(`${rt.t | 0}:ari遠${freed}`);
+  return all - freed;
+};
+// 12/23 クラウド 有岡（act bot --mobile 0234：逆寄せの三〜八の波が、選んだ出所 (-330,-107) でなく共通の隠し（端の陣）から一人ずつしか立たず、
+//   出た十秒で尽きた扱いになり六つの波が五十秒で流れ、戦が五百八十九秒で締まった）：信貴山・高遠と同じく選んだ見えない出所にそのまま組ませる。?k1223wp=0 で前
+if (ARI_AKW_ON && !/[?&]k1223wp=0(&|$)/.test(globalThis.location?.search || '')) arioka.k780PlacePop = true;
 // 12/13 00:20 UTC クラウド 有岡の持ち主（12/12 22:55 の［未］：逆寄せで命が二割に落ち『退』で締め、K804 の十二分に届かない回が多い）：
 //   長篠 sune と同じ口＝新しい波が出る時、十二分（720秒）より前なら組頭の「息を整えよ」の間に命を半ばまで・気力を七割まで戻す。
 //   波の刃は本人へ六割（波の数・寄せ・味方への刃は同じ）。?k1213hp=0 で前
 const ARI_KC_ON = !/[?&]k1213kc=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_OK_ON = !/[?&]k1213ok=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_HP_ON = !/[?&]k1213hp=0(&|$)/.test(globalThis.location?.search || '');
+const ARI_WV_ON = !/[?&]k1223wv=0(&|$)/.test(globalThis.location?.search || '');
 arioka.k780WaveTick = (rt, W, dt) => {
   if (ARI_KW_ON && W.g && !W.g.defMultNpc) W.g.defMultNpc = 3;
   if (ARI_HP_ON && W.g && !W._ariHp) {
@@ -5590,6 +5617,13 @@ arioka.k780WaveTick = (rt, W, dt) => {
     }
   }
   if (!ARI_AKW_ON || !W?.g || W.g.routed) return;
+  // 12/23 クラウド 有岡（act bot --mobile 0229：逆寄せの二〜五の波が三人まで減ったまま本人の八十五〜百十六m 先で寄れず、本人は百八十秒止まった・討0）：
+  //   四人以下に減った波が本人の六十m の外に二十秒いたら背を向けさせ、次の波（本人の五十六m 先に出る）へ回す。数・強さ・刻の上限は同じ。?k1223wv=0 で前
+  if (ARI_WV_ON && (W.g.count || 0) <= 4) {
+    const c = W.g.center?.(), pp = rt.player?.u?.pos;
+    if (c && pp && Math.hypot(c.x - pp.x, c.z - pp.z) > 60) W.farT = (W.farT || 0) + (dt || 0); else W.farT = 0;
+    if (W.farT > 20) { W.g.order = 'flee'; if (rt._k780j) (rt._k780j.log || (rt._k780j.log = [])).push(`${rt.t | 0}:遠退`); return; }
+  }
   if ((W.akwT = (W.akwT || 0) - (dt || 0)) > 0) return;
   W.akwT = 3;
   const p = rt.player?.u?.pos;
