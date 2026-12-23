@@ -222,7 +222,11 @@ function k26Waves(rt) {
         Math.abs(u.target.pos.y - u.pos.y) < 3 && !rt.army.wallBetween?.(u.pos, -1, u.target.pos));
       // 11/18 クラウド 一時間の持ち主：道を歩く（path）組も入れる。筒井の後続9人が西の帯道の外の斜面 (-86,-159) で path のまま重なった
       //   （見回り キ四 11/18 09:30 act bot 451秒 honmaru・重なり13組）。本人の三十歩内でも、二十秒動けず画面の外の者は外す
-      u._asN = moved < 0.8 && !fighting && (u.group?.order === 'attack' || u.group?.order === 'path') ? (u._asN || 0) + 1 : 0;
+      // 12/23 11時 クラウド 信貴山の持ち主（act bot 携帯 描かず 0537-3 の468秒：「筒井の先手（追いついた組）」の侍が (-42,-67) で号令 move・
+      //   行き先 (-8,-100) が塀の向こうのまま二十秒速さ0。共通の味方の寄せ（ally_goal.js）が組の真ん中で塀を見て move に替えるので、
+      //   塀の手前に残った一人は attack・path の見張りに掛からなかった）：move の組も同じく数える（?k1223mv=0 で前）
+      const k1223mv = u.group?.order === 'move' && !/[?&]k1223mv=0(&|$)/.test(globalThis.location?.search || '');
+      u._asN = moved < 0.8 && !fighting && (u.group?.order === 'attack' || u.group?.order === 'path' || k1223mv) ? (u._asN || 0) + 1 : 0;
       if (u._asN < 12) continue;
       if (Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) > 30 || (u._asN >= 20 && u.offscreen)) { try { rt.army.despawn(u); } catch (e) { /* 外せなければそのまま */ } }
       // 届かない行き先も消し、同じ点へ戻らず近くの敵や持ち場を選び直す。
@@ -232,7 +236,8 @@ function k26Waves(rt) {
     //   （act bot 11/18 19:22 552秒 honmaru ★★）。本人の三十歩内で外せない時は、道を歩く組の半分より多くが十二秒動けなければ、
     //   その場の歩ける所を持ち場にして槍の横列に広げる（hold）
     for (const g of rt.army.groups) {
-      if (g.team !== me.team || g.isPlayerSquad || g.routed || g.noAI || g.fixed || g.order !== 'path' || !g.count) continue;
+      if (g.team !== me.team || g.isPlayerSquad || g.routed || g.noAI || g.fixed || !g.count) continue;
+      if (g.order !== 'path' && !(g.order === 'move' && !/[?&]k1223mv=0(&|$)/.test(globalThis.location?.search || ''))) continue;
       let n = 0, st = 0;
       for (const u of g.units) if (u.alive && !u.gone) { n++; if ((u._asN || 0) >= 12) st++; }
       if (n < 3 || st * 2 <= n) continue;
@@ -243,6 +248,9 @@ function k26Waves(rt) {
       if (!at) at = W.walkable?.(c.x, c.z) === false ? walkableNear(W, c.x, c.z, W.heightAt(c.x, c.z)) : c;
       if (!at) continue;
       g.anchor.x = at.x; g.anchor.z = at.z; g.path = null; g.pathIdx = 0; g.dest = null; g.marching = false; g.onArrive = null;
+      // 12/23 11時：move の組は共通の味方の寄せ（ally_goal.js）が八秒ごとに塀の向こうへ寄せ直し、構えに替えても数え直しの輪になる（act bot 1132 の★★三回）。
+      //   構えに替えたら六十秒は寄せ直さない（?k1223mv=0 で前）
+      if (g.order === 'move') g._agGo = rt.t + 60;
       g.order = 'hold'; g.formation = 'yari'; g.width = Math.max(g.width || 0, 7);
       for (const u of g.units) if (u.alive) { u._asN = 0; u.moveTo = null; u.aiT = 0; }
     }

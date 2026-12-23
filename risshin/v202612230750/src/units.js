@@ -3,6 +3,7 @@ import { prepareQuality, qualityThink } from './army_quality.js';
 import { F12O } from './f12_opaque.js';   // 12/19 F12：近い味方の槍を薄めない（?f12opaque=1・既定は切）
 import { F58_SAO, f58SaoDraw } from './f58_sao.js';
 import { F66_STD, f66StdDraw } from './f66_std.js';
+import { F85_TE, f85TeDraw } from './f85_te.js';
 import { F15SPILL, SPILL } from './f15_spill.js';
 import { psB, psE } from './perf_sec.js';
 import { woundTick } from './wounds.js';
@@ -3349,6 +3350,7 @@ export class Army extends ArmyShape {
     // 中景の焼いた動きの兵（crowd_vat.js）：手を見せ直す兵の行列も、下の束ねの前に今のコマへそろえる
     if (this.vatDraw && cam) this.vatDraw(cam);
     if (F66_STD) f66StdDraw(this);   // 12/23 F58：骨の旗持ちの隊旗を、描く姿の骨の手へ（?f66std=1・腕を一コマおきに動かす兵）
+    if (F85_TE) f85TeDraw(this);   // 12/23 F85：描く姿の骨の手と得物の束の離れを、描く直前にもう一度寄せる（?f85te=1・f85_te.js）
     if (F58_SAO) f58SaoDraw(this);   // 12/19 F58：兵に持たせた幟・馬印の竿を、今描く焼いた動きの手へ（?f58sao=1・f58_sao.js）
     this.selectShadows(this.playerUnit?.pos || this.world.lastFocus);
     // 描かない早送りの後の一枚（写真・測り）も、遊びの時と同じく遠い兵を束の軽い形へ写してから描く

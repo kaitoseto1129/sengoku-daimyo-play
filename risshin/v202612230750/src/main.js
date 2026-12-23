@@ -75,6 +75,8 @@ import { noteBattleStart } from './crash_note.js';
 import { HeatWatch } from './heat_watch.js';
 const CMP_DEDUP = !/[?&]k1212cmp=0/.test(location.search);
 const K1211_27 = !/[?&]k1211_27=0/.test(location.search),K1211_28 = !/[?&]k1211_28=0/.test(location.search);
+// K1339（kaito 12/20）：戦の後の評定・戦功・実績を一枚の「結果」に。首実検の札と昇進の場面を挟まず、結果の一枚の釦は［次の戦へ］［もう一度］だけ（?k1339=0 で前）
+const K1339 = !/[?&]k1339=0/.test(location.search);
 // 自動計測専用：x_pr75（倍率0.75。x_pr70も可）・x_noshadow・x_noai（兵の判断と当たりを停止）・x_noskin（骨を停止）・x_nosmoke（煙・炎・土埃なし）・x_simplemat（照明なし）。通常の高画質には適用しない。
 // 既存の札：x_nopost・x_nobloom・x_sm1024・x_noao・x_nodof・x_norays・x_sec180・x_shfull・x_bloomblend。
 const APX = (() => {
@@ -3911,7 +3913,7 @@ const game = {
       //   前は釦が出て、押すと戦の一覧へ戻るだけだった（次の戦へ進まないように見える）。「戦の一覧へ戻る」の釦は今まで通りある
       else if (won && (backTo === 'hub' || backTo === 'samurai') && !(backTo === 'samurai' && !BATTLES[i + 1] && !NEXT_CHAPTER[scenarioKey()])) actions.push({ label: backTo === 'samurai' && !BATTLES[i + 1] && NEXT_CHAPTER[scenarioKey()] ? NEXT_CHAPTER[scenarioKey()].label : '次の戦へ', primary: true, fn: () => this.nextFromResult(i) });
       actions.push(won ? retry : again);   // K648：負けた後は続きからでなく、始めからの『もう一度挑む』（12/04 kaito ④）
-      actions.push({ label: '戦の一覧へ戻る', home: true, primary: !won, fn: () => (backTo || this.homeSaved() ? this.backToHub() : this.title()) });   // K476：試しの戦の後も、本編の保存があれば題でなくホーム
+      if (!K1339 || !actions.length) actions.push({ label: '戦の一覧へ戻る', home: true, primary: !won, fn: () => (backTo || this.homeSaved() ? this.backToHub() : this.title()) });   // K476・K1339：次の戦が無い時だけ：試しの戦の後も、本編の保存があれば題でなくホーム
     // 11/21 cloud-41（章の通し）：豊臣・徳川・武田・上杉編の最初の戦の「しくじり」を G.rank === 0 で見ていたため、手柄の点（merit.js）で
     //   勝っても位が雑兵のまま（武田編・上杉編）だと、勝ったのに城下へ進む釦が出ず「もう一度・戦の一覧へ戻る」だけで止まった。任務を果たしたかで見る
     } else if (i === 0 && !r.mainDone) {
@@ -3925,21 +3927,28 @@ const game = {
       save(G);
       actions.push({ label: '後日譚へ', primary: true, fn: () => epilogueScreen(G, () => finalScreen(G, () => this.title(), () => this.japanMap('final'), this.toyoNext())) });
       actions.push(won ? retry : again);
-      actions.push({ label: '戦の一覧へ戻る', home: true, fn: () => this.base() });
+      if (!K1339) actions.push({ label: '戦の一覧へ戻る', home: true, fn: () => this.base() });
     } else {
       save(G);
       // 墨の帯で「清洲へ戻る」と一枚挟んでから城下へ（827）
       const toTown = () => inkBand(`${(BATTLES[G.battle] && BATTLES[G.battle].town) || '城下'}へ戻る`, BATTLES[i].name, () => this.base());
       const sign = (f, to) => () => (G.rank >= 1 && !G.aijirushi ? aijirushiScreen(G, () => { save(G); f(); }, to) : f());
       // 12/11 kaito_play_1211 の28・29：戦の後は「ホームに戻る」が主。勝手に次の戦へ出ない（次の戦はホームの出陣から本人が選ぶ）
-      if (won && !K1211_28) actions.push({ label: '次の戦へ', primary: true, fn: sign(() => this.nextFromResult(i), '次の戦の支度') });
+      if (K1339) {
+        // K1339：［次の戦へ］が一番大きく、もう一つは［もう一度］。負けて次へ進めない時だけ［ホームに戻る］を残す（出口を無くさない）
+        if (won) actions.push({ label: '次の戦へ', primary: true, fn: sign(() => this.nextFromResult(i), '次の戦の支度') });
+        else if (PASS_ON && !G.lord && BATTLES[i + 1]) actions.push({ label: '次の戦へ', fn: sign(() => { markPassed(BATTLES[i].id); this.nextFromResult(i); }, '次の戦の支度') });
+        actions.push(won ? retry : { ...again, primary: true });
+        if (!won && !(PASS_ON && !G.lord && BATTLES[i + 1])) actions.push({ label: 'ホームに戻る', home: true, fn: sign(() => this.base()) });
+      }
+      else if (won && !K1211_28) actions.push({ label: '次の戦へ', primary: true, fn: sign(() => this.nextFromResult(i), '次の戦の支度') });
       // 12/10 試し遊びの人（稲葉山で詰まった）：勝てなくても次の戦へ進める（勝ちの印は付けず、次の戦の解禁にだけ数える・?k1210pass=0 で前）
       else if (!won && PASS_ON && !G.lord && BATTLES[i + 1] && !K1211_28) actions.push({ label: '次の戦へ進む', fn: sign(() => { markPassed(BATTLES[i].id); this.nextFromResult(i); }, '次の戦の支度') });
-      if (K1211_28) actions.push({ label: 'ホームに戻る', home: true, primary: true, fn: sign(() => { if (!won && PASS_ON && !G.lord && BATTLES[i + 1]) markPassed(BATTLES[i].id); this.base(); }) });
-      actions.push(won ? retry : again);   // K648・12/04 kaito ④
-      if (!K1211_28) actions.push({ label: '城下へ', home: true, primary: !won, fn: sign(toTown) });
+      if (K1211_28 && !K1339) actions.push({ label: 'ホームに戻る', home: true, primary: true, fn: sign(() => { if (!won && PASS_ON && !G.lord && BATTLES[i + 1]) markPassed(BATTLES[i].id); this.base(); }) });
+      if (!K1339) actions.push(won ? retry : again);   // K648・12/04 kaito ④
+      if (!K1211_28 && !K1339) actions.push({ label: '城下へ', home: true, primary: !won, fn: sign(toTown) });
       // 戦と戦の間の選び（11/8）：次の戦へが一番目立つ。装備と配下は城下の札をそのまま開く
-      if (!G.lord) {
+      if (!G.lord && !K1339) {
         const tab = (t) => sign(() => baseScreen(G, G.battle, r, this, { tab: t, onLeave: () => this.base(), backLabel: '戻る' }));
         actions.push({ label: '装備変更', fn: tab('shop') });
         if (RANKS[G.rank].squad > 0) actions.push({ label: '配下確認', fn: tab('squad') });
@@ -3973,7 +3982,7 @@ const game = {
       // 段2の一歩目：昇進の後に「手柄の評定」で褒美を一つ選ぶ（hyojo.js）
       const reward = () => (r.mainDone && hyojoOn(G) && BATTLES[i].id !== 'honnoji' && i < BATTLES.length - 1 ? hyojoScreen(G, r, show, save) : show());
       const afterAward = () => {
-        if (r.promoted && !G.lord) promoScreen(gBefore, G, r, reward);
+        if (r.promoted && !G.lord && !K1339) promoScreen(gBefore, G, r, reward);   // K1339：出世は結果の一枚の褒美の列に出す
         else reward();
       };
       // 桶狭間に勝った時だけ、史実の札を一枚（義元の首・今川の退き・元康の自立。okehazama_after.js）
@@ -3988,7 +3997,7 @@ const game = {
       }
       // 主君の前の論功の札は出さない（kaito 11/1「戦の後のボタンが多すぎる。信長の許しなど何度も押させない」）。感状は記録に残す
       afterAward();
-    }, { skip: G.practice || !!BATTLES[i].noKubi }));   // noKubi：首実検を挟まない戦（淀の野。tokugawa_line.js）
+    }, { skip: G.practice || !!BATTLES[i].noKubi || K1339 }));   // K1339：首実検の読み上げの札も結果の一枚へまとめる   // noKubi：首実検を挟まない戦（淀の野。tokugawa_line.js）
     // 勝った後の版図の地図・稲生の後の史実の札は挟まない（kaito 11/1：戦の後に押させる数を減らす）。昇進の場面と結果の画面だけ
     if (winSnap) { winTrail('戦を片付けた'); playWinMap(winSnap, BATTLES[i]?.name || '', replayMap, showResult); }   // 12/23 K564：片付けた後に振り返りの地図（k1223_winmem.js）
     else showResult();

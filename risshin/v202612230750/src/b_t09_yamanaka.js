@@ -89,6 +89,8 @@ const K1219HL_OFF = typeof location !== 'undefined' && /[?&]k1219hl=0/.test(loca
 const K1219HS_OFF = typeof location !== 'undefined' && /[?&]k1219hs=0/.test(location.search);
 // 12/19 13時 UTC 持ち主 クラウド kaito2：康長が討たれて崩れた旗本が、北へ逃げて本丸の北の土塁の内 (26,-119) に十九〜二十四人・二十五〜二十九組重なり、九十秒余り止まった（本丸の口は南の一つだけ）。?k1219fl=0 で前
 const K1219HP_OFF = typeof location !== 'undefined' && /[?&]k1219hp=0/.test(location.search);   // 本丸の内の守りを端の群れから歩かせない の前後の比べ
+const K1223RL_OFF = typeof location !== 'undefined' && /[?&]k1223rl=0/.test(location.search);   // 本丸の外へ出た殿を落とす の前後の比べ
+const K1223GS_OFF = typeof location !== 'undefined' && /[?&]k1223gs=0/.test(location.search);   // 突き入りの前も▼で間宮を指す の前後の比べ
 const K1219FL_OFF = typeof location !== 'undefined' && /[?&]k1219fl=0/.test(location.search);
 const honAnchor = (F) => (F.honOut && !K1219HS_OFF ? { x: 21, z: -68 } : { x: 23, z: -77 });
 const K1212Q = !(typeof location !== 'undefined' && /[?&]k1212q=0/.test(location.search));   // 12/12 総掛かりの刻限に康長を本人へ打って出させる の前後の比べ
@@ -705,6 +707,11 @@ const t09_yamanaka = {
         } else { x = -32; z = 176; label = '出丸の土橋'; }
       } else if (mu && cnt(mu) && !mu.gone && mu.pos.x <= -30) {
         x = mu.pos.x; z = mu.pos.z; label = '間宮康俊';
+      // 12/23 11:55 UTC クラウド kaito2 山中城の一時間の持ち主（せっかち bot --mobile 描かず 1124・1139 二本とも 67秒 dai ★★「61秒、任務札が変わらず敵もいない」・POSLOG）：
+      //   突き入りの前（F.mamiya 無し）は金の▼が出丸の真ん中 (-46,176) を指し、赤い印「間宮康俊」(-40,136) と四十m 離れていた。本人は▼に着いて
+      //   間宮の突き入り（九十秒）を五十秒待った→突き入りの前も、出丸の内の間宮その人を▼で指す（着けば間宮が突き入る）。?k1223gs=0 で前
+      } else if (!K1223GS_OFF && !F.mamiya && (() => { const m = F.dai?.units.find((u) => u.type === 'busho'); return m && cnt(m) && !m.gone && m.pos.x <= -30 && m.pos.z < 200; })()) {
+        const m = F.dai.units.find((u) => u.type === 'busho'); x = m.pos.x; z = m.pos.z; label = '間宮康俊';
       } else { x = KURUWA.dai.x; z = KURUWA.dai.z; label = '岱崎出丸'; }
     }
     else if (F.step === 2 || ((F.step === 3 || F.step === 4) && p.z >= SHOJI.z0 + 2)) {
@@ -1769,6 +1776,18 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
         for (const u of g.units) {
           if (!cnt(u) || u.gone || u.fleeing || u.atk || u.swing || u.target === pu) continue;
           if (Math.hypot(u.pos.x - pp.x, u.pos.z - pp.z) < 7 && !rt.army.wallBetween?.(u.pos, -1, pp)) { u.target = pu; u.aiT = 0; }
+        }
+      }
+      // 12/23 11:50 UTC クラウド kaito2 山中城の一時間の持ち主（せっかち bot --mobile 描かず 1124 518秒 honmaru ★★「74秒、任務札が変わらず敵もいない」）：
+      //   殿が本丸の東の土塁を下りて外 (43,-63) で寄せ手と斬り合い、印もそこを指したので本人が追って本丸の外へ下り、口 (24,-84) へ戻るのに
+      //   二の丸の登り道 (16,-20) を大回りして六十秒（殿の段が刻限の百十秒まで続いた）→本丸の縁から五m より外へ出た殿・二の手の兵は、
+      //   本人の八m 内で斬り合う者を除き落ちる（殿は本丸の奥に踏みとどまる者だけ。数え・印から外れる）。?k1223rl=0 で前
+      if (!K1223RL_OFF) for (const g of [F.hon, F.hon2]) {
+        if (!g || gone(g)) continue;
+        for (const u of g.units) {
+          if (!cnt(u) || u.gone || u.fleeing) continue;
+          if (Math.hypot(u.pos.x - KURUWA.hon.x, u.pos.z - KURUWA.hon.z) < KURUWA.hon.r + 5 || Math.hypot(u.pos.x - pp.x, u.pos.z - pp.z) < 8) continue;
+          u.target = null; u.atk = null; u.swing = null; u.fleeing = true; u.dmg = 0;
         }
       }
       // 12/12 05:45 UTC クラウド 山中城の持ち主（act bot --mobile 描かず 931秒の回・921秒 ★★：松田の殿 七人が攻めの下知・行き先無のまま
@@ -2957,13 +2976,13 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
       // 時間だけで突き入らせると、後から近づいた一柳が間宮の最期の後に撃たれてしまう。
       // 11/18 クラウド kaito2（act bot 232秒）：本人が印「間宮康俊」（手勢の真ん中）に着いても、一柳が撃たれる前は突き入りが始まらず、六秒なにも起きなかった。
       //   印の六m 内に四秒立てば、間宮が手勢を率いて突き入る（K175 着いたら必ず一つ起こす）
-      { const c = F.dai.count > 0 && F.dai.center(); const at = c && T > 60 && Math.hypot(c.x - p.x, c.z - p.z) < 6;
+      { const c = F.dai.count > 0 && F.dai.center(); const at = c && T > (K1223GS_OFF ? 60 : 25) && Math.hypot(c.x - p.x, c.z - p.z) < (K1223GS_OFF ? 6 : 9);   // 12/23 ▼で間宮へ着けば二十五秒から突き入る（上の goalSignTarget の 12/23）
         if (!at) F.daiAtT = null; else if (F.daiAtT == null) F.daiAtT = rt.t; }
       const atMark = F.daiAtT != null && rt.t - F.daiAtT > 4;
       // 11/18 クラウド kaito2（act bot 十戦：出丸の段 52〜361秒）：一柳が撃たれないままだと間宮の突き入りが二分半まで来ない。一分半で間宮が突き入る（一柳の討死はその後でも起きる）
       // 11/18 クラウド kaito2（act bot 二戦目）：本人が出丸の脇の土橋の東の端（間宮から18〜19m・出丸の真ん中から40m）で止まり、
       //   間宮は西の口で持ち場を守ったまま、出丸の段が四百二十秒続いた（間宮は味方が討った）。間宮の26m 内に合わせて二十秒いれば、間宮が本人へ突き入る
-      if (mu && cnt(mu) && !mu.gone && T > 40 && Math.hypot(mu.pos.x - p.x, mu.pos.z - p.z) < 26) F.muCloseT = (F.muCloseT || 0) + dt;
+      if (mu && cnt(mu) && !mu.gone && T > (K1223GS_OFF ? 40 : 25) && Math.hypot(mu.pos.x - p.x, mu.pos.z - p.z) < 26) F.muCloseT = (F.muCloseT || 0) + dt;
       else F.muCloseT = 0;
       const muClose = (F.muCloseT || 0) > 20;
       if ((F.ichiShot || F.ichiLost || T > 150 && !ichiShooter || T > 90 || atMark || muClose) && !F.mamiya && mu && mu.alive && F.dai.count > 0 && (muNear || T > 150 && Math.hypot(p.x - KURUWA.dai.x, p.z - KURUWA.dai.z) < 90) && (F.dai.count < F.daiN * 0.6 || T > 25)) {

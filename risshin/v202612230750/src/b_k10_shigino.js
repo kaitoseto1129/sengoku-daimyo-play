@@ -286,6 +286,12 @@ function s4tough(F, q, rt) {
   if (K10S4Q_OLD || q === !!F._s4t) return;
   F._s4t = q;
   for (const g of [F.wata, F.kimu]) if (g) g.defMultNpc = q ? (K10S3T_OLD ? 2 : 3) : 0;
+  // 12/23 12:20 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 1150・1158 の二本とも段④の本人の討0。足跡 s4b 早送り：段④の来援の討たれ十五人のうち
+  //   榊原の後詰六・水原の鉄砲四＝鉄砲の弾は百m 内で一発で倒す〔K644〕ので、刃の固さ（defMultNpc）も弾の三割五分（dmgMult）も効かず、本人の前に来る前に撃ち倒されていた）：
+  //   同じ間（本人が三人討つか刻限まで）は来援の組に共通の gunGuard（一発で倒れず弾の傷を三で割る・稲葉山の寄せ手と同じ）を立てる（撃つ数・煙・音・本人の刃は同じ）。?k10s4gg=old で前
+  //   12:20 同（直した後の足跡 s4c：弾は止んだが、本人の四十m 先の堤で上杉の後備え・榊原の後詰の槍が来援を二十人あまり討った＝刃は家の強さの比・兵どうしの一・六倍が三分の一の固さを越える）
+  //   → 同じ間は共通の npcTakeMult（本人でない兵の刃をその倍に・鳥取と同じ）も〇・二に。
+  if (!/[?&]k10s4gg=old\b/.test(globalThis.location?.search || '')) for (const g of [F.wata, F.kimu]) if (g) { if (q) { g._s4gg ??= g.gunGuard ?? null; g._s4nt ??= g.npcTakeMult ?? null; g.gunGuard = 3; g.npcTakeMult = 0.2; } else if (g._s4gg !== undefined) { if (g._s4gg == null) delete g.gunGuard; else g.gunGuard = g._s4gg; if (g._s4nt == null) delete g.npcTakeMult; else g.npcTakeMult = g._s4nt; g._s4gg = g._s4nt = undefined; } }
   // 19:55 同：上杉の後備え（堤の東で待つ六人の組）は、本人が三人討つか七十秒まで槍を控える（振る刃を三割五分に・数と受ける刃は同じ）
   if (K10S3T_OLD || !rt) return;
   // 12/20 03:00 UTC クラウド 鴫野の一時間の持ち主（足跡 _shig_s4act 0250：段④の四十七秒で本人の討0・来援二十四人のうち六人は動かない後詰「丹羽長重の後詰」の刃が討ち、

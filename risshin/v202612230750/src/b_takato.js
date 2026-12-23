@@ -2786,6 +2786,22 @@ takato.update = function (rt, dt) {
     } else F.tkRoad2T0 = null;
     if (F.tkRoad2CallT != null && rt.t - F.tkRoad2CallT < 4) rt.objProgress('main', F.honFell ? '道の印を伝い、本丸の旗の下へ急げ' : '道の印から、味方に続いて進め');
   }
+  // 12/23 06:10 UTC クラウド 高遠の一時間の持ち主（act bot --mobile 0519 の 234秒 ★★ ⑤の頃 印「寄せ道へ戻る」に着いて6秒なにも起きない）：
+  //   四十五秒動けない時の戻りの印（takato/stuck.js の tk-recover・同じ「寄せ道へ戻る」）は、上の二つの一行替えのどちらにも入らず、
+  //   零・八m 内へ入るまで消えないので、詰まった味方の後ろの十m 内に立つと札も声も変わらなかった。戻りの印の十m 内に三秒立てば
+  //   四秒だけ一行を替え、三m 内で三秒近づけなければ着いたと見て印を外す（字は足さない・?k1223rc=0 で前）
+  if (guide === 'tk-recover' && F.tkRecovery && !/[?&]k1223rc=0(&|$)/.test(globalThis.location?.search || '')) {
+    const q = F.tkRecovery, rp = rt.player.u.pos, d = Math.hypot(q.x - rp.x, q.z - rp.z);
+    if (d < 10) {
+      const k = `${Math.round(q.x / 5)},${Math.round(q.z / 5)}`;
+      F.tkRecT0 ??= rt.t;
+      if (rt.t - F.tkRecT0 > 3 && (F.tkRecKey !== k || rt.t - (F.tkRecCallT ?? -99) > 30)) { F.tkRecKey = k; F.tkRecCallT = rt.t; F.tkRecT0 = rt.t; }
+      const b = F.tkRecBest || (F.tkRecBest = { k: '', d: 1e9, t: 0 });
+      if (b.k !== k || d < b.d - .3) { b.k = k; b.d = d; b.t = rt.t; }
+      else if (d < 3 && rt.t - b.t > 3) { F.tkRecovery = null; rt.unmark('tk-recover'); F.tkRecBest = null; }
+    } else F.tkRecT0 = null;
+    if (F.tkRecCallT != null && rt.t - F.tkRecCallT < 4) rt.objProgress('main', '道の印から、味方に続いて門へ進め');
+  }
 };
 
 // 城攻めの部品（siege_kit.js。battle.js が組み、毎コマ動かす）：大手の枡形・横矢の張り出しは縄張り（castles/takato.js）が建てる。

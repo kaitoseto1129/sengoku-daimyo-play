@@ -1545,6 +1545,18 @@ function guardPinAt(rt, b) {
   let best = null, bd = Infinity; const p = rt.player.u.pos, w = rt.world;
   for (const u of b.real?.units || []) { if (!u.alive || u.fleeing || u.perch || u.climb) continue; if (w?.walkable?.(u.pos.x, u.pos.z) === false) continue; const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z); if (d < bd) { bd = d; best = u.pos; } }
   if (best) { b._pinLast = { x: best.x, y: best.y, z: best.z }; return best; }
+  // 12/23 10:10 UTC クラウド 高遠の一時間の持ち主（act bot --mobile 0712 の 218秒★★ 印「二の丸の備え」に着いて六秒なにも起きない）：
+  //   歩ける所に兵がいない時、前のピン（_pinLast）は誰もいない所に残る。生きた兵が塀際・段の縁にいる時は、本人に一番近い兵の
+  //   脇の歩ける地面（二〜八m の輪）へピンを移す。兵がいない時だけ前のピン。?k1223gp2=0 で前
+  if (w?.walkable && !/[?&]k1223gp2=0(&|$)/.test(globalThis.location?.search || '')) {
+    let nu = null, nd = Infinity;
+    for (const u of b.real?.units || []) { if (!u.alive || u.fleeing) continue; const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z); if (d < nd) { nd = d; nu = u.pos; } }
+    if (nu) {
+      let bx = null, bz = 0, bdd = Infinity;
+      for (let r = 2; r <= 8; r += 2) { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = nu.x + Math.cos(a) * r, z = nu.z + Math.sin(a) * r; if (w.walkable(x, z) === false) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < bdd) { bdd = d; bx = x; bz = z; } } if (bx !== null) break; }
+      if (bx !== null) return (b._pinLast = { x: bx, y: w.heightAt?.(bx, bz) ?? nu.y, z: bz });
+    }
+  }
   // 11/18 クラウドす（act bot「行けず：492〜528秒 本丸の備え（歩けない地面）」）：歩ける所に兵がいない時は前のピンのまま。無ければ備えの真ん中から近い歩ける地面を輪に探す
   if (b._pinLast) return b._pinLast;
   if (w?.walkable && w.walkable(b.pos.x, b.pos.z) === false) {
@@ -2036,7 +2048,17 @@ const takato_siege = {
       // 12/19 21:55 UTC クラウド 高遠の一時間の持ち主（act bot --mobile 2134 の 376秒・2145-2 の 416秒で倒れた〔鉄砲 38・59〕：二の丸へ退いた『三の丸の鉄砲（塀の上）』が
       //   十四〜二十五m から背・横を撃ち続け、仁科の旗本と挟まれた）：その鉄砲衆の本人への当たりも同じ五秒十二までの内に数える（撃つ数・音・煙・味方への当たりは同じ・?k1219sg=0 で前）
       const SG = !/[?&]k1219sg=0(&|$)/.test(globalThis.location?.search || '');
+      const LW = !/[?&]k1223lw=0(&|$)/.test(globalThis.location?.search || '');
       P.takeDamage = function (a, s) { const k826 = (s?.group?.k826 || (SG && (s?.group === rt.flags.sanGun?.real || s?.group?.name === '三の丸の鉄砲（塀の上）'))) && this.u.hitKind === 'gun', hp0 = this.u.hp; const d = td.call(this, a, s);
+        // 12/23 07:50 UTC クラウド 高遠の一時間の持ち主（act bot --mobile 0744＝533秒・0745＝379秒で倒れた：命四割を切って二の丸の西の寄せ道 (-21〜-28,-10〜-15) で
+        //   退く本人を『塀の裏の城方の鉄砲衆』『三の丸の鉄砲（塀の上）』が十二〜二十二m から、台所の若衆・はなが十八〜二十一m から重ねて 110→0 と二十五秒で削った）：
+        //   命四割を切った間は、八m より遠くからの当たり（鉄砲・矢・遠くの者の当たり）を五秒の内に合わせて四までにする（越えた分は消す。
+        //   近くの刃・撃つ数・音・煙・怯み・味方への当たりは同じ・?k1223lw=0 で前）
+        if (LW && this.u.alive !== false && s?.pos && hp0 < (this.u.maxHp || 125) * 0.4 && Math.hypot(s.pos.x - this.u.pos.x, s.pos.z - this.u.pos.z) > 8) {
+          const w = rt.flags._tkLow || (rt.flags._tkLow = { t: -1e9, sum: 0 }); if (rt.t - w.t > 5) { w.t = rt.t; w.sum = 0; }
+          const lost = Math.max(0, hp0 - this.u.hp), keep = Math.min(lost, Math.max(0, 4 - w.sum));
+          w.sum += keep; if (lost > keep && this.u.alive !== false) this.u.hp = Math.max(0, hp0 - keep);
+          return d; }
         if (k826 && this.u.alive !== false) { const w = rt.flags._tk826 || (rt.flags._tk826 = { t: -1e9, sum: 0 }); if (rt.t - w.t > 5) { w.t = rt.t; w.sum = 0; }
           const lost = Math.max(0, hp0 - this.u.hp), room = Math.max(0, 12 - w.sum), keep = Math.min(lost, room) + Math.max(0, lost - room) * 0.2;
           w.sum += keep; if (lost > keep && this.u.hp > 0) this.u.hp = Math.min(this.u.maxHp || hp0, hp0 - keep); }

@@ -2145,7 +2145,26 @@ addMeisho(t05_ichinomiya, [['一宮城', HILL], ['水の手', WATER]]);
 //   （城方の最後の打って出の形。一波の数・強さ・波の刻は共通のまま）。小倉丸の外（本丸の東の塀の外など）では塀を挟むので前の通り。?k1223ichwp=0 で前
 if (!/[?&]k1223ichwp=0(&|$)/.test(globalThis.location?.search || '')) {
   const inCastle = (p) => p && p.x > -31 && p.x < -1 && p.z > 91 && p.z < 109;   // 小倉丸（rectPoly -32..0, 90..106）と本丸の口の内
-  t05_ichinomiya.k780WavePlace = (rt, p) => (inCastle(p) ? { x: p.x > -16 ? -31 : -9, z: 125 } : null);
+  // 12/23 11時 クラウド 一宮の持ち主（08:40 の【次】②：小倉丸の外＝本丸の東の塀の外 (-1,126) などでは出所が無く、共通の k830 の九十五m 先に立ち
+  //   塀に阻まれ九十m から寄れなかった）：小倉丸の外では、本人と同じ高さ（四m 内）・間に塀も谷も挟まない・画面に映らない十八〜三十m の所を、
+  //   城の外の側（本丸から本人へ向かう向き）から先に探して組み、本人へ寄せる。見つからなければ前の通り共通の出所。?k1223ichout=0 で前
+  const OUT_ON = !/[?&]k1223ichout=0(&|$)/.test(globalThis.location?.search || '');
+  let outAt = null;
+  const outSpot = (rt, P) => {
+    const H = (x, z) => rt.world.heightAt(x, z), y0 = rt.player?.u?.pos?.y ?? H(P.x, P.z), wb = rt.army?.wallBetween?.bind(rt.army);
+    const dip = (x, z) => { for (let k = 1; k < 8; k++) { const t = k / 8; if (H(P.x + (x - P.x) * t, P.z + (z - P.z) * t) < y0 - 3) return true; } return false; };
+    const d0 = Math.atan2(P.x + 16, P.z - 98);   // 本丸（小倉丸の真ん中）から本人へ向かう向き（x＝sin・z＝cos）
+    for (const r of [30, 24, 18]) for (let i = 0; i < 16; i++) {
+      const d = d0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8;
+      const x = P.x + Math.sin(d) * r, z = P.z + Math.cos(d) * r;
+      if (inCastle({ x, z }) || Math.abs(H(x, z) - y0) >= 4 || dip(x, z) || rt.world.walkable?.(x, z) === false) continue;
+      try { if (wb && wb(P, 0, { x, z })) continue; } catch (e) { continue; }
+      if (seenSpot(rt, x, z)) continue;
+      return { x, z };
+    }
+    return null;
+  };
+  t05_ichinomiya.k780WavePlace = (rt, p) => (outAt = inCastle(p) ? { x: p.x > -16 ? -31 : -9, z: 125 } : (OUT_ON ? outSpot(rt, p) : null));
   t05_ichinomiya.k780PlacePop = true;
-  t05_ichinomiya.k780FocusMe = (rt) => inCastle(rt.player?.u?.pos);
+  t05_ichinomiya.k780FocusMe = (rt) => inCastle(rt.player?.u?.pos) || (OUT_ON && !!outAt);
 }

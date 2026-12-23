@@ -361,10 +361,16 @@ function survive(b, inp) {
       // 一人を相手にし、元気か、手当てを終えて味方の列へ戻れた時だけ隙を突く。
       const reach = p.weapon === 'sword' ? 1.9 : 2.8;
       const faceDist = attacker ? ad : pursuer ? pd : fd;
-      if (!critical && (!hurt || (!canTreat && supported)) && !u.mobbed && close <= 1 && !attacker && canStrike(p, face) && faceDist < reach &&
+      // 12/23 12:10 UTC クラウド k06 持ち主（関ヶ原⑩の足跡：柵の口で常に囲まれ（mobbed）、命100のまま避けの中で一度も突かず 587〜931秒 討0）：
+      //   戦が botMobStrike を返す間は、囲まれていても刃が届く寸前でなければ目の前の一人を突く（bot の手だけ・定めた戦だけ）
+      const mobOk = !hurt && !(impact <= 0.35) && !!b.def.botMobStrike?.(b);
+      if (!critical && (!hurt || (!canTreat && supported)) && (mobOk && foe && fd < reach && canStrike(p, foe) || !u.mobbed && close <= 1 && !attacker && canStrike(p, face) && faceDist < reach) &&
           !tired && p.sta >= 18 &&
           (p.weapon === 'sword' || p.weapon === 'spear')) {
         // 突きの待ち時間に構え直すと、槍を解く半秒を毎回やり直してしまう。
+        // 囲まれての突きは、今まさに打ち込んで来る者でなく、一番近い隙のある者を突く（打ち手を的にすると待ちの間に構え直し続けた）
+        const mf = mobOk && (u.mobbed || attacker) && foe && foe !== attacker && fd < reach ? foe : null;
+        if (mf) { inp.guardHold = false; patientStrike(p, inp, mf, fd); } else
         patientStrike(p, inp, face, faceDist);
         inp.axis = null;
         inp.k.delete('KeyW'); inp.k.delete('KeyS'); inp.k.delete('KeyA'); inp.k.delete('KeyD');

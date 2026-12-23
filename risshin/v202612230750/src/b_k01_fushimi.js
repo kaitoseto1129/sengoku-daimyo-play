@@ -1493,7 +1493,9 @@ const k01_fushimi = {
         noRefill: true, onEnd: (rt2) => this.delay(rt2, 15) }),
       // ① 東の隅櫓：梯子で石垣を越えた島津勢が三の丸の東へ入る（敵は一方向でない）
       // 11/17 K358 iMac n-kwatch：上限の無い戦う段は七分（b_depth.js AB_LIMIT）まで延び、act bot で隅櫓の段が128→757秒（新手の数は 22/22 で満ちたまま）・戦は1260秒で打ち切りの失敗だった。段の上限を戦の側で決める
-      cFight({ at: { x: 16, z: 38 }, obj: '三の丸の東の隅櫓を救え', max: 90, limit: 120,
+      // 12/23 10:40 UTC クラウド 伏見の一時間の持ち主（act bot --mobile 1027：①が 143→459秒の三百十六秒。本人は櫓に二十四m までしか寄れず、櫓の前へ引き戻す二手の
+      //   戻りの猶予（b_depth の k712Grace・_k712BackAt 二十五秒）が戻すたびに延びて上限百二十秒が効かなかった）：①は上限で切る（hardLimit・敵の数と刃は同じ・__apx.k01hard1=0 で前）
+      Object.assign(cFight({ at: { x: 16, z: 38 }, obj: '三の丸の東の隅櫓を救え', max: 90, limit: 120,
         say: [['使番', '東の隅櫓に梯子！　島津が乗り込みます！']],
       // 11/17 K168 クラウド kaito2：(20,40) は東の隅櫓の土台（x 19.6〜28.4・z 38.1〜45.9）の内で、乗り込んだ島津勢が土台の中に生まれ押し出されていた。櫓の前の空き地 (18,34) から出す
         // 12/05 03:50 UTC クラウド伏見の一時間の持ち主（act bot POSLOG：二番手が隅櫓 (16,38) を離れ二の丸の東 (30,−9) の味方を追い、本人は (0,18) で三十七m 届かず段が時切れの百五秒・①の討ち取り0〜1）：
@@ -1504,7 +1506,7 @@ const k01_fushimi = {
         //   梯子は一度きりでない。二番手を同じ梯子の下から出す（本人が着く頃に櫓の前で斬り合う相手が残る）
         //   06:55 UTC：二十六秒では POSLOG で本人（大手の外で崩れた宇喜多勢と斬り合い、段の五十秒目に着く）が着く前に動揺して崩れた（①の討ち取り 0・0・1）→四十四秒・十八秒は崩れない
         later: [{ t: 44, say: ['島津の侍', '続け！　梯子を離すな'], foes: () => [{ ...keep('梯子を続いて越えた島津勢', { x: 18, z: 34 }, 'shimazu', [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 6 }], { morale: 97, dmg: 0.24, seek: 24 }), noRout: 18, seekCap: 26, noGuard: true }] }],
-        noRefill: true, onEnd: (rt2) => this.delay(rt2, 8) }),
+        noRefill: true, onEnd: (rt2) => this.delay(rt2, 8) }), { hardLimit: globalThis.__apx?.k01hard1 !== 0 }),
       // ② 破城隊：掛矢と丸太で三の丸の門を叩く寄せ手
       cFight({ at: { x: 0, z: 52 }, obj: '三の丸の門で破城隊を止めろ', max: 90, limit: 120,
         say: [['鳥居の侍', '門を叩いておるぞ！　破城隊じゃ']],
@@ -1519,7 +1521,12 @@ const k01_fushimi = {
           : ((hd) => [12, 16, 20, 24, 28].map((t, i, a) => ({ t, if: (r) => { if (hd.done) return false; const p = r.player.u.pos;
             const n = r.army.units.filter((u) => u.alive && u.team === 1 && !u.fleeing && !u.isStruct && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 20).length;
             if (n >= 8 && i < a.length - 1) return false; hd.done = true; return true; },
-            foes: () => { rt.say('宇喜多の侍', '破城隊に続け！　門を押し破れ', 3.5); return [keep('破城隊に続く宇喜多勢', { x: 0, z: 88 }, 'ukita', [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 12 }, { type: 'gun', n: 3 }], { dmg: 0.24, seek: 60 })]; } })))({}),
+            // 12/23 11:55 UTC クラウド 伏見の一時間の持ち主（act bot --mobile 描かず 1146：この組の鉄砲三人が槍と一緒に本人へ寄り、一m 内から撃ち続け（受けた傷の八十五が鉄砲）③の門の内で命0）：
+            //   鉄砲は槍の後ろの土橋 (0,88) に残して遠くから撃たせる（数と刃は同じ・__apx.k01hajog=0 で前）
+            foes: () => { rt.say('宇喜多の侍', '破城隊に続け！　門を押し破れ', 3.5); return globalThis.__apx?.k01hajog === 0
+              ? [keep('破城隊に続く宇喜多勢', { x: 0, z: 88 }, 'ukita', [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 12 }, { type: 'gun', n: 3 }], { dmg: 0.24, seek: 60 })]
+              : [keep('破城隊に続く宇喜多勢', { x: 0, z: 88 }, 'ukita', [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 12 }], { dmg: 0.24, seek: 60 }),
+                 keep('土橋から撃つ宇喜多の鉄砲', { x: 0, z: 90 }, 'ukita', [{ type: 'gun', n: 3 }], { dmg: 0.24, seek: 12 })]; } })))({}),
         noRefill: true, onEnd: (rt2) => { this.delay(rt2, 8); rt2.say('使番', '大手、破られました！', 2.8); rt2.after(3, () => rt2.say('使番', '西側も敵が入りました！', 2.8)); } }),
       // ③ 最初の後退：二の丸へ。追って来る寄せ手を後ろで止める殿
       cMove({ to: { x: NI.x, z: NI.z + 2 }, obj: '二の丸へ退け', label: '二の丸の口', r: 9, max: 70, limit: 120,

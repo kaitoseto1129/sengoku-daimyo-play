@@ -3809,5 +3809,11 @@ export function* sekiField(rt, o = {}) {
 // 行き先を置く物差し（徳川編の座標のまま。手で数を写さない）。−x が西軍（天満山・笹尾山）、+x が東軍（桃配山）、+z の奥が伊勢街道
 export const SEKI_AT = { start: START, fuku: FUKU, nuke: NUKE, ukitaF: UKITA_F, ukitaH: UKITA_H, konishi: KONISHI, shimazu: SHIMAZU, sasao: SASAO, matsuo: MATSUO, otani: OTANI,
   ieyasu0: IEYASU0, ieyasu1: IEYASU1, honda: HONDA, hold5: HOLD5, sute1: SUTE1, sute2: SUTE2, shimaPath: SHIMA_PATH, ise: ISE, nakasendo: NAKASENDO };
+// 12/23 12:10 UTC クラウド k06 持ち主（11:35 の [未]：⑩の柵の口で bot は常に囲まれ、共通の避けの中の突きが「囲まれていない時だけ」で一度も振らず討0）
+//   →⑩の間、命が六割より多く息が三割より残る時は、囲まれていても目の前の一人を突く（playbot の botMobStrike・bot の手だけ・?k1223ms=0 で前）
+const K1223MS = typeof location === 'undefined' || !/[?&]k1223ms=0(&|$)/.test(location.search);
+k06_sekigahara.botMobStrike = (b) => K1223MS && b.flags.step === 10 && b.player.sta >= b.player.maxSta * 0.3;
+//   同じ⑩で息が 1〜15 に貼り付き（避けの駆け足で息が戻らない）突きの息が無かった→⑩の間、命が六割より多ければ避けを歩きにして息を残す（伏見の botWalkRetreat と同じ口・bot だけ）
+k06_sekigahara.botWalkRetreat = (b) => K1223MS && b.flags.step === 10 && b.player.u.hp > b.player.u.maxHp * 0.6;
 export { k06_sekigahara };
 export default k06_sekigahara;
