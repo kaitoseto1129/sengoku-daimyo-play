@@ -311,6 +311,7 @@ const SZ8CAP = !/[?&]sz8cap=0(&|$)/.test(globalThis.location?.search || '');   /
 const SZ12C = !/[?&]sz12c=0(&|$)/.test(globalThis.location?.search || '');   // 12/19 19 UTC 段12 は岩崎山の東の角で殿と当たり、そこで陣払いを見る
 const SZ1223J = !/[?&]sz1223j=0(&|$)/.test(globalThis.location?.search || '');   // 12/23 17 UTC 段9 で本人が東の肩から遠ければ、秀吉の旗本が本人の近くまで下りて落ち合う
 const SZ1223K = !/[?&]sz1223k=0(&|$)/.test(globalThis.location?.search || '');   // 12/23 18 UTC 終の逆寄せの間は印を新手（jikanPin）へ
+const SZ1223U = !/[?&]sz1223u=0(&|$)/.test(globalThis.location?.search || '');   // 12/23 20 UTC 段11 の立て直した備は本人へ押し出し、四人以下か三十秒まで段を終えない
 const SZ1223S = !/[?&]sz1223s=0(&|$)/.test(globalThis.location?.search || '');   // 12/23 18 UTC 段11 の入りに盛政の本隊が尽きていれば立て直した備を北の線に組む
 const SZ1223P = !/[?&]sz1223p=0(&|$)/.test(globalThis.location?.search || '');   // 12/23 14 UTC 段8 の追手を見えない近くに組む（端の陣から歩かせない）
 // 画面に映る所か（カメラの前・枠の内）
@@ -1842,8 +1843,12 @@ const t02_shizugatake = {
     {
       let at = null;
       try {
-        for (const c of [{ x: SAKU_LINE.x, z: SAKU_LINE.z - 6 }, { x: SAKU_LINE.x - 6, z: SAKU_LINE.z - 18 }, { x: SAKU_LINE.x + 8, z: SAKU_LINE.z - 26 }]) if (!szSeen(rt, c.x, c.z)) { at = c; break; }
-        if (!at) { const q = t02_shizugatake.k780WavePlace(rt, { x: SAKU_LINE.x, z: SAKU_LINE.z - 6 }); if (q && !szSeen(rt, q.x, q.z) && dist(q, SAKU_LINE) < 45) at = q; }
+        // 12/23 20:50 本人が北の線へ向かうと線の北の三か所はみな画面の内で、印に着くまで組めない回があった（act bot 2041・2042 の段11 が四戦とも上限の64秒）
+        //   →押し出す備なので、線の左右三十五〜四十m・北五十m も候補に足す（?sz1223u=0 で前）
+        const cands = [{ x: SAKU_LINE.x, z: SAKU_LINE.z - 6 }, { x: SAKU_LINE.x - 6, z: SAKU_LINE.z - 18 }, { x: SAKU_LINE.x + 8, z: SAKU_LINE.z - 26 }];
+        if (SZ1223U) cands.push({ x: SAKU_LINE.x - 36, z: SAKU_LINE.z - 8 }, { x: SAKU_LINE.x + 36, z: SAKU_LINE.z - 8 }, { x: SAKU_LINE.x - 40, z: SAKU_LINE.z - 30 }, { x: SAKU_LINE.x + 40, z: SAKU_LINE.z - 30 }, { x: SAKU_LINE.x, z: SAKU_LINE.z - 50 });
+        for (const c of cands) if (!szSeen(rt, c.x, c.z) && !(SZ1223U && inLakeBox(c.x, c.z))) { at = c; break; }
+        if (!at) { const q = t02_shizugatake.k780WavePlace(rt, { x: SAKU_LINE.x, z: SAKU_LINE.z - 6 }); if (q && !szSeen(rt, q.x, q.z) && dist(q, SAKU_LINE) < (SZ1223U ? 70 : 45)) at = q; }
       } catch (e) { at = null; }
       // 見えない所が無ければ一秒ごとに探し直す（目の前に湧かせない・端の陣から歩かせない）。印に着くまで
       if (!at) return;
@@ -1856,6 +1861,10 @@ const t02_shizugatake = {
       F.saku.kind4 = 'saku'; F.saku.defMultNpc = 3; F.saku.popOk = true;
       // 本物の兵の上限（K1270 既定 150）で名の無い兵が削られ二人しか出なかった（描かずの通し 18:48）→この備だけ十人まで出す（逃げる前の本隊の残りと入れ替わる）
       F.saku.capKeep = 10; F.groups.push(F.saku);
+      // 12/23 20:45 UTC クラウド 賤ヶ岳の持ち主（act bot 1854 の二戦で段11 の討 2・0：立て直した備は hold で線の北に据わり、本人が着いて
+      //   味方がそろうと八秒で段が終わった＋二戦目は印に着く前に上限）→立て直した備は組んだらすぐ本人へ押し出し（道の上で斬り合う）、
+      //   この備が残る間は「四人以下か三十秒」まで段を終えない（数と強さは同じ・?sz1223u=0 で前）
+      if (SZ1223U) { F._szRfG = F.saku; F.saku.order = 'attack'; F.saku.focus = rt.player.u; F.saku.aggro = 20; F.saku.seekRange = 60; rt.say('組頭', '盛政の備が押し出して来るぞ！　槍を揃えよ！', 2.6); }
     }
   },
   pushSaku(rt) {
@@ -2625,7 +2634,7 @@ const t02_shizugatake = {
           if (F.sakuJoined == null) F.sakuJoined = rt.t;
           if (F.sakuRetreat != null) {
             if (rt.t - F.sakuRetreat > 4) this.watchMaeda(rt);
-          } else if (left === 0 || fought >= 8 && (left <= 14 || fought > 100)) this.watchMaeda(rt);
+          } else if (left === 0 || fought >= 8 && (F._szRfG && F._szRfG === F.saku ? (left <= 4 || fought > 30) : (left <= 14 || fought > 100))) this.watchMaeda(rt);
           // 持ち場から離れた残兵では交戦の時計が始まらない。
           // 備と主人公が着いてからの上限でも下知を出し、退く姿を挟む。
           // 11/18 05:00 クラウド持ち主：そろってから130秒待つと段11 が162〜241秒になった（act bot 0434・0438）。80秒へ
@@ -2644,7 +2653,9 @@ const t02_shizugatake = {
         // 11/18 04:30 クラウド持ち主：act bot 820秒の回で備がそろわず、この段が上限の167秒かかった（他の回は14秒）。上限を110秒へ（そろった時の130秒より短く）
         // 11/18 05:00 クラウド持ち主：備がそろっても本人が線の30〜40歩の外だと、どの上限にも当たらず止まった。140秒を過ぎれば場所もそろいも問わず退く
         // 12/05 16:35 クラウド 賤ヶ岳の持ち主（act bot 1620〜1628：段11 が56〜74秒・上限の七十秒に当たる回）：場所を問わない上限 70→60秒
-        if (!F.maedaGo && ((!joined && st > 55 && near(SAKU_LINE, 40)) || st > 60 && by(SAKU_LINE, 90) || F.sakuRetreat != null && !(joined && near(SAKU_LINE, 30)))) {
+        // 12/23 20:45 立て直した備が五人以上残る間は上限を二十秒延ばす（?sz1223u=0 で前）
+        const capX = SZ1223U && F._szRfG && F._szRfG === F.saku && left > 4 ? 20 : 0;
+        if (!F.maedaGo && ((!joined && st > 55 + capX && near(SAKU_LINE, 40)) || st > 60 + capX && by(SAKU_LINE, 90) || F.sakuRetreat != null && !(joined && near(SAKU_LINE, 30)))) {
           if (F.sakuRetreat == null) {
             F.sakuRetreat = rt.t;
             for (const g of [F.saku, F.mori]) if (live(g)) {
