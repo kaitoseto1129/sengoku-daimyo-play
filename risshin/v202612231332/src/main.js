@@ -517,7 +517,7 @@ import { installTexFree, F44REBUILD, f44Unrebuildable, f44Rebuild } from './f10_
 import { installCrashLog } from './f44_crashlog.js';   // 12/19 F44（?f44crashlog=1・既定は切）：きれいに閉じなかった回を IndexedDB へ（K576 の④を実機で数える）
 import { installF72Rows } from './f72_rows.js';
 import { f11Free } from './f11_free.js';   // 12/19 F11（?f11free・既定は切）：手放した配列の置き場をその場で返す
-import { townTabOpen as hubTabOpen, K1220KUMI } from './town_unlock.js';   // 数え（github.io の時だけ GoatCounter へ送る）
+import { townTabOpen as hubTabOpen } from './town_unlock.js';   // 数え（github.io の時だけ GoatCounter へ送る）
 import { installBackGuard } from './k1256_back.js';   // K1256（12/20 全戦の遊び H11）：Web の端末の「戻る」でゲームの外へ出ない（?k1256back=0 で前）
 installBackGuard();
 // K836 待合（net_lobby.js）の旗：?lobby の時だけ、友達の入口を待合にする（?lobby=<番号> の招きの頁も同じ）
@@ -3932,7 +3932,7 @@ const game = {
       save(G);
       // 墨の帯で「清洲へ戻る」と一枚挟んでから城下へ（827）
       const toTown = () => inkBand(`${(BATTLES[G.battle] && BATTLES[G.battle].town) || '城下'}へ戻る`, BATTLES[i].name, () => this.base());
-      const sign = (f, to) => () => (G.rank >= 1 && !G.aijirushi && !K1220KUMI ? aijirushiScreen(G, () => { save(G); f(); }, to) : f());
+      const sign = (f, to) => () => (G.rank >= 1 && !G.aijirushi ? aijirushiScreen(G, () => { save(G); f(); }, to) : f());
       // 12/11 kaito_play_1211 の28・29：戦の後は「ホームに戻る」が主。勝手に次の戦へ出ない（次の戦はホームの出陣から本人が選ぶ）
       if (K1339) {
         // K1339：［次の戦へ］が一番大きく、もう一つは［もう一度］。負けて次へ進めない時だけ［ホームに戻る］を残す（出口を無くさない）

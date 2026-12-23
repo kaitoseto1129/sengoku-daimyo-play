@@ -298,7 +298,6 @@ function passGroundView(W, target, eye) {
 
 // 任務・ピン・頭上の印は同じ残敵を読む。退いた兵や建物は追わせない。
 const passFighter = EC_FUCHU.fighter;
-const EC_PG_OFF = /[?&]k1223epg=0\b/.test(globalThis.location?.search || '');
 const PASS_COURTS = ['kannon', 'kinome_sou', 'kinome_fuku', 'kinome_hon'];
 // 郭内の守兵へ向かう道を本道へ戻さない。途中も郭内で、木・岩・塀を避けて歩ける時だけ使う。
 function passCourtClear(army, u, want, zone) {
@@ -3482,9 +3481,6 @@ echizen.update = function (rt, dt) {
         let ground = 0, onTower = 0;
         for (const q of rt.army.units) {
           if (q.team !== 1 || !q.alive || q.isStruct || q.fleeing || q.group?.routed || !zone.test(q.pos.x, q.pos.z)) continue;
-          // 12/23 13:05 UTC クラウド 越前の持ち主（act bot --mobile 描かず THREE_LOCAL 1252 の★★ 249秒「副郭の守兵へ」に着いても六秒なにも起きない・郭の残り二人＝物見櫓の守り（間9 高8）なのに櫓を捨てない）：
-          //   地べたの数えに、郭の残り（siege_zones）が数えない兵（倒れた・傷で退いた・狙えない・待つ備・塀の裏の鉄砲衆）も入り、櫓だけ残っても「地べたがいる」となっていた→郭の残りと同じ数え方に（?k1223epg=0 で前）
-          if (!perch(q.group) && !EC_PG_OFF && (!passFighter(q) || q.group?.isReserve || q.group?._rsv || q.group?._far || q.group?.k826)) continue;
           if (perch(q.group)) onTower++; else ground++;
         }
         if (onTower && !ground) {
@@ -4167,10 +4163,6 @@ function echizenAdvance(rt) {
   { const hs = F.d?.kinomeHon?.taishoU;
     if (hs && !hs.alive) { F.echTailName = '西光寺の坊官'; const L = F.echTail?.units.find((q) => q.type === 'busho'); if (L) L.name = F.echTailName; } }
   for (const id of ['road', 'kannon', 'kinome', 'saikoji', 'hachibuse']) rt.unmark(id);
-  // 12/23 12:50 UTC クラウド 越前の持ち主（act bot --mobile 描かず THREE_LOCAL POSLOG 1242：四城を押さえて峠道へ出た 407秒から終わりの 744秒まで、
-  //   赤い『木の芽峠城・主郭の衆徒』の印（b_kinome.js の hon。主郭に本人が立たない間は主郭の真ん中を指す）が、峠道の本人の後ろ四百m の主郭 (0,151) を指し続けた）
-  //   → 四城を押さえた時に主郭・副郭の赤い印も外す（?k1223ehm=0 で前）
-  if (!/[?&]k1223ehm=0\b/.test(globalThis.location?.search || '')) for (const id of ['hon', 'fuku']) rt.unmark(id);
   rt.objDone('main');
   rt.award((t) => { t.special = { label: '木ノ芽峠の四城を押さえた', pts: 24 }; }, '観音丸・木ノ芽峠城・西光寺丸・鉢伏城を押さえた');
   sfx('kane', 0.5);

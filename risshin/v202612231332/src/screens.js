@@ -4,7 +4,7 @@ const LN = (n) => (isEn() && n === '武将' ? 'Warlord' : n);   // 12/23 F75：�
 import { epilogueLines } from './epilogue_k1212.js';   // 12/12 F11 編ごとの後日譚
 import { warProgressHtml, WAR_CSS, K1312 } from './war_progress.js';   // 止めた時の「合戦の進行」（kaito 11/1 K）
 import { healAfterBattle } from './wounds.js';
-import { townTabOpen, K1220KUMI } from './town_unlock.js';   // K1231（kaito 12/20 UI-C）：合印・組の名簿と旗・馬の名・練度を画面から外す（?k1220kumi=0 で前）
+import { townTabOpen } from './town_unlock.js';
 import { validProgress, validExtra, readProgress, safeSave as save } from './save_guard.js';
 import { isTouch } from './touch.js';
 import { TOMO, tomoRoleName, RANK_CEIL, GRADE_CUT, RANKS, BATTLES, SCENARIOS, SCENARIO_ORDER, SCENARIO_PICK, zeni, scenarioKey, scenarioReady, ITEMS, TITLES, LADDER, HORSES, myHorse, ladderStep, rankLabel, equipDef, migrate, relOf, lineOf } from './state.js';
@@ -3416,7 +3416,7 @@ export function baseScreen(G, town0, lastResult, game, opts = {}) {
     const can = townTabOpen(G, 'train');
     const bt = T.find((t) => t.at === 'boss' && !G.talked[t.id]);
     if (bt) C.push({ k: 'talk', id: bt.id, t: `${bt.who}に会う`, ef: bt.choices.some((c) => c.sup) ? '上官の評価が上がる（昇進に要る）' : '信頼が上がる', btn: '話を聞く' });
-    if (!K1220KUMI && G.rank >= 1 && can && G.drilled !== town && R.some((r) => !r.wound)) C.push({ k: 'drill', t: '組の者を鍛える', ef: '組の強さ +8%（練度 +1）', btn: '鍛える' });
+    if (G.rank >= 1 && can && G.drilled !== town && R.some((r) => !r.wound)) C.push({ k: 'drill', t: '組の者を鍛える', ef: '組の強さ +8%（練度 +1）', btn: '鍛える' });
     // K725：具足を買うのは問屋だけ（城下の札から買う札を外した）
     if (can && !trained('spear')) C.push({ k: 'spear', t: '槍の稽古', ef: `突きの重さ +10%（槍術 ${G.stats.spear} → ${G.stats.spear + 1}）`, btn: '稽古する' });
     if (G.rank >= 1 && !G.feast && (free || G.kan >= 5)) C.push({ k: 'feast', t: '組に酒を振る舞う', ef: '始めの組の士気 +10', btn: free ? '振る舞う' : '5貫で振る舞う' });
@@ -3608,7 +3608,7 @@ export function baseScreen(G, town0, lastResult, game, opts = {}) {
         { id: 'spear', n: '槍の稽古', x: '槍術 +1（突きと薙ぎの威力 +10%）' },
         { id: 'vit', n: '走り込み', x: '体力 +1（体力 +10・気力 +12）' },
         { id: 'lead', n: '采配の稽古', x: '統率 +1（組の攻撃力 +8%・士気 +3）', min: 1 },
-        ...(K1220KUMI ? [] : [{ id: 'drill', n: '組の稽古', x: '組の全員の練度 +1（一段ごとに体力・攻撃 +8%。城下ごとに一度。手負いの者は加われない）', min: 1 }]),
+        { id: 'drill', n: '組の稽古', x: '組の全員の練度 +1（一段ごとに体力・攻撃 +8%。城下ごとに一度。手負いの者は加われない）', min: 1 },
       ];
       body = `<div class="items">` + tr.map((t) => {
         const lock = t.min && G.rank < t.min;
@@ -3665,7 +3665,7 @@ export function baseScreen(G, town0, lastResult, game, opts = {}) {
         const H = myHorse(G);
         G.horses = G.horses || ['tsukikage'];
         body = `<div class="stable"><div><canvas class="preview3d" id="pv-st" aria-hidden="true"></canvas><div class="st-name">${esc(H.name)}<small>${esc(H.kind)}・絆 ${'●'.repeat(H.bond)}${'○'.repeat(5 - H.bond)}</small></div>
-          <div class="row" style="justify-content:center">${K1220KUMI ? '' : '<button class="btn small" id="st-rename">名を付ける</button>'}${H.bond >= 5 ? '<span class="note">絆はもう満ちている</span>' : trained('care') ? '<span class="note">済み</span>' : '<button class="btn small" id="st-care">手入れする</button>'}</div>
+          <div class="row" style="justify-content:center"><button class="btn small" id="st-rename">名を付ける</button>${H.bond >= 5 ? '<span class="note">絆はもう満ちている</span>' : trained('care') ? '<span class="note">済み</span>' : '<button class="btn small" id="st-care">手入れする</button>'}</div>
           <p class="note" style="text-align:center">手入れで絆が深まると、馬の体力と息が少しずつ伸びる（絆一つにつき4%）</p>${horseOff(G) ? `<p class="note" style="text-align:center">馬屋の主「暴れ馬の恩がある。${horseOff(G) >= 0.2 ? '二' : '一'}割引いておこう」</p>` : ''}</div>
           <div class="items">${Object.entries(HORSES).filter(([id, h]) => !h.spoil || G.horses.includes(id)).map(([id, h0]) => {
             const own = G.horses.includes(id), on = H.id === id;

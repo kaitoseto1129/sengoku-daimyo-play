@@ -120,7 +120,6 @@ const K1220G8 = typeof location === 'undefined' || !/[?&]k1220g8=0(&|$)/.test(lo
 // 12/23 02時半 UTC クラウド 小牧の持ち主（act bot --mobile 0214 の三遊び＝842・852秒 達成・648秒 倒れ：⑧の後の続きの段『大手の口』で、本人が (197,118) に四十秒立ち、
 //   八〜十一 m の城兵の鉄砲 13〜15・侍の打ち込みで命 100→0。続きの段は段8 のまま深手の軽めが入るが、命半分まで待つので間に合わなかった）→続きの段の間だけ、
 //   深手の軽めを命六割から入れ、近い敵の鉄砲の一発の止めを四割に（数・寄せ・味方への刃は同じ）。?k1223mo=0 で前
-const K1223S1 = typeof location === 'undefined' || !/[?&]k1223s1=0(&|$)/.test(location.search);   // 段1 も深手の軽め
 const K1223CN = typeof location === 'undefined' || !/[?&]k1223cn=0(&|$)/.test(location.search);   // 段8 の壁の角の深手の間は刃をさらに軽く
 const K1223MO = typeof location === 'undefined' || !/[?&]k1223mo=0(&|$)/.test(location.search);
 const K1219S7 = typeof location === 'undefined' || !/[?&]k1219s7=0(&|$)/.test(location.search);
@@ -1625,12 +1624,10 @@ function fieldSoft(rt, F, dt) {
   }
   //   12/19 11時 UTC クラウド 小牧の持ち主（act bot --mobile 1107 の419秒 倒れ：段6 五条川の渡しで「井伊の赤備えの後備え 二」の足軽に囲まれ、命半分を切った後も
   //   一太刀33〜34 を一秒ごとに五つ受けた＝深手の軽めが段3・8 だけで段6 に無かった）→段6 も深手の間は近い敵の組の本人への刃を七割（多くて0.45）に。?k1219s6=0 で前
-  const low = !!P?.alive && (F.stage === 3 || F.stage === 8 || (K1223S1 && F.stage === 1) || (K1219S6 && F.stage === 6) || (K1219S7 && F.stage === 7)) && !F.ending && P.hp < P.maxHp * (soft.size ? 0.7 : more ? 0.6 : 0.5);
+  const low = !!P?.alive && (F.stage === 3 || F.stage === 8 || (K1219S6 && F.stage === 6) || (K1219S7 && F.stage === 7)) && !F.ending && P.hp < P.maxHp * (soft.size ? 0.7 : more ? 0.6 : 0.5);
   // 12/23 12時半 UTC クラウド 小牧の持ち主（act bot --mobile 1125 の601秒 倒れ：段8 の岩崎城の道で本人が退きながら東の壁 x=252.8・南の壁 z=192 の角へ追い込まれ、
   //   丹羽氏重の手・徳川の備 3・井伊の後備えの刃で命 35→0 を十八秒＝角を背にすると退く先が無い）→段8（続きの段も）で本人が壁の角の十二 m 内に居る深手の間は、
   //   囲む組の本人への刃をさらに六割に（多くて0.3。数・寄せ・味方への刃は同じ）。角を離れれば元の軽めへ戻す。?k1223cn=0 で前
-  // 12/23 13時 UTC クラウド 小牧の持ち主（act bot --mobile 1249 の79秒 倒れ：段1 の陣の間で焼き働きの二・三の組の徒と鉄砲に囲まれ、命 100→0＝段1 に深手の軽めが無かった）
-  //   →段1 も命半分を切った間は近い敵の組の本人への刃を七割に（初めの段・数と寄せは同じ）。?k1223s1=0 で前
   const corner = K1223CN && low && F.stage === 8 && (XW - Math.abs(P.pos.x) < 12) && (ZS - P.pos.z < 12 || P.pos.z - ZN < 12);
   if (!!F._kmCorner !== corner) { F._kmCorner = corner; for (const g of soft) { if (g._kmSoft) { g.dmgMultPlayer = g._kmSoftPrev ?? null; delete g._kmSoftPrev; g._kmSoft = false; } soft.delete(g); } }
   for (const g of soft) if (!low || !g.count) { if (g._kmSoft) { g.dmgMultPlayer = g._kmSoftPrev ?? null; delete g._kmSoftPrev; g._kmSoft = false; } soft.delete(g); }

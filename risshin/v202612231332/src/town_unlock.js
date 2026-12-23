@@ -3,11 +3,7 @@
 // G.battle は済ませた戦の数（織田家編：0 稲生の前・1 桶狭間の前・2 森部の前・3 墨俣の前）。
 import { ladderStep } from './state.js';
 
-// 12/20 kaito UI-C：「合印を選ぶ」「組の名簿と組の旗」「馬の名」「練度」は遊ぶ人の画面と釦から外す（値は既定のまま・セーブには触らない）。?k1220kumi=0 で前
-export const K1220KUMI = typeof location === 'undefined' || !/[?&]k1220kumi=0(&|$)/.test(location.search);
-
 export function townTabOpen(G, k) {
-  if (k === 'squad' && K1220KUMI) return false;
   if (!G) return true;
   // 試し・腕試し・大名で遊ぶ時は、これまでどおり全部
   if (G.practice || G.lord || G.trialStep != null) return true;
