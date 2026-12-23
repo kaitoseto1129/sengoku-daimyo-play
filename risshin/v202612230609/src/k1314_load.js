@@ -1,0 +1,384 @@
+// K1314（kaito 12/22 写真4枚目「ロード中の時に」：読み込みの間に武将の大きな絵・名前・紹介と、下に長い読み込みの棒）
+//   その戦にいた武将（図鑑 zukan_people の戦の欄）のうち、武者絵の肖像（assets/portrait・K635）がある人を一人。その戦だけに出る人を先に。
+//   絵は自前の肖像（手本の絵は見るだけ）。棒は #loading の --ld-progress（main.js が段ごとに書く）をなぞる。?k1314=0 で前
+// K1316（kaito 12/22「戦いの準備中に武将の紹介か、戦う場所の紹介をうまく流して、待ち時間も学べる、まぎれる楽しいものに」）：
+//   一人の絵で止めず、①戦う場所（その戦を 3D で撮った絵・年・両軍・話の一文）→ ②その戦に出る武将（肖像のある人を最大六人・生没年・紹介）を
+//   六秒ごとに静かに入れ替えて流す。下に今どの札かの点。動きを減らす設定では切り替えだけ。?k1316=0 で前（一人の絵のまま）
+export const K1316 = typeof location === 'undefined' || !/[?&]k1316=0/.test(location.search);
+// K1320（kaito 12/22「武将の豆知識動画も欲しい、ステージの紹介動画も作って」）：K1316 の札を、動く短い動画に。
+//   戦の動画＝その戦の絵（3D で撮った語りの絵・サムネ）の上をゆっくり寄り・流し、年と場所・両軍・話を字幕で一行ずつ。
+//   武将の動画＝肖像を具足から顔へ見上げるように寄せ、豆知識（k1320_mame.js）を字幕で一つずつ。上下の黒帯と、動画ごとの進みの線。
+//   動きを減らす設定では寄り・流しを止めて字幕だけ替える。外の動画ファイルは読まない（重さを増やさない）。?k1320=0 で前（K1316 の札）
+export const K1320 = typeof location === 'undefined' || !/[?&]k1320=0/.test(location.search);
+
+// 12/23 F62：英語の時は物語の段落を丸ごと英語にしてから文に分ける（日本語の「。」で先に切ると、一文ずつの英訳が表に無く日本語が残る）
+let I18 = null;   // skP の中で i18n.js を読む（日本語の時は使わない）
+const kanaHouse = (g) => (I18 && I18.LANG === 'en' ? I18.tr(g.house) : `${g.kana}・${g.house}`);   // 英語の時は読み仮名を出さず家だけ
+// 12/23 F62：英語の時の武将の豆知識。表（MAME）の人は一文ごとの英訳、それ以外は online/bushou_history の英文（en）か、図鑑の一行の英訳を文に分けて出す（日本語の一文ずつでは英訳が表に無い）
+const mameLines = (M, row, hist) => {
+  if (!(I18 && I18.LANG === 'en') || M.MAME[row[0]]) return M.mameOf(row, hist);
+  const cutE = (s) => String(s || '').split(/(?<=[.!?”])\s+/).map((y) => y.trim()).filter(Boolean);
+  const out = [];
+  const add = (e) => { if (e && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(e)) for (const x of cutE(e)) if (!out.some((y) => y.slice(0, 12) === x.slice(0, 12))) out.push(x); };
+  add(row[6] && I18.tr(row[6])); add(hist && hist.en);
+  const n = String(row[5] || '').split(/\s+/).filter(Boolean).length;
+  if (out.length < 3 && n > 1) out.push('Appears in ' + n + ' battles in this game.');
+  return out.slice(0, 3);
+};
+const yrsEn = (g) => ((g.born || g.died) ? `${g.born || '?'}–${g.died || '?'}` : '');
+const storySentences = (text) => {
+  const t = String(text || '');
+  if (I18 && I18.LANG === 'en') { const e = I18.tr(t); if (e && e !== t && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(e)) return e.split(/(?<=[.!?”])\s+/).map((y) => y.trim()).filter(Boolean); }
+  return t.split(/(?<=。)/).map((y) => y.trim()).filter(Boolean);
+};
+// K1323（kaito 12/22「稲生の戦いのステージ紹介動画を作ってほしい、nobunaga.blog/?p=1350 これ参考に。他の戦いも全部作って」）：
+//   戦の動画を、記事の流れ（背景 → 両軍の顔ぶれと兵の数 → 布陣図 → 進軍と経過）の短い動画に。布陣図は国土地理院の空中写真（assets/senki・白黒を古地図の茶に染める）に、
+//   両軍の陣の印・地名・動きの矢印を一つずつ出す。データは布陣図の道具と同じ（prototype/tools/k1323_senki.py → k1323_senki_data.js）。?k1323=0 で前（戦の絵二枚と字幕）
+export const K1323 = typeof location === 'undefined' || !/[?&]k1323=0/.test(location.search);
+// K1324（kaito 12/22「秒数とかは小さくして下の方に出せばいいよ。動画は全画面で」）：読み込みの動画を画面いっぱいに。進みの棒・戻る釦・出陣は下の黒帯に小さく。
+//   話の札（screens.js の loadingStory）は隠し、下の［出陣する］で札の残りを送って札の『出陣する』を押す（支度が済むまで押せない）。?k1324=0 で前
+export const K1324 = typeof location === 'undefined' || !/[?&]k1324=0/.test(location.search);
+export const K1314 = typeof location === 'undefined' || !/[?&]k1314=0/.test(location.search);
+const CSS = `#loading.k1314{background:radial-gradient(ellipse at 72% 40%,#3a3328 0,#15120e 70%) !important}
+#loading>#k1314{position:absolute;inset:0;pointer-events:none;z-index:0;max-width:none !important;width:auto !important;text-align:left}
+#k1314 .pic{position:absolute;right:2vw;top:0;bottom:44px;aspect-ratio:2/3;max-width:42vw;background:center top/cover no-repeat;-webkit-mask-image:radial-gradient(ellipse 72% 80% at 50% 40%,#000 55%,transparent 78%);mask-image:radial-gradient(ellipse 72% 80% at 50% 40%,#000 55%,transparent 78%);opacity:0;transition:opacity .8s}
+#k1314 .pic.on{opacity:1}
+#k1314 .tx{position:absolute;right:2vw;bottom:58px;width:min(40vw,440px);z-index:2;box-sizing:border-box;padding:12px 16px;background:linear-gradient(90deg,rgba(15,12,9,.0),rgba(15,12,9,.82) 18%);color:#f1e8d6;text-align:left;opacity:0;transition:opacity .6s}
+#k1314 .tx.on{opacity:1}
+#k1314 h2{margin:0 0 6px;font-family:var(--display);font-size:clamp(22px,4.4vh,38px);letter-spacing:.18em;font-weight:700;color:#fff6e0;text-align:left}
+#k1314 h2 small{font-size:13px;letter-spacing:.1em;color:#cfc4ad;font-weight:400;margin-left:10px}
+#k1314 p{margin:0 !important;font-size:clamp(13px,2.2vh,16px) !important;line-height:1.75 !important;color:#e8dfcc !important;max-width:none !important;letter-spacing:.03em;text-align:left}
+#k1314 .bar{position:absolute;left:6vw;right:6vw;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex !important;align-items:center;gap:12px;color:#e8dfcc;font-size:14px;letter-spacing:.1em}
+#k1314 .bar span{white-space:nowrap}
+#k1314 .bar i{flex:1;display:block;height:10px;border:1px solid #b8913f;background:#1a1510;box-shadow:inset 0 0 0 2px #0f0d0a}
+#k1314 .bar i b{display:block;height:100%;width:var(--ld-progress,0%);background:linear-gradient(#f3e2b4,#c9a24e);transition:width .3s}
+#loading.k1314>div:not(#k1314){position:relative;z-index:1;justify-self:start;margin-left:3vw;width:min(52vw,620px);max-width:min(52vw,620px);margin-bottom:40px}
+#loading.k1314>div:not(#k1314) *{max-width:100%;box-sizing:border-box}
+#loading.k1314 #ld-story,#loading.k1314 #ld-context{max-width:100% !important;margin-left:0 !important;margin-right:0 !important}
+#loading.k1314 #ld-story.reading{right:auto !important;width:min(54vw,640px) !important;max-height:calc(100dvh - 60px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) !important}
+#loading.k1314 #ld-slides{opacity:.25}
+#k1314 .pic.wide{aspect-ratio:auto;left:auto;width:min(54vw,760px);top:6vh;bottom:auto;height:min(52vh,360px);-webkit-mask-image:radial-gradient(ellipse 70% 70% at 50% 50%,#000 60%,transparent 100%);mask-image:radial-gradient(ellipse 70% 70% at 50% 50%,#000 60%,transparent 100%)}
+#k1314 .kind{display:inline-block;margin-bottom:6px;padding:1px 10px;border:1px solid #b8913f;border-radius:10px;font-size:12px;letter-spacing:.2em;color:#e7c873}
+#k1314 .yr{font-size:13px;color:#d9c79c;margin:0 0 4px;letter-spacing:.08em}
+#k1314 .dots{position:absolute;right:2vw;bottom:42px;width:min(40vw,440px);display:flex;justify-content:center;gap:7px}
+#k1314 .dots i{width:7px;height:7px;border-radius:50%;background:#5a4c33}#k1314 .dots i.on{background:#e7c873}
+#k1314 .vid{position:absolute;right:2vw;top:calc(50% - 22px);transform:translateY(-50%);width:min(calc(45vw - 26px),820px);aspect-ratio:16/9;max-height:calc(100% - 110px);overflow:hidden;border:1px solid #8a7348;border-radius:6px;background:#0c0a08;box-shadow:0 6px 30px rgba(0,0,0,.6);opacity:0;transition:opacity .5s}
+#k1314 .vid.on{opacity:1}
+#k1314 .vid .sh{position:absolute;inset:-2%;background:center/cover no-repeat;opacity:0;transition:opacity 1s;will-change:transform}
+#k1314 .vid .sh.on{opacity:1}
+#k1314 .vid .sh.kbA{animation:k20a var(--d,9s) linear both}#k1314 .vid .sh.kbB{animation:k20b var(--d,9s) linear both}
+#k1314 .vid .sh.kbP{background-size:cover;animation:k20p var(--d,9s) ease-in-out both}
+@keyframes k20a{from{transform:scale(1.02) translate(-2%,1%)}to{transform:scale(1.16) translate(2%,-1%)}}
+@keyframes k20b{from{transform:scale(1.18) translate(2%,0)}to{transform:scale(1.04) translate(-2%,0)}}
+@keyframes k20p{from{transform:scale(1.2);background-position:50% 14%}to{transform:scale(1.02);background-position:50% 42%}}
+#k1314 .vid::before,#k1314 .vid::after{content:'';position:absolute;left:0;right:0;height:9%;background:#000;z-index:2}
+#k1314 .vid::before{top:0}#k1314 .vid::after{bottom:0}
+#k1314 .vid .ttl{position:absolute;left:4%;top:12%;z-index:3;color:#fff6e0;text-shadow:0 2px 8px #000,0 0 2px #000;text-align:left}
+#k1314 .vid .ttl .kind{margin:0 0 4px}
+#k1314 .vid .ttl b{display:block;font-family:var(--display);font-size:clamp(20px,4.2vh,34px);letter-spacing:.16em;font-weight:700}
+#k1314 .vid .ttl small{display:block;font-size:clamp(12px,2vh,14px);color:#e5d6b2;letter-spacing:.08em;margin-top:2px}
+#k1314 .vid .sub{position:absolute;left:5%;right:5%;bottom:12%;z-index:3;text-align:center;font-size:clamp(14px,2.5vh,18px);line-height:1.55;color:#fff;text-shadow:0 1px 3px #000,0 0 8px #000,0 0 2px #000;opacity:0;transition:opacity .45s}
+#k1314 .vid .sub.on{opacity:1}
+#k1314 .vid .sub em{font-style:normal;color:#e7c873;margin-right:.5em;font-size:.85em;letter-spacing:.1em}
+#k1314 .vid .tl{position:absolute;left:0;bottom:0;height:3px;z-index:4;background:#e7c873;width:0}
+#k1314 .vid .tl.run{animation:k20t var(--d,9s) linear both}@keyframes k20t{from{width:0}to{width:100%}}
+#k1314.k20 .dots{width:min(calc(45vw - 26px),820px);bottom:40px}
+#k1314 .vid .sh.dim{filter:brightness(.42) blur(1px)}
+#k1314 .vid .mp{position:absolute;inset:0;opacity:0;transition:opacity .8s;z-index:1;overflow:hidden}
+#k1314 .vid .mp.on{opacity:1}
+#k1314 .vid .mp .mz{position:absolute;inset:0;transform-origin:50% 50%}
+#k1314 .vid .mp.on .mz{animation:k23z var(--d,12s) linear both}@keyframes k23z{from{transform:scale(1)}to{transform:scale(1.07)}}
+#k1314 .vid .mp .mw{position:absolute;inset:0}
+#k1314 .vid .mp .mi{position:absolute;inset:0;background:#3a3226 center/cover no-repeat;filter:sepia(.6) brightness(.8) contrast(1.08)}
+#k1314 .vid .mp .mi::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(20,12,4,.55))}
+#k1314 .vid .mp svg{position:absolute;inset:0;width:100%;height:100%}
+#k1314 .vid .mp path{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.92;stroke-dasharray:1;stroke-dashoffset:1}
+#k1314 .vid .mp path.go{transition:stroke-dashoffset 1.3s ease-out;stroke-dashoffset:0}
+#k1314 .vid .ju{position:absolute;width:0;height:0;opacity:0;transform:scale(.3);transition:opacity .35s,transform .35s cubic-bezier(.3,1.6,.6,1)}
+#k1314 .vid .ju.on{opacity:1;transform:none}
+#k1314 .vid .ju i{position:absolute;left:-6px;top:-2px;width:12px;height:4px;background:var(--c);box-shadow:0 0 0 1px #fff;transform:rotate(var(--r));transform-origin:50% 50%}
+#k1314 .vid .ju i::before,#k1314 .vid .ju i::after{content:'';position:absolute;top:4px;width:3px;height:4px;background:var(--c)}#k1314 .vid .ju i::before{left:1px}#k1314 .vid .ju i::after{right:1px}
+#k1314 .vid .ju.big i{left:-9px;top:-3px;width:18px;height:6px}#k1314 .vid .ju.big i::before,#k1314 .vid .ju.big i::after{top:6px;height:5px;width:4px}
+#k1314 .vid .ju b{position:absolute;left:11px;top:-9px;white-space:nowrap;font-size:12px;line-height:1.2;padding:1px 4px;background:var(--c);color:#fff;border:1px solid #fff;font-weight:700}
+#k1314 .vid .ju b small{display:block;font-size:12px;font-weight:400;opacity:.95}
+#k1314 .vid .ju.lf b{left:auto;right:11px}
+#k1314 .vid.k23m .ttl .kind{display:none}#k1314 .vid.k23m .ttl b{font-size:clamp(14px,2.4vh,18px)}#k1314 .vid.k23m .ttl{top:11%;background:rgba(10,8,6,.55);padding:2px 8px;border-radius:3px}
+#k1314 .vid .pl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:12px;color:#fff6e0;text-shadow:0 0 3px #000,0 0 2px #000;opacity:0;transition:opacity .6s}
+#k1314 .vid .pl.on{opacity:.9}
+#k1314 .vid .cr{position:absolute;right:6px;top:10%;z-index:3;font-size:12px;color:#d8c9a6;text-shadow:0 0 3px #000;opacity:.8}
+#k1314 .vid.k23s .ttl{opacity:0;transition:opacity .4s}
+#k1314 .vid .sd{position:absolute;left:4%;right:4%;top:13%;bottom:13%;z-index:3;display:flex;align-items:stretch;gap:3%;opacity:0;transition:opacity .6s}
+#k1314 .vid .sd.on{opacity:1}
+#k1314 .vid .sd>div{flex:1;min-width:0;border-top:4px solid var(--c);background:rgba(10,8,6,.62);padding:6px 8px;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+#k1314 .vid .sd h4{margin:0;font-size:clamp(14px,2.6vh,19px);color:#fff6e0;font-family:var(--display);letter-spacing:.08em}
+#k1314 .vid .sd h4 em{font-style:normal;display:block;font-size:clamp(12px,2vh,14px);color:var(--c2);letter-spacing:.04em}
+#k1314 .vid .sd p{margin:0;font-size:12px;line-height:1.35;color:#e8dcc0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#k1314 .vid .sd p small{font-size:12px;color:#b8a77f;margin-left:4px}
+#k1314 .vid .sd .vs{flex:none;align-self:center;background:none;border:0;padding:0;font-family:var(--display);font-size:clamp(18px,3.4vh,26px);color:#e7c873}
+#loading:has(#k1314.k24) #ld-slides,#loading:has(#k1314.k24) .ldmon,#loading:has(#k1314.k24) #ld-battle,#loading:has(#k1314.k24) .ld,#loading:has(#k1314.k24) .ldbar,#loading:has(#k1314.k24) #tip,#loading:has(#k1314.k24) #ld-story,#loading:has(#k1314.k24) #ld-stage{display:none !important}
+#loading:has(#k1314.k24)>div:not(#k1314){border:0 !important;background:none !important;box-shadow:none !important}
+#loading:has(#k1314.k24) .ld-cancel{position:fixed !important;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:6;min-height:44px;margin:0 !important;padding:0 12px;font-size:13px;background:rgba(10,8,6,.6)}
+#k1314.k24 .vid{position:fixed;inset:0;width:auto;height:auto;max-height:none;aspect-ratio:auto;transform:none;border:0;border-radius:0;box-shadow:none;z-index:1}
+#k1314.k24 .vid::before{height:7%}#k1314.k24 .vid::after{height:15%}
+#k1314.k24 .vid .sub{bottom:18%;font-size:clamp(15px,3.2vh,22px)}
+#k1314.k24 .vid .ttl{top:10%}
+#k1314.k24 .vid .tl{bottom:15%}
+#k1314.k24 .vid .cr{top:9%}
+#k1314.k24 .vid .sd{top:16%;bottom:auto;left:12%;right:12%}#k1314.k24 .vid .sd>div{padding:10px 14px;gap:6px}#k1314.k24 .vid .sd p,#k1314.k24 .vid .sd p small{font-size:clamp(13px,2.6vh,17px)}
+#k1314.k24 .bar{z-index:5;left:calc(150px + env(safe-area-inset-left,0px));right:calc(150px + env(safe-area-inset-right,0px));bottom:calc(19px + env(safe-area-inset-bottom,0px));font-size:12px;gap:8px;opacity:.85}
+#k1314.k24 .bar i{height:5px;box-shadow:none}
+#k1314.k24 .dots{position:fixed;left:0;right:0;width:auto;bottom:calc(42px + env(safe-area-inset-bottom,0px));z-index:4}
+#k1314 .k24go{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:6;min-height:44px;padding:0 18px;border:1px solid #e0a070;border-radius:4px;background:linear-gradient(180deg,#c0482e,#8e2a1e);color:#fff3d4;font-size:15px;letter-spacing:.12em}
+#k1314 .k24go:disabled{opacity:.4}
+#k1314 .k24go[hidden]{display:none}
+@media (max-aspect-ratio:1/1){#k1314.k24 .vid{left:0;right:0;width:auto;top:0}}
+@media (prefers-reduced-motion:reduce){#k1314 .vid .sh,#k1314 .vid .tl,#k1314 .vid .mp .mz{animation:none !important}#k1314 .vid .mp path{transition:none}}
+@media (max-aspect-ratio:1/1){#k1314 .vid{left:4vw;right:4vw;width:auto;top:16px;transform:none}}
+@media (max-height:500px){#loading.k1314 #ld-story figure.ill{max-height:22vh;overflow:hidden}#loading.k1314 #ld-story{padding:6px 8px !important}}
+@media (max-aspect-ratio:1/1){#k1314 .pic{left:0;right:0;margin:auto;max-width:none;opacity:.4}#k1314 .tx{left:4vw;right:4vw;width:auto}}`;
+let timer = 0;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function pick(id) {
+  const [{ ZUKAN_ROWS }, P] = await Promise.all([import('./zukan_people.js'), import('./online/portrait_art.js')]);
+  const have = await P.portraits();
+  const c = ZUKAN_ROWS.filter((r) => String(r[5] || '').split(/\s+/).includes(id)).map((r) => ({ r, pid: P.portraitIdOf(r[0]) })).filter((x) => x.pid && have.has(x.pid));
+  if (!c.length) return null;
+  c.sort((a, b) => String(a.r[5]).split(/\s+/).length - String(b.r[5]).split(/\s+/).length);
+  const x = c[0];
+  return { name: x.r[0], kana: x.r[1], house: x.r[4], note: x.r[6], src: P.portraitSrc(x.pid) };
+}
+// K1316：その戦に出る肖像のある人を、その戦らしい人（出る戦の少ない人）から最大六人
+async function pickAll(id) {
+  const [{ ZUKAN_ROWS }, P] = await Promise.all([import('./zukan_people.js'), import('./online/portrait_art.js')]);
+  const have = await P.portraits();
+  const c = ZUKAN_ROWS.filter((r) => String(r[5] || '').split(/\s+/).includes(id)).map((r) => ({ r, pid: P.portraitIdOf(r[0]) })).filter((x) => x.pid && have.has(x.pid));
+  c.sort((a, b) => String(a.r[5]).split(/\s+/).length - String(b.r[5]).split(/\s+/).length);
+  const seen = new Set();
+  return c.filter((x) => !seen.has(x.pid) && seen.add(x.pid)).slice(0, 6).map((x) => ({ name: x.r[0], kana: x.r[1], born: x.r[2], died: x.r[3], house: x.r[4], note: x.r[6], src: P.portraitSrc(x.pid) }));
+}
+let story = null, onStory = null;
+// main.js が読み込みの話（年・戦の名・両軍・本文）を決めた後に渡す
+export function loadStory(st) { story = st || null; onStory?.(); }
+const RM = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function firstLine(st) {
+  const t = String((st?.text || [])[0] || '').split(/(?<=。)/)[0] || '';
+  return t.length > 90 ? t.slice(0, 88) + '…' : t;
+}
+// 読み込みの札が出た時に呼ぶ（battleId・戦の名）
+export function loadArt(battleId, battleName) {
+  const ld = document.getElementById('loading'); if (!K1314 || !ld) return;
+  if (!document.getElementById('k1314-css')) { const s = document.createElement('style'); s.id = 'k1314-css'; s.textContent = CSS + (/[?&]f62nen=1/.test(location.search) ? '#loading.k1314 #ld-context{display:none !important}#k1314 .vid .sd p{white-space:normal;overflow:visible;text-overflow:clip}#k1314 .vid .sd p small{display:block;margin-left:0}' : ''); document.head.appendChild(s); }   // 12/23 F62：旧い「戦の名・年・両軍」の行は動画が同じ事を出すので、?f62nen=1 の時だけ隠す（重なりの直し・既定は切）
+  document.getElementById('k1314')?.remove();
+  const el = document.createElement('div'); el.id = 'k1314'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<div class="tx"></div><div class="pic"></div><div class="bar"><span>読み込み中 <b class="pc">0</b>%</span><i><b></b></i></div>`;
+  ld.prepend(el); ld.classList.add('k1314');
+  const tx = el.querySelector('.tx'), pic = el.querySelector('.pic'), pc = el.querySelector('.pc');
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (!el.isConnected || ld.hidden) { clearInterval(timer); el.remove(); ld.classList.remove('k1314'); return; }
+    pc.textContent = String(Math.round(parseFloat(ld.style.getPropertyValue('--ld-progress')) || 0));
+  }, 200);
+  if (K1316 && K1320) { video(el, tx, pic, battleId, battleName); return; }
+  if (K1316) { flow(el, tx, pic, battleId, battleName); return; }
+  pick(battleId).then((g) => {
+    if (!el.isConnected) return;
+    if (!g) { tx.innerHTML = `<h2>${esc(battleName)}</h2>`; tx.classList.add('on'); return; }
+    tx.innerHTML = `<h2>${esc(g.name)}<small>${esc(kanaHouse(g))}</small></h2><p>${esc(g.note)}</p>`;
+    const im = new Image(); im.onload = () => { if (!el.isConnected) return; pic.style.backgroundImage = `url('${g.src}')`; pic.classList.add('on'); tx.classList.add('on'); };
+    im.onerror = () => tx.classList.add('on'); im.src = g.src;
+  }).catch(() => {});
+}
+
+// K1316：場所の札 → 武将の札を六秒ごとに流す
+function flow(el, tx, pic, battleId, battleName) {
+  story = null;
+  const dots = document.createElement('div'); dots.className = 'dots'; el.appendChild(dots);
+  let cards = [], i = -1, tm = 0;
+  const placeCard = () => ({ place: true, title: story?.title || battleName, year: story?.year || '', sides: typeof story?.sides === 'string' ? story.sides : '', line: firstLine(story), src: new URL(`../assets/story/${battleId}.webp`, import.meta.url).href });
+  const yrs = (g) => (I18 && I18.LANG === 'en') ? yrsEn(g) : ((g.born || g.died) ? `${g.born || '？'}〜${g.died || '？'}年` : '');
+  const html = (c) => c.place
+    ? `<span class="kind">戦う場所</span><h2>${esc(c.title)}</h2>${c.year ? `<div class="yr">${esc(c.year)}</div>` : ''}${c.sides ? `<p>${esc(c.sides)}</p>` : ''}${c.line ? `<p>${esc(c.line)}</p>` : ''}`
+    : `<span class="kind">この戦の武将</span><h2>${esc(c.name)}<small>${esc(kanaHouse(c))}</small></h2>${yrs(c) ? `<div class="yr">${esc(yrs(c))}</div>` : ''}<p>${esc(c.note)}</p>`;
+  const show = () => {
+    if (!el.isConnected) { clearTimeout(tm); return; }
+    if (!cards.length) return;
+    i = (i + 1) % cards.length;
+    const c = cards[i];
+    dots.innerHTML = cards.length > 1 ? cards.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('') : '';
+    const put = () => { if (!el.isConnected) return; tx.innerHTML = html(c); pic.classList.toggle('wide', !!c.place); pic.style.backgroundImage = `url('${c.src}')`; tx.classList.add('on'); pic.classList.add('on'); };
+    tx.classList.remove('on'); pic.classList.remove('on');
+    const im = new Image(); let done = false;
+    const go = () => { if (done) return; done = true; setTimeout(put, RM() ? 0 : 650); };
+    im.onload = go; im.onerror = () => { pic.style.backgroundImage = ''; go(); }; im.src = c.src;
+    tm = setTimeout(show, 6000);
+  };
+  const start = (gs) => { cards = [placeCard(), ...gs]; show(); };
+  pickAll(battleId).then((gs) => {
+    if (!el.isConnected) return;
+    // 話（年・両軍）が届けば場所の札を作り直す（届く前に始まっても、次に回ってきた時に新しい字で出る）
+    onStory = () => { if (!cards.length) return; cards[0] = placeCard(); if (i === 0 && el.isConnected) tx.innerHTML = html(cards[0]); };
+    start(gs);
+  }).catch(() => start([]));
+}
+
+// K1320：戦の動画 → 武将の豆知識の動画を順に流す
+async function people(id) {
+  try { I18 = I18 || await import('./i18n.js'); } catch (e) { /* 日本語のまま */ }   // 12/23 F62：英語の豆知識を組むのに要る
+  const [{ ZUKAN_ROWS }, P, M, BH] = await Promise.all([import('./zukan_people.js'), import('./online/portrait_art.js'), import('./k1320_mame.js'), import('./online/bushou_history.js').catch(() => ({}))]);
+  const have = await P.portraits();
+  const c = ZUKAN_ROWS.filter((r) => String(r[5] || '').split(/\s+/).includes(id)).map((r) => ({ r, pid: P.portraitIdOf(r[0]) })).filter((x) => x.pid && have.has(x.pid));
+  // その戦らしい人（出る戦の少ない人）と、豆知識の多い有名な人を混ぜる：豆知識の表にある人を先に二人、残りは出る戦の少ない順
+  const nb = (x) => String(x.r[5]).split(/\s+/).length;
+  c.sort((a, b) => nb(a) - nb(b));
+  const known = c.filter((x) => M.MAME[x.r[0]]), rest = c.filter((x) => !M.MAME[x.r[0]]);
+  const order = [...rest.slice(0, 2), ...known.slice(0, 3), ...rest.slice(2), ...known.slice(3)];
+  const seen = new Set(), H = BH.BUSHOU_HISTORY || {};
+  return order.filter((x) => !seen.has(x.pid) && seen.add(x.pid)).slice(0, 6)
+    .map((x) => ({ name: x.r[0], kana: x.r[1], born: x.r[2], died: x.r[3], house: x.r[4], lines: mameLines(M, x.r, H[x.pid]), src: P.portraitSrc(x.pid) }))
+    .filter((g) => g.lines.length);
+}
+function video(el, tx, pic, battleId, battleName) {
+  story = null; tx.remove(); pic.remove(); el.classList.add('k20');
+  if (K1324 && globalThis.CSS?.supports?.('selector(:has(a))')) {
+    el.classList.add('k24');
+    // 下の［出陣する］：話の札があれば（読み込みを閉じるのは札の『出陣する』）、支度が済んでから押せる。押すと札の残りの行を送って札の釦を押す
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'k24go'; go.textContent = '出陣する'; go.hidden = true; go.disabled = true;
+    el.appendChild(go);
+    const tick = setInterval(() => {
+      if (!el.isConnected) { clearInterval(tick); return; }
+      const ls = document.getElementById('ld-story'); go.hidden = !ls; go.disabled = !ls?.classList.contains('ready');
+    }, 300);
+    const press = (b) => { b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); };
+    go.addEventListener('click', () => {
+      const ls = document.getElementById('ld-story'); if (!ls || !ls.classList.contains('ready')) return;
+      for (let k = 0; k < 40 && !ls.querySelector('[data-go]'); k++) { const nb = ls.querySelector('[data-nv-next]'); if (!nb) break; press(nb); }
+      const b = ls.querySelector('[data-go]'); if (b) { b.disabled = false; press(b); b.click(); }
+      else { const o = ls.querySelector('[data-read-open]'); o?.click(); }   // 話の行が無い札は［話を閉じる］で読み込みを閉じる
+    });
+  }
+  const v = document.createElement('div'); v.className = 'vid';
+  v.innerHTML = '<div class="sh"></div><div class="sh"></div><div class="mp"></div><div class="sd"></div><div class="ttl"></div><div class="sub"></div><i class="tl"></i>';
+  const mp = v.querySelector('.mp'), sd = v.querySelector('.sd');
+  let SK = null;   // K1323 の戦のデータ（無ければ前の戦の動画）
+  el.appendChild(v);
+  const dots = document.createElement('div'); dots.className = 'dots'; el.appendChild(dots);
+  const [s0, s1] = v.querySelectorAll('.sh'), ttl = v.querySelector('.ttl'), sub = v.querySelector('.sub'), tl = v.querySelector('.tl');
+  const base = (p) => new URL(p, import.meta.url).href;
+  const yrs = (g) => (I18 && I18.LANG === 'en') ? yrsEn(g) : ((g.born || g.died) ? `${g.born || '？'}〜${g.died || '？'}年` : '');
+  let clips = [], i = -1, tms = [], front = 0;
+  const later = (f, ms) => tms.push(setTimeout(() => { if (el.isConnected) f(); }, ms));
+  const stageClip = () => {
+    const st = story || {};
+    const lines = [];
+    if (st.year) lines.push({ t: st.year });
+    if (typeof st.sides === 'string' && st.sides) lines.push({ t: st.sides });
+    for (const x of storySentences((st.text || [])[0]).slice(0, 3)) lines.push({ t: x.length > 70 ? x.slice(0, 68) + '…' : x });
+    if (!lines.length) lines.push({ t: battleName });
+    const c = { stage: true, kind: '戦の動画', title: st.title || battleName, small: '', lines, shots: [base(`../assets/story/${battleId}.webp`), base(`../assets/thumbs/${battleId}.webp`)] };
+    if (SK) { c.senki = SK; c.title = SK.name || c.title; c.kind = '戦の紹介'; }
+    return c;
+  };
+  // K1323：戦の紹介を四つの場に分けて流す（背景 → 両軍 → 布陣 → 経過）。場ごとに絵・字幕・印を替える。全部の長さを返す
+  const C = { r: '#e60012', b: '#40b6c4' }, C2 = { r: '#ff8a7a', b: '#8fe0ea' };
+  const split2 = (t) => { const m = String(t || '').split(/[\u3000 ]+/); return [m[0] || '', m.slice(1).join(' ')]; };
+  const senkiPlan = (c) => {
+    const K = c.senki, st = story || {};
+    const sent = storySentences((st.text || [])[0]).slice(0, 2).map((x) => (x.length > 70 ? x.slice(0, 68) + '…' : x));
+    const rs = K.u.filter((u) => u[0] === 'r'), bs = K.u.filter((u) => u[0] === 'b');
+    const S = [];
+    S.push({ k: 'haikei', lines: [K.date || st.year || '', ...sent].filter(Boolean) });
+    S.push({ k: 'ryogun', lines: [], dur: 5200 });
+    S.push({ k: 'fujin', lines: [`${split2(K.r).join('　')}　対　${split2(K.b).join('　')}`], dur: 5600 });
+    if ((K.notes || []).length || K.m.length) S.push({ k: 'keika', lines: (K.notes || []).map((t, j) => ({ t, n: `其の${'一二三四五六'[j] || j + 1}` })), dur: 2200 });
+    for (const s of S) s.d = Math.max(s.dur || 0, 900 + s.lines.length * 3100);
+    return { S, rs, bs, d: S.reduce((a, s) => a + s.d, 0) + 400 };
+  };
+  const jinHTML = (K) => {
+    // 陣の集まる所へ寄せる（布陣図は札を置く広さで撮ってあり、小さな動画では陣が真ん中に固まる）。地図と矢印は同じ寄せ（transform）、印と字は寄せた先の位置に置いて大きさは変えない
+    const xs = K.u.map((q) => q[3]), ys = K.u.map((q) => q[4]);   // 寄せは陣だけで量る（矢印の先は枠の外へ出てよい）
+    const x0 = Math.max(0, Math.min(...xs)), x1 = Math.min(1, Math.max(...xs)), y0 = Math.max(0, Math.min(...ys)), y1 = Math.min(1, Math.max(...ys));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + 0.02, sc = Math.max(1, Math.min(2.2, 0.62 / Math.max(0.05, x1 - x0), 0.5 / Math.max(0.05, y1 - y0)));
+    const T = (x, y) => [0.5 + sc * (x - cx), 0.5 + sc * (y - cy)];
+    const mwT = `transform-origin:${cx * 100}% ${cy * 100}%;transform:translate(${(0.5 - cx) * 100}%,${(0.5 - cy) * 100}%) scale(${sc.toFixed(3)})`;
+    const many = K.u.length > 4, cl = (x) => Math.max(0.03, Math.min(0.97, x));
+    const u = K.u.map((q) => {
+      const big = q[1].includes('★'), nm = q[1].replace('★', ''), lab = nm && (big || !many), [x, y] = T(q[3], q[4]);
+      return `<div class="ju${big ? ' big' : ''}${x > 0.7 ? ' lf' : ''}" data-s="${q[0]}" style="left:${cl(x) * 100}%;top:${cl(y) * 100}%;--c:${C[q[0]]};--r:${q[5]}deg">${'<i></i>'}${lab ? `<b>${esc(nm)}${q[2] && big ? `<small>${esc(q[2])}</small>` : ''}</b>` : ''}</div>`;
+    }).join('');
+    // 地名：寄せた後に枠の内で、左上の題と重ならない物だけ（三つまで）
+    const p = (K.p || []).map((q) => [q[0], ...T(q[1], q[2])]).filter((q) => q[1] > 0.06 && q[1] < 0.94 && q[2] > 0.14 && q[2] < 0.84 && !(q[1] < 0.48 && q[2] < 0.34)).slice(0, 3)
+      .map((q) => `<span class="pl" style="left:${q[1] * 100}%;top:${q[2] * 100}%">${esc(q[0])}</span>`).join('');
+    const m = (K.m || []).map((q) => `<path pathLength="1" vector-effect="non-scaling-stroke" stroke="${C[q[0]]}" marker-end="url(#k23${q[0]})" d="M${q[1].map((xy) => `${(xy[0] * 1600).toFixed(0)} ${(xy[1] * 900).toFixed(0)}`).join(' L')}"/>`).join('');
+    return `<div class="mz"><div class="mw" style="${mwT}"><div class="mi"${K.nophoto ? ' style="background:#5a6050"' : ` style="background-image:url('${base(`../assets/senki/${battleId}.webp`)}')"`}></div>
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><defs>${['r', 'b'].map((sd2) => `<marker id="k23${sd2}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${C[sd2]}" style="stroke:none;stroke-dashoffset:0"/></marker>`).join('')}</defs>${m}</svg></div>${p}${u}</div>${K.nophoto ? '' : '<span class="cr">空中写真：国土地理院（今の地形）</span>'}`;
+  };
+  const sidesHTML = (K, rs, bs) => {
+    const col = (sd2, tot, us) => { const [nm, n] = split2(tot); const ls = us.filter((q) => q[1]).sort((a, b) => b[1].includes('★') - a[1].includes('★')).slice(0, 3);
+      return `<div style="--c:${C[sd2]};--c2:${C2[sd2]}"><h4>${esc(nm)}<em>${esc(n)}</em></h4>${ls.map((q) => `<p>${esc(q[1].replace('★', ''))}<small>${q[1].includes('★') ? '大将' : esc(q[2] || '')}</small></p>`).join('')}</div>`; };
+    return col('r', K.r, rs) + '<div class="vs">対</div>' + col('b', K.b, bs);
+  };
+  const playSenki = (c, P) => {
+    const K = c.senki; let t = 0;
+    mp.classList.remove('on'); sd.classList.remove('on'); mp.innerHTML = jinHTML(K); mp.style.setProperty('--d', P.d + 'ms');
+    const say = (ln, at) => later(() => { sub.classList.remove('on'); later(() => { sub.innerHTML = `${ln.n ? `<em>${esc(ln.n)}</em>` : ''}${esc(ln.t || ln)}`; sub.classList.add('on'); }, 300); }, at);
+    for (const s of P.S) {
+      const t0 = t;
+      if (s.k === 'haikei') { shot(c.shots[0], 'kbA', s.d + 800); later(() => { sub.classList.remove('on'); }, t0); }
+      if (s.k === 'ryogun') later(() => { const sh = front ? s1 : s0; sh.classList.add('dim'); sd.innerHTML = sidesHTML(K, P.rs, P.bs); sd.classList.add('on'); v.classList.add('k23s'); sub.classList.remove('on'); }, t0);
+      if (s.k === 'fujin') later(() => {
+        sd.classList.remove('on'); v.classList.remove('k23s'); v.classList.add('k23m'); mp.classList.add('on'); ttl.querySelector('small') && (ttl.querySelector('small').textContent = '布陣');
+        const us = [...mp.querySelectorAll('.ju')]; us.sort((a, b) => (a.dataset.s === 'r') - (b.dataset.s === 'r'));   // 相手から、次に味方
+        us.forEach((e2, j) => later(() => e2.classList.add('on'), 250 + j * Math.min(180, 2600 / us.length)));
+        mp.querySelectorAll('.pl').forEach((e2, j) => later(() => e2.classList.add('on'), 400 + j * 300));
+      }, t0);
+      if (s.k === 'keika') later(() => {
+        ttl.querySelector('small') && (ttl.querySelector('small').textContent = '経過');
+        const ps = [...mp.querySelectorAll('svg > path')], n = Math.max(1, s.lines.length);
+        ps.forEach((e2, j) => later(() => e2.classList.add('go'), 200 + Math.floor(j * n / Math.max(1, ps.length)) * 3100));
+      }, t0);
+      s.lines.forEach((ln, j) => say(ln, t0 + 500 + j * 3100));
+      t += s.d;
+    }
+  };
+  const genClip = (g) => ({ kind: '武将の豆知識', title: g.name, small: I18 && I18.LANG === 'en' ? `${I18.tr(g.house)}${yrs(g) ? ' · ' + yrs(g) : ''}` : `${g.kana}・${g.house}${yrs(g) ? '　' + yrs(g) : ''}`, lines: g.lines.map((t, j) => ({ t, n: `其の${'一二三'[j]}` })), shots: [g.src] });
+  const shot = (src, cls, d) => {
+    const sh = front ? s0 : s1; front ^= 1;
+    const old = front ? s0 : s1;
+    const im = new Image();
+    im.onload = () => { if (!el.isConnected) return; sh.className = 'sh'; void sh.offsetWidth; sh.style.backgroundImage = `url('${src}')`; sh.style.setProperty('--d', d + 'ms'); sh.className = `sh on ${cls}`; old.classList.remove('on'); };
+    im.src = src;
+  };
+  const play = () => {
+    if (!el.isConnected) return;
+    tms.forEach(clearTimeout); tms = [];
+    if (!clips.length) return;
+    i = (i + 1) % clips.length;
+    const c = clips[i] = i === 0 && clips[0].stage ? stageClip() : clips[i];
+    const P = c.senki ? senkiPlan(c) : null;
+    const per = 3200, lead = 1400, d = P ? P.d : lead + c.lines.length * per + 600;
+    dots.innerHTML = clips.length > 1 ? clips.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('') : '';
+    ttl.innerHTML = `<span class="kind">${esc(c.kind)}</span><b>${esc(c.title)}</b>${c.small || P ? `<small>${esc(c.small || '背景')}</small>` : ''}`;
+    mp.classList.remove('on'); sd.classList.remove('on'); v.classList.remove('k23s', 'k23m'); s0.classList.remove('dim'); s1.classList.remove('dim');
+    sub.classList.remove('on');
+    tl.classList.remove('run'); void tl.offsetWidth; tl.style.setProperty('--d', d + 'ms'); tl.classList.add('run');
+    v.classList.add('on');
+    if (P) { playSenki(c, P); later(play, d); return; }
+    if (c.stage) {
+      // 戦の絵二枚を半分ずつ（二枚目が無ければ一枚のまま流す）
+      shot(c.shots[0], 'kbA', d);
+      const im2 = new Image(); im2.onload = () => later(() => shot(c.shots[1], 'kbB', Math.round(d / 2)), Math.round(d / 2)); im2.src = c.shots[1];
+    } else shot(c.shots[0], 'kbP', d);
+    c.lines.forEach((ln, j) => {
+      later(() => { sub.classList.remove('on'); later(() => { sub.innerHTML = `${ln.n ? `<em>${esc(ln.n)}</em>` : ''}${esc(ln.t)}`; sub.classList.add('on'); }, 300); }, lead + j * per - 300);
+    });
+    later(play, d);
+  };
+  // 話（年・両軍・本文）が届いてから戦の動画を始める（届かなければ 1.5 秒で戦の名だけで始める）。流している最中に届いたら戦の動画を始めからやり直す
+  let ready = false, waitT = 0;
+  const begin = () => { if (ready || !clips.length) return; ready = true; clearTimeout(waitT); play(); };
+  onStory = () => { if (!ready) { if (clips.length) begin(); return; } if (i === 0 && clips[0]?.stage) { i = -1; play(); } };
+  const skP = K1323 ? import('./k1323_senki_data.js').then((m) => { SK = m.SENKI?.[battleId] || null; }).catch(() => {}) : Promise.resolve();
+  const i18P = import('./i18n.js').then((m) => { I18 = m; }).catch(() => {});   // 12/23 F62
+  Promise.all([people(battleId), skP, i18P]).then(([gs]) => { if (!el.isConnected) return; clips = [{ stage: true }, ...gs.map(genClip)]; if (story) begin(); else waitT = setTimeout(begin, 1500); })
+    .catch(() => { clips = [{ stage: true }]; begin(); });
+}
