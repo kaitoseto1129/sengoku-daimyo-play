@@ -1,0 +1,151 @@
+// K1268（kaito 12/20「ミッションの矢印がよくわからない方向に向いてる時がある。大きい矢印でもう少しわかりやすく行先を示して」）：
+//   これまでの行き先の印は、画面の端の楕円の上を滑る小さな矢印で、向きを毎秒5の遅さで寄せていたため、見回すと遅れて違う方を指し、
+//   置き場も上・左右・下と動いて「どっちへ行くのか」が分かりにくかった。
+//   画面の上の真ん中に一つだけ、大きな矢印を置き、本人から行き先への向き（カメラの向きから見た向き）を素早く指す。
+//   上を指せば前へ、右を指せば右へ。行き先は生成り、討つ相手は褪せた朱。行き先が10m内・画面に何か出ている時は消す。字は出さない。
+//   向きは mission_pin.js が選んだ行き先（rt._pinWant）をそのまま使うので、ピンと矢印が違う所を指す事は無い。
+//   毎コマは角度を比べるだけで、1度より変わった時だけ DOM を書く。?k1268arrow=0 で前
+import * as THREE from 'three';
+import { Vector3 } from 'three';
+import { stampShowing } from './guide_1218.js';
+import { K1348, missionKind, missionPath } from './mission_icons.js';
+import { currentObjective } from './mission_guide.js';
+import { fiveGoals } from './goals5.js';
+import { F72LEAK } from './f72_rows.js';
+import { groundAt } from './floors.js';
+// K1380（kaito 12/23「矢印は下に薄く目印として欲しい、他の矢印は消して」・手本＝地面に描いた丸の中の矢印が道に点々と続く写真）：
+//   上の大きな矢印・行き先の▼・画面の端の矢印はやめ、本人から行き先へ、地面に薄い丸の矢印を三つ並べる（行き先のピンは残す）。
+//   形と材質は一つを使い回し、毎コマは置き場を書くだけ。?k1380=0 で前
+export const K1380 = typeof location !== 'undefined' && !(globalThis.__k71off ? globalThis.__k71off('k1380') : /[?&]k1380=0/.test(location.search));
+const G = { list: null, scene: null, t: 0 };
+function groundMake(rt) {
+  if (G.list && G.scene === rt.scene) return G.list;
+  groundDrop();
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
+  c.fillStyle = 'rgba(240,215,140,0.55)'; c.beginPath(); c.arc(64, 64, 60, 0, Math.PI * 2); c.fill();
+  c.lineWidth = 4; c.strokeStyle = 'rgba(255,240,190,0.9)'; c.stroke();
+  c.fillStyle = 'rgba(255,255,245,1)'; c.beginPath(); c.moveTo(64, 16); c.lineTo(104, 60); c.lineTo(78, 60); c.lineTo(78, 108); c.lineTo(50, 108); c.lineTo(50, 60); c.lineTo(24, 60); c.closePath(); c.fill();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.PlaneGeometry(2.2, 2.2); geo.rotateX(-Math.PI / 2);
+  G.list = []; G.scene = rt.scene;
+  // 12/23 kaito「矢印三つはどこ見ればいいかわからないから、一つにまとめて」：足元の前に一つだけ（少し大きく）
+  for (let i = 0; i < 1; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.3, depthWrite: false, fog: false }));
+    m.renderOrder = 2; m.visible = false; m.frustumCulled = false; rt.scene.add(m); G.list.push(m);
+  }
+  return G.list;
+}
+function groundDrop() { if (G.list) for (const m of G.list) { m.parent?.remove(m); m.material.dispose(); } if (G.list?.[0]) { G.list[0].geometry.dispose(); G.list[0].material.map?.dispose(); } G.list = null; G.scene = null; }
+function groundHide() { if (G.list) for (const m of G.list) m.visible = false; }
+function groundTick(rt, dt, want) {
+  if (!want || !Number.isFinite(want.x) || blocked(rt) || want.arrived || want.defend) { groundHide(); return; }
+  const me = rt.player.u.pos, gx = want.x - me.x, gz = want.z - me.z, d = Math.hypot(gx, gz);
+  if (d < 6) { groundHide(); return; }
+  const L = groundMake(rt), ux = gx / d, uz = gz / d, yaw = Math.atan2(ux, uz);
+  G.t += dt || 0.016;
+  for (let i = 0; i < L.length; i++) {
+    const m = L[i], at = 4.5;
+    if (at > d - 3) { m.visible = false; continue; }
+    const x = me.x + ux * at, z = me.z + uz * at;
+    m.position.set(x, groundAt(rt.world, x, z, me.y) + 0.07, z);
+    m.rotation.y = yaw + Math.PI;
+    // 薄く、手前から奥へゆっくり明るさが流れる（走る向きを示す）
+    m.material.opacity = 0.26 + 0.12 * (0.5 + 0.5 * Math.sin(G.t * 3));
+    m.visible = true;
+  }
+}
+const ON = typeof location === 'undefined' || !/[?&]k1268arrow=0(&|$)/.test(location.search);
+
+let el = null, svgArrow = null, svgEl = null;
+const B = { on: false, key: '', el: null, icon: null, arc: null, rt: null, at: 0, kind: '', pct: -1 };   // K1348：着いた後の印
+const S = { a: null, shown: false, enemy: null, ang: null, blk: false, blkT: 0, blkRt: null };
+const dirV = new Vector3();
+
+function make() {
+  if (el || typeof document === 'undefined') return el;
+  const css = document.createElement('style');
+  // K1294（kaito 12/21「行き先の矢印をもっと大きくして、行き先に正確に到着するように」）：64→88px（携帯の横 56→76px）。5m まで指し続ける
+  css.textContent = '#k1268-arrow{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);width:88px;height:88px;margin-left:-44px;pointer-events:none;z-index:31;transition:opacity .2s;}'
+    + '#k1268-arrow[hidden]{display:none;}'
+    + '#k1268-arrow svg{width:88px;height:88px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6));will-change:transform;}'   // 12/23：回すのは絵の全体（影つきの絵を毎回描き直さず、描いた一枚を回すだけ）
+    + '#k1268-arrow .k1268-bd[hidden]{display:none;}@media (max-height:430px){#k1268-arrow{top:calc(env(safe-area-inset-top,0px) + 40px);width:76px;height:76px;margin-left:-38px;}#k1268-arrow svg{width:76px;height:76px;}}';
+  document.head.appendChild(css);
+  el = document.createElement('div'); el.id = 'k1268-arrow'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
+  // 上を指す太い矢印
+  el.innerHTML = '<svg viewBox="0 0 64 64"><g class="k1268-in"><circle cx="32" cy="32" r="29" fill="rgba(20,18,15,.38)" stroke="rgba(255,243,186,.35)" stroke-width="1.5"/>'
+    + '<path d="M32 6L52 30H40V56H24V30H12Z" fill="#fff3ba" stroke="#14120f" stroke-width="3" stroke-linejoin="round"/></g></svg>';
+  document.body.appendChild(el);
+  svgArrow = el.querySelector('.k1268-in'); svgEl = el.firstChild;
+  // K1348（遊んだ人の声 S10・P26「着いた後に何をすればいいか分からない」）：行き先に着いたら、矢印の所にその任務の絵（盾＝ここを守る・槍＝ここで戦う・炎＝火を付ける・旗＝ここで待つ）を出す。
+  //   縁の緑の弧は任務の進み（数の分かる任務だけ）。字は出さない
+  B.el = document.createElement('div'); B.el.className = 'k1268-bd'; B.el.hidden = true;
+  B.el.innerHTML = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="rgba(20,18,15,.6)" stroke="#fff3ba" stroke-opacity=".45" stroke-width="5"/><circle class="arc" cx="32" cy="32" r="27" fill="none" stroke="#6fc25a" stroke-width="5" stroke-dasharray="0 170" transform="rotate(-90 32 32)"/><g class="ic" transform="translate(16 16)" style="color:#fff3ba"></g></svg>';
+  el.appendChild(B.el); B.icon = B.el.querySelector('.ic'); B.arc = B.el.querySelector('.arc');
+  return el;
+}
+
+function blocked(rt) {
+  if (rt.over || rt.choice || rt.hud?.introWaiting || !rt.player?.u?.alive) return true;
+  if (stampShowing()) return true;   // K1348：任務が済んだ印の間は、同じ所の矢印を休ませる
+  if ((rt.player?.gunViewK || 0) > 0.3) return true;   // K1301：鉄砲を覗いている間は出さない
+  if (rt._prologue || rt.cine || rt.cinematic || rt.photoMode || rt._photo) return true;
+  if (typeof document === 'undefined') return true;
+  // 12/23 念のための軽くする直し（測ると一コマ 0.02ms ほどで、姉川 +17% の元ではない）：offsetParent は読むたびに画面の並べ直しを強いる。毎コマ四回読んでいたので、四分の一秒に一度だけ見て覚える
+  const now = performance.now();
+  if (now < S.blkT && S.blkRt === rt) return S.blk;
+  S.blkT = now + 250; S.blkRt = rt;
+  return S.blk = coverOpen();
+}
+function coverOpen() {
+  const vis = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.style.display !== 'none' && e.offsetParent !== null; };
+  if (vis('intro') || vis('pause') || vis('bigmap') || vis('screen')) return true;
+  const hud = document.getElementById('hud');
+  if (hud && (hud.hidden || hud.style.display === 'none' || hud.classList.contains('hidden'))) return true;
+  return false;
+}
+
+function badge(on) { if (B.on === on || !B.el) return; B.on = on; B.el.hidden = !on; svgEl.style.display = on ? 'none' : ''; }
+// 半秒に一度だけ任務を読み、絵か進みが替わった時だけ書く
+function badgeTick(rt) {
+  const now = performance.now(); if (B.rtT === rt.t && B.on || now < B.at && B.on) return;
+  B.at = now + 500; B.rtT = rt.t;
+  const o = currentObjective(rt); let row = null; try { const f = fiveGoals(rt); row = f && f.shown >= 0 ? f.rows[f.shown] : null; } catch (e) { row = null; }
+  const kind = missionKind(o?.text || row?.text || '');
+  if (kind !== B.kind) { B.kind = kind; B.icon.innerHTML = missionPath(kind); }
+  const m = /(\d+)\s*[／/]\s*(\d+)/.exec(o?.progress || ''), c = m ? [+m[1], +m[2]] : Array.isArray(row?.count) ? row.count : null;
+  const pct = c && c[1] > 1 ? Math.round(Math.min(1, Math.max(0, c[0] / c[1])) * 170) : 0;
+  if (pct !== B.pct) { B.pct = pct; B.arc.setAttribute('stroke-dasharray', `${pct} 170`); }
+}
+function hide() { if (S.shown && el) { el.hidden = true; S.shown = false; } S.a = null; }
+
+export function arrowTick(rt, dt) {
+  if (!ON || !rt?.camera) return;
+  const want = rt._pinWant;
+  if (!want || !Number.isFinite(want.x) || blocked(rt)) { hide(); groundHide(); return; }
+  const me = rt.player.u.pos, gx = want.x - me.x, gz = want.z - me.z;
+  const dist = Math.hypot(gx, gz);
+  if (K1348 && !want.enemy && !want.unit && !want.route && !want.follow && dist < Math.max(5, Math.min(12, want.r ?? 6))) {
+    if (!make()) return;
+    if (!S.shown) { el.hidden = false; S.shown = true; }
+    badge(true); badgeTick(rt); S.a = null; groundHide(); return;
+  }
+  if (K1380) { hide(); groundTick(rt, dt, want); return; }   // 矢印は地面の薄い目印だけ（着いた後の絵は矢印ではないので、上の K1348 が先）
+  if (dist < 5) { hide(); return; }
+  rt.camera.getWorldDirection(dirV);
+  const yaw = Math.atan2(dirV.x, dirV.z);
+  // 画面の上を前・右を右とした向き（mission_pin.js の端の印と同じ計算）
+  const dx = -gx * Math.cos(yaw) + gz * Math.sin(yaw);
+  const dy = -(gx * Math.sin(yaw) + gz * Math.cos(yaw));
+  const target = Math.atan2(dx, -dy);   // 0＝上、右回り
+  if (S.a == null || S.key !== want.key) { S.a = target; S.key = want.key; }
+  else { let d = target - S.a; d = Math.atan2(Math.sin(d), Math.cos(d)); S.a += d * Math.min(1, (dt || 0.016) * 14); }
+  if (!make()) return;
+  if (!S.shown) { el.hidden = false; S.shown = true; }
+  badge(false);
+  const enemy = !!want.enemy;
+  if (S.enemy !== enemy) { S.enemy = enemy; svgArrow.lastChild.setAttribute('fill', enemy ? '#c0604e' : '#fff3ba'); }
+  const deg = S.a * 180 / Math.PI;
+  if (S.ang == null || Math.abs(deg - S.ang) > 1) { S.ang = deg; svgEl.style.transform = `rotate(${deg.toFixed(1)}deg)`; }
+}
+// 12/23 クラウド F72（K564・?f72leak=1 の時だけ）：四分の一秒の控えの S.blkRt・S.enemy が、戦を出た後も前の戦（rt）とその兵を掴んでいた（本能寺の出入りのヒープの写しで名指し）。戦を出る時（battle.js の dispose が呼ぶ）に放す
+export function arrowHide() { hide(); groundDrop(); if (F72LEAK) { S.blkRt = null; S.blkT = 0; S.enemy = null; } }
