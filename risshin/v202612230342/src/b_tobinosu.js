@@ -810,6 +810,7 @@ function backBoxWay(u, want) {
 }
 const K1219TW2 = !(typeof location !== 'undefined' && /[?&]k1219tw2=0/.test(location.search));   // 12/19 23:46：足軽の bot が鳶ヶ巣山へ一人で入らない
 const K1219UE = !(typeof location !== 'undefined' && /[?&]k1219ue=0/.test(location.search));   // 12/19 23:58：曲輪の内から裏の外の敵へ寄れない時は木戸から出る
+const K1223TB = !(typeof location !== 'undefined' && /[?&]k1223tb=0/.test(location.search));   // 12/23：姥ヶ懐の小屋の東の角で止まらない
 const K1219UB = !(typeof location !== 'undefined' && /[?&]k1219ub=0/.test(location.search));
 const K1219NH = !(typeof location !== 'undefined' && /[?&]k1219nh=0/.test(location.search));   // 12/19 殿の版：信実と旗本の刃は殿に三割五分
 function exitWp(f, p) {
@@ -825,8 +826,12 @@ function exitWp(f, p) {
       // 12/19 22:10 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 2147 足軽 202秒★★「進めない」：姥ヶ懐の北の塀の際 (65,-43) から寄せ先 (62,-43) へ）：
       //   塀の際にいると、俵の脇への寄せ先が塀の曲がりの外になり、塀に当たって止まった。寄せ先は塀の内へ二歩半（俵の北の際より外）に置く（?k1219ub=0 で前）
       if (Math.abs(p.x - tx) < 1.7 && p.z < tz + 1.2) return { x: tx - f.side * 2.6, z: K1219UB ? Math.max(p.z, f.z - f.rz + 2.5) : p.z };
+      // 12/23 01:40 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 0130 殿 107〜1080秒★★×17「進めない」：姥ヶ懐の小屋の北東の角 (72,-40) から寄せ先 (63,-40) へ）：
+      //   小屋は 0.1 回して据えてあり、東の端の北の角が寄せ先の筋（小屋の北の際から〇・四歩）に掛かって、殿が九百七十秒止まり任務失敗。
+      //   小屋の東の際（rel 2.4〜3.2）にいれば東へ半歩離れながら南へ、北を回る筋は小屋から〇・九歩離す（?k1223tb=0 で前）
+      if (K1223TB && rel > 2.4 && rel <= 3.2) return { x: hx + f.side * 4, z: hz + 3 };
       if (rel > 3.2 || rel < -3.6) return { x: p.x, z: hz + 3 };   // 小屋の脇の外：そのまま南へ
-      return { x: tx - f.side * 1.9, z: Math.min(p.z, hz - 2.2) };   // 小屋の北：内側（曲輪の中ほど）の脇へ（俵のさらに外）
+      return { x: tx - f.side * 1.9, z: Math.min(p.z, hz - (K1223TB ? 2.7 : 2.2)) };   // 小屋の北：内側（曲輪の中ほど）の脇へ（俵のさらに外）
     }
   }
   // 11/28 クラウド 鳶ヶ巣の一時間の持ち主（act bot 0757 POSLOG）：寄せ先は兵ごとにずらされ（exact）、二の槍組の一人が蔀の端の外 (-9.4,-36.7) の

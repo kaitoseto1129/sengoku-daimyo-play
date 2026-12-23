@@ -92,6 +92,25 @@ export function tick(rt) {
   if (!closeTo(rt, g, p) && !closeTo(rt, g, P.pos) && !/[?&]k1219efc=0/.test(globalThis.location?.search || '')) {
     let nf = null, nd = 1e9;
     for (const u of g.units) { if (!fighter(u)) continue; const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z); if (d < nd) { nd = d; nf = u; } }
+    // 12/23 03時 クラウド 越前の持ち主（act bot --mobile POSLOG 0304 の 428〜516秒：踏みとどまる所 (0,-411) に着いた時、一団は峠道の九十九折りの先 (-2,-261) へずれていて、
+    //   印は折れ道の西 (-143,-369) へ本人を八十秒歩かせ、その間に一団は元の所へ戻り、本人は引き返した・二十五m 内の敵0 のまま）：
+    //   本人が踏みとどまる所にいて、一団が六十m より遠ければ、九十m より遠い兵を霧と雨の見えない所の移しで踏みとどまる所の二十五m 先（同じ真っすぐな峠道）へ戻し、本人へ懸からせる（数と強さは同じ・?k1223efw=0 で前）
+    if (nf && nd > 60 && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 26 && rt.t >= (P.warpAt ?? 0) && !/[?&]k1223efw=0/.test(globalThis.location?.search || '')) {
+      P.warpAt = rt.t + 20;
+      const W = rt.world; let i = 0;
+      for (const u of g.units) {
+        if (!fighter(u) || Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 90) continue;
+        const a = i * 2.39996, r = 1.8 * Math.sqrt(i + .5); i++;
+        u.pos.x = P.pos.x + Math.cos(a) * r; u.pos.z = P.pos.z + 25 + Math.sin(a) * r * .6;
+        if (W?.heightAt) u.pos.y = W.heightAt(u.pos.x, u.pos.z);
+        if (u.vel) { u.vel.x = 0; u.vel.z = 0; } u.target = null; u.atk = null; u.path = null; u.aiT = Math.random(); u.warpedOnce = true;
+      }
+      if (i) {
+        g.anchor.x = P.pos.x; g.anchor.z = P.pos.z; g.order = 'attack'; g.stay = false; g.aggro = 40; g.seekRange = 40; g.path = null; g.dest = null;
+        nf = null; nd = 1e9;
+        for (const u of g.units) { if (!fighter(u)) continue; const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z); if (d < nd) { nd = d; nf = u; } }
+      }
+    }
     if (nf && nd < 160) F.echExitAt = { x: nf.pos.x, z: nf.pos.z };
   }
   // 主力の四分の三を失い、追手が陣を押さえたら残兵は崩れる。

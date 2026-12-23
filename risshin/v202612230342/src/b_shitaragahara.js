@@ -3109,7 +3109,9 @@ function nfCollapse(rt) {
   });
   rt.after(11, () => {
     if (F.ending || rt.over) return;
-    const ana = rt.army.groups.find((g) => g.team === SH.tak && g.count && !g.routed && g.units.some((u) => u.alive && /穴山/.test(u.name || '')));
+    // 12/23 03:00 UTC クラウド 設楽原の持ち主（act bot --mobile 0245 の POSLOG：崩れの十一秒後 595秒に、この行が馬場の殿の隊（F.rear）へ
+    //   move (296,-220) を出していた。殿の隊に穴山の名の侍が混じり、穴山隊と取り違えて殿を南東へ二百m 退かせ、本人は退き口で百秒、馬場を待った）。殿の隊は外す
+    const ana = rt.army.groups.find((g) => g.team === SH.tak && g !== F.rear && g.count && !g.routed && g.units.some((u) => u.alive && /穴山/.test(u.name || '')));
     if (ana) { ana.noRout = true; ana.retreatOnly = true; ana.order = 'move'; ana.dest = { x: (ana.anchor?.x ?? 260) + 160, z: (ana.anchor?.z ?? -380) - 120 }; ana.speed = 2.4; ana.focus = null; }
     rt.say('使番', '北東の穴山隊、戦わずに退いております！', 3.4);
   });
@@ -3827,6 +3829,9 @@ function shCp3(rt) {
 const SH_HA = !(typeof location !== 'undefined' && /[?&]k1219ha=0\b/.test(location.search));
 const shitaragahara = {
   heroAssist: SH_HA,
+  // 12/23 03:10 UTC クラウド 設楽原の持ち主（act bot --mobile 0252 の POSLOG：崩れの後、退き口 (112,34) に着いた馬場の殿の隊を、
+  //   647秒に全戦共通の全力の寄せ（all_out.js の前線を張る）が西の柵の際 (13,56) へ送り、殿は柵の際で斬り合い続けて殿の段が始まらず時切れ）。殿の隊は全力の寄せに使わない
+  allOutSkip: (rt, g) => g === rt.flags?.rear,
   // 11/9 kaito「なんで鉄砲を持ってないの俺は」：柵の内の鉄砲の戦。火縄銃を持って始め、敵が近づいたら槍・刀へ持ち替える（spec 24〜25）。
   //   携帯でも「持替」の丸を出す（touch.js の touchBattleControls）
   touchBattleControls: true,
