@@ -68,7 +68,6 @@ const FG_OLD = typeof location !== 'undefined' && /[?&]k1219fg=0(&|$)/.test(loca
 const FP_OLD = typeof location !== 'undefined' && /[?&]k1212fp=0(&|$)/.test(location.search);   // 12/12 17時：渡れの▼を浅瀬の北口へ寄せる前
 const K1220IJB = !(typeof location !== 'undefined' && /[?&]k1220ijb=0(&|$)/.test(location.search));   // 12/20 02時：②の的の伊集院の先手を眠らせない（0 で前）
 const K1220VA = !(typeof location !== 'undefined' && /[?&]k1220va=0(&|$)/.test(location.search));   // 12/20 03時：物見の小勢を渡る段の頭から本人の側へ打って出させる（0 で前）
-const K1223VF = !(typeof location !== 'undefined' && /[?&]k1223vf=0(&|$)/.test(location.search));   // 12/23 物見が半分に減っても①の間は本人の四十 m 先を浅瀬の南の口へ退きながら釣る（0 で前）
 const K1220MT = !(typeof location !== 'undefined' && /[?&]k1220mt=0(&|$)/.test(location.search));   // 12/20 00時：包囲の段の右上の一行を五秒で替えない（0 で前）
 const K1219SG = !(typeof location !== 'undefined' && /[?&]k1219sg=0(&|$)/.test(location.search));   // 12/19 21時：十河の旗本の生き残りが的無しで立つのを遠い組の押しで拾う（0 で前）
 const K1219MT = !(typeof location !== 'undefined' && /[?&]k1219mt=0(&|$)/.test(location.search));   // 12/19 06時：⑤で的無しの元親の旗本を渡らせる・守らせる（0 で前）
@@ -1947,19 +1946,7 @@ const t06_hetsugi = {
     //   信親の旗本（本物）が北の岸に上がりきるまで、伊集院の先手は構えて待つ（自分一人が先に着いて囲まれない）
     if (F.step === 1) shinkou.update(rt, K);
     // 12/17 北の岸の小勢：半分に減るか②へ進んだら囲みの陣へ退く
-    // 12/23 持ち主（天王寺の関所 ①：描かずの跡で物見は 47〜67秒に本人と当たり、半分に減ると向こう岸の囲みの陣へ一気に退き、
-    //   72〜87秒（本人が浅瀬の南の口まで歩く間）に本人の百 m 内の敵が 0・一番近い敵 100〜216 m）：①の間は退きながら釣る＝
-    //   本人の四十 m 先（浅瀬の南の口を越えない）へ二秒ごとに下がり、寄る者には槍を返す。本人が南の口の二十五 m 内に来るか②で今まで通り囲みの陣へ。?k1223vf=0 で前
-    if (K1223VF && F.step === 1) {
-      const P = rt.player.u.pos, gate = shinkou.pin(rt), dP = Math.hypot(gate.x - P.x, gate.z - P.z);
-      for (const g of F.ijVan || []) if (g.ijVanHome && g.count > 0 && g.count < g.initial * 0.5 && dP > 25) {
-        if ((g._k1223t || 0) > rt.t) continue;
-        g._k1223t = rt.t + 2;
-        const k = Math.min(1, 40 / Math.max(1, dP)), side = g.anchor.x < FORD.x ? -6 : 6;
-        g.order = 'move'; g.dest = { x: P.x + (gate.x - P.x) * k + side, z: P.z + (gate.z - P.z) * k }; g.aggro = 10; g.seekRange = 14; g.speed = 3.0;
-      }
-    }
-    for (const g of F.ijVan || []) if (g.ijVanHome && g.count > 0 && (F.step >= 2 || (g.count < g.initial * 0.5 && !(K1223VF && F.step === 1 && Math.hypot(shinkou.pin(rt).x - rt.player.u.pos.x, shinkou.pin(rt).z - rt.player.u.pos.z) > 25)))) {
+    for (const g of F.ijVan || []) if (g.ijVanHome && g.count > 0 && (F.step >= 2 || g.count < g.initial * 0.5)) {
       g.ijVanHome = false; g.order = 'move'; g.dest = { x: IJUIN.x + (g.anchor.x < FORD.x ? -16 : 16), z: IJUIN.z + 14 }; g.aggro = 6; g.seekRange = 10; g.speed = 3.6;
     }
     // 12/20 03時 持ち主（天王寺の関所 ①：描かずの跡で物見の小勢は向こう岸で待ち、56秒に初めて打って出て、本人の百 m 内に敵が入るのは 66秒＝それまで四十秒あまり敵が見えない）：
