@@ -242,9 +242,6 @@ function guardPlace(rt, g, L, v) {
   // 将が戦場の端に立つ時も、供回りを端の外へ置かない（稲葉山の池田の控え：(185,151) に出来て端へ一息に戻された）
   const lim = (rt.world.def.moveLim || 176) - 1.5;
   p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z));
-  // 12/23 クラウド 小牧の持ち主（act bot --mobile 1529 の85秒★★「兵が一息で飛んだ」41回・描かずの跡 _bid_jump.mjs＝88〜109秒 森長可の森の陣・池田恒興の岩崎山の兵が
-  //   (-64,-153)→(-73,-55) を guardPlace で一息）：K390 の入れ替え（swapFar）は遠くの映らない兵を映らない将の脇へ移す筋の移し＝warpedOnce を立てる（見張りが飛びと数えない）
-  v.warpedOnce = true;
   v.pos.x = p.x; v.pos.z = p.z; v.pos.y = rt.world.heightAt(p.x, p.z);
   v.heading = L.heading; v.mesh.position.copy(v.pos); v.mesh.rotation.y = v.heading;
 }
