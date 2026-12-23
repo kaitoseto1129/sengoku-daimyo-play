@@ -132,6 +132,9 @@ function fenceAlive(list) {
   for (const s of list) if (s.alive) return true;
   return false;
 }
+const K10P1_OLD = /[?&]k10p1=old\b/.test(globalThis.location?.search || '');
+const K10DP_OLD = /[?&]k10dp=old\b/.test(globalThis.location?.search || '');
+let k10DpOn = false;   // 続きの段（k652m）の間だけ真（update で立てる）
 function dikeWay(army, u, want) {
   if (!want || u.isPlayer || u.group?.riverAid) return want;
   // 退き先や来援の出発点が田の外でも、途中で田の帯を通る間は堤を使う。
@@ -164,6 +167,10 @@ function dikeWay(army, u, want) {
   //   歴史好き 1110 の足跡で、本人が堤の南の斜面 (43〜50,−12〜−14) にいる間、手勢の行き先が z=−7.5 に縛られ、要が本人の五歩北で move のまま止まった
   // 12/05 14:00 UTC クラウド 鴫野の一時間の持ち主：本人へ向けた敵の組（huntPlayer の focus）も同じ所まで降りる。段④の足跡で本人が堤の脇の田 (38〜53,−12〜−16) に出ると、
   //   来援は z=−7.5 に縛られて本人へ寄れず、七十秒討ち取り0だった
+  // 12/23 11:20 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 1102 の続きの段「堤を寄せて来た豊臣の新手を押し返せ」636秒で〔失〕：足跡 contrace＝本人が堤の南の田 (−7,−30)・(−12,−21) に居て、
+  //   堤の新手は z=−7 に縛られ二十〜四十m 先で寄れず、段の間 本人の討0 で刻限の負け）：続きの段の間、本人を的にした兵は、本人の四十m 内なら田へ降りて斬りかかる（組の行き先は今まで通り堤の上）。?k10dp=old で前
+  //   11:16 同：段①〜⑤の間も効かせると act bot 三本とも段④の本人の討0（前の六本は 3・3・0・3・2・0）→ 続きの段だけに
+  if (k10DpOn && u.target?.isPlayer && !K10DP_OLD && Math.abs(u.target.pos.x - u.pos.x) + Math.abs(u.target.pos.z - u.pos.z) < 40) return want;
   const edge = u.group?.dikeShoulder ? 11.5 : u.group?.shigMine || u.group?.focus?.isPlayer ? 15.5 : DIKE_Z;
   const out = Math.abs(u.pos.z) > edge + 1.5;
   if (Math.abs(want.z) <= edge && !out) return want;
@@ -725,6 +732,18 @@ const k10_shigino = {
     const firstFence = F.step === 1 && F.w1N[0] - aliveN(F.g1) < Math.round(F.w1N[0] * 0.6);
     PIN.x = F1; PIN.z = 0;
     if (F.step === 1) PIN.x = firstFence ? F1 - 6 : F2 - 6;
+    // 12/23 11:25 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 1102・1112・1112-3 の三本とも39〜53秒に「行き先の印に着いても6秒なにも起きない」★★：一の柵の西 (F1−6,0) に着いても、
+    //   残る一の柵の鉄砲衆は柵の持ち場から寄らない）：本人が一の柵の印の十m 内に着き、十二m 内に一の柵の衆が居ない時は、印を一番近い一の柵の衆へ移す（数・強さは同じ）。?k10p1=old で前
+    if (F.step === 1 && firstFence && !K10P1_OLD) {
+      const P = rt.player?.u?.pos;
+      if (F._p1u && !fighting(F._p1u)) F._p1u = null;
+      if (P && !F._p1u && Math.hypot(P.x - PIN.x, P.z) < 10) {
+        let nu = null, bd = Infinity;
+        for (const u of F.g1?.units || []) if (fighting(u)) { const d = (u.pos.x - P.x) ** 2 + (u.pos.z - P.z) ** 2; if (d < bd) { bd = d; nu = u; } }
+        if (nu && bd > 144) F._p1u = nu;   // 一度移したら、その者が討たれるか退くまで印を付けておく（行き来させない）
+      }
+      if (F._p1u) { PIN.x = F._p1u.pos.x; PIN.z = F._p1u.pos.z; }
+    }
     else if (F.step === 3) {
       // 達成判定と同じ鉄砲の列へ。須田の先手が塞ぐ列の奥へ誘導しない。
       PIN.x = MIZU.x + 2;
@@ -1442,6 +1461,7 @@ html:root body #hud#hud#hud.shigino-goals #h-prog#h-prog.goal-mode .pg-goals h3 
     // 討死の余韻中も共通の戦場更新は続く。救援の達成で敗北を勝利へ上書きしない。
     if (rt.over || F.ending || !F.step || !rt.player.u.alive || rt.player.u.gone) return;
     const P = rt.player.u;
+    k10DpOn = F.k652m === 'on';
     shigiMemCap(rt, dt);
     // 続きの段では元の救援を再判定せず、続きの段の進行に任せる。
     //   12/05 07:25 クラウド 鴫野の持ち主（歴史好きの bot --mobile 0705 480秒「水原の後続の鉄砲[attack]6 が止まったまま」）：

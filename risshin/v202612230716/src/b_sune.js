@@ -20,6 +20,9 @@ if (isEn()) import('./i18n_sune.js').then((m) => addEn(m.default)).catch(() => {
 import { depth as suneDepth } from './sune/depth.js';
 import { camp } from './b_mid.js';
 
+// 12/23 クラウド sune 持ち主（重さ・読み込み）：地の色 tint は升目ごとに呼ばれるので、色の入れ物は使い回す（毎回 new しない）
+const _tintA = new THREE.Color(), _tintB = new THREE.Color();
+const _chasers = [], _pn = [null, null], _patNet = (F) => (_pn[0] = F.pat, _pn[1] = F.netGuards, _pn);
 // 豊川（寒狭川と宇連川が合わさった流れ）
 // ⑥写真の目 11/18 20:40 UTC クラウド sune 持ち主：曲がり目の間が三十〜四十m の真っ直ぐで、川が掘った堀に見えた→間に二〜三m の蛇行を一つずつ足す
 //   （鳴子の縄の前後 z=-12 と、岸へ上がる所 z=88 は今のまま）
@@ -41,6 +44,7 @@ const K1213_PB = !(typeof location !== 'undefined' && /[?&]k1213pb=0(&|$)/.test(
 //   追っ手は一分かけて戦場を横切り、段は保険の百十秒で流れて本人の討ち取りが 1 の回が 7本に 2本。追っ手は筋書きの出所（下の道）のまま出す。頂に着く徳川の物見（鉄砲・徒・後詰）も南の端から歩かされ斬り合いに間に合わなかったので持ち場に出す（数・強さは同じ・?k1218sp=0 で前）
 const K1218_SP = !(typeof location !== 'undefined' && /[?&]k1218sp=0(&|$)/.test(location.search));
 const K1219_ST = !(typeof location !== 'undefined' && /[?&]k1219st=0(&|$)/.test(location.search));   // 本物に立った囲みの備の持ち場（下の update の K1218_SP の印）
+const K1223_KR = !(typeof location !== 'undefined' && /[?&]k1223kr=0(&|$)/.test(location.search));   // 逆寄せの間、遠くに取り残された物見の味方の残りを本人の辺りへ戻す（下の波の見張り）
 const K1220_PS = !(typeof location !== 'undefined' && /[?&]k1220ps=0(&|$)/.test(location.search));   // 追っ手の段の始めの作りを一コマずつずらす（下の pursuit）
 const K1219_PC = !(typeof location !== 'undefined' && /[?&]k1219pc=0(&|$)/.test(location.search));   // 追っ手の段の始めに目を下の道へ（下の pursuit）
 const K1213_HP = !(typeof location !== 'undefined' && /[?&]k1213hp=0(&|$)/.test(location.search));   // 逆寄せの波の替わりの命の手当て（下の k780WaveTick）・新手の出所の遠すぎ（sunePlaceFar）   // 逆寄せの波の間の味方の刃（下の k780WaveTick）
@@ -505,7 +509,7 @@ const sune = {
       // 崖と山の急な所は岩肌
       const sl = Math.abs(height(x + 1.5, z) - height(x - 1.5, z)) + Math.abs(height(x, z + 1.5) - height(x, z - 1.5));
       // 11/18 クラウド sune：0.33 の明るい灰茶だと夜の崖が昼の禿げ山に見えた（15秒の写真）→ 暗い苔むした岩（長篠城の下の寒狭川の崖は黒い岩に木が掛かる）
-      if (sl > 1.5) c.lerp(new THREE.Color(0.19 + n, 0.21 + n, 0.17 + n), Math.min(0.85, (sl - 1.5) / 2.5));
+      if (sl > 1.5) c.lerp(_tintA.setRGB(0.19 + n, 0.21 + n, 0.17 + n), Math.min(0.85, (sl - 1.5) / 2.5));
       // 川原：石まじりの砂
       const rd = distToPolyline(x, z, RIVER);
       // ⑥写真の目 11/18 22:00 UTC クラウド sune 持ち主：川原が両岸に同じ幅（十二m）で縁の切れた明るい灰茶の帯になり、夜の川が掘った水路に見えた（83秒・874×402）
@@ -514,7 +518,7 @@ const sune = {
       const rw = bankW(x >= riverX(z) ? 1 : -1, z);
       if (rd < bw + 2 && rd > rw) {
         const u = (rd - rw) / Math.max(1, bw + 2 - rw), k = 0.62 * (1 - Math.max(0, (rd - bw + 2) / 4)) ;
-        c.lerp(new THREE.Color(0.25 + 0.1 * u + n, 0.25 + 0.09 * u + n, 0.22 + 0.08 * u + n), Math.max(0, Math.min(0.62, k)));
+        c.lerp(_tintB.setRGB(0.25 + 0.1 * u + n, 0.25 + 0.09 * u + n, 0.22 + 0.08 * u + n), Math.max(0, Math.min(0.62, k)));
       }
     },
     clear: (x, z) => distToPolyline(x, z, RIVER) < 14,
@@ -1180,7 +1184,11 @@ const sune = {
     }
     if (F.step < 3) for (const w of F.netGuards) this.watch(rt, w, dt);
     // 騒ぎ：追っ手がいなくなれば静まる
-    const chasers = [...F.pat.filter((w) => w.alerted).map((w) => w.g), ...F.netGuards.filter((w) => w.alerted).map((w) => w.g), ...(F.guards || [])].filter((g) => !gone(g));
+    // 12/23 クラウド sune 持ち主（重さ・毎コマの屑）：追っ手の並びを毎コマ七つの配列で作り直していた→使い回しの一つの配列に詰める（中身と順は同じ）
+    const chasers = _chasers; chasers.length = 0;
+    for (const w of F.pat) if (w.alerted && !gone(w.g)) chasers.push(w.g);
+    for (const w of F.netGuards) if (w.alerted && !gone(w.g)) chasers.push(w.g);
+    if (F.guards) for (const g of F.guards) if (!gone(g)) chasers.push(g);
     // 11/19 07:00 UTC クラウド sune 持ち主：見張り一人を一太刀で討つと、『曲者じゃ』と同じ秒に『今のうちじゃ』が続いた（81・99・115秒）→ 見つかって五秒は静まらない
     if (F.found && !chasers.length && !F.calm && rt.t - (F.spotT ?? -99) > 5) {
       F.calm = true;
@@ -1192,7 +1200,7 @@ const sune = {
     // 11/18 18:40 クラウド sune 持ち主：逃げた番兵の赤い印『番兵・崩れかけ』と、斬りかかって騒ぎになった見張りの『見張り』の印が、
     //   その場に残ったまま戦の終わりまで七つ並んだ（act bot の POSLOG）→ 崩れて去った組・騒ぎになった見張りの印は下ろす
     (F.guards || []).forEach((g, i) => { if (gone(g) && !g._unmarked) { g._unmarked = true; rt.unmark('guard' + (i + 1)); } });
-    for (const w of [...F.pat, ...F.netGuards]) if (w.susMark && (w.alerted || gone(w.g))) { w.susMark = false; rt.unmark('sus' + w.idx); }
+    for (const L of _patNet(F)) for (const w of L) if (w.susMark && (w.alerted || gone(w.g))) { w.susMark = false; rt.unmark('sus' + w.idx); }
     // 追っ手から遠く離れれば、振り切れる
     for (const g of chasers) {
       const c = g.center();
@@ -1523,6 +1531,12 @@ if (K1212_SB) sune.k780WaveTick = (rt, W, dt) => {
   const F = rt.flags, PU = rt.player?.u?.pos, cg = [F.kachi2, F.kachi].find((g) => g && g.count > 2 && g.center), cc = cg && cg.center();
   const p = cc && (!K1212_SW || !PU || Math.hypot(cc.x - PU.x, cc.z - PU.z) < 25) ? cc : PU;
   if (p) W.g.anchor = { x: p.x, z: p.z };
+  // 12/23 クラウド sune 持ち主（act bot --mobile 1033 の止まり：『徳川の物見の徒』の残り二人が (-60,-14)＝頂から百三十m 下で、693〜774秒の間 attack のまま立ち尽くした）：
+  //   崩れた敵を追って坂を下り、残りが三人を切ると上の列寄せ（count > 2）から外れて戻る先が無かった→本人から四十m より遠い物見の組は本人の脇へ戻す。?k1223kr=0 で前
+  if (K1223_KR && PU) for (const g of [F.kachi, F.kachi2]) {
+    const c = g && g.count > 0 && !g.routed && g.center && g.center();
+    if (c && Math.hypot(c.x - PU.x, c.z - PU.z) > 40) g.anchor = { x: PU.x - 4, z: PU.z + 4 };
+  }
 };
 // 12/12 16:50 UTC クラウド sune 持ち主（15:11【未】の入れ）：波の間は bot が命三割五分まで退かず受けて立つ（playbot.js survive の botDuel・信貴山と同じ口）。
 //   波が早く崩れると共通の『多くて八波』で九〜十分に終わったので、この戦は十四波まで（十三分の END で締めるのは同じ）。?k1212sb=0 で前

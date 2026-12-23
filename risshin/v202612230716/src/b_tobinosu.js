@@ -2587,7 +2587,7 @@ tobinosu.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
   const reachY = (o) => { const dy = o.pos.y - u.pos.y; return Math.abs(dy) < 3 || (rcOk && o.group === R0 && (dy < 0 ? -dy < (b.G.lord ? 0.75 : 0.5) * Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) + (b.G.lord ? 2 : 0) : !!F.campPush && dy < 0.5 * Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z))); };   // 12/05 16:10 act bot 1600 殿：陣の六歩・三m 下から打ちかかる留守の兵を割合の床が外し、命120→88 の間一太刀も返さなかった（近い所は二m の余り）   // 12/05 06:55 act bot 0650：殿の待つ斜面は十歩で五m 下る（0.5 では一人も相手にしなかった）
   // 12/05 09:10 クラウド 鳶ヶ巣の一時間の持ち主（act bot 0900 殿 POSLOG 1秒ごと 366〜382秒）：合流の段で、逃げ散る鳶ヶ巣山の守兵（隊の下知は逃げ・兵はまだ逃げの印なし）を
   //   十六歩の際で追ったり外したりして、曲輪の東の際 (-81,-42)〜(-83,-38) を十五秒行き来した（前の回 0854-3 は五十秒）。合流の段では逃げの下知の隊の兵を追わない
-  const e = b.army.nearestEnemy(u, 16, (o) => !o.fleeing && !(b.phase === 'relief' && o.group && o.group !== R0 && o.group.order === 'flee') && same(o) && reachY(o) && !b.army.wallBetween(u.pos, -1, o.pos) && !makuBetween(u.pos, o.pos) && !moatBetween(u.pos, o.pos) && !(lordHold && nearMouth(o.pos) && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) > 3));
+  const e = b.army.nearestEnemy(u, 16, (o) => !o.fleeing && !(b.phase === 'relief' && o.group && o.group !== R0 && o.group.order === 'flee') && same(o) && reachY(o) && !b.army.wallBetween(u.pos, -1, o.pos) && !makuBetween(u.pos, o.pos) && !moatBetween(u.pos, o.pos) && !(lordHold && nearMouth(o.pos) && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) > 3)) || (tobiWaveMates(b) >= 2 ? tobiWaveFoe(b, 24) : tobiWaveFoe(b, 8));
   if (lordHold && !e && Math.hypot(u.pos.x - f.x, u.pos.z - f.zg) < 14) { goTo(p, inp, f.x, f.zg + 28, 2); return; }
   // 11/19 クラウド kaito2（act bot 0132 POSLOG 204〜227秒）：殿が中山の櫓の札の届く内 (-19,-39) にいるのに、十六歩内の武田の騎馬の後詰へ向き直って W を押し続け、
   //   二十五秒以上その場で止まって火をかけなかった（「印に着いて六秒何も起きない」「前へ進めない」★★）。札の届く内で刃の敵が五歩より遠ければ、先に火をかける（一歩半の長押し）
@@ -2632,6 +2632,14 @@ tobinosu.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
   const bi = F.forts.findIndex((q, k) => q.fallen && !q.burned && b.interacts.some((x) => x.id === 'burn' + k) && Math.hypot(q.x - u.pos.x, q.z - u.pos.z) < 45);
   let tgt = null;
   if (bi >= 0) { const q = F.forts[bi]; tgt = { f: q, x: q.yx, z: q.yz + 1.8 }; }
+  else if (tobiWaveFoe(b, 70)) {
+    // K1223WV：逆寄せの波が七十m 内なら、波の兵（味方と斬り合う者を先に）へ寄る（cf. tobiWaveFoe）
+    //   一人で波へ入ると「囲まれた」と見て退き続けた（1050 の二本目：波を背に南西の隅 (-225,-225) まで退いた）ので、先に波と斬り合う味方の隊（tobiAllies）の列へ寄ってから波の兵へ
+    const w = tobiWaveFoe(b, 70), A = (b._k780j.wave.tobiAllies || []).filter((q) => q.count > 0 && !q.routed).map((q) => [q, q.center()]).sort((x, y) => Math.hypot(x[1].x - u.pos.x, x[1].z - u.pos.z) - Math.hypot(y[1].x - u.pos.x, y[1].z - u.pos.z))[0];
+    const ac = A && A[1], adist = ac ? Math.hypot(ac.x - u.pos.x, ac.z - u.pos.z) : 0;
+    if (ac && adist > 7 && adist < 90) { goTo(p, inp, ac.x, ac.z, 3); crowdSteer(b, p, u); return; }
+    goTo(p, inp, w.pos.x, w.pos.z, 2); crowdSteer(b, p, u); return;
+  }
   else if (b.phase === 'relief' && F.garrison) {
     const T = F.forts[4];
     const c = F.garrison.center();
@@ -2690,7 +2698,7 @@ tobinosu.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
   } else if (f && f.key === 'tobi' && F.hqOut && F.nobuzane && F.nobuzane.alive &&
     // 11/18 クラウド kaito2（19:49・20:07 act bot）：殿の bot が、槍組が中山・久間山から来る前に打って出た信実へ一人で向かい、曲輪の守兵十五人に囲まれて倒れた（2回／7）。
     //   殿は味方の槍組が六人曲輪に入るまで虎口の外で下知する（足軽は今のまま）
-    (!b.G.lord || inFort(u.pos, f, -1) || (K1212TP && F.tobiFleePath) || F.spears.reduce((a, g) => a + g.units.filter((s) => s.alive && inFort(s.pos, f)).length, 0) >= 6)) {   // 12/05 08:10：曲輪に入った殿は、中の槍組が減っても外へ戻らない
+    (!b.G.lord && !tobiAshiCrowd(b, f) || inFort(u.pos, f, -1) || (K1212TP && F.tobiFleePath) || F.spears.reduce((a, g) => a + g.units.filter((s) => s.alive && inFort(s.pos, f)).length, 0) >= 6)) {   // 12/05 08:10：曲輪に入った殿は、中の槍組が減っても外へ戻らない
     // 11/18 クラウド kaito2（POSLOG）：信実が打って出ても、殿は七十歩の控え場・足軽は遠くで待ち、首は味方討ちになった。打って出たら信実へ向かう
     tgt = { f, x: F.nobuzane.pos.x, z: F.nobuzane.pos.z };
     // 12/05 クラウド 鳶ヶ巣の一時間の持ち主（act bot 0540-2 POSLOG 302〜321秒・信長で出陣）：信実が陣幕（11×8・南だけ口）の北の裏 (-94,-48) にいる時、
@@ -2717,7 +2725,7 @@ tobinosu.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
     // 12/19 23:46 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 2343-3 足軽 POSLOG 430〜456秒）：木戸が破れて二十秒の後、味方の槍組が曲輪に一人も入らないまま
     //   足軽の本人が一人で鳶ヶ巣山の虎口の内 (-92,-30) へ入り、守兵十三人と物見櫓の守りに囲まれて十秒で倒れた（hp100→0・寄り味方0）。
     //   足軽も、曲輪の内に立つ守兵が十人以上で中の槍組が三人を切る間は、木戸が破れて七十秒までは虎口の外六歩で待つ（?k1219tw2=0 で前）
-    const ashiHold = K1219TW2 && f.key === 'tobi' && !b.G.lord && !inFort(u.pos, f, -1) && inside < 3 && F.botGateT[F.fi] != null && b.t - F.botGateT[F.fi] < 70
+    const ashiHold = K1219TW2 && f.key === 'tobi' && !b.G.lord && !inFort(u.pos, f, -1) && inside < 3 && F.botGateT[F.fi] != null && b.t - F.botGateT[F.fi] < (K1223TO ? 150 : 70)
       && f.def.reduce((a, g) => a + g.units.filter((s) => s.alive && !s.fleeing && inFort(s.pos, f)).length, 0) >= 10;
     const wait = f.gate.alive || ashiHold || (!lordGo && ((inside < 6 && !lordIn && (lordOut || b.t - F.botGateT[F.fi] < 20)) || (stand >= 10 && !lordIn)));   // 殿は今のまま（入ると倒れた）   // K358：味方の槍組が六人入るまで待つ（一人で入ると守兵十一人に囲まれて倒れた。長引けば砦は 140 秒で落ちる）   // K358：味方の槍組が六人入るまで待つ（12秒で一人で入り、守兵十一人に囲まれて倒れた）
     // 11/18 クラウド kaito2（POSLOG）：木戸が破れても七十歩の控え場で待つ間に砦が落ち、足軽の本人が一度も斬り合わなかった。足軽（殿でない時）は木戸が破れたら虎口の外六歩まで詰める（殿は今のまま：詰めると鳶ヶ巣山の口で倒れた）
@@ -2793,7 +2801,45 @@ const lordCampFight = (b) => {
   for (const a of b.army.units) if (a.alive && a.team === 0 && a !== u && !a.fleeing && Math.hypot(a.pos.x - rc.x, a.pos.z - rc.z) < 15 && ++n >= 8) return true;
   return false;
 };
-tobinosu.botDuel = (b) => tobiDuel(b) || lordCampFight(b);
+// 12/23 10:50 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 1037 足軽 POSLOG_X 3秒：逆寄せの三波 25人ずつの間、本人の討ち取りは 1・0・0）：
+//   波は本人の八〜三十五m に来て味方の三つの隊と斬り合っていた（波の兵の的の十五〜二十四人が味方）のに、本人は①合流の段の印（谷の陣の侍大将）へ歩き、
+//   ②波の兵が坂の三〜十m 下にいると「高さ三m の内」から外れて相手に選ばず、③近づくと五歩内の四人に「囲まれた」と見て共通の退き（dp避・庇）で離れ続け、息も0 になった。
+//   逆寄せの波が生きている間は、①波が七十m 内なら波の兵（味方と斬り合う者を先に）へ寄り、②二十四歩内の波の兵は歩ける傾き（高さが間の半分まで）なら相手にし、
+//   ③味方が二人以上八歩内で一緒に打ち合う間は命の五割五分まで退かない。?k1223wv=0 で前
+const K1223WV = !(typeof location !== 'undefined' && /[?&]k1223wv=0\b/.test(location.search));
+// 12/23 11:15 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 1056 足軽 264秒・1056-2 足軽 465秒・1052 足軽 457秒＝四本に三本、assault で倒れた：
+//   受けた傷の百三十余がみな「鳶ヶ巣山の守兵」。木戸が破れて七十秒の待ちが切れた後や、信実が打って出た途端に、味方の槍組が三人も入らない曲輪へ一人で入り
+//   陣幕の北の裏 (-92,-47) で囲まれた）→ 足軽も、曲輪の内に立つ守兵が十人以上で中の槍組が三人を切る間は、信実が打って出ても外から追って入らず、
+//   木戸が破れて百五十秒までは虎口の外で待つ（?k1223to=0 で前）
+const K1223TO = !(typeof location !== 'undefined' && /[?&]k1223to=0\b/.test(location.search));
+function tobiAshiCrowd(b, f) {
+  if (!K1223TO || b.G.lord || f.key !== 'tobi') return false;
+  const F = b.flags;
+  if (F.botGateT?.[F.fi] != null && b.t - F.botGateT[F.fi] > 150) return false;
+  const inside = F.spears.reduce((a, g) => a + g.units.filter((s) => s.alive && inFort(s.pos, f)).length, 0);
+  return inside < 3 && f.def.reduce((a, g) => a + g.units.filter((s) => s.alive && !s.fleeing && inFort(s.pos, f)).length, 0) >= 10;
+}
+function tobiWaveFoe(b, R) {
+  if (!K1223WV || b.phase !== 'relief') return null;
+  const W = b._k780j?.wave, g = W?.g, u = b.player.u;
+  if (!g || g.routed || !(g.count > 0) || g._k780q) return null;
+  let best = null, bs = Infinity;
+  for (const o of g.units) {
+    if (!o.alive || o.fleeing || o.surrender || o.noTarget) continue;
+    const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
+    if (d > R || Math.abs(o.pos.y - u.pos.y) > Math.max(3, 0.5 * d) || b.army.wallBetween(u.pos, -1, o.pos) || makuBetween(u.pos, o.pos)) continue;
+    const t = o.atk?.target || o.target, s = d - (t && t.team === u.team && t !== u ? 6 : 0);
+    if (s < bs) { bs = s; best = o; }
+  }
+  return best;
+}
+function tobiWaveMates(b) {
+  const u = b.player.u; let n = 0;
+  for (const a of b.army.units) if (a.alive && a.team === u.team && a !== u && !a.fleeing && !a.isStruct && Math.abs(a.pos.y - u.pos.y) < 3 && Math.hypot(a.pos.x - u.pos.x, a.pos.z - u.pos.z) < 8 && ++n >= 3) break;
+  return n;
+}
+const tobiWaveFight = (b) => b.player.u.hp >= b.player.u.maxHp * 0.55 && !!tobiWaveFoe(b, 6) && tobiWaveMates(b) >= 2;
+tobinosu.botDuel = (b) => tobiDuel(b) || lordCampFight(b) || tobiWaveFight(b);
 // 信実と打ち合う間は、射手を避ける横歩き（cover）にも頭を取られない（14:41 殿の bot が信実の二歩前で避けるばかりで一度も突かなかった）
 let tobiLive = null;
 Object.defineProperty(tobinosu, 'botDefendsFort', { get() {

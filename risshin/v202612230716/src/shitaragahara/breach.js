@@ -24,6 +24,7 @@ const PO_DX = K1219PO ? 54 : 0;
 const K1220NT = !(typeof location !== 'undefined' && /[?&]k1220nt=0/.test(location.search));
 // 12/20 05 UTC クラウド 設楽原の持ち主（act bot --mobile 0520 の跡：本人が破れ目 (5,-139) に着いた後 209〜249秒、赤備え十二人・二の備八人が十〜二十五m 先（柵を挟まず）で
 //   味方の槍と斬り合い、本人の前には来なかった＝本人の討ち 0）。本人が破れ目で四秒斬り合わずに立てば、二組を本人へ打ち掛からせる（laneIn と同じ手・三秒ごと）。?k1220in=0 で前
+const K1223LB = !(typeof location !== 'undefined' && /[?&]k1223lb=0/.test(location.search));
 const K1220IN = !(typeof location !== 'undefined' && /[?&]k1220in=0/.test(location.search));
 
 export const BZ = -139;   // 破れ目（大宮前と柳田前の間）
@@ -100,6 +101,7 @@ export function start(rt, ctx) {
 
 function breakFence(rt, B) {
   const F = rt.flags, x0 = B.ctx.SB.x0, gap = B.ctx.SB.gap;
+  B.broke = true;
   for (const s of F.fence || []) {
     if (!s.alive || !s.seg) continue;
     const mx = (s.seg[0] + s.seg[2]) / 2, mz = (s.seg[1] + s.seg[3]) / 2;
@@ -233,6 +235,19 @@ export function tick(rt, dt) {
     return true;
   }
   // 一分たつと、隣の口の鉄砲組が破れ目へ向き直って撃ち込む（戦況が動く）
+  // 12/23 11:00 UTC クラウド 設楽原の持ち主（act bot --mobile 0700・0712・0714 の三本とも破れ目の段で本人の討ち0）：寄せの間に赤備えが三割五分を割ると
+  //   柵を倒さずに段1へ進む（上の「無人の柵を壊さず」）が、残った赤備えはその後に柵の外 x14〜16 へ着いて柵の前で止まり、破れ目の内の本人とは
+  //   柵を挟んで（wallBetween）八十秒向き合ったままだった（1050 の描かずの見張りで段1 の間も破れ目の柵が三列とも立つ）。
+  //   柵を倒さずに進んだ後でも、赤備えの戦える兵が破れ目の柵へ取り付いたら、その時に柵を倒して破れ目を開く（?k1223lb=0 で前）
+  if (K1223LB && !B.broke && !B.done && g.units.some((u) => u.alive && !u.fleeing && !u.gone && !u.woundOut && !u.rearWound && !u.noTarget &&
+      Math.hypot(u.pos.x - (c.SB.x0 + 6), u.pos.z - BZ) < 14)) {
+    breakFence(rt, B);
+    rt.say('山県昌景', '柵が倒れた！　赤備え、中へ入れ！', 2.8);
+    g.onArrive = null; g.path = null; g.dest = null; g.shBreachWay = { z: BZ };
+    g.order = 'attack'; g.seekRange = 40; g.aggro = 30; g.anchor.x = B.IN.x; g.anchor.z = B.IN.z;
+    const g2 = B.g2;
+    if (g2 && !g2.routed) { g2.path = null; g2.dest = null; g2.shBreachWay = { z: BZ }; g2.order = 'attack'; g2.seekRange = 40; g2.aggro = 24; g2.anchor.x = B.IN.x + 6; g2.anchor.z = BZ + 4; }
+  }
   if (!B.volley && rt.t - B.at1 > 55) {
     B.volley = true;
     // 射手の全滅・敗走や遠い持ち場を無視して、時刻だけで三人を倒さない。

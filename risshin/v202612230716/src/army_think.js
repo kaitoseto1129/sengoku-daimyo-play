@@ -1107,7 +1107,7 @@ export const ArmyThink = {
         u.moveTo = localPoint(this, u, u.moralePoint, c.x - f.x * 2.5, c.z - f.z * 2.5); return;
       }
     }
-    if (!TOFF && (g.team === 0 || u.isLord) && u === g.leader && u.type === 'busho' && u.name && !g.guardOn && !g.isPlayerSquad && g.count > 3 && !u.fleeing && g.order !== 'retreat' && !(g.order === 'assault' && g.leaderAssault)) {
+    if (!TOFF && (g.team === 0 || u.isLord || u._shiniRear) && u === g.leader && u.type === 'busho' && u.name && !g.guardOn && !g.isPlayerSquad && g.count > 3 && !u.fleeing && g.order !== 'retreat' && !(g.order === 'assault' && g.leaderAssault)) {
       // 危ない時（深手・三人より多くの敵に寄られた）は、隊の後ろ（8m）へ下がって下知を続ける。すぐそば（1.8m）の敵だけは払う
       // 大名・名将は、本人（遊び手）が間近（6m）へ寄っただけでも退く：自分から斬り合いに出ない
       const crowd = nearCount(this, u, 'crowd', u, 5);
@@ -1135,7 +1135,9 @@ export const ArmyThink = {
       //   間近（上の 2.6〜3.4m）の敵だけ払い、隊の斬り合いの 9m 後ろで下知する（足軽と同じ所で槍を振るわない）
       // 12/5 クラウドわ（kaito 宇佐山⑦）：味方の十人より多い隊を率いる将でも、大名（isLord）・総大将（isTaisho）でない名のある将（森可成・織田信治など）は
       //   待つ構え（hold・yari）でも後ろ九m に控えず、隊の斬り合いの少し後ろから自ら斬りかかる（討死するほど前で戦った）。大名と総大将は今まで通り後ろで下知
-      const chief = u._chief = u.isLord && !fierce && !(g.order === 'attack' && !u.isTaisho && !TOFF_K397) || g.team === 0 && (g.initial || g.count) > 10 && !(g.order === 'attack' && !TOFF_K397) && (TOFF_FRONT || u.isLord || u.isTaisho);
+      const chief = u._chief = u.isLord && !fierce && !(g.order === 'attack' && !u.isTaisho && !TOFF_K397) || g.team === 0 && (g.initial || g.count) > 10 && !(g.order === 'attack' && !TOFF_K397) && (TOFF_FRONT || u.isLord || u.isTaisho)
+        // 12/23 kaito「史実で死んでいない武将は前にはそこまで出ない」：討ち死にしない将（猛将でない・busho_shini.js の _shiniRear）は、隊の斬り合いの後ろ（二線）から下知する
+        || !!u._shiniRear;
       const hunter = chief ? null : this.nearestEnemy(u, 7, (o) => o.target === u && !o.fleeing && !this.wallBetween(u.pos, -1, o.pos));
       if (hunter) { u.target = hunter; return; }
       let guards = 0;

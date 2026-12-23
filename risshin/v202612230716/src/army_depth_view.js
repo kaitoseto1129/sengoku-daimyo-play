@@ -19,6 +19,7 @@ import { VIEW } from './viewport.js';   // 11/17 K365：innerWidth を毎コマ�
 import { afterSetup } from './setup_steps.js';
 import { FLAT } from './flat_rule.js';
 import { EffectSprites } from './effect_sprites.js';
+import { onF84Exit } from './f84_leak.js';
 
 // 12/06 kaito「兵数変わってない、くそ」：plan.budgetK（携帯の記憶が少ない時は半分）・menKMax・sonaeMax で、ひしめく大合戦の備を厚く描く
 const bk = (plan) => (plan.budgetK || 1) * (MEM_TIGHT ? 0.5 : 1);
@@ -341,6 +342,9 @@ function tailOcc(rt, v, x, z) {
   return _to.n > 3;
 }
 const _tw = { n: 0, x: 0, z: 0, r2: 0, bg: null }, _twV = new THREE.Vector3();
+// 12/23 F84（?f84leak=1 の時だけ呼ばれる）：見回りの控えの _tw.bg・_to.bg（最後に見た組）→ 組の onArrive（b_odani.js の閉じ包み）→ 前の戦（Battle）が、題へ戻った後も残った
+//   （iPhone の見なし・旗を全部と ?f84leak の柵の手を入れた小谷 90 秒のヒープの写しで、根からの道はこれ一本）。次の見回りで必ず書き直す控えなので空にする
+onF84Exit(() => { _tw.bg = null; _to.bg = null; });
 const _twVisit = (u) => { if (u.alive && !u.gone && u.type !== 'dummy' && u.type !== 'porter' && u.group !== _tw.bg && u.group?.name !== '備の兵' && (u.pos.x - _tw.x) ** 2 + (u.pos.z - _tw.z) ** 2 < _tw.r2) _tw.n++; };
 function tailCross(rt, v, bx, bz) {
   const A = v.g.army, R = rt.army; if (!A.tw || !R?.forNear) return false;

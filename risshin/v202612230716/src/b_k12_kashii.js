@@ -42,7 +42,7 @@ import { prewarmRunner } from './denrei.js';
 import { seenSpot, k830WaveSpot } from './spawn_sight.js';
 import { DEPTH12 } from './k12/depth.js';   // 陣立ての表（army_depth.js）   // 陣立ての厚み（浅野の本隊・治房の遅れた後続）・家臣の守り・騎馬（11/8）
 import { isEn, addEn, tr } from './i18n.js';
-import { realCapOf, MEM_BUDGET } from './device_tier.js';
+import { realCapOf, MEM_BUDGET, REALCAP_Q } from './device_tier.js';
 import { takatoMemCap } from './takato/memcap.js';
 const _fwK = new THREE.Vector3();   // 11/22 K564 記憶4GB 以下の携帯で本物の兵を予算（205）に収める（高遠・山中城と同じ手）
 // K516 英語版：英語の時だけ樫井の字の表を読む（日本語の時は読まない・重さ0）。表を読み終えてから戦を組む（鴫野と同じ）
@@ -129,6 +129,8 @@ const K12_ARR2_OFF = typeof location !== 'undefined' && /[?&]k1219k12arr=0\b/.te
 //   話の初め「先を争って、熊野街道を寄せて来る」の通り、話の三秒目から畷の三十四歩北まで歩いて寄せ、そこで構える（殿の鉄砲は①の始めと同じく込めたまま待つ）。?k1212near=0 で前
 const K12_CAM_OFF = typeof location !== 'undefined' && /[?&]k1212cam=0\b/.test(location.search);
 const K12_NEAR = !(typeof location !== 'undefined' && /[?&]k1212near=0\b/.test(location.search));
+const K12_CK_OLD = typeof location !== 'undefined' && /[?&]k1223k12ck=0\b/.test(location.search);
+const K12_TR_OLD = typeof location !== 'undefined' && /[?&]k1223k12tr=0\b/.test(location.search);
 const K12_HOLD1 = typeof location !== 'undefined' && /[?&]k1223k12h=0\b/.test(location.search) ? 70 : 100;
 const K12_UEDA_OLD =typeof location !== 'undefined' && /[?&]k12ueda=old/.test(location.search);
 const OLD_CAM = typeof location !== 'undefined' && /[?&]k12cam=old/.test(location.search);   // 12/05 20時 クラウド：前の家よけ（振り〇・六まで）
@@ -814,6 +816,9 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
     rt.obj('s1', STEP_TEXT[1], 'main');
     // 11/18 20:50 クラウドさ（K-k12①）：話の間（〜十秒）に畷の北に敵が一人も見えず、大軍対大軍に見えなかった（塙の先手は①に入ってから八十歩北に湧いていた）。
     //   話の初め「佐野の北に塙と岡部の旗」の通り、塙の先手は始めから畷の六十歩北（z−188）に旗を並べて構え、①で寄せに移る
+    // 12/23 10:00 UTC クラウド 樫井の持ち主（_k12_capprobe・?mem=4 描かず：組を作った時から units 8）：共通の本物の兵の上限 150（units.js REALCAP_Q・K1270）に
+    //   支度の終わりで百四十余りが居て、塙の先手 31 が八人に削られていた。作る前に、本人から遠い名無しの兵を先手の分だけ下げて空ける（総数は 150 のまま・?k1223k12ck=0 で前）
+    if (!K12_CK_OLD) this.capRoom(rt, 25);
     F.hana1 = this.foe(rt, '塙の先手', { x: FROM_N.x, z: FROM_N.z + 24 }, [{ type: 'samurai', n: 3 }, { type: 'ashigaru', n: 22 }, { type: 'gun', n: 6 }], { width: 4, rout: 90 });
     F.hana1.order = 'hold'; F.hana1.seekRange = 0; F.hana1.aggro = 0; F.hana1._wait = true;
     yield;   // K626：読み込みの一続きの止まりを割る（描く支度はここで一コマ返す・K112 の段分け）
@@ -853,7 +858,7 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
       // 11/28 K564（?mem=4 の数え：45秒に塙の先手と岡部の先手が重なり本物の兵236・予算205）：記憶の少ない端末は空きを二秒ごとに待ち、遅くとも三十四秒に出す
       const okaGo = (t0) => { if (F.ending || F.step !== 1 || F.oka1) return; if (rt.t - t0 < 12 && !this.okaRoom(rt, 25)) { rt.after(2, () => okaGo(t0)); return; } spawnOka1(); };
       rt.after(22, () => okaGo(rt.t));
-      const spawnOka1 = () => { if (!F.ending && F.step === 1) { if (LOW) { this.trimMarch(rt); this.thinRear(rt, 25, true); } F.oka1 = this.foe(rt, '岡部の先手', { x: FROM_N.x + 6, z: FROM_N.z - 6 }, [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 18 }, { type: 'gun', n: 5 }], { aim: YASU, width: 4, rout: 60, ...(K12_KB ? { queue: true, onFull: (g) => { F.w1S += aliveN(g); } } : {}) }); if (!K12_KB) F.w1S += aliveN(F.oka1); if (!K12_G1_OFF && F.oka1) F.oka1.gunCapPlayer = 0.5; } };   // 12/19 ①の先手の弾も同じ半分 // 12/12 K12_KB：二十五人を一コマ二人ずつ（そろってから先手の数に足す）
+      const spawnOka1 = () => { if (!F.ending && F.step === 1) { if (LOW) { this.trimMarch(rt); this.thinRear(rt, 25, true); } if (!K12_CK_OLD) this.capRoom(rt, 20); F.oka1 = this.foe(rt, '岡部の先手', { x: FROM_N.x + 6, z: FROM_N.z - 6 }, [{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 18 }, { type: 'gun', n: 5 }], { aim: YASU, width: 4, rout: 60, ...(K12_KB ? { queue: true, onFull: (g) => { F.w1S += aliveN(g); } } : {}) }); if (!K12_KB) F.w1S += aliveN(F.oka1); if (!K12_G1_OFF && F.oka1) F.oka1.gunCapPlayer = 0.5; } };   // 12/19 ①の先手の弾も同じ半分 // 12/12 K12_KB：二十五人を一コマ二人ずつ（そろってから先手の数に足す）
       F.w1N = 56;
       // 11/18 09:05 クラウド：act bot 3本とも①は六十秒余りで終わり討ち取り2〜5。先手は三十秒で崩れ得る（noRout を解く）ため、
       //   本人が畷に着いた頃には半ばが逃げていた。先手は八十秒（岡部は着いてから六十秒）踏み止まって斬り合う
@@ -1049,6 +1054,22 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
     return g;
   },
 
+  // 12/23 クラウド 樫井の持ち主：共通の上限 REALCAP_Q に want 人の空きを作る（本人から八十m 外・名無し・斬り合っていない者を遠い順に。組に三人は残す。筋書きの先手・殿・本人の組は外さない）
+  capRoom(rt, want) {
+    const A = rt.army, me = rt.player?.u?.pos, F = rt.flags; if (!REALCAP_Q || !A?.despawn || !me) return 0;
+    let alive = A.pendingSpawn || 0; for (const u of A.units) if (u.alive && !u.gone && !u.isPlayer) alive++;
+    let over = alive + want - REALCAP_Q; if (over <= 0) return 0;
+    const cand = [];
+    for (const u of A.units) {
+      if (!u.alive || u.gone || u.isPlayer || u.isStruct || u.name || u.isSub || u.invuln || u.mustLive || u.keep || u.keepReal || u.isStandard || u.stdHeld || u.type === 'busho' || u.atk || u.swing || u.target) continue;
+      const g = u.group; if (!g || g.isPlayerSquad || g === F.kame || g === F.mine || g === F.hana1 || g === F.oka1) continue;
+      const d = Math.hypot(u.pos.x - me.x, u.pos.z - me.z); if (d > 80) cand.push([d, u]);
+    }
+    cand.sort((a, b) => b[0] - a[0]);
+    let freed = 0;
+    for (const [, u] of cand) { if (over <= 0) break; if (u.group.units.filter((v) => v.alive && !v.gone).length <= 3) continue; try { A.despawn(u); over--; freed++; } catch (e) { /* そのまま */ } }
+    return freed;
+  },
   // 岡部は横を突いたが退く（史実）
   // 岡部の隊を東の田の向こうに控えさせる（③の始め。記憶の少ない端末は空きが出てから）
   okaWait(rt, at, tight = false) {
@@ -1088,6 +1109,10 @@ html:root body #hud#hud#hud.kashii-goals #h-prog#h-prog.goal-mode .pg-goals :is(
     for (const u of rt.army.units) {
       if (!u.alive || u.gone || u.isStruct || u.keepReal || u.name || u.isPlayer || u.isSub || u.invuln || u.mustLive || u.mounted || u.stdHeld || u.isStandard || u.keep || u.type === 'busho' || u.type === 'porter') continue;
       const g = u.group; if (!g || g.isPlayerSquad || g === F.kame) continue;
+      // 12/23 08:00 UTC クラウド 樫井の持ち主（act bot --mobile POSLOG で外しの出所を数えた）：①の塙の先手は話の間から二十五→八人、①の四十五秒に八→二人を
+      //   この外し（本人から四十五m 外）で消され、消えた者が「先手を討った数」に入って本人の討ち0〜1のまま五十九秒で②へ進んだ（三本に一本の①59秒 討0 の根）。
+      //   takatoMemCap と同じく、①が済むまで塙・岡部の先手は外さない（?k1223k12tr=0 で前）
+      if (!K12_TR_OLD && (F.step || 0) <= 1 && (g === F.hana1 || g === F.oka1)) continue;
       const dp = Math.hypot(u.pos.x - me.x, u.pos.z - me.z), dc = Math.hypot(u.pos.x - cam.x, u.pos.z - cam.z);
       const bh = fw && ((u.pos.x - cam.x) * fw.x + (u.pos.z - cam.z) * fw.z) < -0.3 * dc;
       if ((dp > 45 && dc > 45) || (bh && dp > 25 && dc > 15)) cand.push([bh ? dp + 100 : dp, u]);   // カメラの後ろを先に

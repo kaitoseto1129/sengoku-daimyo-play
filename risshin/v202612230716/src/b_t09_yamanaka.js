@@ -66,6 +66,19 @@ const K1223SG_OFF = typeof location !== 'undefined' && /[?&]k1223sg=0/.test(loca
 const K1223UJ_OFF = typeof location !== 'undefined' && /[?&]k1223uj=0/.test(location.search);   // 12/23 07:45 道を外れた落ち延びの氏勝の手を城外へ
 const K1223GA_OFF = typeof location !== 'undefined' && /[?&]k1223ga=0/.test(location.search);   // 12/23 08:45 道の終わりで着かない寄せ手の組を着いた事に
 const K1223AR_OFF = typeof location !== 'undefined' && /[?&]k1223ar=0/.test(location.search);   // 12/23 06:40 行き先の七m 手前で詰まった味方の名無しの兵を着いた事に
+// 12/23 10:50 UTC 持ち主（せっかち bot --mobile 1036 の 67秒 dai ★★「61秒 任務札が変わらず敵もいない」：描かずの数えで間宮康俊の隊が開戦から間宮一人＝共通の本物の兵の上限 150（units.js K1270）が
+//   開戦の寄せ手の行列で埋まり、名の無い守兵を削っていた。間宮は独りで出丸の外へ歩き、本人は出丸の内で相手の居ないまま四十秒立った）→段ごとの守りの組（本人に当てる筋書きの組）は上限を越えても出す（共通の capKeep・刀根坂・戸次川と同じ）。?k1223ck=0 で前
+const K1223CK_OFF = typeof location !== 'undefined' && /[?&]k1223ck=0\b/.test(location.search || '');
+const CK = (n) => (K1223CK_OFF ? {} : { capKeep: n, ck0: n });
+//   一コマ二人ずつの組（queue）は先にその場で作る将の分で capKeep が尽きるので、残りを積む時（queueSpawn）に capKeep を戻す（今福と同じ手）
+function ckQueue(rt) {
+  const A = rt.army; if (K1223CK_OFF || !A || !A.queueSpawn || A._ymCk) return;
+  const qs = A.queueSpawn; A._ymCk = true;
+  A.queueSpawn = function (g, list, done) { if (g && g.ck0) { g.capKeep = g.ck0; g.ck0 = 0; } return qs.call(this, g, list, done); };
+  //   続きの段（toyotomi_more の五つの組・十二〜十四人）も共通の作りで立つので、組を作る時（addGroup）に capKeep を付ける（上限で二人ずつ立ち、本人の前で尽きて六十秒待った・せっかち 1051 の 510秒 honmaru）
+  const ag = A.addGroup;
+  A.addGroup = function (o) { if (o && o.team !== 0 && !o.capKeep && /^(出丸の鉄砲組|堀底の伏兵|門の打って出|坂の侍|落ちる城兵)/.test(o.name || '')) o = { ...o, capKeep: 14 }; return ag.call(this, o); };
+}
 const K1219MC_OFF = typeof location !== 'undefined' && /[?&]k1219mc=0/.test(location.search);   // 12/19 19:20 続きの段の深手で本人を狙う城方の上限
 const K1219DW_OFF = typeof location !== 'undefined' && /[?&]k1219dw=0/.test(location.search);   // 12/19 18:50 総掛かりで討つと決めた康長の六m の待ちに刻限
 const K1219MW_OFF = typeof location !== 'undefined' && /[?&]k1219mw=0/.test(location.search);   // 12/19 康長のとどめは本人か総掛かりだけ の前後の比べ
@@ -76,6 +89,8 @@ const K1219HL_OFF = typeof location !== 'undefined' && /[?&]k1219hl=0/.test(loca
 const K1219HS_OFF = typeof location !== 'undefined' && /[?&]k1219hs=0/.test(location.search);
 // 12/19 13時 UTC 持ち主 クラウド kaito2：康長が討たれて崩れた旗本が、北へ逃げて本丸の北の土塁の内 (26,-119) に十九〜二十四人・二十五〜二十九組重なり、九十秒余り止まった（本丸の口は南の一つだけ）。?k1219fl=0 で前
 const K1219HP_OFF = typeof location !== 'undefined' && /[?&]k1219hp=0/.test(location.search);   // 本丸の内の守りを端の群れから歩かせない の前後の比べ
+const K1223RL_OFF = typeof location !== 'undefined' && /[?&]k1223rl=0/.test(location.search);   // 本丸の外へ出た殿を落とす の前後の比べ
+const K1223GS_OFF = typeof location !== 'undefined' && /[?&]k1223gs=0/.test(location.search);   // 突き入りの前も▼で間宮を指す の前後の比べ
 const K1219FL_OFF = typeof location !== 'undefined' && /[?&]k1219fl=0/.test(location.search);
 const honAnchor = (F) => (F.honOut && !K1219HS_OFF ? { x: 21, z: -68 } : { x: 23, z: -77 });
 const K1212Q = !(typeof location !== 'undefined' && /[?&]k1212q=0/.test(location.search));   // 12/12 総掛かりの刻限に康長を本人へ打って出させる の前後の比べ
@@ -556,8 +571,9 @@ function toyoForces(rt) {
 }
 function mamiyaForces(rt) {
   const F = rt.flags, D = KURUWA.dai;
+  ckQueue(rt);
   // ---- 岱崎出丸の間宮康俊の隊（数百。柵の内に鉄砲、後ろに槍と騎馬） ----
-  F.dai = enemyGroup(rt, { faction: 'hojo', name: '間宮康俊の隊', anchor: { x: D.x + 6, z: D.z }, facing: 0.8, order: 'hold', aggro: 20, width: 12, morale: 95, formation: 'line', fleeDir: { x: 0, z: -1 }, dmgMult: 0.3 },
+  F.dai = enemyGroup(rt, { faction: 'hojo', ...CK(30), name: '間宮康俊の隊', anchor: { x: D.x + 6, z: D.z }, facing: 0.8, order: 'hold', aggro: 20, width: 12, morale: 95, formation: 'line', fleeDir: { x: 0, z: -1 }, dmgMult: 0.3 },
     dress([{ type: 'busho', n: 1, o: { name: '間宮康俊', hat: 'kabuto_m', haori: 0x4a3a28 } }, { type: 'gun', n: 16 }, { type: 'ashigaru', n: 28 + more(rt, 0.3) }, { type: 'samurai', n: 5 }, { type: 'cavalry', n: 3 }], HOJO));   // 騎馬は三騎（八騎の当たりで出丸の前で倒れ続けた。11/8 bot）
   // 11/18 21:10 UTC 持ち主 クラウド kaito2（中学生 bot：出陣の段で本人が百十秒 動かない回、91秒に間宮の隊24人が出丸の西の塀際 (-60,165) で一点に重なって止まった）：
   //   全戦共通の全力（all_out）が出陣の段のうちに出丸の守りを「見える敵へ」寄せ、塀の内で詰まっていた。出丸の段（dai）が始まるまでは持ち場の守り（garrison）にする
@@ -691,6 +707,11 @@ const t09_yamanaka = {
         } else { x = -32; z = 176; label = '出丸の土橋'; }
       } else if (mu && cnt(mu) && !mu.gone && mu.pos.x <= -30) {
         x = mu.pos.x; z = mu.pos.z; label = '間宮康俊';
+      // 12/23 11:55 UTC クラウド kaito2 山中城の一時間の持ち主（せっかち bot --mobile 描かず 1124・1139 二本とも 67秒 dai ★★「61秒、任務札が変わらず敵もいない」・POSLOG）：
+      //   突き入りの前（F.mamiya 無し）は金の▼が出丸の真ん中 (-46,176) を指し、赤い印「間宮康俊」(-40,136) と四十m 離れていた。本人は▼に着いて
+      //   間宮の突き入り（九十秒）を五十秒待った→突き入りの前も、出丸の内の間宮その人を▼で指す（着けば間宮が突き入る）。?k1223gs=0 で前
+      } else if (!K1223GS_OFF && !F.mamiya && (() => { const m = F.dai?.units.find((u) => u.type === 'busho'); return m && cnt(m) && !m.gone && m.pos.x <= -30 && m.pos.z < 200; })()) {
+        const m = F.dai.units.find((u) => u.type === 'busho'); x = m.pos.x; z = m.pos.z; label = '間宮康俊';
       } else { x = KURUWA.dai.x; z = KURUWA.dai.z; label = '岱崎出丸'; }
     }
     else if (F.step === 2 || ((F.step === 3 || F.step === 4) && p.z >= SHOJI.z0 + 2)) {
@@ -912,7 +933,7 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
     ], { runner: '使番' });
 
     // 12/15 kaito「兵は開戦から布陣の位置で並ぶ。途中で湧かせない」：障子堀の縁の鉄砲は始めから堀の向こうの柵の内に構える（障子堀の段で組まず、ここの組をそのまま使う）
-    F.rim = enemyGroup(rt, { faction: 'hojo', name: '堀の縁の鉄砲', fixed: true, historicalOrders: true, anchor: { x: CROSS_X + 4, z: SHOJI.z0 - 6 }, facing: 0, order: 'hold', aggro: 10, width: 16, morale: 85, formation: 'line', fleeDir: { x: 0, z: -1 }, dmgMult: 0.55, ...(K1212Q ? { queue: 'foot', onFull: (g) => { for (const u of g.units) if (u.type === 'gun' && !u._k1212r) { u._k1212r = 1; u.dmg *= 0.45; } } } : {}) },
+    F.rim = enemyGroup(rt, { faction: 'hojo', ...CK(12), name: '堀の縁の鉄砲', fixed: true, historicalOrders: true, anchor: { x: CROSS_X + 4, z: SHOJI.z0 - 6 }, facing: 0, order: 'hold', aggro: 10, width: 16, morale: 85, formation: 'line', fleeDir: { x: 0, z: -1 }, dmgMult: 0.55, ...(K1212Q ? { queue: 'foot', onFull: (g) => { for (const u of g.units) if (u.type === 'gun' && !u._k1212r) { u._k1212r = 1; u.dmg *= 0.45; } } } : {}) },
       dress([{ type: 'gun', n: 10 }, { type: 'ashigaru', n: 8 }], HOJO));
     W.setTime('day');
     rt.setPhase('brief');
@@ -1043,7 +1064,7 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
     rt.say('中村一氏', '堀へ落ちれば這い上がれぬ。畝から足を外すな', 4);
     // 堀の底に潜む槍（落ちた者を下から突く）と、向こうの縁の鉄砲
     const mz = (SHOJI.z0 + SHOJI.z1) / 2;
-    F.pit = enemyGroup(rt, { faction: 'hojo', name: '堀の底の槍', anchor: { x: CROSS_X + 9, z: mz + 4 }, facing: 0, order: 'hold', aggro: 7, width: 10, morale: 80, ambush: true, fleeDir: { x: 0, z: -1 }, dmgMult: 0.35 },
+    F.pit = enemyGroup(rt, { faction: 'hojo', ...CK(8), name: '堀の底の槍', anchor: { x: CROSS_X + 9, z: mz + 4 }, facing: 0, order: 'hold', aggro: 7, width: 10, morale: 80, ambush: true, fleeDir: { x: 0, z: -1 }, dmgMult: 0.35 },
       dress([{ type: 'ashigaru', n: 8 + more(rt, 0.3) }], HOJO));
     // 対岸を守る下知を共通の打って出る処理で変えず、鉄砲と柵の射撃を残す。
     F.rim = (F.rim && F.rim.count && !F.rim.routed) ? F.rim : enemyGroup(rt, { faction: 'hojo', name: '堀の縁の鉄砲', fixed: true, historicalOrders: true, anchor: { x: CROSS_X + 4, z: SHOJI.z0 - 6 }, facing: 0, order: 'hold', aggro: 10, width: 16, morale: 85, formation: 'line', fleeDir: { x: 0, z: -1 }, dmgMult: 0.55, ...(K1212Q ? { queue: 'foot', onFull: (g) => rimDmg(g) } : {}) },
@@ -1186,7 +1207,7 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
     //   障子堀の後に退く隊として出すと、退いた人の名札が本丸の前に残り、話の順も逆になった（critic60 山中 10）。ここでは出さない
     const A = SP.at, M = A.mouths;
     // 馬出しに詰める北条の隊（騎馬と槍）。寄せ手が来ると脇の口から打って出て、一柳の隊の横を突く
-    F.uma = enemyGroup(rt, { faction: 'hojo', name: '馬出しの北条の隊', fixed: true, formation: 'yari', anchor: { ...A.uma }, facing: 0, width: 6, aggro: 4, morale: 85, fleeDir: { x: 0, z: -1 }, dmgMult: 0.25, ...(K1212Q ? { queue: 'foot', onFull: (g) => umaDmg(g) } : {}) },   // 11/15 クラウド：0.4 で act の倒れの傷の一番（131・110）が三回続いた
+    F.uma = enemyGroup(rt, { faction: 'hojo', ...CK(14), name: '馬出しの北条の隊', fixed: true, formation: 'yari', anchor: { ...A.uma }, facing: 0, width: 6, aggro: 4, morale: 85, fleeDir: { x: 0, z: -1 }, dmgMult: 0.25, ...(K1212Q ? { queue: 'foot', onFull: (g) => umaDmg(g) } : {}) },   // 11/15 クラウド：0.4 で act の倒れの傷の一番（131・110）が三回続いた
       dress([{ type: 'samurai', n: 3 }, { type: 'cavalry', n: 5 }, { type: 'ashigaru', n: 16 }], HOJO));
     // 12/12 13時半 クラウド 山中城の持ち主（重さ）：馬出しの段の始め（242秒）に馬出しの隊 19人・三の丸の守り 22人を一コマで組み 44〜83ms → 足軽と鉄砲足軽は一コマ二人ずつ（将と侍・騎馬はすぐ。?k1212q=0 で前）
     const umaDmg = (g) => { for (const u of g.units) if (!u._k1212u) { u._k1212u = 1; u.dmg *= 0.7; } };
@@ -1197,7 +1218,7 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
     umaDmg(F.uma);
     // 枡形の内庭は幅九m。十二列の守兵を置くと塀に持ち場が重なり、門内で詰まる。
     // 折れた櫓門を抜けた先の三の丸に横陣を置き、城内で迎え撃つ。
-    F.san = enemyGroup(rt, { faction: 'hojo', name: '三の丸の守り', fixed: true, historicalOrders: true, anchor: { x: SP.x + 9, z: SP.z - 22 }, facing: 0, order: 'hold', aggro: 12, width: 12, morale: 95, fleeDir: { x: 0, z: -1 }, dmgMult: 0.42, ...(K1212Q ? { queue: 'foot', onFull: (g) => sanDmg(g) } : {}) },
+    F.san = enemyGroup(rt, { faction: 'hojo', ...CK(16), name: '三の丸の守り', fixed: true, historicalOrders: true, anchor: { x: SP.x + 9, z: SP.z - 22 }, facing: 0, order: 'hold', aggro: 12, width: 12, morale: 95, fleeDir: { x: 0, z: -1 }, dmgMult: 0.42, ...(K1212Q ? { queue: 'foot', onFull: (g) => sanDmg(g) } : {}) },
       dress([{ type: 'samurai', n: 4 }, { type: 'ashigaru', n: 18 }, { type: 'gun', n: 6 }], HOJO));
     F.san.dmgMult = 0.3;   // 11/10 クラウドか：塀の内から口の筋の本人を二十余m で削り、act bot が馬出しの口で倒れた（410秒）
     // 11/10 クラウドか：全戦共通の全力（all_out.js）が持ち場の三の丸の守りを「見える敵へ」寄せ、門の外の馬出しの先（13,81）まで出て
@@ -1353,18 +1374,18 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
     // 鉄砲は半分・槍と侍は七割五分（12/12 足軽を数コマに分けて作るので、そろった時にもう一度・一人に一度だけ）
     const k1212Dmg = (g) => { for (const u of g.units) if (!u._k1212d && u.type !== 'busho') { u._k1212d = 1; u.dmg *= u.type === 'gun' ? 0.5 : 0.75; } };
     // 二の丸の守り（攻め上る途中で戦う）と、本丸の松田康長の旗本（城将は奥で守られ、前に出ない）
-    F.ni = enemyGroup(rt, { faction: 'hojo', name: '二の丸の守り', anchor: { x: N.x, z: N.z + 8 }, facing: 0, order: 'hold', aggro: 14, width: 12, morale: 90, noRout: true, historicalOrders: true, fleeDir: { x: 0, z: -1 }, dmgMult: 0.55, ...(K1212Q ? { queue: 'foot', onFull: (g) => { g._k1212fill = false; k1212Dmg(g); } } : {}) },
+    F.ni = enemyGroup(rt, { faction: 'hojo', ...CK(14), name: '二の丸の守り', anchor: { x: N.x, z: N.z + 8 }, facing: 0, order: 'hold', aggro: 14, width: 12, morale: 90, noRout: true, historicalOrders: true, fleeDir: { x: 0, z: -1 }, dmgMult: 0.55, ...(K1212Q ? { queue: 'foot', onFull: (g) => { g._k1212fill = false; k1212Dmg(g); } } : {}) },
       dress([{ type: 'samurai', n: 3 }, { type: 'ashigaru', n: 14 }, { type: 'gun', n: 5 }], HOJO));
     // 11/11 クラウドか：全戦共通の全力が二の丸の守りを持ち場（16,-38）から八十m 南の三の丸の広場（19,44）まで寄せ、act bot を囲んで倒した（435秒）。
     //   三の丸の守りと同じく城の内の守りとして共通の寄せから外す（登り道と二の丸の虎口で迎え撃つ）
     F.ni.garrison = true;
-    F.hon = enemyGroup(rt, { faction: 'hojo', name: '松田康長の旗本', anchor: { x: H.x, z: H.z + 4 }, facing: 0, order: 'hold', fixed: true, aggro: 6, width: 12, morale: 100, noRout: true, formation: 'yari', fleeDir: { x: 0, z: -1 }, dmgMult: 0.5, defMult: 1.15, ...(K1212Q ? { queue: 'foot', onFull: (g) => { k1212Dmg(g); if (F.honB === g && F.step === 4) F.honN = g.units.length; } } : {}) },
+    F.hon = enemyGroup(rt, { faction: 'hojo', ...CK(20), name: '松田康長の旗本', anchor: { x: H.x, z: H.z + 4 }, facing: 0, order: 'hold', fixed: true, aggro: 6, width: 12, morale: 100, noRout: true, formation: 'yari', fleeDir: { x: 0, z: -1 }, dmgMult: 0.5, defMult: 1.15, ...(K1212Q ? { queue: 'foot', onFull: (g) => { k1212Dmg(g); if (F.honB === g && F.step === 4) F.honN = g.units.length; } } : {}) },
       dress([{ type: 'busho', n: 1, o: { name: '松田康長', hat: 'kabuto_m', haori: 0x5a2a1c, horse: true } }, { type: 'samurai', n: 8 }, { type: 'ashigaru', n: 16 + more(rt, 0.4) }, { type: 'gun', n: 6 }], HOJO));
     F.honB = F.hon;   // 殿の段で F.hon は松田の殿に替わる。崩れた旗本の見張り（update）はこちらを見る
     // 松田康郷（康長の弟・「松田の赤鬼」）は本丸の奥にいて、兄の旗本が崩れかけると落ち延びる（史実：脱出して生き延びた）
     // 脱出の下知より先に共通の寄せ直し・敗走で持ち場と退路を変えない。
     // 史実で生還する康郷は討死させず、攻撃の的からも外す。倒せない相手を追わせない。
-    F.kogo = enemyGroup(rt, { faction: 'hojo', name: '松田康郷の手', anchor: { x: H.x + 6, z: H.z - 10 }, facing: 0, order: 'hold', fixed: true, historicalOrders: true, noRout: true, aggro: 6, width: 6, morale: 100, fleeDir: { x: 0.3, z: -1 }, dmgMult: 0.55, ...(K1212Q ? { queue: 'rest' } : {}) },
+    F.kogo = enemyGroup(rt, { faction: 'hojo', ...CK(8), name: '松田康郷の手', anchor: { x: H.x + 6, z: H.z - 10 }, facing: 0, order: 'hold', fixed: true, historicalOrders: true, noRout: true, aggro: 6, width: 6, morale: 100, fleeDir: { x: 0.3, z: -1 }, dmgMult: 0.55, ...(K1212Q ? { queue: 'rest' } : {}) },
       dress([{ type: 'busho', n: 1, o: { name: '松田康郷', invuln: true, noTarget: true, hat: 'kabuto_m', horse: false } }, { type: 'samurai', n: 4 }, { type: 'ashigaru', n: 4 }], HOJO));
     F.hon.historicalOrders = true;   // 城将の旗本は本丸を離れない（共通の寄せの下知で前へ出さない。kaito AR 3）
     // 12/19 13時半 UTC 持ち主 クラウド kaito2（描かずの bot の照らし：本丸の段で松田康長が東の端 (145〜159,5) に百五十秒、旗本三十人余りが本丸の外 (50〜59,-57) に
@@ -1672,7 +1693,7 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
     this.matsudaFall(rt);
     // 本丸の旗本・旗本の輪・康郷の手・ほかの曲輪の残りは、落城の時と同じく退かせる（残すと殿と重なり本人が囲まれた・act bot 468秒）。康郷は落ち延びる
     for (const g of [F.dai, F.pit, F.rim, F.uma, F.san, F.ni, F.hon, F.kogo, ...rt.army.groups.filter((q) => q.team === 1 && q.taishoGuard)]) if (g && !gone(g)) { g.noRout = false; g.order = 'retreat'; g.morale = 0; }
-    F.hon = enemyGroup(rt, { faction: 'hojo', name: '松田の殿', anchor: { x: H.x + 6, z: H.z - 6 }, facing: 0, order: 'attack', aggro: 18, seekRange: 30, width: 8, morale: 100, noRout: true, formation: 'yari', fleeDir: { x: 0, z: -1 }, dmgMult: 0.2, ...(K1219HP_OFF ? {} : { popOk: true }) },
+    F.hon = enemyGroup(rt, { faction: 'hojo', ...CK(8), name: '松田の殿', anchor: { x: H.x + 6, z: H.z - 6 }, facing: 0, order: 'attack', aggro: 18, seekRange: 30, width: 8, morale: 100, noRout: true, formation: 'yari', fleeDir: { x: 0, z: -1 }, dmgMult: 0.2, ...(K1219HP_OFF ? {} : { popOk: true }) },
       dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 7 }], HOJO));   // act bot：十五人が本人の上に出て十六秒で倒れた（449秒）→十人・打ち込み二割
     F.honN = F.hon.units.length;
     // 11/28 クラウド 山中の持ち主（act bot 携帯 974秒：殿の段に入って七十七秒で倒れた。寄せ手は本丸の口の手前（23,-77）に止まり、
@@ -1715,7 +1736,7 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
     rt.after(4, () => { if (!F.ending) rt.say('物見', '赤い具足の一騎が、北の崖から落ちていきます！　松田の赤鬼、康郷かと', 3.6); });
     rt.after(26, () => {
       if (F.ending || F.k652Done) return;
-      F.hon2 = enemyGroup(rt, { faction: 'hojo', name: '殿の二の手', anchor: { x: H.x - 5, z: H.z - 2 }, facing: 0, order: 'attack', aggro: 18, seekRange: 30, width: 6, morale: 100, noRout: true, fleeDir: { x: 0, z: -1 }, dmgMult: 0.2 },
+      F.hon2 = enemyGroup(rt, { faction: 'hojo', ...CK(5), name: '殿の二の手', anchor: { x: H.x - 5, z: H.z - 2 }, facing: 0, order: 'attack', aggro: 18, seekRange: 30, width: 6, morale: 100, noRout: true, fleeDir: { x: 0, z: -1 }, dmgMult: 0.2 },
         dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 4 }], HOJO));
       rt.say('田中吉政', '櫓の陰から二の手じゃ！　康郷を逃がす気ぞ！', 3);
     });
@@ -1755,6 +1776,18 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
         for (const u of g.units) {
           if (!cnt(u) || u.gone || u.fleeing || u.atk || u.swing || u.target === pu) continue;
           if (Math.hypot(u.pos.x - pp.x, u.pos.z - pp.z) < 7 && !rt.army.wallBetween?.(u.pos, -1, pp)) { u.target = pu; u.aiT = 0; }
+        }
+      }
+      // 12/23 11:50 UTC クラウド kaito2 山中城の一時間の持ち主（せっかち bot --mobile 描かず 1124 518秒 honmaru ★★「74秒、任務札が変わらず敵もいない」）：
+      //   殿が本丸の東の土塁を下りて外 (43,-63) で寄せ手と斬り合い、印もそこを指したので本人が追って本丸の外へ下り、口 (24,-84) へ戻るのに
+      //   二の丸の登り道 (16,-20) を大回りして六十秒（殿の段が刻限の百十秒まで続いた）→本丸の縁から五m より外へ出た殿・二の手の兵は、
+      //   本人の八m 内で斬り合う者を除き落ちる（殿は本丸の奥に踏みとどまる者だけ。数え・印から外れる）。?k1223rl=0 で前
+      if (!K1223RL_OFF) for (const g of [F.hon, F.hon2]) {
+        if (!g || gone(g)) continue;
+        for (const u of g.units) {
+          if (!cnt(u) || u.gone || u.fleeing) continue;
+          if (Math.hypot(u.pos.x - KURUWA.hon.x, u.pos.z - KURUWA.hon.z) < KURUWA.hon.r + 5 || Math.hypot(u.pos.x - pp.x, u.pos.z - pp.z) < 8) continue;
+          u.target = null; u.atk = null; u.swing = null; u.fleeing = true; u.dmg = 0;
         }
       }
       // 12/12 05:45 UTC クラウド 山中城の持ち主（act bot --mobile 描かず 931秒の回・921秒 ★★：松田の殿 七人が攻めの下知・行き先無のまま
@@ -2290,7 +2323,7 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
         const q = { x: p.x + tx / L * k + (tz / L) * 5, z: p.z + tz / L * k - (tx / L) * 5 };
         if (!inShoji(q.x, q.z, 4) && !SHOJI_DAI.some((d) => inShoji(q.x, q.z, 4, d)) && rt.world?.walkable?.(q.x, q.z) !== false) {
           F.roadDone = true;
-          F.road = enemyGroup(rt, { faction: 'hojo', name: '退き口の殿', anchor: q, facing: Math.atan2(-tx, -tz), order: 'attack', aggro: 14, width: 10, morale: 45, formation: 'line', fleeDir: { x: 0, z: -1 }, dmgMult: 0.35 },
+          F.road = enemyGroup(rt, { faction: 'hojo', ...CK(8), name: '退き口の殿', anchor: q, facing: Math.atan2(-tx, -tz), order: 'attack', aggro: 14, width: 10, morale: 45, formation: 'line', fleeDir: { x: 0, z: -1 }, dmgMult: 0.35 },
             dress([{ type: 'gun', n: 3 }, { type: 'ashigaru', n: 5 }], HOJO));
           for (const u of F.road.units) if (u.type === 'gun') u.dmg *= 0.45;
           rt.say('中村一氏', '藪に伏せがおる！ 構えよ', 3);
@@ -2943,13 +2976,13 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
       // 時間だけで突き入らせると、後から近づいた一柳が間宮の最期の後に撃たれてしまう。
       // 11/18 クラウド kaito2（act bot 232秒）：本人が印「間宮康俊」（手勢の真ん中）に着いても、一柳が撃たれる前は突き入りが始まらず、六秒なにも起きなかった。
       //   印の六m 内に四秒立てば、間宮が手勢を率いて突き入る（K175 着いたら必ず一つ起こす）
-      { const c = F.dai.count > 0 && F.dai.center(); const at = c && T > 60 && Math.hypot(c.x - p.x, c.z - p.z) < 6;
+      { const c = F.dai.count > 0 && F.dai.center(); const at = c && T > (K1223GS_OFF ? 60 : 25) && Math.hypot(c.x - p.x, c.z - p.z) < (K1223GS_OFF ? 6 : 9);   // 12/23 ▼で間宮へ着けば二十五秒から突き入る（上の goalSignTarget の 12/23）
         if (!at) F.daiAtT = null; else if (F.daiAtT == null) F.daiAtT = rt.t; }
       const atMark = F.daiAtT != null && rt.t - F.daiAtT > 4;
       // 11/18 クラウド kaito2（act bot 十戦：出丸の段 52〜361秒）：一柳が撃たれないままだと間宮の突き入りが二分半まで来ない。一分半で間宮が突き入る（一柳の討死はその後でも起きる）
       // 11/18 クラウド kaito2（act bot 二戦目）：本人が出丸の脇の土橋の東の端（間宮から18〜19m・出丸の真ん中から40m）で止まり、
       //   間宮は西の口で持ち場を守ったまま、出丸の段が四百二十秒続いた（間宮は味方が討った）。間宮の26m 内に合わせて二十秒いれば、間宮が本人へ突き入る
-      if (mu && cnt(mu) && !mu.gone && T > 40 && Math.hypot(mu.pos.x - p.x, mu.pos.z - p.z) < 26) F.muCloseT = (F.muCloseT || 0) + dt;
+      if (mu && cnt(mu) && !mu.gone && T > (K1223GS_OFF ? 40 : 25) && Math.hypot(mu.pos.x - p.x, mu.pos.z - p.z) < 26) F.muCloseT = (F.muCloseT || 0) + dt;
       else F.muCloseT = 0;
       const muClose = (F.muCloseT || 0) > 20;
       if ((F.ichiShot || F.ichiLost || T > 150 && !ichiShooter || T > 90 || atMark || muClose) && !F.mamiya && mu && mu.alive && F.dai.count > 0 && (muNear || T > 150 && Math.hypot(p.x - KURUWA.dai.x, p.z - KURUWA.dai.z) < 90) && (F.dai.count < F.daiN * 0.6 || T > 25)) {

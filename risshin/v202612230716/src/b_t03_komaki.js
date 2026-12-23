@@ -117,6 +117,10 @@ const K1219MG = typeof location === 'undefined' || !/[?&]k1219mg=0(&|$)/.test(lo
 const K1219KH = typeof location === 'undefined' || !/[?&]k1219kh=0(&|$)/.test(location.search);   // 段5〜7 は小牧山の東の徳川の塊を持ち場で待たせる
 const K1220FS = typeof location === 'undefined' || !/[?&]k1220fs=0(&|$)/.test(location.search);   // 深手の軽めを、真ん中が遠い組でも本人の六 m 内に兵が居れば入れる
 const K1220G8 = typeof location === 'undefined' || !/[?&]k1220g8=0(&|$)/.test(location.search);   // 段8 は命八割から鉄砲の一発の止めを五割五分に
+// 12/23 02時半 UTC クラウド 小牧の持ち主（act bot --mobile 0214 の三遊び＝842・852秒 達成・648秒 倒れ：⑧の後の続きの段『大手の口』で、本人が (197,118) に四十秒立ち、
+//   八〜十一 m の城兵の鉄砲 13〜15・侍の打ち込みで命 100→0。続きの段は段8 のまま深手の軽めが入るが、命半分まで待つので間に合わなかった）→続きの段の間だけ、
+//   深手の軽めを命六割から入れ、近い敵の鉄砲の一発の止めを四割に（数・寄せ・味方への刃は同じ）。?k1223mo=0 で前
+const K1223MO = typeof location === 'undefined' || !/[?&]k1223mo=0(&|$)/.test(location.search);
 const K1219S7 = typeof location === 'undefined' || !/[?&]k1219s7=0(&|$)/.test(location.search);
 const K1219FA = typeof location === 'undefined' || !/[?&]k1219fa=0(&|$)/.test(location.search);   // 足した羽柴の備を遠景の大軍の中へ歩かせない
 const K1219IP = typeof location === 'undefined' || !/[?&]k1219ip=0(&|$)/.test(location.search);   // ⑧の打って出た後、一度三十 m 内へ来たら道の印を出し直さない
@@ -1609,16 +1613,17 @@ function fieldSoft(rt, F, dt) {
   // 12/20 01時 UTC クラウド 小牧の持ち主（act bot --mobile 0112 の658秒 倒れ：段8 の岩崎城の道で丹羽氏重の手と斬り合う本人へ、命73 の時に城の鉄砲の一発33（止めの三割五分そのまま）が入り、
   //   その後の徒の打ち込みと鉄砲11 で倒れた）→段8 は命八割を切ったら四十五 m 内の敵の鉄砲の一発の止めを五割五分に。?k1220g8=0 で前
   const nightLow = !!P?.alive && (F.stage === 3 || F.stage === 6 || F.stage === 8) && !F.ending && P.hp < P.maxHp * (K1220G8 && F.stage === 8 ? 0.8 : gunSoft.size ? 0.7 : 0.5);
+  const more = K1223MO && F.k652m === 'on';   // ⑧の後の続きの段の間
   for (const g of gunSoft) if (!nightLow || !g.count) { g.gunCapPlayer = g._kmGunCapPrev; delete g._kmGunCapPrev; gunSoft.delete(g); }
   if (nightLow) for (const g of rt.army.groups) {
     if (g.team !== 1 || !g.count || gunSoft.has(g)) continue;
     const c = g.center();
     if (Math.hypot(c.x - P.pos.x, c.z - P.pos.z) > 45) continue;
-    g._kmGunCapPrev = g.gunCapPlayer; g.gunCapPlayer = Math.min(g.gunCapPlayer ?? 1, 0.55); gunSoft.add(g);
+    g._kmGunCapPrev = g.gunCapPlayer; g.gunCapPlayer = Math.min(g.gunCapPlayer ?? 1, more ? 0.4 : 0.55); gunSoft.add(g);
   }
   //   12/19 11時 UTC クラウド 小牧の持ち主（act bot --mobile 1107 の419秒 倒れ：段6 五条川の渡しで「井伊の赤備えの後備え 二」の足軽に囲まれ、命半分を切った後も
   //   一太刀33〜34 を一秒ごとに五つ受けた＝深手の軽めが段3・8 だけで段6 に無かった）→段6 も深手の間は近い敵の組の本人への刃を七割（多くて0.45）に。?k1219s6=0 で前
-  const low = !!P?.alive && (F.stage === 3 || F.stage === 8 || (K1219S6 && F.stage === 6) || (K1219S7 && F.stage === 7)) && !F.ending && P.hp < P.maxHp * (soft.size ? 0.7 : 0.5);
+  const low = !!P?.alive && (F.stage === 3 || F.stage === 8 || (K1219S6 && F.stage === 6) || (K1219S7 && F.stage === 7)) && !F.ending && P.hp < P.maxHp * (soft.size ? 0.7 : more ? 0.6 : 0.5);
   for (const g of soft) if (!low || !g.count) { if (g._kmSoft) { g.dmgMultPlayer = g._kmSoftPrev ?? null; delete g._kmSoftPrev; g._kmSoft = false; } soft.delete(g); }
   // 12/05 15時 クラウド 小牧の持ち主（act bot 1453 268秒で倒れた：段3 の田で鉄砲組の弾 17・14・13・28 を十秒で受け命 100→0。
   //   六秒ごとの一斉射の間にも、共通の撃ちで筒が本人を狙い続けた）→命が半分を切った間は、鉄砲組と二の列の弾の本人への重さを半分に（味方へは同じ・数も同じ）
@@ -1647,7 +1652,7 @@ function fieldSoft(rt, F, dt) {
     if (!melee) for (const g of mg) if (!g._kmMelee) mg.delete(g);
     for (const g of [F.guns, F.guns2, ...mg]) if (g) {
       if (melee) { g._kmMelee = true; g.gunCapPlayer = Math.min(gunSoft.has(g) ? 0.55 : 1, 0.4); }
-      else if (g._kmMelee || (!gunSoft.has(g) && g.gunCapPlayer === 0.4)) { g._kmMelee = false; if (gunSoft.has(g)) g.gunCapPlayer = 0.55; else delete g.gunCapPlayer; mg.delete(g); }
+      else if (g._kmMelee || (!gunSoft.has(g) && g.gunCapPlayer === 0.4)) { g._kmMelee = false; if (gunSoft.has(g)) g.gunCapPlayer = more ? 0.4 : 0.55; else delete g.gunCapPlayer; mg.delete(g); }
     }
   }
   if (!low) return;
@@ -1701,7 +1706,11 @@ withGuard(t03_komaki);
 export { t03_komaki };
 export default t03_komaki;
 
-import { toyotomiMore } from './toyotomi_more.js';
+import { toyotomiMore, MORE as TMORE } from './toyotomi_more.js';
+// 12/23 02:30 UTC クラウド 小牧の持ち主（12/20 04:40 の枝 cloud/t03-komaki-1220 の直しを main へ：act bot 0233 の★★ 633秒「二の丸の城兵」の印で六秒なにも起きない）：
+//   続きの段の寄せ（whenClear）が共通の K153「画面から外れるまで待つ」の上限二十秒に掛かり、岩崎城の狭い曲輪では本人の近くがどこも画面の内で待ち切りになる
+//   →八王子・鳥取と同じく四秒で立てる（段の数・敵の数・強さは同じ）。12/23 11時：共通の toyotomi_more.js を変えず、この戦の中で付ける。?k1220kw=0 で前
+if (!(typeof location !== 'undefined' && /[?&]k1220kw=0\b/.test(location.search || ''))) TMORE.t03_komaki.waitMax = 4;
 toyotomiMore(t03_komaki, 't03_komaki');   // K674：勝った後の続きの段（一戦10任務）
 
 // 12/12 物差し 問い1（JPjoy t71）：八段の札を五つの任務にまとめる（段の判定・ピン・敵は変えない。k1212_mono.js・?k1212mono=0 で前）

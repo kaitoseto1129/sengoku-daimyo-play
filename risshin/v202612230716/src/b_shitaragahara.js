@@ -1077,7 +1077,7 @@ function shTlTick(rt, N) {
   // 11/19 03:40 クラウド持ち主：破れ目の済みから柳田前へ歩く間（段2の後半・act bot で八十五秒『敵無』）も残す。十秒ごと
   if ((N.step === 3 || N.step === 2 && N.breachDone) && rt.t - (SH_TRAIL.lastC ?? -99) >= (N.step === 3 ? 15 : 10)) {
     SH_TRAIL.lastC = rt.t; const pp = rt.player.u.pos, e = rt.army.nearestEnemy(rt.player.u, 15);
-    (SH_TRAIL.c || (SH_TRAIL.c = [])).push(`${Math.round(rt.t)}s(${Math.round(pp.x)},${Math.round(pp.z)})${Math.round(Math.hypot(pp.x - NF_CENTER.x, pp.z - NF_CENTER.z))}m${e ? `敵${(e.group?.name || '').slice(0, 2)}${e.type}${Math.round(Math.hypot(e.pos.x - pp.x, e.pos.z - pp.z))}(${Math.round(e.pos.x)},${Math.round(e.pos.z)})${e.noTarget ? 'N' : ''}${e.invuln ? 'I' : ''}${e.fleeing ? 'F' : ''}${e.downed ? 'D' : ''}${rt.army.wallBetween?.(pp, -1, e.pos, false) ? '壁' : ''}命${Math.round(e.hp ?? 0)}/${Math.round(e.maxHp ?? 0)}` : '敵無'}${rt.player.u.atk || rt.player.u.swing ? '斬' : ''}${{ gun: '銃', bow: '弓', sword: '刀', spear: '' }[rt.player.weapon] ?? rt.player.weapon}討${rt.stats?.kills ?? 0}味${rt.army.units.filter((x) => x.team === 0 && x.alive && !x.isPlayer && !x.isStruct && Math.hypot(x.pos.x - pp.x, x.pos.z - pp.z) < 6).length}${[0, 2].map((i) => F.spears?.[i] ? '槍' + i + (F.spears[i].nfPushed ? '済' : (F.spears[i].order || '').slice(0, 2)) + Math.round(Math.hypot(F.spears[i].center().x - NF_CENTER.x, F.spears[i].center().z - NF_CENTER.z)) : '').join('')}${N.pushIn ? '押' : ''}${g1?.nfArrive != null ? '着' : ''}${N.spT != null ? '拾' : ''}${rt.botSurviving ? '退' : ''}${rt.botCovering ? '避' : ''}${rt.t - (SH_TRAIL.bbT ?? -99) > 1 ? '頭外' : ''}${e ? '高' + (e.pos.y - pp.y).toFixed(1) + (e.target === rt.player.u ? '狙' : '') : ''}気${Math.round(rt.player.sta ?? 0)}${rt.player.guard ? '構' : ''}`);   // 12/19 15:45 UTC クラウド 設楽原の持ち主：柳田前〜底撃で二m の内藤の鉄砲が四十五秒無傷（act bot 1537）→退き・避け・頭の外・高さ・気力・構えも残す
+    (SH_TRAIL.c || (SH_TRAIL.c = [])).push(`${Math.round(rt.t)}s(${Math.round(pp.x)},${Math.round(pp.z)})${Math.round(Math.hypot(pp.x - NF_CENTER.x, pp.z - NF_CENTER.z))}m${e ? `敵${(e.group?.name || '').slice(0, 2)}${e.type}${Math.round(Math.hypot(e.pos.x - pp.x, e.pos.z - pp.z))}(${Math.round(e.pos.x)},${Math.round(e.pos.z)})${e.noTarget ? 'N' : ''}${e.invuln ? 'I' : ''}${e.fleeing ? 'F' : ''}${e.downed ? 'D' : ''}${rt.army.wallBetween?.(pp, -1, e.pos, false) ? '壁' : ''}命${Math.round(e.hp ?? 0)}/${Math.round(e.maxHp ?? 0)}` : '敵無'}${rt.player.u.atk || rt.player.u.swing ? '斬' : ''}${{ gun: '銃', bow: '弓', sword: '刀', spear: '' }[rt.player.weapon] ?? rt.player.weapon}討${rt.stats?.kills ?? 0}味${rt.army.units.filter((x) => x.team === 0 && x.alive && !x.isPlayer && !x.isStruct && Math.hypot(x.pos.x - pp.x, x.pos.z - pp.z) < 6).length}${[0, 2].map((i) => F.spears?.[i] ? '槍' + i + (F.spears[i].nfPushed ? '済' : (F.spears[i].order || '').slice(0, 2)) + Math.round(Math.hypot(F.spears[i].center().x - NF_CENTER.x, F.spears[i].center().z - NF_CENTER.z)) : '').join('')}${N.pushIn ? '押' : ''}${g1?.nfArrive != null ? '着' : ''}${N.spT != null ? '拾' : ''}${rt.botSurviving ? '退' : ''}${rt.botCovering ? '避' : ''}${rt.t - (SH_TRAIL.bbT ?? -99) > 1 ? '頭外' : ''}${e ? '高' + (e.pos.y - pp.y).toFixed(1) + (e.target === rt.player.u ? '狙' : '') : ''}気${Math.round(rt.player.sta ?? 0)}${rt.player.guard ? '構' : ''}${SH_TRAIL.why || ''}`);   // 12/19 15:45 UTC クラウド 設楽原の持ち主：柳田前〜底撃で二m の内藤の鉄砲が四十五秒無傷（act bot 1537）→退き・避け・頭の外・高さ・気力・構えも残す
   }
   // 11/18 クラウド（持ち主）：渡った後、本人が退き口（殿）へ着くまでの跡（渡→殿近が四百秒かかる回の根を見る）
   //   11/18 15:50 クラウド持ち主：殿近の後も馬場の討死まで残す（殿の段の二百秒余りで本人の討ち取り0の根を見る）。十m 内の敵の様子も
@@ -3331,6 +3331,7 @@ function nfFordGuard(rt) {
 //   本人がその足軽と斬り合いながら柳田前から五百m 西（-475,-102）まで流され、渡りが1078秒まで遅れた（任務札が百秒以上変わらない）。
 //   瀬（fordHome）に繋ぐ：控えの間は毎回 hold と持ち場へ戻し、出た後も本人が瀬から五十五m より離れたら持ち場へ戻る
 const SH_OUT4 = !(typeof location !== 'undefined' && /[?&]shout4=0/.test(location.search));
+const K1223AD = !(typeof location !== 'undefined' && /[?&]k1223ad=0/.test(location.search));
 const SH_AMA2 = !(typeof location !== 'undefined' && /[?&]shama2=0/.test(location.search));
 function nfFordTick(rt) {
   const F = rt.flags, q = F.fordGuard;
@@ -3341,6 +3342,12 @@ function nfFordTick(rt) {
   //   甘利は瀬で食い止める隊なので、本人が瀬の印の十二m 手前より西に居る間は出ず、出た後も本人がそこより西へ戻れば瀬の持ち場へ帰る（?shama2=0 で前）
   const fx = nfExit(F.nf).ford.x - 12, west = SH_AMA2 && !SH.flip && p.x < fx;
   if (q.sent) {
+    // 12/23 10:55 UTC クラウド 設楽原の持ち主（act bot --mobile 1042：殿の段 774〜934秒、馬場と一騎打ちの間に甘利信康（名のある将は輪に入らない）と
+    //   その侍が本人を背と横から斬り続け、囲み十一人で倒れた・受けた傷 馬場隊187 甘利隊69）：馬場と一騎打ちの間、甘利の手は持ち場で控え、本人を的にしない（?k1223ad=0 で前）
+    if (K1223AD && rt.army.duel?.foe && rt.army.duel.foe === shBaba(rt)) {
+      if (q.order !== 'hold' || q.aggro) { q.order = 'hold'; q.focus = null; q.anchor.x = a.x; q.anchor.z = a.z; q.aggro = 0; for (const u of q.units) if (u.alive) { u.target = null; u.atk = null; } }
+      return;
+    }
     if ((d > 75 || west) && q.order !== 'hold') { q.order = 'hold'; q.focus = null; q.anchor.x = a.x; q.anchor.z = a.z; q.aggro = 6; for (const u of q.units) if (u.alive) u.target = null; }
     else if (d <= 60 && !west && q.order === 'hold') { q.order = 'attack'; q.seekRange = 60; q.aggro = 18; }
     // 12/05 09:05 UTC：打ち掛かった甘利の隊は後ろの味方の列へ向かい、本人とすれ違って討ち取り0（act bot 0838）。本人が四十m 内の間は本人を的に
@@ -5807,7 +5814,22 @@ shitaragahara.botBrain = (b, inp, { goTo, patientStrike }) => {
   //   柳田前の段（step 3）は、柵を挟まない八m 内の寄せ手へ人と同じく一歩出て突く
   // 11/19 08:45 クラウド持ち主：八m では内藤の兵が口の九〜十m 先 (14,23) に百秒立ち、本人は (5,22) で討ち取り0のまま（act bot 0833・討ち取り8）→十二m に
   const e = b.army.nearestEnemy(u, N.step === 3 ? 12 : 5, (o) => !o.fleeing && !o.noTarget);
-  if (e && !b.army.wallBetween(u.pos, -1, e.pos)) return false;
+  // 12/23 11:55 UTC クラウド 設楽原の持ち主（act bot --mobile 1136：柳田前の段 374〜524秒、本人は三の柵の内 (-6,38) に百五十秒立ち、
+  //   内藤の兵は三の柵の口の際 (1,37) に居て討ち取り0のまま＝1054 の「三の柵の線に貼り付く」の根）：柵を挟まない十二m 内の敵が居ると既定の頭（shitaraBrain）へ渡していたが、
+  //   既定の頭は「射撃待ち」の間は三の柵より東（x≧0）の敵を追わず持ち場へ戻すので、口の際の内藤へ寄っては戻るを繰り返していた。
+  //   段3は、柵を挟まず一の柵の内（柵の外へは出ない）に居る敵へ、この頭のまま人と同じく寄って突く（bot の手だけ・?k1223ys=0 で前）
+  //   1149 で柵の間（居場所2）でも寄せると内藤に追われ南へ五十m 退き囲まれて倒れた → 本人が三の柵の内（居場所3・4）に居て、敵が三の柵の東の際に居る時・命六割以上の時だけ
+  if (e && !b.army.wallBetween(u.pos, -1, e.pos)) {
+    if (N.step === 3 && e.pos.x < SB.x0 + 1 && e.pos.x > SB.x0 - 2 * SB.gap - 1 && shZone(u.pos.x, shGateI(u.pos.z), u.pos.z) >= 3 && u.hp >= (u.maxHp || 110) * 0.6 && !/[?&]k1223ys=0/.test(globalThis.location?.search || '') && !shDuelMobbed(b)) {
+      if (p.weapon !== 'sword' && p.weapon !== 'spear') inp.e.add('Digit1');
+      const reach = p.weapon === 'sword' ? 1.9 : 2.8, de = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
+      SH_TRAIL.why = '[柳突]';
+      if (de > reach * 0.9) goTo(p, inp, e.pos.x, e.pos.z, reach * 0.8);
+      else { p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z); return patientStrike(p, inp, e, de) === false ? false : true; }
+      return true;
+    }
+    return false;
+  }
   // 12/19 15:50 UTC クラウド 設楽原の持ち主（act bot --mobile 1544：柳田前の段で本人は口の内 (4,20) に立ち、内藤の足軽は一の柵の外 (15〜18,24) で十三m・柵越し＝柳田前の討ち取り0・★「斬り合う相手が少ない」）：
   //   人なら一の柵の口の内まで出て槍を合わせる。段3で十二m 内に柵を挟まない敵が無く、口から二十六m 内に内藤の兵が居る時は、一の柵の口の内（柵の外へは出ない）へ寄る（bot の手だけ・?k1219kuchi=0 で前）
   if (N.step === 3 && !/[?&]k1219kuchi=0/.test(globalThis.location?.search || '') && !shDuelMobbed(b)) {

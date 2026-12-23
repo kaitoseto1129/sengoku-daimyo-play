@@ -66,6 +66,7 @@ const K1223SW4 = !(typeof location !== 'undefined' && /[?&]k1223sw4=0/.test(loca
 const K1223SW5 = !(typeof location !== 'undefined' && /[?&]k1223sw5=0/.test(location.search));   // 12/23 07時：締めの新手は本人が塀の内にいる間、城の外の兵だけ門の道を辿る
 const K1223SW6 = !(typeof location !== 'undefined' && /[?&]k1223sw6=0/.test(location.search));   // 12/23 08時：馬出の出撃を上限（K1270 の既定 150）で二人に削らせず、見えない所へ飛ばさない
 const K1223SW7 = !(typeof location !== 'undefined' && /[?&]k1223sw7=0/.test(location.search));   // 12/23 09時：空堀の底の者は岸の点を散らしの分だけ南へ（大久保組@15,−27 の着いて待つ）
+const K1223SW8 = !(typeof location !== 'undefined' && /[?&]k1223sw8=0/.test(location.search));   // 12/23 11時：中継ぎ点は散らしを打ち消して踏ませる（先手・左@−5,−16 の着いて待つ）
 const K1219SW8 = !(typeof location !== 'undefined' && /[?&]k1219sw8=0/.test(location.search));   // 12/19 13時：本曲輪の城兵を眠らせない（門の段に百m 内の敵が減る）   // 12/19 09時：枡形の隅から二の門の口の前へ先に寄る
 let swRT = null;   // 12/19 本人の足の案内（world.moveWay）が城の道すじ（route）を引くための今の戦
 const TIME_LIMIT = 540;                              // 日暮れまで（秒）
@@ -303,11 +304,18 @@ function routeU(rt, u, final) {
   //   空堀の底にいる時は、岸の点を散らしの輪の分だけ南へ置き、どの席でも散らした先が岸の上に来るようにする。?k1223sw7=0 で前
   if (K1223SW7 && K1220SW2 && q && !q.isStruct && inMoatBed(u.pos.x, u.pos.z) && Math.abs(q.z - (MOAT.z + MOAT.hw + 2.5)) < 0.01) return { x: q.x, z: q.z + Math.min(4.5, 1.1 * Math.sqrt(Math.max(0, u.slot | 0) + 1)) };
   if (!K1220SW2 || inMoatBed(u.pos.x, u.pos.z)) return q;   // 空堀の底から岸へ上がる点は踏ませる（先の点へ飛ばすと底を横切る）
-  const tol = 1.1 * Math.sqrt(Math.max(0, u.slot | 0) + 1) + 0.8;
+  const tol = K1223SW8 ? Math.min(2.6, 1.1 * Math.sqrt(Math.max(0, u.slot | 0) + 1) + 0.8) : 1.1 * Math.sqrt(Math.max(0, u.slot | 0) + 1) + 0.8;   // 中継ぎ点を踏ませる時（下）は、手前一・六m の落ち着きの分だけ
   for (let k = 0; k < 3 && q && !q.isStruct && q !== final && q.x != null && Math.hypot(q.x - u.pos.x, q.z - u.pos.z) < tol; k++) {
     const q2 = route(rt, q.x, q.z, final);
     if (!q2 || q2.isStruct || (Math.abs(q2.x - q.x) < 0.01 && Math.abs(q2.z - q.z) < 0.01)) break;
     q = q2;
+  }
+  // 12/23 11時 クラウド suwahara の持ち主（act bot --mobile 1012 足軽「先手・左」が breach〜storm 百二十秒 馬出の内 (−5,−16) で「着いて待つ／行き先無し」）：
+  //   共通の assault の散らし（一・一×√(席+1)m）は新手を足すたびに大きくなる席で十m 近くになり、半径九・五m の馬出の内の中継ぎ点 (0,−24) を散らすと的外れになった。
+  //   最後の目当てでない中継ぎ点は、散らしの分を先に引いておき、どの席でも中継ぎ点そのものを踏ませる（最後の目当ては前のまま散らす）。?k1223sw8=0 で前
+  if (K1223SW8 && q && !q.isStruct && q !== final && Number.isFinite(q.x)) {
+    const m = Math.max(0, u.slot || 0) + 1, a = m * 2.39996, r = 1.1 * Math.sqrt(m);
+    if (r > 2) return { x: q.x - Math.sin(a) * r, z: q.z - Math.cos(a) * r };
   }
   return q;
 }

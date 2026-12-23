@@ -183,7 +183,7 @@ function roomFar(rt, extra) {
 }
 // 11/28 21:15 UTC 持ち主（K564）：退く段（⑥⑦）の山（携帯の本物の兵 278〜285）は、⑤で打って出た隊（大助・伊木・槍の二番手・東の口）が丸へ引いた後も立ったまま残り、
 //   その上に取り残された組・追い討ち・竹束の陣の備が立つ分。打って出は丸の内へ戻った物なので、越えた分だけ、本人から六十m より遠い名の無い者を外す（本人の目の届かない丸の内の際）（将と名のある者は残す）
-const SALLY_RE = /^(真田大助の隊|伊木遠雄の隊|真田の槍の二番手|東の口の真田の兵)$/;
+const SALLY_RE = /^(真田大助の隊|伊木遠雄の隊|真田の槍の二番手|東の口の真田の兵|東の口の番の槍)$/;
 function sallyHome(rt) {
   const me = rt.player?.u;
   if (!me) return;
@@ -925,6 +925,12 @@ const K11NEAR = typeof location !== 'undefined' && /[?&]k11near=1\b/.test(locati
 const K11FA = !(typeof location !== 'undefined' && /[?&]k11fa=0\b/.test(location.search));
 const K11LIVE = !(typeof location !== 'undefined' && /[?&]k11live=0\b/.test(location.search));
 const K11S2ME = !(typeof location !== 'undefined' && /[?&]k11s2me=0\b/.test(location.search));
+// 12/23 クラウド kaito2 毎時（台帳 12003・12075：段2「柵を引き倒せ」の討0・act bot --mobile 描かず 二秒ごとの足跡 1045）：東の口の槍（侍1・足軽8）は、
+//   携帯では枠が足りず組頭の二人だけが先に置かれ（b_depth の先置き・_preRest）、その二人も残りの七人も本人から見える口（六十〜百十八m）に出るので
+//   共通の隠し（spawn_hide）が端の百m 余り先へ移し、柵を引く二十秒に刃の届く敵が居なかった（討0）。
+//   正面の攻めの始め、本人がまだ口から百二十五m より遠いうちに、丸の内の予備から同じ数を外して九人を口の番として立たせ、段の時にその組を起こす（adopt・数・強さ・出る刻は同じ・見える所に湧かせない）。?k11s2in=0 で前
+//   本物の兵の上限（K1270・既定 150）を越えている時は空の組に二人しか出ないので、この九人は capKeep で出し、同じ数を丸の内の予備から外す（山は増やさない）
+const K11S2IN = !(typeof location !== 'undefined' && /[?&]k11s2in=0\b/.test(location.search));
 const K11S3ME = !(typeof location !== 'undefined' && /[?&]k11s3me=0\b/.test(location.search));
 const K11ALLY = !(typeof location !== 'undefined' && /[?&]k11ally=0\b/.test(location.search));
 // 12/19 17:50 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 1739 二本・_k11_wave.mjs の二秒ごとの記録）：逆寄せの二十人の波は本人一人を的に
@@ -2181,6 +2187,17 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
     const F = rt.flags;
     if (F.begun) return;
     F.begun = true; F.t0 = rt.t; F.step = 1;
+    if (K11S2IN) {
+      const place = () => {
+        if (F.step > 2 || F.s2Sally || F.s2G) return;
+        const me = rt.player?.u?.pos, q = PORT(1); if (!me) return;
+        if (Math.hypot(q.x - me.x, q.z - me.z) < 125) { rt.after(1, place); return; }
+        if (isTouch) sallyFromReserve(rt, 8, 8);
+        F.s2G = enemyGroup(rt, { faction: 'toyotomi', name: '東の口の番の槍', anchor: { x: q.x - 3, z: q.z + 3 }, fixed: true, popOk: true, capKeep: 9, order: 'hold', facing: GATE, width: 5, spacing: 1.3, aggro: 6, morale: 90, formation: 'yari' }, dress([uS(1), uA(8)], SANADA));
+        if (F.s2G) F.s2G.stay = true;
+      };
+      rt.after(3, place);
+    }
     // K486 12/19 kaito2 毎時（描かずの記録 _k486_probe.mjs）：K834 で寄せ手の野を伸ばした後も、柵を破る組（竹束の六人）は始めの陣 (34,175) に留まり、
     //   ②の始めに本人の百m 後ろから歩き出して、柵が倒れるまで本人の四十五m 内に一度も入らなかった（「竹束を持って皆で進む」が画に無い）。
     //   → ①の間に篠山の南の陰まで本人と一緒に進め、篠山を取った息継ぎの間に丘の北（本人の前）へ出す。数・強さは同じ（?k486ram=0 で前）
@@ -2503,7 +2520,7 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         waves: [{ t: 6, say: ['山崎長徳', '皆で引け！　斬れ、縄を引けっ！'], foes: () => [] },
           // 12/05 13:05 UTC 真田丸の一時間の持ち主 act bot --mobile（一秒ごとの記録 1258×2）：九秒目に東の口を出た槍は本人まで四十m を二十秒余りかけて歩き、
           //   柵を引く二十秒の終わりに着いた（本人の十m 内に入るのは段の終わり・②の討ち取り 0〜2）→ 柵に取り付いて二秒で出す（数・強さは同じ。?k11s2=0 で前）
-          { t: /[?&]k11s2=0/.test(globalThis.location?.search || '') ? 9 : 2, say: ['足軽', '東の口から槍が出てきた！　縄を引く者を突きに来るぞ！'], foes: () => { F.s2Sally = true; if (isTouch) sallyFromReserve(rt, 8, 8); return [{ name: '東の口の真田の兵', from: PORT(1), off: { x: -3, z: 3 }, list: [uS(1), uA(7)], seek: 40, dmg: 0.4, hunt: true, noRout: 12 }]; } }] }), T3, false),
+          { t: /[?&]k11s2=0/.test(globalThis.location?.search || '') ? 9 : 2, say: ['足軽', '東の口から槍が出てきた！　縄を引く者を突きに来るぞ！'], foes: () => { const g0 = K11S2IN ? F.s2G : null, ok = !!(g0 && g0.count && !g0.routed), real = !K11S2IN || (F.step === 2 && !!F.breaking); if (real) F.s2Sally = true; if (isTouch && !ok && real) sallyFromReserve(rt, 8, 8); return [{ name: '東の口の真田の兵', from: PORT(1), off: { x: -3, z: 3 }, list: [uS(1), uA(7)], seek: 40, dmg: 0.4, hunt: true, noRout: 12, ...(K11S2IN ? { adopt: () => (F.s2G && F.s2G.count && !F.s2G.routed ? F.s2G : null) } : {}) }]; } }] }), T3, false),
       Object.assign(this.holdStep(DP.hold({ at: T3at, dur: 10, r: 14, noRefill: true, obj: '倒した柵の前で踏みとどまれ',
         waves: [{ t: 1.5, say: ['塀の上の声', '柵の前に詰まったぞ、放て！'], foes: () => { F.volT = rt.t + 0.3; return []; } }] }), 10), { skip: () => F.s2Bail,
         // 12/19 04 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 0415 の三本に一本・220秒で負け）：本人は倒した柵の前の印の四m 内 (14,10) に

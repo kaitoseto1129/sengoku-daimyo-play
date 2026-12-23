@@ -402,7 +402,7 @@ export const ArmyCombat = {
     //   遠い玉（30m より先）が甲冑か手足に当たっただけなら、乗り手は鞍に残る（騎馬が寄る前に皆落ちて見えなくならないよう）
     const gunNear = !src?.pos || hyp(src.pos.x - t.pos.x, src.pos.z - t.pos.z) < 30 || gunHurt && gunSev >= 0.8;
     if (kind === 'gun' && t.mounted && t.horse && !t.isPlayer && gunNear && t.hp - gunHurt > 0 && (!t.invuln || this.horseFoe(t, src, kind))) {
-      if (gunHurt) { woundHit(t, gunHurt, z.part, side, kind, false, this.world, src); t.hp -= gunHurt; }
+      if (gunHurt) { woundHit(t, gunHurt, z.part, side, kind, false, this.world, src); t.hp -= t._shiniFloor > 0 && !(src && src.isPlayer && src.team !== t.team) ? Math.min(gunHurt, Math.max(0, t.hp - t.maxHp * t._shiniFloor)) : gunHurt; }   // 12/23 討ち死にしない将（busho_shini.js）
       this.pullOff(t, src, true);
       if (out) out.res = 'hit';
       return;
@@ -928,6 +928,8 @@ export const ArmyCombat = {
   //   主人公が 80m より遠い・倒れている・戦の定義が def.allyMayFinish を立てた時は従来どおり（戦が止まらないように）。
   //   主人公の与えた傷は t.heroDmg に数え、四分の一を超えていれば味方が討っても主人公の手柄にする（kill）。
   heroFinishCap(t, amount, src) {
+    // 12/23 kaito「史実で死んでいない武将は死なない」：討ち死にしない将（busho_shini.js が _shiniFloor を付ける）は兵・矢玉では命の下限より下がらない。本人が敵の将を討つ一撃は止めない
+    if (t._shiniFloor > 0 && amount > 0 && !(src && src.isPlayer && src.team !== t.team)) amount = Math.min(amount, Math.max(0, t.hp - t.maxHp * t._shiniFloor));
     const P = this.playerUnit;
     if (!src || !P || t.isPlayer || t.isStruct || !t.name || t.team === P.team || !(t.type === 'busho' || t.isOfficer || t.isTaisho)) return amount;
     if (src.isPlayer) { t.heroDmg = (t.heroDmg || 0) + Math.max(0, Math.min(amount, t.hp)); return amount; }
@@ -1637,7 +1639,7 @@ export const ArmyCombat = {
     t.pos.y = this.world.heightAt(t.pos.x, t.pos.z);
     t.lastKneelT = this.time; t.mv.x = t.mv.z = 0;
     // 落ちた乗り手も無傷ではない（体力の四割半から六割を失う。尽きればその場で討たれる。名のある将は徒歩で戦い続ける）
-    t.hp -= t.hpFloor > 0 ? Math.min(t.maxHp * (0.45 + Math.random() * 0.15), Math.max(0, t.hp - t.maxHp * t.hpFloor)) : t.maxHp * (0.45 + Math.random() * 0.15); t.lastHitT = 0; this.fallFloor(t);   // 11/21 クラウド 忍城：戦が決めた命の下限（hpFloor）を落馬の傷にも（章の通しの夜の段で、命百から落馬の一度で二割へ削れて倒れた）
+    t.hp -= (t.hpFloor > 0 || t._shiniFloor > 0) ? Math.min(t.maxHp * (0.45 + Math.random() * 0.15), Math.max(0, t.hp - t.maxHp * Math.max(t.hpFloor || 0, t._shiniFloor || 0))) : t.maxHp * (0.45 + Math.random() * 0.15); t.lastHitT = 0; this.fallFloor(t);   // 11/21 クラウド 忍城：戦が決めた命の下限（hpFloor）を落馬の傷にも（章の通しの夜の段で、命百から落馬の一度で二割へ削れて倒れた）
     if (t.hp <= 0) { t.downed = null; this.kill(t, src); return; }
     this.play('thud', t.pos, 0.9);
     if (t.group) t.group.morale -= 2;
@@ -1686,7 +1688,7 @@ export const ArmyCombat = {
     t.downed = { t: 0, dur, side: -side, ox: -rx * side * k, oz: -rz * side * k };
     t.stagger = Math.max(t.stagger || 0, dur); t.mv.x = t.mv.z = 0;
     t.hit = null; t.lastKneelT = this.time;
-    t.hp -= t.hpFloor > 0 ? Math.min(t.maxHp * 0.15, Math.max(0, t.hp - t.maxHp * t.hpFloor)) : t.maxHp * 0.15; t.lastHitT = 0; this.fallFloor(t);   // 11/18 クラウド 岐阜城：戦が決めた命の下限（hpFloor）を倒されの傷にも
+    t.hp -= (t.hpFloor > 0 || t._shiniFloor > 0) ? Math.min(t.maxHp * 0.15, Math.max(0, t.hp - t.maxHp * Math.max(t.hpFloor || 0, t._shiniFloor || 0))) : t.maxHp * 0.15; t.lastHitT = 0; this.fallFloor(t);   // 11/18 クラウド 岐阜城：戦が決めた命の下限（hpFloor）を倒されの傷にも
     if (t.hp <= 0) { t.downed = null; this.kill(t, src); return; }
     if (t.group) t.group.morale -= 3;
     this.burst(t.pos.x, t.pos.y + 0.1, t.pos.z, 8, 'dust', rx * side, rz * side);
