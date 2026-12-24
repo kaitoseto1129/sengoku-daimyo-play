@@ -2878,6 +2878,7 @@ const K1224NF = typeof location === 'undefined' || !/[?&]k1224nf=0(&|$)/.test(lo
 const K1224HB = typeof location === 'undefined' || !/[?&]k1224hb=0(&|$)/.test(location.search);   // 12/24 03時 クラウド 信貴山の持ち主：構えの味方の後備え・後詰は四秒ごと・〇・五m 内も置き直す
 const K1224GT = typeof location === 'undefined' || !/[?&]k1224gt=0(&|$)/.test(location.search);   // 12/24 07時 クラウド 信貴山の持ち主：行き先の札が小さな地図に掛かる間は札を隠す
 const K1224SG = typeof location === 'undefined' || !/[?&]k1224sg=0(&|$)/.test(location.search);   // 12/24 07時 クラウド 信貴山の持ち主：門を打つ間に木戸脇の控えを門の内の道へ寄せ、開けばすぐ打って出る
+const K1224RP = typeof location === 'undefined' || !/[?&]k1224rp=0(&|$)/.test(location.search);   // 12/24 09時 クラウド 信貴山の持ち主：退く木戸脇の控えは間近の本人にだけ向き直る
 const K1224KR = typeof location === 'undefined' || !/[?&]k1224kr=0(&|$)/.test(location.search);   // 12/24 03時 クラウド 信貴山の持ち主：木戸脇の控えを眠らせない（土橋の打って出が四人だった）
 const K1224WS = typeof location === 'undefined' || !/[?&]k1224ws=0(&|$)/.test(location.search);   // 12/24 03時 クラウド 信貴山の持ち主：道行きの味方の兵が塀の向こうの持ち場へ立てば、塀を挟まない道の角へ歩かせる
 const K1219EH = typeof location === 'undefined' || !/[?&]k1219eh=0(&|$)/.test(location.search);   // 12/19 19時 クラウド 信貴山の持ち主：締めの逆寄せの間、遠くで止まった味方の道・寄せの組を構えに替える
@@ -4814,6 +4815,8 @@ html.touch.tc-low body #hud.shigisan-work #prompt.work-action button[data-work] 
     if (!gone(S)) {
       const g0 = ROAD.findIndex((p) => p[1] === GATE.z), a1 = ROAD.findIndex((p) => p[0] === RIDGE1.x && p[1] === RIDGE1.z);
       S.retreatOnly = true; S.noRout = true;
+      // 12/24 09時 クラウド 信貴山の持ち主：退く木戸脇の控えが本人の脇を素通りした（0755 242秒★）。三・五歩内の本人にだけ向き直る（?k1224rp=0 で前）
+      if (K1224RP) S.retreatPlayerReach = 3.5;
       // 11/6 fixc1845：退く兵の周りは寄せ手だらけなので、傷ついた守りの「退く道が空いているか」の見張りが道を塞がれたと見て、
       //   付け入りの退きを門前の持ち場（hold）へ戻していた（打って出た二十余人が門前に三分残り、本人も門前で止まった）。付け入りの後は見張りから外す。
       if (F.withdraw) F.withdraw = F.withdraw.filter((w) => w.g !== S);

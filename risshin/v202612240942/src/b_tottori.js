@@ -4727,7 +4727,9 @@ if (K1223TTW) { const wt0 = tottori.k780WaveTick;
     //   百秒近く寄れず討0・三波目四波目も二十四〜三十八m に立ったまま＝★「斬り合う相手が少なくて退屈」）：波の真ん中が本人の四十m より遠く、
     //   塀か高さの差で寄せ先を付け替えられないまま十秒たったら、映っていない兵だけを本人の前の新しい出所（k780WavePlace）へ移す（数・強さは同じ・warpedOnce）。?k1224tr=0 で前
     if (K1224TR && wc) {
-      const far = Math.hypot(wc.x - P.x, wc.z - P.z) > 40 && !wOk;
+      // 12/24 08:50 UTC クラウド 鳥取の持ち主（act bot --mobile 描かず 0836：二〜四波目が本人の三十四〜三十八m 先で塀・高さの差の向こうに百二十秒立ち、
+      //   四十m の線の内なので移されず討0）：線を二十m に（?k1224tr2=0 で前の四十m）
+      const far = Math.hypot(wc.x - P.x, wc.z - P.z) > (/[?&]k1224tr2=0(&|$)/.test(globalThis.location?.search || '') ? 40 : 20) && !wOk;
       if (!far) W._ttFar = null; else if (W._ttFar == null) W._ttFar = rt.t;
       else if (rt.t - W._ttFar >= 10) {
         W._ttFar = null;
@@ -4762,5 +4764,24 @@ if (K1223TTW) { const wt0 = tottori.k780WaveTick;
       UX(u)._ttSt = { x: at.x, z: at.z, t: rt.t };
       (rt.flags.ttWaveWarp = (rt.flags.ttWaveWarp || 0) + 1);
     }
+  };
+}
+
+// 12/24 04:00 UTC クラウド 鳥取の持ち主（act bot --mobile 描かず 0327 の★★「馬に乗ろうとしても乗れなかった」156秒・一回・訳なし）：
+//   この戦は始めから徒（11/6 kaito の目・tottoriOnFoot）だが、討たれた城兵の将の馬（共通の空馬 K433）が「乗る」の札を出したまま崖道に留まり、
+//   指の端末で乗れない身分の本人が手を伸ばして乗れなかった。長篠城（k1212horse）と同じく、一秒ごとに留まる空馬を駆け去る馬に戻す（乗れない馬に札を出さない）。
+//   本人の馬（陣に待たせた馬・kept）はそのまま。?k1224horse=0 で前
+if (!/[?&]k1224horse=0(&|$)/.test(globalThis.location?.search || '')) { const up0 = tottori.update;
+  tottori.update = function (rt, dt) {
+    const r = up0.call(this, rt, dt);
+    const F = rt.flags;
+    if ((F._ttLooseT = (F._ttLooseT || 0) - dt) <= 0) {
+      F._ttLooseT = 1;
+      for (const o of rt.army?.looseHorses || []) if (!o.kept && o !== rt.player?.loose && (o.lord || o.tame || o.calm)) {
+        o.lord = o.tame = o.calm = undefined; o.stay = 0; o.spd = Math.max(o.spd || 0, 4);
+        if (o.h?.userData.horse) o.h.userData.horse.spook = 1;
+      }
+    }
+    return r;
   };
 }

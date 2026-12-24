@@ -2975,6 +2975,7 @@ tobinosu.retreatForLimbWounds = false;
 //   味方の討ち取り0のまま本人が (-23,-33) で五方から囲まれて倒れた（493秒・受けた傷の134が「取って返す新手」）。新手は本人の辺りへ寄せるのに、
 //   近くの酒井の手・槍組は持ち場（hold）のまま動かなかった）→ 波が本人の六十m 内に来たら、本人から八十m 内の味方の隊（筋書きで立たせる組・本人の組・
 //   名のある将の旗本は除く）を近い順に三つまで、波へ打ちかからせる（大軍対大軍で受ける・本人一人に背負わせない）。?tobiwave=old で前
+const K1224WF = !(typeof location !== 'undefined' && /[?&]k1224wf=0/.test(location.search));
 const TOBI_WAVE_OLD = typeof location !== 'undefined' && /[?&]tobiwave=old/.test(location.search);
 tobinosu.k780WaveTick = (rt, wave, dt) => {
   if (TOBI_WAVE_OLD) return;
@@ -2998,11 +2999,16 @@ tobinosu.k780WaveTick = (rt, wave, dt) => {
     cand.sort((a, b) => a[0] - b[0]);
     for (const [, q] of cand.slice(0, 3 - picked.length)) picked.push(q);
   }
-  for (const q of picked) {
+  // 12/24 09:00 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 0842 足軽 828秒 討10★「斬り合う相手が少なくて退屈」：逆寄せの三波で本人の討 1・0・…）：
+  //   打ちかかる味方の持ち場を波と本人の真ん中に置いていたので、味方が波の前へ出て先に削り（味方の討ち取り155）、波は本人に届く前に減った。
+  //   持ち場を本人の左右の脇（波の側へ二歩・横へ七歩）に移し、本人と並んで波を受ける（囲まれは防ぎ・斬り合いは本人にも回る）。?k1224wf=0 で前
+  const wdx = wc.x - P.pos.x, wdz = wc.z - P.pos.z, wl = Math.hypot(wdx, wdz) || 1, nx = wdx / wl, nz = wdz / wl;
+  picked.forEach((q, i) => {
     q.order = 'attack'; q.noEngage = false; q.assault = null; q.dest = null; q.onArrive = null;
-    q.anchor = { x: (wc.x + P.pos.x) / 2, z: (wc.z + P.pos.z) / 2 };
-    q.seekRange = Math.max(q.seekRange || 0, 40); q.aggro = Math.max(q.aggro || 0, 30); q.speed = Math.max(q.speed || 0, 3.6);
-  }
+    const sd = i % 2 ? -1 : 1, off = 7 + Math.floor(i / 2) * 5;
+    q.anchor = K1224WF ? { x: P.pos.x + nx * 2 - nz * sd * off, z: P.pos.z + nz * 2 + nx * sd * off } : { x: (wc.x + P.pos.x) / 2, z: (wc.z + P.pos.z) / 2 };
+    q.seekRange = Math.max(q.seekRange || 0, K1224WF ? 14 : 40); q.aggro = Math.max(q.aggro || 0, 30); q.speed = Math.max(q.speed || 0, 3.6);
+  });
   if (picked.length) wave.tobiN = Math.max(wave.tobiN || 0, picked.length);
 };
 

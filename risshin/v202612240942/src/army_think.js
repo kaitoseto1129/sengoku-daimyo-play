@@ -738,7 +738,14 @@ export const ArmyThink = {
     }
     // 退き道を持つ列は、手の届く追手だけ支え、遠い敵へ戻らない。
     if (g.retreatOnly && g.order === 'path') {
-      const close = this.nearestEnemy(u, g.retreatReach ?? 1.8, NE_OPEN);
+      let close = this.nearestEnemy(u, g.retreatReach ?? 1.8, NE_OPEN);
+      // 12/24 クラウド 信貴山の持ち主：退く列が本人の三歩横を素通りし六秒なにもしなかった（act bot 0755 242秒★）。
+      //   組に retreatPlayerReach がある時だけ、その内の本人（塀を挟まない）にだけ向き直る。味方の兵には向かない（今までの間合いはそのまま）
+      if (!close && g.retreatPlayerReach > 0) {
+        const P = this.playerUnit;
+        if (P?.alive && P.team !== u.team && !P.noTarget && Math.hypot(P.pos.x - u.pos.x, P.pos.z - u.pos.z) < g.retreatPlayerReach &&
+          Math.abs(P.pos.y - u.pos.y) < 2 && !this.wallBetween?.(u.pos, -1, P.pos)) close = P;
+      }
       u.target = close || null; u.watch = null;
       if (!close) {
         u.atk = null; u.swing = null;

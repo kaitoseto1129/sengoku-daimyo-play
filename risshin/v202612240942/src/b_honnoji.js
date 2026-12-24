@@ -398,9 +398,11 @@ function honnoStreetStack(rt) {
 //   本堂（hp 4・5）と御殿（hp 7）の段で、本人が上様の十歩の内（か道案内の印の八歩の内）に居て、十五歩の内に敵が居ない間は、
 //   五秒おきに近くの小姓か蘭丸が段に合う声を出す（四つを回す・一段に十二回まで）。数・敵の動き・段の進みは同じ。?k1219qc=0 で前
 const K1219QC = !(typeof location !== 'undefined' && /[?&]k1219qc=0\b/.test(location.search));
+// 12/24 08:40 クラウド本能寺の持ち主（act bot 294秒 gate：印「信長」に着いて六秒、札も台詞も変わらず黙る）：表門の段（hp 2・3）にも同じ声を回す（K1224QG）。?k1224qg=0 で前
+const K1224QG = !(typeof location !== 'undefined' && /[?&]k1224qg=0\b/.test(location.search));
 function honnoQuietCall(rt) {
   const F = rt.flags;
-  if (!K1219QC || rt.G.lord || !(F.hp === 4 || F.hp === 5 || F.hp === 7) || rt.t < (F.qcAt || 0)) return;
+  if (!K1219QC || rt.G.lord || !(F.hp === 4 || F.hp === 5 || F.hp === 7 || K1224QG && (F.hp === 2 || F.hp === 3)) || rt.t < (F.qcAt || 0)) return;
   const me = rt.player?.u, NB = F.nb;
   if (!me?.alive || !NB?.alive) return;
   const p = me.pos, gd = F.hp === 7 ? F.guardGuide : F.hondoGuide;
@@ -421,6 +423,7 @@ function honnoQuietCall(rt) {
   const i = (F.qcN = (F.qcN || 0) + 1) - 1;
   const L = F.hp === 7
     ? ['御殿の奥の戸を固めよ、上様に近づけるな！', '煙が回るぞ、上様のお側を離れるな！', '廊下の向こうに足音じゃ、構えよ！', '一人も奥へ通すな！']
+    : F.hp <= 3 ? ['表門へ走れ、門を固めよ！', '門の外に桔梗の旗じゃ、構えよ！', '閂を下ろせ、一人も入れるな！', '上様をお守りせい、表門じゃ！']
     : ['本堂の口を固めよ、寄せ手が来るぞ！', '上様の弓の届く所に居れ！', '東の戸の外に旗が見える、構えよ！', '槍を立てよ、上様をお守りせい！'];
   let rm = null; for (const o of rt.army.units) if (o.alive && o.name === '森蘭丸') { rm = o; break; }
   const sp = rm && Math.hypot(rm.pos.x - p.x, rm.pos.z - p.z) <= 20 ? '森蘭丸' : '織田信長';
