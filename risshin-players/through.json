@@ -1,1 +1,1 @@
-{"run":"2612240902","at":"2026-12-24T09:02:43.697Z","ok":false,"errors":[{"key":"through:record-none","title":"通し試遊の記録が取れない（最初の戦に入れない・途中で落ちた）","where":"通し","sev":3}]}
+{"run":"2612242005","at":"2026-12-24T20:05:12.487Z","ok":false,"errors":[{"key":"through:record-none","title":"通し試遊の記録が取れない（最初の戦に入れない・途中で落ちた）","where":"通し","sev":3}]}
