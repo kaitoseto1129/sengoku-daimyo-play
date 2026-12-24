@@ -86,7 +86,7 @@ export function tick(rt) {
   const near = Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 26 &&
     !rt.army.wallBetween(p, -1, P.pos, false) || closeTo(rt, g, p);
   // 味方が先に討ち切った時も、本人を追撃先へ案内してから押さえる。
-  F.echExitAt = near ? null : P.pos;
+  F.echExitAt = near ? null : P.pos; F.echExitFoe = false;
   // 12/19 15時 クラウド 越前の持ち主（act bot --mobile 1510 の★★ 494秒：踏みとどまる所に着いたのに、一団は先に寄った味方へ打って出て離れ、
   //   本人の二十六歩内に一人もおらず、任務も台詞も六秒変わらなかった）：本人の近くにも踏みとどまる所にも一団の戦える兵がいない時は、印を一番近い残りの兵へ向け直す（?k1219efc=0 で前）
   if (!closeTo(rt, g, p) && !closeTo(rt, g, P.pos) && !/[?&]k1219efc=0/.test(globalThis.location?.search || '')) {
@@ -111,7 +111,7 @@ export function tick(rt) {
         for (const u of g.units) { if (!fighter(u)) continue; const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z); if (d < nd) { nd = d; nf = u; } }
       }
     }
-    if (nf && nd < 160) F.echExitAt = { x: nf.pos.x, z: nf.pos.z };
+    if (nf && nd < 160) { F.echExitAt = { x: nf.pos.x, z: nf.pos.z }; F.echExitFoe = true; }   // 兵を指す時の印（b_echizen.js echExitWay）
   }
   // 主力の四分の三を失い、追手が陣を押さえたら残兵は崩れる。
   // 全滅待ちで斜面や木の陰の一人を探し続けさせない。
@@ -130,6 +130,7 @@ export function tick(rt) {
   // 12/24 04:00 UTC クラウド 越前の持ち主（act bot --mobile POSLOG 0337-2 の 706〜765秒：続きの段と逆寄せの間ずっと印が (4,-388) に残り、本人が新手の波の四十〜八十m 手前のその点に
   //   六十秒立ち討0・命 105→53）：上の「一番近い残りの兵へ向け直す」が本人の近くでも行き先（echExitAt）を書き、崩れた後に誰も消さず古い点が残っていた→崩れた時に消す（?k1224efx=0 で前）
   if (!/[?&]k1224efx=0/.test(globalThis.location?.search || '')) F.echExitAt = null;
+  F.echExitFoe = false;
   g.noRout = false; g.morale = 0; g.routed = true; g.order = 'flee';
   g.focus = null; g.fleeDir = { x: 0, z: 1 };
   for (const u of g.units) if (u.alive) { u.fleeing = true; u.target = null; u.aiT = 0; }

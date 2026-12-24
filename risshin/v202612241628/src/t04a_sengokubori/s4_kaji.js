@@ -157,6 +157,17 @@ export default {
         }
       }
     }
+    // 12/24 11:40 UTC クラウド 紀州の一時間の持ち主（act bot --mobile POSLOG 1125 の二戦目：段4 で本人が (2,-23) に百秒近く立ち、二十五m 内の敵 2→0・段4 の本人の討1）：
+    //   本人が二の丸に入り命が半分より多い間、本人の二十五m 内に下りた根来衆・頭の組の者が一人もいなければ、三秒ごとに残りの組を本人の方へ寄せて攻めさせる（数・強さは同じ）。?k1224sgnr=0 で前
+    if (!/[?&]k1224sgnr=0\b/.test(globalThis.location?.search || '') && F.niEntered && (F._nrT = (F._nrT || 0) - dt) <= 0) {
+      F._nrT = 3;
+      const me = rt.player.u;
+      if (me.alive && me.hp >= (me.maxHp || 110) * 0.5) {
+        const gs = [F.down, F.kashira].filter((g) => g && !g.routed && g.order !== 'flee' && living(g) > 0);
+        const near = gs.some((g) => g.units.some((u) => u.alive && !u.fleeing && Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z) < 25));
+        if (!near) for (const g of gs) { move(g, { x: me.pos.x, z: me.pos.z }, true); g.onArrive = (q) => { q.onArrive = null; if (F.step === 4) { q.order = 'attack'; q.seekRange = 18; } }; }
+      }
+    }
     const quiet = broken(F.niGuard, 0.3) && broken(F.down, 0.35) && broken(F.kashira, 0.4);
     // 守り手が崩れた後の待ち時間には、演出だけで寄せ手を減らさない。
     if (!quiet && t < 160 && (F.fallT -= dt) <= 0) { F.fallT = 17 + Math.random() * 6; fallOne(rt, [F.follow, F.friends, F.hori], { x: 0, z: -20, r: 16 }); }

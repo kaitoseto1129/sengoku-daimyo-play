@@ -536,7 +536,7 @@ Object.assign(echizen, {
     } else if (F.echAdv) {
       // 落城後は峠道の木ノ芽峠城の木戸、殿を崩した後は勝ちの判定と同じ北口を指す。
       if (!F.echExitAt) return null;
-      pos = rt.world.def.moveWay(rt.army, rt.player.u, F.echExitAt);
+      pos = echExitWay(rt, rt.player.u);
       q.route = true; q.r = q.hide = .5;
     } else if (!F.step) {
       // 本人の働きが必要な相手を指す。味方が討ち切った後は木戸へ進める。
@@ -2050,7 +2050,7 @@ echizen.setup = function* (rt) {   // K112：木ノ芽の setup の段を yield*
     //   殿の段は任務の印（missionPin）と同じく、殿の近い一人か峠道の先（echExitAt）を指す。どちらも無ければ出さない（?k1212ec=0 で前）
     if (rt.flags.echAdv && !EC_1212_OFF) {
       const foe = rt.flags.echExitAt ? null : echTailTarget(rt);
-      const to = foe?.pos || (rt.flags.echExitAt && rt.world.def.moveWay(rt.army, rt.player.u, rt.flags.echExitAt));
+      const to = foe?.pos || (rt.flags.echExitAt && echExitWay(rt, rt.player.u));
       if (!to) return null;
       courtPoint.x = to.x; courtPoint.z = to.z; return courtPoint;
     }
@@ -3761,6 +3761,7 @@ function passBotEnemyRoute(rt, inp, helpers, enemy) {
   return true;
 }
 const EC_BW_OFF = /[?&]k1219ebw=0(&|$)/.test(globalThis.location?.search || "");
+const EC_BS_OFF = /[?&]k1224ebs=0\b/.test(globalThis.location?.search || '');
 const EC_BJ_OFF = /[?&]k1224ebj=0\b/.test(globalThis.location?.search || '');
 // 12/24 07:35 UTC 同じ持ち主（act bot --mobile POSLOG 0722 の 525〜563秒：逆寄せの二波目の十三人に本人が囲まれ、ピンの侍大将（波の奥）へ歩もうとして
 //   三十秒その場に止まり、刃の届く兵を突かず討 20→22）：ピンの侍大将が四m より遠い間は、本人の十m 内の一番近い新手を先に突く（遊び手の頭だけ・?k1224ebj=0 で前）
@@ -3801,8 +3802,20 @@ echizen.botBrain = function (rt, inp, helpers) {
     // 11/10 関所：観音丸の郭の中（-56,-398 あたり）で道の点へ向かったまま堂の脇に引っかかり、殿の前で九十秒・追撃で八十秒止まった。
     //   四秒で二歩も動けなければ、三秒だけ道の点をやめて相手（無ければ行き先の印）へ真っすぐ向かう
     const S = F.echBotStuck ||= { x: u.pos.x, z: u.pos.z, t: rt.t, until: -1 };
-    if (Math.hypot(u.pos.x - S.x, u.pos.z - S.z) > 2) { S.x = u.pos.x; S.z = u.pos.z; S.t = rt.t; }
-    else if (rt.t - S.t > 4) { S.until = rt.t + 3; S.x = u.pos.x; S.z = u.pos.z; S.t = rt.t; }
+    if (Math.hypot(u.pos.x - S.x, u.pos.z - S.z) > 2) { S.x = u.pos.x; S.z = u.pos.z; S.t = rt.t; S.n = 0; }
+    else if (rt.t - S.t > 4) { S.until = rt.t + 3; S.x = u.pos.x; S.z = u.pos.z; S.t = rt.t; S.n = (S.n || 0) + 1; }
+    // 12/24 15時 UTC クラウド 越前の持ち主（act bot --mobile POSLOG 1552 の 471〜1560秒：殿を崩した後、本人が観音丸の北の塀の内 (-14,-441) で
+    //   北口の内の点 (0,-440) へ向いたまま速さ0 で千秒余り立ち、峠道の追いが始まらず刻限で任務失敗）：三秒の真っすぐも効かず三度続けて止まれば、
+    //   郭の内へ八m 下がってから口へ斜めに寄り直す（遊び手の頭だけ・戦の中身は同じ・?k1224ebs=0 で前）
+    if (!EC_BS_OFF && S.n >= 3 && F.echExitAt && inKannon(u.pos)) {
+      S.n = 0; S.detourUntil = rt.t + 3.5;
+      S.dx = u.pos.x + (EXIT_KANNON[0] - u.pos.x) * .3; S.dz = u.pos.z - 8;
+    }
+    if (!EC_BS_OFF && rt.t < (S.detourUntil ?? -1)) {
+      inp.runHeld = true;
+      helpers.goTo(p, inp, S.dx, S.dz, 1, true);
+      return;
+    }
     // 11/15 クラウドわ：真敬が前へ出た後、真敬だけを突こうとして手前の殿の槍の列に体を止められ、
     //   届かない真敬へ空突きのまま約百九十秒止まった（描かずの通し 126〜316秒・-40,-403）。真敬が遠い間は、刃の届く殿の兵を先に突き崩す
     const blocker = (to, d) => {
@@ -3855,7 +3868,7 @@ echizen.botBrain = function (rt, inp, helpers) {
     if (p.lock) inp.e.add('KeyQ');
     if (!F.echExitAt) return;
     // 郭の堂と柵、北口の後ろの堀切をよけて、峠道の殿の前へ進む。
-    const next = rt.world.def.moveWay(rt.army, u, F.echExitAt);
+    const next = echExitWay(rt, u);
     inp.runHeld = true;
     helpers.goTo(p, inp, next.x, next.z, next.botRadius ?? 1, true);
     return;
@@ -4349,6 +4362,15 @@ function echizenAdvance(rt) {
 // 殿の兵で、まだ戦える者
 const tailFighters = (F) => (F.echTail?.units || []).filter(passFighter);
 // 殿に当たった後、殿のうち本人にいちばん近い者（印・bot が同じ相手を指す）
+// 12/24 15時 UTC クラウド 越前の持ち主（act bot --mobile 1534 の373秒★★「峠道の殿へ」の印に着いても六秒なにも起きない・POSLOG 1540 の 373〜392秒：
+//   殿を崩した後の峠道の追い（fuchu.js）で行き先が崩れた一揆勢の一番近い兵の所なのに、印と bot は峠道の道筋（九十九折り）の点 (0,-428)・(0,-408)・西の (-143,-369) を経て跳ねた）：
+//   兵を指す行き先で、本人から八十m 内・間に塀が無ければ道筋を経ずその兵を直に指す（?k1224eew=0 で前）
+const EC_EW_OFF = typeof location !== 'undefined' && /[?&]k1224eew=0\b/.test(location.search);
+function echExitWay(rt, u) {
+  const F = rt.flags, w = F.echExitAt;
+  if (!EC_EW_OFF && F.echExitFoe && w && Math.hypot(w.x - u.pos.x, w.z - u.pos.z) < 80 && !rt.army.wallBetween(u.pos, -1, w, false)) return w;
+  return rt.world.def.moveWay(rt.army, u, w);
+}
 function echTailTarget(rt) {
   const F = rt.flags;
   if (F.echTailBroke && F.echFuchu?.s === 1) {

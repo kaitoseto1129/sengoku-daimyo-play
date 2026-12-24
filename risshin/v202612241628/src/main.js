@@ -3113,6 +3113,8 @@ const game = {
 
   resume() {
     const G = this.G;
+    // K1445（12/24 夜「タイトル画面からすぐこの画面に行くように直して」）：続きからは、天下の地図の保存でも寄り道せずホームへ。?k1445=0 で前
+    if (!(globalThis.__k71off ? globalThis.__k71off('k1445') : true) && !G.lord && !G.practice && G.battle > 0 && G.battle < BATTLES.length && !isNorender() && !/[?&]bot/.test(location.search)) return this.base();
     if (G.japan) return this.japanMap('title', true);
     if (G.battle >= BATTLES.length) return finalScreen(G, () => this.title(), () => this.japanMap('final'), this.toyoNext());
     else if (G.battle === 0) return this.homeFirst() || this.story(0);
