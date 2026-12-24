@@ -28,10 +28,33 @@ function scene(rt) {
   try { for (const sg of [[-6, 50, 16, 50], [16, 50, 16, 66], [16, 66, -6, 66], [-6, 66, -6, 50]].map((q) => q.map((v) => v * WD))) rt.scene.add(palisade(W, sg, { solid: false, h: 2.2 })); rt.scene.add(yagura(W, 12 * WD, 62 * WD, { rot: 0 })); } catch (e) { /* 館が無くても戦は続ける */ }
   // 向こう岸の連合の陣（蘆名・佐竹）。人は置かず幕と幟だけ（重さを増やさない）
   try { rt.scene.add(jinCamp(W, -112 * WD, -30 * WD, { w: 18, d: 12, mon: 'ashina', people: false, uma: false })); rt.scene.add(jinCamp(W, -104 * WD, 46 * WD, { w: 18, d: 12, mon: 'satake', people: false, uma: false })); } catch (e) { /* 敵陣が無くても戦は続ける */ }
-  try { for (let i = 0; i < 9; i++) rt.scene.add(nobori(W, (-70 - (i % 3) * 3) * WD, (-80 + i * 20) * WD, i % 2 ? 'satake' : 'ashina', 5.5)); } catch (e) { /* 幟が無くても戦は続ける */ }
+  const nob = [];
+  try { for (let i = 0; i < 9; i++) { const o = nobori(W, (-70 - (i % 3) * 3) * WD, (-80 + i * 20) * WD, i % 2 ? 'satake' : 'ashina', 5.5); o.userData.noFreeze = E04HIKI; rt.scene.add(o); nob.push(o); } } catch (e) { /* 幟が無くても戦は続ける */ }
+  rt.flags.e04nob = nob;
   try { for (const [x, z] of [[-66, -40], [-64, 10], [-68, 60], [36, -14], [24, 22], [56, -8]]) rt.scene.add(campfire(W, x * WD, z * WD)); } catch (e) { /* 篝火が無くても戦は続ける */ }
   try { rt.scene.add(hyoro(W, 84 * WD, -14 * WD, 0.3)); } catch (e) { /* 荷が無くても戦は続ける */ }
   try { rt.scene.add(village(W, 110 * WD, -70 * WD, { n: 4, r: 10, rot: 0, fields: 8, smoke: 1, autumn: false, seed: 1588, groundedHomes: true })); } catch (e) { /* 村が無くても戦は続ける */ }
+}
+// K718 郡山 ⑨双方が兵を引く ⑩陣払い（12/24 クラウドし）：勝つと台詞で「連合が陣を払っていきます」と言うだけで、残る連合の兵はその場で斬り合いを続け、
+//   向こう岸の幟も立ったままだった（決着しない戦に見えない）。勝った時、残る連合の組は斬り合いを止めて隊のまま川の向こう（西）へ歩いて退き、
+//   向こう岸の連合の幟は一本ずつ下ろされ（陣払い）、伊達の組も槍を収めてその場に止まる。字・札は足さない。?e04hiki=0 で前
+const E04HIKI = !/[?&]e04hiki=0(&|$)/.test(globalThis.location?.search || '');
+function hikiStart(rt) {
+  const F = rt.flags, P = rt.player?.u;
+  if (!E04HIKI || F.e04hiki != null || !P) return;
+  F.e04hiki = 0;
+  for (const g of rt.army.groups) {
+    if (g.civ || g.isPlayerSquad) continue;
+    g.fire = false; g.focus = null; g.noEngage = true;
+    for (const u of g.units) if (u.alive && !u.isPlayer) { u.target = null; u.noTarget = true; }   // 勝った後は戦の頭（def.update）が止まるので、兵が新しく相手を取らない印を付ける
+    if (g.team === P.team) { g.order = 'hold'; continue; }
+    if (!g.units.some((u) => u.alive && !u.fleeing)) continue;
+    const c = g.center ? g.center() : g.anchor;
+    g.routed = false; g.march = true; g.noRun = true; g.order = 'move';
+    g.dest = { x: -120 * WD, z: Math.max(-90 * WD, Math.min(90 * WD, c.z)) };
+    F.e04hiki++;
+  }
+  (F.e04nob || []).forEach((o, i) => rt.after(2.5 + i * 0.9, () => { if (o) o.visible = false; }, true));   // 向こう岸の連合の幟を一本ずつ下ろす（陣払い）
 }
 const umaTick = (rt, dt) => umaT(rt, dt, { wIn: WIND, wOut: WIND, cap0: 0.3, windStep: 99 });   // 風は変わらず勢いは三割まで（持久）
 
@@ -138,5 +161,6 @@ export const e04_koriyama = lightBattle({
   },
 });
 e04_koriyama.camPull = 1.6;
+{ const w0 = e04_koriyama.win; e04_koriyama.win = function (rt, ...a) { const r = w0.call(this, rt, ...a); try { hikiStart(rt); } catch (e) { console.warn(e); } return r; }; }
 export default e04_koriyama;
 deepDef('e04_koriyama', e04_koriyama);   // 12/14 kaito「織田・豊臣・徳川以外も濃い戦に」：名のある備は house_deep_date.js（布陣の表）
