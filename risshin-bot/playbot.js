@@ -913,9 +913,13 @@ function shitaraBrain(b, inp) {
 }
 
 // 鉄砲の狙いと飛んでくる矢を見て横へ逃げる。矢玉は構えでは防げない。
+const CV_CAP = !/[?&]k1223cv=0(&|$)/.test(globalThis.location?.search || '');
 function cover(b, inp) {
   const p = b.player, u = p.u;
   if (!u.alive) return false;
+  // 12/23 Kaito（本編65戦の通し・森部）：弓・鉄砲が替わる替わる狙うと避け足が毎コマ続き、戦の頭（任務の行き先）が一度も呼ばれず、
+  //   本人が横走りのまま持ち場から二百m 流れて押し合いの段が四百秒進まなかった。避け足は続けて二秒半まで・その後四秒は任務へ戻る（?k1223cv=0 で前）
+  if (CV_CAP && b._cvRest > b.t) return false;
   // 目の前の打ち込みを受ける間は射手へ向き直らない。横走りで構えを解くと、
   // 鉄砲を避けるたびに足軽の一撃を受ける。退避と戦ごとの頭に受けを任せる。
   for (const o of b.army.units) {
@@ -1013,6 +1017,11 @@ function cover(b, inp) {
         Math.abs(o.pos.y - u.pos.y) >= 3 || b.army.wallBetween(u.pos, -1, o.pos)) continue;
     const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
     if (d < ad) { face = o; ad = d; }
+  }
+  if (CV_CAP) {
+    if (!(b._cvLast > b.t - 0.4)) b._cvStart = b.t;
+    b._cvLast = b.t;
+    if (b.t - b._cvStart > 2.5) { b._cvRest = b.t + 4; return false; }
   }
   p.yaw = Math.atan2(face.pos.x - u.pos.x, face.pos.z - u.pos.z);
   // 鉄砲を避ける時も、横からの槍には正面を向けて構える。
