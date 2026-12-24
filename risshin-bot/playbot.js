@@ -2128,7 +2128,8 @@ const HABIT = {
 function rangedHabit(b, inp, c) {
   const p = b.player, u = p.u, t = b.t;
   // 柵の内から突く戦では、持ち替えで守りの反撃を止めない。
-  if (b.def.botDefendsFort) {
+  // 段の任務で行き先へ歩く戦は、持ち替えて二十秒立ち止まらない（戦が botNoRanged を返す間・bot の手だけ）
+  if (b.def.botDefendsFort || b.def.botNoRanged?.(b)) {
     if (p.weapon === 'gun' || p.weapon === 'bow') inp.e.add('Digit1');
     return;
   }
