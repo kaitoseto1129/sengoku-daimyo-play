@@ -2341,7 +2341,6 @@ function k02FreshGo(rt, dt) {
 //   十m より外の間は命の下限（六分）を付けて転び・落馬の傷では倒れない。数・本人への強さ・寄せ方は同じ。?k1223mt=0 で前
 const K1223MT_OFF = typeof location !== 'undefined' && /[?&]k1223mt=0\b/.test(location.search);
 const K02MT_FLOOR = new WeakSet();
-const K1224HB_OFF = typeof location !== 'undefined' && /[?&]k1224hb=0\b/.test(location.search);
 const K1223MG_OFF = typeof location !== 'undefined' && /[?&]k1223mg=0\b/.test(location.search);
 function k02MoreGuard(rt, dt) {
   const F = rt.flags;
@@ -2349,14 +2348,6 @@ function k02MoreGuard(rt, dt) {
   rt._k02mgT = 1;
   const C = F.dp.cur, p = rt.player?.u?.pos;
   if (!C?.groups || !p) return;
-  // 12/24 06:50 UTC クラウド（持ち主 k02・05:10 の【未・次の手】＝続きの段の立ち尽くし・act bot --mobile 描かず 0622 の足跡）：竹藪の伏兵は ord=move のまま本人の百十八m 先、
-  //   旗奉行の備・鉄砲は ord=hold・的無し（hunt の的が外れた）で八十七〜百二m 先に立ち、本人は (-126,-358) に速0 で立ち続け、段は味方が払って本人の討ち0〜1
-  //   → 続きの段の間、本人の四十m より外で的を持たない段の敵の組は、本人を的にして攻めへ（hunt を戻すだけ・数・強さは同じ・?k1224hb=0 で前）
-  if (!K1224HB_OFF && rt.player?.u?.alive) for (const g of C.groups) {
-    if (!g?.count || g.routed || g.order === 'flee' || g.order === 'retreat' || g.focus === rt.player.u || g.team === rt.player.u.team) continue;
-    const u = g.units.find((x) => x.alive && !x.gone && !x.fleeing);
-    if (u && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) > 40) { g.focus = rt.player.u; g.order = 'attack'; g.dest = null; g.onArrive = null; g.seekRange = Math.max(g.seekRange || 0, 35); }
-  }
   for (const g of C.groups) if (g?.count) for (const u of g.units) if (u.alive && !u.fleeing) {
     const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z);
     if (K1223MT_OFF) { u.takeNonPlayer = d > 25 ? 0.04 : 0.25; u.noQualityLoss = true; continue; }
@@ -2411,25 +2402,3 @@ addMeisho(k02_kawada, [['小屋場島', ISLE], ['米野', YONENO], ['新加納�
 // 12/23 17:55 UTC クラウド（持ち主 k02・act bot --mobile 1738：終の逆寄せ八波が一人ずつ・本人の百六十七m 先に立ち四十九秒で尽きて討1・戦が五百九十秒で締まった）：
 //   共通の本物の兵の上限（K1270・既定150）で波が削られていた（k780Live は250 の頃の空きで数える）→ 波は十八人までは上限で削らない（共通の口 k780CapKeep・上田／諏訪原と同じ・?k1223cap=0 で前）
 if (!/[?&]k1223cap=0\b/.test(globalThis.location?.search || '')) k02_kawada.k780CapKeep = 18;
-// 12/24 06:40 UTC クラウド（持ち主 k02・act bot --mobile 描かず 0622 の 190秒 ★ HUD の札の重なり：行き先の札 .gs-tag と小さな地図 #jk-map・874×402 で四回）：
-//   真田丸・山中城と同じ手で、札が地図に掛かる間だけ札を隠す（ピンの▼は残す・半秒に一度の比べだけ・?k1224gs=0 で前）
-if (typeof document !== 'undefined' && !/[?&]k1224gs=0\b/.test(globalThis.location?.search || '')) {
-  const u0 = k02_kawada.update;
-  k02_kawada.update = function (rt, dt) {
-    const r = u0 ? u0.call(this, rt, dt) : undefined;
-    if ((rt._k02gsT = (rt._k02gsT || 0) - dt) <= 0) {
-      rt._k02gsT = 0.5;
-      const tag = document.querySelector('#goal-sign .gs-tag'), map = document.getElementById('jk-map');
-      if (tag) {
-        let hit = false;
-        if (map && map.offsetParent !== null) {
-          tag.style.visibility = '';
-          const a = tag.getBoundingClientRect(), m = map.getBoundingClientRect();
-          hit = a.width > 0 && m.width > 0 && a.left < m.right && a.right > m.left && a.top < m.bottom && a.bottom > m.top;
-        }
-        tag.style.visibility = hit ? 'hidden' : '';
-      }
-    }
-    return r;
-  };
-}

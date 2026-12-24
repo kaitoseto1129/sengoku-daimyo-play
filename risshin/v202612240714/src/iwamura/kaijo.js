@@ -26,7 +26,6 @@ const K1219IW6 = !(typeof location !== 'undefined' && /[?&]k1219iw6=0(&|$)/.test
 //   使者が東へ走って本人と離れ（待ち）、戻った後は本陣の前 (5,19) で号令 move・行き先無しのまま三百五十秒動かなかった。
 //   ①陣の内（z>−10）で一度通った所の六m 内へ戻る回り道は道から抜く ②付き添いがそばにいて号令が move の時も、使者の行き先を本陣の前に置き、三秒詰まれば本陣へ寄せる
 const K1219IW9 = !(typeof location !== 'undefined' && /[?&]k1219iw9=0(&|$)/.test(location.search));
-const K1224IW2 = !(typeof location !== 'undefined' && /[?&]k1224iw2=0(&|$)/.test(location.search));
 const K1219IW4 = !(typeof location !== 'undefined' && /[?&]k1219iw4=0(&|$)/.test(location.search));
 const ENVOY_SPEED = typeof location !== 'undefined' && /[?&]k1211iw=0(&|$)/.test(location.search) ? 2.8 : 4.2;   // 早足。2.2 では九十九折りを戻るだけで二分半かかった
 
@@ -238,19 +237,6 @@ export function tick(rt) {
   if (!K || K.ok || rt.over || F.ending || !rt.player.u.alive) return;
   const e = envoy(rt), p = rt.player.u.pos;
   if (!e) return;
-  // 12/24 06:50 UTC クラウド岩村の持ち主（K1224IW2・?k1224iw2=0 で前）：act bot --mobile 0528 の時切れ 1280秒＝使者の段の六百四十秒から、本人が九十九折りの口の下
-  //   (−1,−44) で寄せ手と突き合い、使者の印へ上がれなかった。暗転で麓より手前の武田勢は下げ、残りは start で静めるが、その後に湧いた組・
-  //   麓の上から下りて来た組は静まらず本人へ掛かっていた。使者が下りる間（着くまで）は、本人と使者の三十m 内の武田の兵（使者の組を除く）の組を
-  //   静め、城の木戸の下 (0,−104) へ退かせる（白旗の間は城方は打ちかからない）。一秒に一度だけ見る
-  if (K1224IW2 && !K.arrived && !(rt.t < (K.calmT ?? 0))) {
-    K.calmT = rt.t + 1;
-    for (const g of rt.army.groups) {
-      if (g.team !== 1 || g === K.g || g.iwCalm) continue;
-      if (!g.units.some((u) => u.alive && !u.gone && !u.isStruct && (Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 30 || Math.hypot(u.pos.x - e.pos.x, u.pos.z - e.pos.z) < 30))) continue;
-      g.iwCalm = true; quiet(g);
-      g.order = 'move'; g.dest = { x: 0, z: -104 }; g.path = null; g.onArrive = (q) => { q.order = 'hold'; };
-    }
-  }
   // 付き添いが離れたら道の途中で待つ。本人を置いて本陣へ着き、勝手に任務を済ませない。
   // 近くても折れの切岸や壁を挟んでいれば、使者は付き添いを待つ。
   const beside = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 14 && Math.abs(e.pos.y - p.y) < 4 &&

@@ -73,7 +73,6 @@ const K1224SW6 = !(typeof location !== 'undefined' && /[?&]k1224sw6=0/.test(loca
 const K1224SW7 = !(typeof location !== 'undefined' && /[?&]k1224sw7=0/.test(location.search));   // 12/24 04時：出撃の段の百十秒の後、残った打って出た敵が皆 馬出・三日月堀・塀の内・空堀の向こうへ退いて届かない時は、本人が馬出の四十五m 内にいれば引き揚げとして門の段へ
 const K1224SW8 = !(typeof location !== 'undefined' && /[?&]k1224sw8=0/.test(location.search));   // 12/24 04時：遊び手の bot は門破りの組が皆討たれたら、討たれた組の跡でなく門の前（馬出の内）へ
 const K1224SW9 = !(typeof location !== 'undefined' && /[?&]k1224sw9=0/.test(location.search));   // 12/24 05時：最後の一戦の浄閑は、枡形の内の敵へは塀越しに寄らず二の門をくぐって入る
-const K1224SW10 = !(typeof location !== 'undefined' && /[?&]k1224sw10=0/.test(location.search));   // 12/24 06時：家康の本陣の幕の内・裏に出た門破りの後続が幕に当たって止まらないよう、幕の南の口から脇へ回して出す
 const K1223SW11 = !(typeof location !== 'undefined' && /[?&]k1223sw11=0/.test(location.search));   // 12/23 19時：出撃と門の段に本人の百m 内の味方が細ったら、百m より遠い斬り合わない敵を外して同じ数の後詰を本人の後ろへ（天王寺の関所 味22）
 const K1224SW = !(typeof location !== 'undefined' && /[?&]k1224sw=0/.test(location.search));   // 12/24 02時：搦手の城兵は城の脇の堀の外に立てる（見えない所の選びで城の北二百m に立ち、門の段に届かなかった）
 const K1224SW1 = !(typeof location !== 'undefined' && /[?&]k1224sw1=0/.test(location.search));   // 12/24 00時：門の段の枡形に槍の城兵を据え、一の門が破れたら門の口で寄せ手と斬り合う（天王寺の関所 段3 斬り合い1）
@@ -301,19 +300,6 @@ function route(rt, x, z, final) {
     // 行き先の手前1.6mで兵が落ち着く前に、柵の北の脇口へ道順を切り替える。
     if (Math.abs(x) > UMA.r - 0.5 && z > -22) return { x: s * Math.max(Math.abs(x), 12.5), z: -24 };
     return { x: s * 3, z: -24 };
-  }
-  // 12/24 06時 クラウド suwahara の持ち主（act bot --mobile 0625 足軽 breach 97〜540秒〔失〕・二の門 98% のまま日暮れ／0615-2 信長で出陣 門の段 277秒）：
-  //   門破りの後続（F.ramWaves）は共通の spawn_hide が布陣の表の家康の本陣の所 (0,162) に出し、幕の内から北の布 (z 157) へ、幕の裏から南の布の脇 (z 171) へ
-  //   真っすぐ押し付いて百秒余り動かず（描かずの探り prototype/tools/_sw_ram_probe.mjs：速さ3〜4 のまま (3,157)・(6,171) に留まる）、門へ一人も届かなかった。
-  //   幕（x ±8・z 156〜168・南の口 |x|<3.4）の裏に柵（z 170.5・口 |x|<4）、東に斜めの柵と小物がある（描かずで SOLIDS を数えた）。
-  //   幕の内と幕と柵の間なら南の口へ、幕の裏（z 170 より奥）なら西の外 (−16) へ回し、幕の東西の脇なら外 (±16) へ出してから道すじへ。?k1224sw10=0 で前
-  if (K1224SW10) {
-    const H = SWB.fw(0, 128), hx = x - H.x, hz = z - H.z;
-    if (Math.abs(hx) < 15 && hz > -7 && hz < 40) {
-      if ((Math.abs(hx) < 8.4 && hz > -6.4 && hz < 6.4) || (Math.abs(hx) < 9.6 && hz >= 6.4 && hz < 8.3)) return { x: H.x + Math.max(-2, Math.min(2, hx)), z: H.z + 10.5 };
-      if (hz >= 8.3) return { x: H.x - 16, z: Math.max(z, H.z + 15) };
-      return { x: H.x + (Math.sign(hx) || 1) * 16, z };
-    }
   }
   // 馬出の前に張り付いていたら、弧に沿って脇へ回る
   if (Math.hypot(x - UMA.x, z - UMA.z) < 13.5) return { x: s * 14, z: -12 };

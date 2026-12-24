@@ -322,7 +322,6 @@ const K10YI_OLD = typeof location !== 'undefined' && /[?&]k10yi=old/.test(locati
 // 12/19 23:10 UTC クラウド 鴫野の持ち主（act bot --mobile 2241：段②の 149秒に本人が井上の十六m に居るのに、押し込みの味方のとどめ（九十秒〜）で須田の手が井上を討った）：
 //   任務は本人がやらないと進まない（kaito 12/06）→ 本人が井上の二十五m 内で戦っている間は、味方のとどめを通さない（遠い時・百八十秒の鉄砲は今まで通り）。?k10ih=old で前
 const K10IH_OLD = typeof location !== 'undefined' && /[?&]k10ih=old/.test(location.search);
-const K10IS_OLD = /[?&]k10is=old\b/.test(globalThis.location?.search || '');
 // 12/20 00:20 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 2247：段⑤の本人の討0・竹田永翁を味方が本人の七十八m 先で討った〔八十m 内でも四十m より遠いと四十五秒で味方のとどめ〕）：
 //   段⑤に段④と同じ締めが無く、須田・安田・榊原の手が竹田勢の六割を先に討って段が進んだ。任務は本人がやらないと進まない（kaito 12/06）
 //   → 竹田勢がそろってから本人が三人討つか百秒まで、竹田勢は本人でない刃に三倍固く（defMultNpc・本人の刃と数は同じ）、段もその間は締めない。
@@ -1661,13 +1660,8 @@ html:root body #hud#hud#hud.shigino-goals #h-prog#h-prog.goal-mode .pg-goals h3 
       if (!F.inoShot && rt.t - F.stepT > 180 && F.inoU?.alive) {
         F.inoShot = true;
         rt.say('須田長義', '鉄砲、井上を狙え！', 2.4);
-        rt.after(2.4, () => { if (F.step === 2 && !F.ending && F.inoU?.alive) { sfx('playerGun', 1); F.inoU.invuln = false; if (!K10IS_OLD) { F.inoU.heroWaitS = 0; F.inoU.heroWaitT = rt.t - 999; F.inoU.mustLive = false; } rt.army.kill(F.inoU, null); } });
+        rt.after(2.4, () => { if (F.step === 2 && !F.ending && F.inoU?.alive) { sfx('playerGun', 1); F.inoU.invuln = false; rt.army.kill(F.inoU, null); } });
       }
-      // 12/24 06:10 UTC クラウド 鴫野の一時間の持ち主（sek bot 0512・0545 で段②が五百秒あまり進まず・足跡 prototype/tools/_shig_s2sek.mjs）：
-      //   百八十秒の「鉄砲、井上を狙え」の倒し（kill）は K708 で本物の撃ち手へ頼み直されるが、本人が四十m 内に居ると共通の「名のある将のとどめは本人に」
-      //   （army_combat.js heroFinishCap）の待ち（百八十秒）が百八十秒の付け直しから効き、須田の弾が井上の命の一割五分の下限で止まって
-      //   井上が命133のまま二百五十秒あまり生き、段②が締まらなかった → 撃つと決めた後は井上のとどめの待ちを外す（本物の弾で倒れる・数と強さは同じ）。?k10is=old で前
-      if (!K10IS_OLD && F.inoShot && F.inoU?.alive && rt.t - F.stepT > 183 && F.inoU.heroWaitS !== 0) { F.inoU.heroWaitS = 0; F.inoU.heroWaitT = rt.t - 999; F.inoU.mustLive = false; }
       // 実際の討死で進める。味方が先に討っても止めず、本人の手柄とは分ける。
       if (F.inoU && !F.inoU.alive && !F.inoDown) {
         F.inoDown = true;
