@@ -11,7 +11,7 @@ import { weatherSees } from './weather_gameplay.js';
 import { terrainFx, uphillAt } from './terrain_tags.js';
 import * as THREE from 'three';
 import { compileBattleSlice } from './compile_wait.js';
-import { LANE2, MARU, KADO, KADO2, TOBIRA, TOOKU, SOLD_FAR, CAM_NEAR_SOLD, CAM_NEAR_SOLD_SIZE, CAM_NEAR_KUMI, CAM_NEAR_F19, F87 } from './camnear_mask.js';
+import { LANE2, MARU, KADO, KADO2, TOBIRA, TOOKU, SOLD_FAR, CAM_NEAR_SOLD, CAM_NEAR_SOLD_SIZE, CAM_NEAR_KUMI, CAM_NEAR_F19, F87, F17VER, onF17Sync } from './camnear_mask.js';
 import { ITEMS, equipDef, ladderStep, canRide, myHorse, scenario, rankLabel } from './state.js';
 import { footBattle } from './foot_battles.js';
 import { tegaraStep, tegaraSeed } from './merit.js';
@@ -201,7 +201,9 @@ export const CAM_NEAR_UNDER = { value: typeof location !== 'undefined' && /[?&]k
 // 12/12 クラウド F17（1.11 透ける兵・門の下・櫓門・路地）：手前の帯（slab）の抜きを、画面の上で本人の周りだけに絞るか。
 //   帯は画面の全部でカメラの三m 内の壁・屋根を抜くので、門の下・路地では脇の壁・門扉が抜けて、壁の向こうの兵がそこから見えていた。
 //   画面の上で本人の周りの楕円の外（脇の壁・門扉・頭の上の屋根）は残す（体の周りの抜き・見下ろしの抜き・軒裏の抜きは前のまま）。既定は切・?sukemon=1 で入れる
-export const CAM_NEAR_LANE = { value: typeof location !== 'undefined' && /[?&]sukemon=1/.test(location.search) ? 1 : LANE2 ? 2 : 0 };   // 12/12 F17：?sukemon=2＝視界を狭めない形（camnear_mask.js）
+export const CAM_NEAR_LANE = { value: typeof location !== 'undefined' && /[?&]sukemon=1/.test(location.search) ? 1 : LANE2 ? 2 : 0 };
+// 12/24 F76：__apx.f17maru（実行時の口）で LANE2 が替わった時に合わせる（URL の ?sukemon=1 はそのまま）
+onF17Sync(() => { CAM_NEAR_LANE.value = typeof location !== 'undefined' && /[?&]sukemon=1/.test(location.search) ? 1 : LANE2 ? 2 : 0; });   // 12/12 F17：?sukemon=2＝視界を狭めない形（camnear_mask.js）
 // 12/19 クラウド F17（司令塔の頼み・?f17maru=1 の中の試し・?f17hari=1・既定は切）：頭より高い梁・屋根（上を向いた面も・高さの上限無し）を、その下・向こうに兵がいる所では抜かずに残す（本人の周りの楕円は前の通り抜く）。
 //   野田・福島・賤ヶ岳の門で、梁を抜いた下の兵が見えたままだった所の比べ用。一度目は「見下ろしの間（camNearSlab 1.5 以上）だけ」にしたが、その門の所は見下ろしの間でなく（カメラが本人の横 1.2m より外）効かなかった
 //   三度目（司令塔 12/19 10:02「中の案」）：二度目は屋根が画面の下三分の一を塞いだ（縦に七点読む広げが屋根にも掛かり、上に写る兵の群れの分まで残った）。
@@ -223,13 +225,14 @@ export const F17KABU = { v: typeof location !== 'undefined' ? +((location.search
 export const F17TRI = { v: typeof location !== 'undefined' && /[?&]f17tri=1/.test(location.search) ? 1 : 0 };
 export const F17SUKE = { v: typeof location !== 'undefined' ? +((location.search.match(/[?&]f17suke=([0-9.]+)/) || [])[1] || 0) : 0 };
 export const F17HARI = { v: MARU && typeof location !== 'undefined' ? +((location.search.match(/[?&]f17hari=([12])/) || [])[1] || 0) : 0 };
+onF17Sync(() => { F17HARI.v = MARU && typeof location !== 'undefined' ? +((location.search.match(/[?&]f17hari=([12])/) || [])[1] || 0) : 0; });   // 12/24 F76：実行時の口に合わせる
 // 12/19 F17（司令塔「黒い四角い板の元を名指しして、それだけ抜けるか」）：中の案で残る黒い板＝冠木門の板葺きの小屋根（props.js kabukimon・幅 w+2.6m・奥行き 2.9m・軒 H+0.32〜棟 H+1.2m＝足もとから 3.6m より上）。
 //   ?f17hari=2 は、足もとから 3.55m より上（小屋根）は前の通り抜き、その下の冠木・貫（3.5m まで）だけを兵の真奥で残す
 // 12/19 F19（?f19kado=1/2・camnear_mask.js の KADO）：残す壁の高さの上限の足し・壁の穴の埋め・カメラの 2m 内の壁を残さない
-const TOOKU_LIM = TOOKU ? '(camNearF19.y > 0.5 ? 14.0 : 40.0)' : '14.0';   // 12/20 F19 ?f19tooku：壁から 40m までの兵で残す（camNearF19.y＝道具の比べ用の切り替え）
-const KADO_LIFT = KADO ? '(camNearF19.y > 0.5 ? step(1.0, (soldM.b - 0.5) * 16.0) * (soldM.b - 0.5) * 16.0 : camNearF19.x)' : 'step(1.0, (soldM.b - 0.5) * 16.0) * (soldM.b - 0.5) * 16.0';
-const KADO_ANA = KADO ? ' if (camNearF19.y < 0.5 && soldD >= 14.0 && (1.0 - soldM.r) * ' + SOLD_FAR.toFixed(1) + ' + q.z > -4.0) soldD = 13.0;' : '';
-const KADO_CHIKA = KADO2 ? ' (camNearF19.y > 0.5 || vCamNear.z < -2.0) &&' : '';   // camNearF19.y＝道具の比べ用の切り替え（1 で旗の切と同じ）
+const TOOKU_LIM_F = () => TOOKU ? '(camNearF19.y > 0.5 ? 14.0 : 40.0)' : '14.0';   // 12/20 F19 ?f19tooku：壁から 40m までの兵で残す（camNearF19.y＝道具の比べ用の切り替え）
+const KADO_LIFT_F = () => KADO ? '(camNearF19.y > 0.5 ? step(1.0, (soldM.b - 0.5) * 16.0) * (soldM.b - 0.5) * 16.0 : camNearF19.x)' : 'step(1.0, (soldM.b - 0.5) * 16.0) * (soldM.b - 0.5) * 16.0';
+const KADO_ANA_F = () => KADO ? ' if (camNearF19.y < 0.5 && soldD >= 14.0 && (1.0 - soldM.r) * ' + SOLD_FAR.toFixed(1) + ' + q.z > -4.0) soldD = 13.0;' : '';
+const KADO_CHIKA_F = () => KADO2 ? ' (camNearF19.y > 0.5 || vCamNear.z < -2.0) &&' : '';   // camNearF19.y＝道具の比べ用の切り替え（1 で旗の切と同じ）
 // 12/19 F19（?f19tobira=1・camnear_mask.js の TOBIRA）：開いた門扉（props.js の kabukimon が印 camNearDoor を付けた別の形）は、兵の札で一部だけ残すと札の形の切れ端が宙に残ったので（長篠城）、
 //   門の奥に兵が居る時（組 kumiIn）は門扉を丸ごと残し、居ない時は前の通り丸ごと抜く。camNearF19.y＝道具の比べ用の切り替え（1 で旗の切と同じ）
 // 12/19 F08（1.11 黒い三角・伏見・岐阜の石垣の欠片・?f08ishi=1・既定は切）：手前の帯（slab）の抜きは奥行きの面で画面の全部を切るので、門の脇の石垣（城の部品の野面積み・打込接＝石を一つずつ積んだ形）は
@@ -275,8 +278,9 @@ function camNearMaterial(m, o = null) {
   const f08ishi = F08ISHI && !!m.userData.camNearStone;
   // F66 ?f66tri=1：並べた形（InstancedMesh）で一つの横の広がりが 2.5m 以下の物（竹束・竹・杭など）にだけ付けた写しの材質（camNearMesh）。木・城の塀は前の通り画素ごと。元の行の続き：通り画素ごと
   const tri = F66_TRI && !!m.userData.f66tri;
-  const f19door = TOBIRA && !!m.userData.camNearDoor;
+  const f19doorF = () => TOBIRA && !!m.userData.camNearDoor;   // 12/24 F76：実行時の口で替わるので組む時に読む
   const nearCompile = function (sh, renderer) {
+    const f19door = f19doorF(), TOOKU_LIM = TOOKU_LIM_F(), KADO_LIFT = KADO_LIFT_F(), KADO_ANA = KADO_ANA_F(), KADO_CHIKA = KADO_CHIKA_F();
     const HARI = F17HARI.v > 0, HARI2 = F17HARI.v === 2;
     const SUKE = F17SUKE.v, TRI2 = MARU && LANE2 && tri && F17TRI.v > 0;
     const KABU = MARU && F17KABU.v > 0, KABU2 = F17KABU.v === 2, KABU3 = F17KABU.v === 3, KABU4 = (F17KABU.v === 4 || F17KABU.v === 5) && !!(m.userData.camNearDoor || m.userData.camNearKabuRoof), KABU4D = F17KABU.v === 5 ? '3.0' : '2.0';
@@ -386,7 +390,7 @@ function camNearMaterial(m, o = null) {
       }`);
     if (canSmooth) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n      diffuseColor.a *= camKeep;');
   };
-  const nearKey = () => sourceKey + (globalThis.__apx?.f74tri ? '|f74rt' : '') + '|camNear-battle-body-slab' + (F59_TOGE ? '|f59toge' : '') + (tri ? '|f66tri' : '') + (f08ishi ? '|f08ishi' : '') + (f19door ? '|f19door' : '') + (F17HARI.v ? '|f17hari' + F17HARI.v : '') + (F17SUKE.v ? '|f17suke' + F17SUKE.v : '') + (tri && F17TRI.v ? '|f17tri' : '') + (F17KABU.v ? '|f17kabu' + F17KABU.v + (F17KABU.v >= 4 && (m.userData.camNearDoor || m.userData.camNearKabuRoof) ? 'd' : '') : '') + (F54MAKU ? '|f54maku' : '') + (F87 ? '|f87' : '') + ((m.userData.igaSmoothNear || m.userData.sgSmoothNear || m.userData.camNearSmooth) ? '|iga-smooth' : '') + (roomInside ? '|room-inside' : '') + (roof ? '|roof' : '');
+  const nearKey = () => { const f19door = f19doorF(); return sourceKey + (F17VER ? '|f17v' + F17VER : '') + (globalThis.__apx?.f74tri ? '|f74rt' : '') + '|camNear-battle-body-slab' + (F59_TOGE ? '|f59toge' : '') + (tri ? '|f66tri' : '') + (f08ishi ? '|f08ishi' : '') + (f19door ? '|f19door' : '') + (F17HARI.v ? '|f17hari' + F17HARI.v : '') + (F17SUKE.v ? '|f17suke' + F17SUKE.v : '') + (tri && F17TRI.v ? '|f17tri' : '') + (F17KABU.v ? '|f17kabu' + F17KABU.v + (F17KABU.v >= 4 && (m.userData.camNearDoor || m.userData.camNearKabuRoof) ? 'd' : '') : '') + (F54MAKU ? '|f54maku' : '') + (F87 ? '|f87' : '') + ((m.userData.igaSmoothNear || m.userData.sgSmoothNear || m.userData.camNearSmooth) ? '|iga-smooth' : '') + (roomInside ? '|room-inside' : '') + (roof ? '|roof' : ''); };
   // 12/12 mini JPjoy t72（ぬるぬる）：戦の途中（見回りの巡り）で、もう描いている材質に抜きを足すと、次のコマで描き方を組み直して止まっていた
   //   （稲葉山 96〜106 秒の家の霞・火の照りの材質。一つ 16〜30ms・重なって一コマ 200〜700ms）。その時は写しの材質で裏で組み終えてから切り替える
   //   （組み終えるまでは前の描き方のまま描く。三は同じ鍵の描き方を使い回すので、切り替えたコマでは組まない）。?cnlate=0 で前
@@ -414,7 +418,9 @@ export function camNearMesh(o) {
 export function f66TriMesh(o) { if (F66_TRI && o.isInstancedMesh && o.material && !Array.isArray(o.material) && camNearMaterials.has(o.material) && !o.material.userData.f66tri && f66Small(o)) camNearMesh(o); }
 export { F66_TRI };
 function f66Small(o) { const g = o.geometry; if (!g || !g.attributes?.position) return false; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; return !!b && Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) <= 2.5; }   // 横の広がり（芯から）2.5m 以下＝竹束・竹・杭。枝の張る木・長い塀は外す
-globalThis.__camNearMesh = camNearMesh;   // 12/12 t72：景物の束を場に出す前に付ける（main.js の __sfPrep）
+globalThis.__camNearMesh = camNearMesh;
+// 12/24 F76：__apx.f17maru・f87suke を替えた後、見通しの材質を組み直させる（道具の同じコマの切→入用。鍵には F17VER が入る）
+globalThis.__f17Refresh = (root) => { let n = 0; root?.traverse?.((o) => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) if (camNearMaterials.has(m)) { m.needsUpdate = true; n++; } }); return n; };   // 12/12 t72：景物の束を場に出す前に付ける（main.js の __sfPrep）
 // 12/19 クラウドわ：焦げ色の写し（army_fx.js charMaterial）は元の処理と鍵を持って来る。見通しの印も写し、写しにもう一度足して鍵を伸ばさない（?k1219chm=0 で前）
 globalThis.__matAlias = (src, copy) => { if (camNearMaterials.has(src)) { camNearMaterials.add(copy); const s = camNearSources.get(src); if (s) camNearSources.set(copy, s); } };
 // 束ねた大きな建物（数万の面）は、線の通る升の面だけを調べる。

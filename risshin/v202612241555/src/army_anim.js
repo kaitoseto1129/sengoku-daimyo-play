@@ -97,7 +97,7 @@ import { groundAt } from './floors.js';
 import { MOCAP, tiltAt, pickDeath } from './mocap_data.js';
 import { WIND_STATE } from './world.js';
 // 12/18 F18：?f18split=1 で animateBody の代わりに同じ中身を五つに分けた animateBodyS を使う（既定は切・docs/status/f18_anim_1218.md）
-const F18SPLIT = typeof location !== 'undefined' && /[?&]f18split=1(&|$)/.test(location.search);
+const F18SPLIT = typeof location !== 'undefined' && /[?&](f18split|f88gc)=1(&|$)/.test(location.search);
 const CARRY_HIDE = typeof location === 'undefined' || !/[?&]carryhide=0/.test(location.search);
 // 12/19 F58（1.11「槍が手から浮く」残り・雑賀 38 秒）：手負いの助け手に決まったコマは、得物を隠す所（下の CARRY_HIDE の行＝その兵の動きを付ける時）をもう通り過ぎている事があり、
 //   そのコマだけ体は引きずりの形・槍は胸の高さに見えたまま（手から 0.28m）で描かれた。助け手に決めたその場で隠す。既定は切（?f58drag=1 で入れる）

@@ -9,7 +9,7 @@
 //   motionDt・motionAnimDt・woundRest・_runLean・flightLookYaw・animFrame。`??`・`=== undefined` で見る所が無いのを grep で確かめた）を、
 //   -0（V8 では小さい整数でない数＝欄を初めから小数の型にする。読みは 0 と同じ）で置く。小数の欄は書いても箱を作らない（その場で書き換え）。
 //   iPhone（JSC）は小数を箱に入れないので変わらない。見た目・動き・乱数は同じ。?f18num=1 で入（既定 切＝前と同じ undefined）
-const F18N = typeof location !== 'undefined' && /[?&]f18num=1(&|$)/.test(location.search) ? -0 : undefined;
+const F18N = typeof location !== 'undefined' && /[?&](f18num|f88gc)=1(&|$)/.test(location.search) ? -0 : undefined;
 export class UnitShape {
   team; type; name; hp; maxHp; dmg; reach; cd = F18N; cdBase; windup; speed; run;
   range; heading = F18N; alive; fleeing; target; moveTo; atk; aiT = F18N; slot; isPlayer; isSub; confused = F18N;

@@ -292,7 +292,7 @@ const ODA = [
   ['外の砦の間宮康俊を討つ', 'Kill Mamiya Yasutoshi at the outer fort'],
   ['堀の向こうへ', 'across the moat'],
 ];
-const lc = (x) => (/^[A-Z][a-z]/.test(x) && !/^(Hojo|Ieyasu|Maeda|Ii|Naomasa|Lord|Odawara|Sanno|Takato|Oda|Todo|Shimazu|Negoro)/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x);
+const lc = (x) => (/^(Hold|Cross|Climb|Go|Advance|Drive|Break|Meet|Cut|Push|Protect|Defend|Get|Follow|Stop|Strike|Take|Pass|Return|Fall|Keep|Run|Slip|Step|Join|Brace|Bring|Put|Look|Watch|Fire|Close|Defeat|Hunt|Secure|Pursue|Dodge|Open|Enter|Storm|Walk|Scout|Guard|Charge|Attack|Burn|Rescue|Kill|Reach|Gather|Form|Wait|Make|Do)\b/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x);
 const JOIN = [
   [/^[^「」]{4,160}$/, (m, t) => {
     const j = m[0].replace(/\u200b/g, '');
@@ -622,6 +622,13 @@ const NA6 = [
   ['その場で迎えよ', 'Meet them where you stand'],
 ];
 const EDIT = [
+  ['薩摩の島津の足軽として', 'As an ashigaru of Shimazu of Satsuma'],
+  ['木崎原から関ヶ原の退き口まで戦う', 'fight from Kizakibaru to the Sekigahara retreat'],
+  ['本能寺の後、羽柴秀吉に付いて天下統一まで戦う', 'After Honnoji, fight for the unification of the realm under Hashiba Hideyoshi'],
+  [/^(.{1,12})に取り立てられた$/, (m, t) => { const r = nm(t, m[1]); return r ? `Promoted to ${r}` : undefined; }],
+  ['に取り立てられた', 'Promoted'],
+  ['に取り立てられた（賜った物は城下の武具屋で着けている）', 'Promoted (the gear you were granted is worn at the armorer in town)'],
+  [/^(.{1,12})に取り立てられた（賜った物は城下の武具屋で着けている）$/, (m, t) => { const r = nm(t, m[1]); return r ? `Promoted to ${r} (the gear you were granted is worn at the armorer in town)` : undefined; }],
   ['躑躅ヶ崎', 'Tsutsujigasaki'],
   ['尾張の稲生の野から始める', 'begin on the fields of Inou in Owari'],
   ['毛利元就の足軽として', 'As an ashigaru of Mori Motonari'],

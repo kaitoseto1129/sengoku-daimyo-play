@@ -64,6 +64,7 @@ function follow(grp, u, sc) {
   if (grp.parent !== sc) sc.attach(grp);
   const h = u.heading ?? u.mesh?.rotation.y ?? 0; let x = u.pos.x + Math.cos(h) * SIDE, z = u.pos.z - Math.sin(h) * SIDE; const y = u.pos.y + LIFT;
   if (f58SaoOn()) { const q = f58SaoAt(grp, u); if (q) { x = q.x; z = q.z; } }   // 12/19 F58：腕の所（f58_sao.js）で手へ寄せた差で置く（?f58sao=1）
+  if (f58SaoOn() && !grp.matrixAutoUpdate) { grp.matrixAutoUpdate = true; grp.updateMatrix(); grp.updateMatrixWorld(true); }   // 12/24 F58：行列の自動更新を切られた幟も持ち手へ動かす（馬印と同じ）
   const p = grp.position;
   if (Math.abs(p.x - x) + Math.abs(p.z - z) + Math.abs(p.y - y) < 0.02) return;
   // 12/05 クラウドせ：据えた台の上の撃ち手（u.k2FlagFace＝真田丸の塀）は、布の面を兵の向き（寄せ手）へ向ける。歩く兵の幟は後ろへ流す今のまま
@@ -123,6 +124,8 @@ function poleTick(b) {
     if (!g.visible) { g.visible = true; ud.orphanHid = false; }
     const h = u.heading ?? u.mesh?.rotation.y ?? 0, y = u.pos.y, p = g.position; let x = u.pos.x + Math.cos(h) * SIDE, z = u.pos.z - Math.sin(h) * SIDE;
     if (f58SaoOn()) { const q = f58SaoAt(g, u); if (q) { x = q.x; z = q.z; } }   // 12/19 F58：馬印も手へ寄せた差で（?f58sao=1）
+    // 12/24 F58（?f58sao=1・高遠 d14 24 秒・足軽 209 の馬印）：動かない物として行列の自動更新を切られた馬印は、位置を持ち手へ移しても描く行列が元の置き場（4.5m 先）のままだった。持たれた馬印は行列を動かす
+    if (f58SaoOn() && !g.matrixAutoUpdate) { g.matrixAutoUpdate = true; g.updateMatrix(); g.updateMatrixWorld(true); }
     if (Math.abs(p.x - x) + Math.abs(p.z - z) + Math.abs(p.y - y) < 0.02) continue;
     p.set(x, y, z); g.rotation.y = h; g.updateMatrixWorld(true);
   }

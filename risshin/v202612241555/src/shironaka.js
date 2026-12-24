@@ -293,7 +293,7 @@ function interiorBox(solids) {
 // 12/13 F18（?f18ib=1・既定は切）：呼び手ごとに点の形（Vector3・{x,z,y} の並びの違う物など）が違い、この関数が「形が違う」で組み直され、
 //   組み直しの間は小数を箱に入れていた（d14 開戦で一コマ約 100KB）。点の x・y・z だけを一つの形の入れ物へ写してから調べる（中で読むのは x・y・z だけ＝答えは同じ）
 const IB_P = { x: 0, y: 0, z: 0 }, IB_Q = { x: 0, y: 0, z: 0 };
-let F18IB = typeof location !== 'undefined' && /[?&]f18ib=1(&|$)/.test(location.search);
+let F18IB = typeof location !== 'undefined' && /[?&](f18ib|f88gc)=1(&|$)/.test(location.search);
 if (typeof window !== 'undefined') window.__f18ibSet = (v) => { F18IB = !!v; };
 export function interiorBlocked(solids, p, q, spear = false, eyeP = 1, eyeQ = 1) {
   if (!F18IB) return interiorBlocked0(solids, p, q, spear, eyeP, eyeQ);

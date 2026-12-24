@@ -1,7 +1,7 @@
 import { UX } from './unit_x.js';
 import { HAS_FORDS } from './near_filters.js';
 // 12/19 F18（重さ・兵一人の手間・?f18steer=1 の時だけ・既定は切）：495 行の steer は animateBody と同じく大き過ぎて V8 で最適化されにくい。同じ中身・同じ順を四つに分けた steerS〜steerS3 を使う
-const F18STEER = typeof location !== 'undefined' && /[?&]f18steer=1(&|$)/.test(location.search);
+const F18STEER = typeof location !== 'undefined' && /[?&](f18steer|f88gc)=1(&|$)/.test(location.search);
 const K1215W = typeof location === 'undefined' || !/[?&]k1215w=0\b/.test(location.search);
 const K1221SPIN = typeof location === 'undefined' || !/[?&]k1221spin=0(&|$)/.test(location.search);
 const K717C = typeof location === 'undefined' || !/[?&]k717c=0(&|$)/.test(location.search);   // 12/23 台本の膝つき（u._crouch）を骨の入った人にも

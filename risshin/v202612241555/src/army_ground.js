@@ -296,6 +296,27 @@ export function fallenQueueTick(army) {
 // bendFallen(src, direction, true) と同じ形を、刻みごとに一コマ返しながら作る（three r160 の computeVertexNormals・normalizeNormals と同じ順の計算＝同じ数）。
 //   元の配列（位置・布の印・番号）は始めに掴む（途中で gpuOnly が手放しても読み戻さない）。番号の無い形・組の属性は返さない（null＝倒れた時に今までの道）
 const _sA = new THREE.Vector3(), _sB = new THREE.Vector3(), _sC = new THREE.Vector3(), _nA = new THREE.Vector3(), _nB = new THREE.Vector3(), _nC = new THREE.Vector3(), _cb = new THREE.Vector3(), _ab = new THREE.Vector3();
+// 12/24 F24（重さ・?f24sink=1・既定は切）：沈み終えた亡骸の片付け（clearCorpse → fallenKit → fallenBody → bendFallen）は、曲げた形の作り置きが無いと
+//   その場で曲げ・囲みを作り、同じコマに何体も片付くと一歩が 60〜120ms に跳ねた（d15 90 秒・d07 120 秒）。片付けは一コマ一体まで、
+//   作り置きの無い形は刻みの列（fallenQueueTick・同じ数を作る bendFallenSliced）の先頭へ入れて一秒まで待ち、出来てから片付ける（沈み切った亡骸が数コマ長く残るだけ・形は同じ）
+const F24SINK = typeof location !== 'undefined' && /[?&]f24sink=1(&|$)/.test(location.search);
+function sinkPrebend(army, u) {
+  if (!u.body || u.mounted || u.groundKit || u.death?.aid) return false;
+  if (u._f24sinkAt != null && army.time - u._f24sinkAt > 1) return false;   // 一秒待って出来なければ今までの道
+  const side = Math.abs(u.mesh.rotation.z) > Math.abs(u.mesh.rotation.x);
+  const d = side ? (u.mesh.rotation.z > 0 ? 3 : 2) : (u.mesh.rotation.x > 0 ? 0 : 1);
+  const lod = u.body.userData.lod, gs = lod ? (lod.peekHi && !lod.peekHi() ? [lod[1]] : [lod[0], lod[1]]) : [u.body.geometry];
+  let wait = false;
+  for (const g of gs) {
+    if (!g?.attributes?.position || _gpuHeld(g)) continue;
+    const key = bentKey(g, d);
+    if (key === null || bentShapes.get(key)?.deref()) continue;
+    if (u._f24sinkAt == null) (army._fallenQ || (army._fallenQ = [])).unshift(g, d);
+    wait = true;
+  }
+  if (wait && u._f24sinkAt == null) u._f24sinkAt = army.time;
+  return wait;
+}
 function* bendFallenSliced(src, direction) {
   const sp = src.attributes.position, m = src.attributes.mtl, ix = src.index;
   if (!ix || sp.isInterleavedBufferAttribute || m && m.isInterleavedBufferAttribute || ix.isInterleavedBufferAttribute || globalThis.__apx?.bendrb) return null;
@@ -822,6 +843,7 @@ export const ArmyGround = {
   //   沈みは胴の厚みほど（0.25m）で止めて片付ける。深く沈めると、斜面や座った亡骸で頭だけが土から出て見える（10/28）
   sinkCorpses(dt) {
     const SINK_AT = 22, SINK_DUR = 2.5, DEPTH = 0.25;
+    let sinkCleared = 0;   // 12/24 F24（?f24sink）：このコマに片付けた亡骸の数
     // 12/05 クラウド F15（1.11「近づくと消える兵」）：亡骸が 48 を超えると、画面の中・18〜32m の亡骸まで 22 体が一度に沈んで消えた（摺上原 act bot 93秒）。
     //   超えた数（沈み始めた分を引く）だけを片付け、見ていない亡骸を先に回す（数の上限 48 と重さは今のまま）。?k153s=0 で前
     let over = K153_SINK ? this.dead.length - 48 : 0;
@@ -848,7 +870,7 @@ export const ArmyGround = {
       if (K153_SINK && u.sinkY !== undefined && this.dead.length <= 48 && this.corpseInView(u)) continue;
       if (u.sinkY === undefined) u.sinkY = u.pos.y;
       u.sinkT = (u.sinkT || 0) + dt;
-      if (u.sinkT >= SINK_DUR) { if (!bendWait(u)) this.clearCorpse(i); continue; }
+      if (u.sinkT >= SINK_DUR) { if (bendWait(u)) continue; if (F24SINK && (sinkCleared >= 1 || sinkPrebend(this, u))) continue; this.clearCorpse(i); sinkCleared++; continue; }
       const k = u.sinkT / SINK_DUR, y = u.sinkY - DEPTH * k;
       u.pos.y = y; u.mesh.position.y = y; u.mesh.updateMatrix(); u.mesh.matrixWorldNeedsUpdate = true;
     }

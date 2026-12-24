@@ -15,7 +15,8 @@ try {
     const s = document.createElement('style');
     s.textContent = '.pk-pl{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.15;text-align:right;max-width:72%!important}'
       + '.pk-nm{-webkit-line-clamp:5!important}'
-      + '@media (max-height:500px){html:root[lang="en"] body #hud#hud#hud#hud#hud#hud #h-prog#h-prog#h-prog#h-prog.goal-mode.goal-mode{max-width:min(300px,36vw)!important}html[lang="en"]:not(.k1254wrap-off) body #hud#hud#hud#hud#hud#hud#hud #h-prog#h-prog#h-prog#h-prog.goal-mode.goal-mode .pg-goals li.now span{-webkit-line-clamp:3!important;line-clamp:3!important}}'   // 右上の任務の札（携帯）：英語は 27vw・上限240px → 36vw・上限300px・三行まで（?f64mis=1 と同じ。f83en だけでも効く）
+      + '@media (max-height:500px){html:root[lang="en"] body #hud#hud#hud#hud#hud#hud #h-prog#h-prog#h-prog#h-prog.goal-mode.goal-mode{max-width:min(300px,36vw)!important}}'
+      + 'html[lang="en"]:not(.k1254wrap-off) body #hud#hud#hud#hud#hud#hud#hud #h-prog#h-prog#h-prog#h-prog.goal-mode.goal-mode .pg-goals li.now span{-webkit-line-clamp:3!important;line-clamp:3!important}'   // 任務の一行は三行まで（iPad・パソコンでも。既定は二行で切れる）   // 右上の任務の札（携帯）：英語は 27vw・上限240px → 36vw・上限300px・三行まで（?f64mis=1 と同じ。f83en だけでも効く）
       + '@media (orientation:portrait) and (min-width:700px){html:root[lang="en"] body #hud#hud#hud#hud#hud#hud #h-prog#h-prog#h-prog#h-prog{max-width:300px!important}}'   // iPad 縦：右上の任務の札が左上の釦の列（ホーム）に被らない
       + '#k782sub{font-size:15px!important}'   // 戦の中の台詞の字幕（武将の声・知らせ）：字は 15px（右の釦に被らないよう幅は元のまま。二行に収めるのは英文を短くして）
       + '.j3-ban.min{min-width:46px!important;min-height:46px!important}'

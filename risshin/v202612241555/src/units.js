@@ -30,7 +30,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flagTexture, drawMon, hasMon } from './textures.js';
 import { sfx, withPan } from './audio.js';
 import { S, MEM_TIGHT, CPU_LEAN } from './settings.js';
-import { TIER, MEM_BUDGET, memBudgetScale, REALCAP_Q } from './device_tier.js';
+import { TIER, MEM_BUDGET, memBudgetScale, REALCAP_Q, K1433_SEKI_IDS } from './device_tier.js';
 import { FLAT } from './flat_rule.js';
 import { WIND_STATE, isNoRender, hasMultiDraw } from './world.js';
 import { updateWaterBody, waterMaterial, waterBatchKey, refreshWaterMaterials } from './water_body.js';
@@ -207,6 +207,15 @@ const SOUND_BUNCH = { gun: [2, 'volley'], string: [3, 'volleyBow'], arrow: [3, n
 export const WOUND_FLOOR = 0.35;
 // 倒れる動き（animDeath）の長さ。これより後の倒れた体は、最後の姿勢のまま止める
 export const DEATH_END = 2.2;
+const K1433SEKI = !(globalThis.__k71off ? globalThis.__k71off('k1433seki') : true);
+// 上限で削った名の無い兵を、組の眠りの覚え（real_focus.js と同じ形）に足す
+function bankTrim(g, sp, n) {
+  try {
+    const o = { ...(sp.o || {}) }, key = sp.type + '|' + JSON.stringify(o);
+    const B = g._rfBank || (g._rfBank = { n: 0, m: new Map() });
+    const e = B.m.get(key) || { type: sp.type, n: 0, o }; e.n += n; B.n += n; B.m.set(key, e);
+  } catch (e) { /* 覚えられない形の兵は前のまま削るだけ */ }
+}
 // 本物の兵（CPU で動かす者）の上限。姉川のように大軍がぶつかる戦でも、重さが兵の数に引きずられないように
 const REALCAP = { low: 120, mid: 180, high: 250 };
 const liveFoe = (e) => !e.fleeing && !e.isStruct && !e.downed && !e.noTarget;   // 毎コマ new しない
@@ -1750,16 +1759,25 @@ export class Army extends ArmyShape {
       let alive = 0; for (const u of this.units) if (u.alive && !u.gone && !u.isPlayer) alive++;
       const want = list.reduce((a, sp) => a + (sp.o?.name || sp.name ? 0 : sp.n ?? 1), 0);
       const empty = !g.units.some((u) => u.alive) && !list.some((sp) => sp.o?.name || sp.name);
-      let room = Math.max(empty ? Math.min(want, 2) : 0, REALCAP_Q - alive);
+      // 12/24 K1433（天王寺の関所の不通）：上限 150 は変えず、名の無い味方は上限の 60% まで（残りは敵の席）。削った名の無い兵は捨てずに
+      //   眠りの覚え（g._rfBank）に入れ、席が空けば k1433_seki.js が起こす。飾りの行軍の列（noAI）は 2 人の下限を置かない。?try=1 の裏（?k1433seki=0 で前）
+      let free = REALCAP_Q - alive, floor2 = empty;
+      const seki = K1433SEKI && K1433_SEKI_IDS.has(this.world.def?.battleId);
+      if (seki && g.team === 0 && /[?&]k1433ally=1/.test(globalThis.location?.search || '')) {   // 味方の開戦の上限は比べで悪くなった戦があるので既定は切
+        let ally = 0; for (const u of this.units) if (u.alive && !u.gone && !u.isPlayer && u.team === 0) ally++;
+        free = Math.min(free, Math.round(REALCAP_Q * 0.6) - ally);
+        if (g.noAI) floor2 = false;
+      }
+      let room = Math.max(floor2 ? Math.min(want, 2) : 0, free);
       // 12/23：筋書きが中の兵を名指しで使う隊（capKeep＝残す人数）は上限を越えても出す。削ると刀根坂・小谷城は支度で止まり、設楽原の馬場は一人で立っていた
       // 12/24 クラウドさ（K717 根白坂）：名のある将だけ先に立てる呼び（名の無い兵が零＝want 0）で使い切らず、名の無い兵を出す呼びまで残す。
       //   capKeepWait を書いた隊だけ（b_depth の spec.capKeep）。ほかの戦の capKeep は今まで通り
       if (g.capKeep && (want > 0 || !g.capKeepWait)) { room = Math.max(room, Math.min(want, g.capKeep)); g.capKeep = 0; }   // 一度きり（fujin_layout が隊の設定を写して控えの隊を作る時に移さない）
-      list = list.map((sp) => { if (sp.o?.name || sp.name) return sp; const k = Math.min(sp.n ?? 1, room); room -= k; capDrop += (sp.n ?? 1) - k; return k === (sp.n ?? 1) ? sp : { ...sp, n: k }; }).filter((sp) => (sp.n ?? 1) > 0);
+      list = list.map((sp) => { if (sp.o?.name || sp.name) return sp; const k = Math.min(sp.n ?? 1, room); room -= k; capDrop += (sp.n ?? 1) - k; if (seki && k < (sp.n ?? 1) && !g.noAI) bankTrim(g, sp, (sp.n ?? 1) - k); return k === (sp.n ?? 1) ? sp : { ...sp, n: k }; }).filter((sp) => (sp.n ?? 1) > 0);
     }
     // 戦が始まった後の敵は、見える所に湧かせない（battle.js の guardSpawn が出る所をずらす）
     if (this.spawnGuard) list = this.spawnGuard(g, list) || list;
-    if (capDrop >= 12) this.capFill(g, capDrop);
+    if (capDrop >= 12 && !(K1433SEKI && g._k1433f)) { g._k1433f = true; this.capFill(g, capDrop); }
     const n = list.reduce((a, s) => a + s.n, 0);
     const total = g.initial + n;
     // 隊の種類：六割より多くが鉄砲なら鉄砲の隊（段を組んで入れ替わる）、騎馬なら騎馬の隊（間を広くとる）

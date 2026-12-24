@@ -222,6 +222,15 @@ const E = [
   [/^敵の組を([一二三四五六七八九十\d]+)つ崩した(?:（([＋+])(\d+)点）)?$/, (m) => { const n = cn(m[1]); return `Broke ${n === 1 ? 'one enemy squad' : `${n} enemy squads`}${m[3] ? ` (+${m[3]} pts)` : ''}`; }],
   [/^組の者が([一二三四五六七八九十\d]+)人を討った(?:（([＋+])(\d+)点）)?$/, (m) => { const n = cn(m[1]); return `Squad members killed ${n === 1 ? 'one' : n}${m[3] ? ` (+${m[3]} pts)` : ''}`; }],
   [/^[　 ]*足軽(\d+)・侍(\d+)・武将(\d+)$/, (m) => `  Ashigaru ${m[1]} · Samurai ${m[2]} · Commanders ${m[3]}`],
+
+  // ---- iPad 横 1180×820 の流しで拾った残り ----
+  ['元亀元年四月の退き口', 'The retreat of the 4th month, Genki 1 (1570)'],
+  ['浅瀬に城兵！　味方と共に荷駄の護衛を退けよ', 'Garrison troops in the shallows! Drive off the supply escorts together with your allies'],
+  ['西の槍組が危うい！　味方の旗へ寄り、列を支えよ！', 'The western spear squad is in danger! Rally to an allied banner and hold the line!'],
+  [/^(.+?)[　 ]([一二三四五六七八九十百千]*万[一二三四五六七八九十百千]*|[一二三四五六七八九十百千]+)$/, (m, tr) => {
+    const x = tr(m[1]); if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(x)) return undefined;
+    const t = m[2], i = t.indexOf('万'); const n = i < 0 ? kanji(t) : (i === 0 ? 1 : kanji(t.slice(0, i))) * 10000 + (t.slice(i + 1) ? kanji(t.slice(i + 1)) : 0);
+    return `${x}: ${n.toLocaleString('en-US')}`; }],
   [/^負け：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Defeat: ${x}`; }],
   [/^評定の理由：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Reason for the rating: ${x}`; }],
   [/^理由：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Reason: ${x}`; }],

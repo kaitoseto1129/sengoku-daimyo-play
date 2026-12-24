@@ -18,7 +18,8 @@ export function probeGate(kind, x, z, half, rot, top = null) {
 // 12/19 F19（?f17maru=1 の時だけ・camnear_mask.js が globalThis.__F19KUMI を置く）：門と、横木のある柵（柵・腰柵）の置き場を戦の間も残す。
 //   戦の組み立てごとの入れ物（globalThis.__K665）が替わったら前の戦の分を捨てる。旗が無ければ何もしない
 function f19kumi(key, o) {
-  const K = globalThis.__F19KUMI; if (!K) return;
+  // 12/24 F76：実行時の口（道具が戦の組み立ての前に globalThis.__apx.f17maru を置いた時・0 でも）も集める。既定の遊び（__apx に f17maru が無い）は前の通り何もしない
+  const K = globalThis.__F19KUMI || (globalThis.__apx && globalThis.__apx.f17maru !== undefined ? globalThis.__F19KUMI_APX : null); if (!K) return;
   const tok = globalThis.__K665 || globalThis.__K666 || null;
   if (tok !== K.tok) { K.tok = tok; K.gates.length = 0; K.walls.length = 0; }
   if (key === 'walls' && !/palisade|koshisaku/.test(o.kind)) return;

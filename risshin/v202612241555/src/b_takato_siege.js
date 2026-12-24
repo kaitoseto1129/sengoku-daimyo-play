@@ -3659,6 +3659,7 @@ takato_siege.botWithdraw = (rt, inp, { goTo }) => {
 // 斬り合いや別の口から入った時も、実際に着いた曲輪まで道順を引き継ぐ。
 // 開いていない門は飛ばさない。表は準備前に一度だけ作り、人と自動の案内で共用する。
 const RW = !/[?&]k1219rw=0(&|$)/.test(globalThis.location?.search || '');
+const CA = !/[?&]k1224ca=0(&|$)/.test(globalThis.location?.search || '');
 const ROAD_ZONES = [
   { id: 'san', end: 7 }, { id: 'ni', end: 9 }, { id: 'hon', end: BOT_ROAD.length - 1 },
 ];
@@ -3716,6 +3717,14 @@ function roadTarget(rt, key, target) {
       //   次の折れまで塀が無ければ、二歩半の内で次の折れへ進める（塀越しの近道はしない）
       const d = Math.hypot(p.x - x, p.z - z), nx = BOT_ROAD[i + 1];
       if (d < 1.5 || (d < 2.5 && nx && i < end && !rt.army.wallBetween?.(p, -1, { x: nx[0], y: p.y, z: nx[1] }))) { F[key] = ++i; continue; }
+      // 12/24 13:45 UTC クラウド 高遠の一時間の持ち主（10:00・10:25 の【未】②：印『寄せ道の曲がり角』の四m 内に着いたまま、
+      //   味方に阻まれ二歩半の内へ入れず六秒なにも変わらない）：曲がり角の四m 内で三秒近づけず、次の折れまで塀が無ければ次の折れへ進める（?k1224ca=0 で前）
+      if (CA && nx && i < end && d < 4) {
+        const c = target._ca || (target._ca = { i: -1, best: 1e9, t: 0 });
+        if (c.i !== i) { c.i = i; c.best = d; c.t = rt.t; }
+        else if (d < c.best - .3) { c.best = d; c.t = rt.t; }
+        if (rt.t - c.t > 3 && !rt.army.wallBetween?.(p, -1, { x: nx[0], y: p.y, z: nx[1] })) { F[key] = ++i; continue; }
+      } else if (target._ca) target._ca.i = -1;
     }
     const dx = x - prev[0], dz = z - prev[1];
     const l2 = dx * dx + dz * dz || 1;

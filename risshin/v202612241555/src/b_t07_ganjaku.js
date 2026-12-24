@@ -1487,6 +1487,8 @@ ${P} .pg-goals :is(h3 b, li em) { display:none !important; }`;
     const F = rt.flags;
     gkMemTrim(rt, dt);   // K564 携帯の本物の兵を上限の内へ
     gkBowNear(rt, dt);   // K1224GAN47 本人の三m半の射手は坂の高さの差があっても脇差を抜く
+    // 12/24 15時 クラウド t07（act bot 1506 の2遊び目：勝った後の続きの段 815〜835秒に前田勢が本丸の内 (-4,-11) で『持ち場で待つ』二回）：続きの段の間も逆寄せと同じ輪の広げ（K1224GAN50・?k1224gan50=0 で前）
+    if (F.k652m === 'on' && !K1224GAN50_OFF) gkWaveHold(rt, dt);
     // 12/19 06時 クラウド t07（act bot --mobile 0556 の★「自分が遠景の大軍の中に立っている」1秒・brief：共通の後詰の群れ（spawn_hide.js edgeSpot）の味方の側が
     //   戦場の端 (-252,201) に置かれ、端の外から歩き出す本人 (-269,187) と行軍の列の頭を覆った）：本人から四十m 内なら、群れと後詰の出所を本陣の手前 (-250,224) へ寄せる
     //   （群れの数・後詰の数は同じ・?k1219gan4=0 で前）
@@ -2757,6 +2759,7 @@ function gkBowNear(rt, dt) {
 //   『持ち場で待つ』まま敵を前に二十秒止まった四回＝段8 の入りで付けた構えの輪（十八m）の外、十八〜二十五m に来た波の兵へ出ず立ち尽くした）：
 //   逆寄せの間は二秒ごとに、本丸で持ち場に構える味方の組の真ん中から二十五m 内・塀を挟まない敵があれば輪を二十六m へ広げ、無ければ前の輪へ戻す
 //   （持ち場は動かさない・波の兵は本人でない者の刃に三倍固いまま・数と強さは同じ・?k1224gan48=0 で前）
+const K1224GAN50_OFF = typeof location !== 'undefined' && /[?&]k1224gan50=0\b/.test(location.search);
 const K1224GAN49_OFF = typeof location !== 'undefined' && /[?&]k1224gan49=0\b/.test(location.search);
 const K1224GAN48_OFF = typeof location !== 'undefined' && /[?&]k1224gan48=0\b/.test(location.search);
 function gkWaveHold(rt, dt) {

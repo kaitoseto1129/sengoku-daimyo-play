@@ -133,3 +133,6 @@ export function battleDrawRatio(w, h, tight, heat) {
   // iPad も大きな Android と同じく、描く画素を約 58 万に収める（11/9 iPad の記憶切れ）
   return ANDROID || IPAD ? Math.min(base, .85, 1280 / Math.max(w, h), Math.sqrt(576000 / (w * h))) : base;
 }
+
+// 12/24 K1433：上限の席の配り直し（units.js・k1433_seki.js）を使う戦。各戦3回の比べで安定して上がった姉川だけ（ほかは振れの内か下がった）
+export const K1433_SEKI_IDS = new Set(['anegawa']);

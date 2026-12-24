@@ -10,30 +10,49 @@ import * as THREE from 'three';
 //   ②四十 m より遠い兵は絵に入らず、柵・門の奥で透けたままだった（花倉）→ 五十八 m まで入れる（人数の上限 400 は同じ）。
 //   ?f17maru=1 だけで ?sukemon=2 の形も入る。兵の形・色・大きさは変えない。
 // 12/18 F19：九つの家の同じ根の直し（?f19suke=1）は司令塔の振りでこの旗に寄せた（札一枚＝三角 2 枚で、F19 の丸い筒より軽い）。?f19suke=1 は同じ物の別名として残す
-export const MARU = typeof location !== 'undefined' && /[?&](f17maru|f19suke)=1/.test(location.search);
-export const LANE2 = MARU || (typeof location !== 'undefined' && /[?&]sukemon=2/.test(location.search));
 // 12/12 F17 の続き：兵の居場所の絵を滑らかに読む（LinearFilter）。近い四画素を混ぜて読むので、残す壁の縁が四画素の段でなく斜めにならされる（読む回数は同じ一回・重さは増えない）。&sukefuchi=0 で前の段のまま
 // 12/19 F19（司令塔「残す側の選び方で直せるか」・?f19kado=1/2・?f17maru=1 の中・既定は切）：残した壁の上の縁を一本に（本人より高い所の兵の高さの分を、画素ごとの兵でなく 16m 内の兵の一番高い分で一律に上げる＝岩石城の二段の縁）・
 //   手前の兵の札が奥の兵を隠して壁に穴が開く所（一番近い兵が壁の 4m 内の手前・一番奥の兵が 14m より奥）を残す（岩石城の小窓の穴）。=2 はさらにカメラの 2m 内の壁は残さない（佐和山の前の狭さ）
-export const KADO = MARU && typeof location !== 'undefined' && /[?&]f19kado=[12]/.test(location.search);
-export const KADO2 = KADO && /[?&]f19kado=2/.test(location.search);
 // 12/19 F19（司令塔「長篠城の開いた門扉の斜めの板が宙の切れ端で残る」・?f19tobira=1・?f17maru=1 の中・既定は切）：見る向きとほぼ平らな面（開いた門扉・路地の脇の壁を斜めから見る所）は、
 //   兵の札で一部だけ残すと札の形の切れ端になるので、残さない（前の通り丸ごと抜く）。面の向きは画素の奥行きの傾き（dFdx・dFdy）で見る
 // 12/20 F19（?f19tooku=1・?f17maru=1 の中・既定は切）：壁から 14m より奥の兵でも 40m まで壁を残す（上杉 小田原 u04 で近い柵の 15〜20m 奥の兵が透けた。14m の決めは一宮の細い柱を止めるため）
-export const TOOKU = MARU && typeof location !== 'undefined' && /[?&]f19tooku=1/.test(location.search);
 // 12/23 クラウド F87（?f87suke=1・?f17maru=1 の中・既定は切）：見せの兵（crowd_vat.js の VAT_GHOST・Unit を持たない束の兵）も兵の札に入れる。
 //   札は army.units だけだったので、塀・柵の奥に立つ見せの兵の前の壁は帯で抜け、見せの兵が透けた（野田・福島の冠木門の脇の板塀の奥の列）
-export const F87 = MARU && typeof location !== 'undefined' && /[?&]f87suke=[12]/.test(location.search);
 // 12/23 F87 ?f87suke=2（司令塔「門の木組みで覆わない版」）：=1 と同じだが、カメラが門（gap_probe の冠木門・薬医門・櫓門）の組の中か脇（門の半幅＋4m 内）に居る間は、見せの兵を札にも門の組の選びにも入れない
 //   （=1 は岩村の見下ろしで、門の木組みが組ごと残って画面の上半分を覆った。門の外の塀・柵の前〔有岡〕は =1 と同じに残す）
-export const F87V = F87 ? (/[?&]f87suke=2/.test(location.search) ? 2 : 1) : 0;
-export const TOBIRA = MARU && typeof location !== 'undefined' && /[?&]f19tobira=1/.test(location.search);
+// 12/24 F76（1.11 透ける兵・F17 の代わり）：?f17maru・?f87suke に実行時の口（globalThis.__apx.f17maru・__apx.f87suke・F58 の __apx.f58sao と同じ型）を足す。
+//   URL と OR。既定（URL も __apx も無し）の動きは前と同じ。値が変わった時だけ f17Sync() が作り直し、F17VER を一つ進める（player.js が材質の鍵に入れて組み直す・下の札の絵も作り直す）
+const Q17 = typeof location !== 'undefined' ? location.search : '';
+const APX17 = () => globalThis.__apx || {};
+export let MARU = false, LANE2 = false, KADO = false, KADO2 = false, TOOKU = false, F87 = false, F87V = 0, TOBIRA = false, F17VER = 0;
+let F17SIG = null;
+const F17HOOKS = [];
+export const onF17Sync = (f) => { F17HOOKS.push(f); };
+export function f17Sync() {
+  const A = APX17(), m = /[?&](f17maru|f19suke)=1/.test(Q17) || !!A.f17maru;
+  const v = !m ? 0 : /[?&]f87suke=2/.test(Q17) ? 2 : /[?&]f87suke=1/.test(Q17) ? 1 : (+A.f87suke === 2 ? 2 : +A.f87suke === 1 ? 1 : 0);
+  const sig = (m ? 1 : 0) * 10 + v;
+  if (sig === F17SIG) return false;
+  const first = F17SIG === null; F17SIG = sig;
+  MARU = m;
+  LANE2 = MARU || /[?&]sukemon=2/.test(Q17);
+  KADO = MARU && /[?&]f19kado=[12]/.test(Q17);
+  KADO2 = KADO && /[?&]f19kado=2/.test(Q17);
+  TOOKU = MARU && /[?&]f19tooku=1/.test(Q17);
+  F87V = v; F87 = v > 0;
+  TOBIRA = MARU && /[?&]f19tobira=1/.test(Q17);
+  NEAR2 = MARU ? 58 * 58 : 40 * 40;
+  if (MARU) globalThis.__F19KUMI = KUMI;
+  if (!first) { F17VER++; if (target) { target.dispose(); target = null; mesh = null; scene = null; } }
+  for (const f of F17HOOKS) { try { f(); } catch (e) { /* 片方が組めなくても続ける */ } }
+  return true;
+}
 export const FUCHI = typeof location === 'undefined' || !/[?&]sukefuchi=0/.test(location.search);
 export const SOLD_FAR = 60;   // 奥行き（m）を 0〜1 に詰める幅。8bit で 0.24m 刻み
 export const CAM_NEAR_SOLD = { value: null };
 export const CAM_NEAR_SOLD_SIZE = { value: new THREE.Vector2(1, 1) };
 
-const MAX = 400, NEAR2 = MARU ? 58 * 58 : 40 * 40;
+const MAX = 400; let NEAR2 = 40 * 40;
 let aC = null, aS = null, aF = null;
 // 12/19 F19：遠い兵の札を横へ広げる手は止めた（細い柱が残った）。壁から 14m より奥の兵では壁を残さない（player.js）
 const FOOT0 = { value: 0 };
@@ -44,10 +63,10 @@ const FOOT0 = { value: 0 };
 export const CAM_NEAR_F19 = { value: new THREE.Vector4() };
 export const CAM_NEAR_KUMI = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] };
 const KUMI = { tok: null, gates: [], walls: [] };
-if (MARU) globalThis.__F19KUMI = KUMI;
+globalThis.__F19KUMI_APX = KUMI;   // 12/24 F76：実行時の口のための同じ入れ物（gap_probe.js は __apx.f17maru がある時だけ使う）
 // 12/24 F51（?f51leak=1 の時だけ）：KUMI.tok（戦の組み立ての入れ物 __K665）→ owner → 前の戦（Battle）が、題へ戻った後も丸ごと残った（旗の全部入り・携帯の道で毎戦。?f17maru 一本で出る・写しの根からの道はこれ一本）。
 //   戦の片付けで空にする（次の戦の組み立てで新しい入れ物に替えて入れ直すので、門と柵の置き場は同じ）
-if (MARU && typeof location !== 'undefined' && /[?&]f51leak=1(&|$)/.test(location.search)) (globalThis.__f51leakHooks ||= []).push(() => { KUMI.tok = null; KUMI.gates.length = 0; KUMI.walls.length = 0; GH_ALL.length = 0; });   // GH_ALL：?f87suke の時、門の組の選びの兵の写し（前の戦の兵→組の onArrive→Battle）
+if (typeof location !== 'undefined' && /[?&](f17maru|f19suke)=1/.test(location.search) && /[?&]f51leak=1(&|$)/.test(location.search)) (globalThis.__f51leakHooks ||= []).push(() => { KUMI.tok = null; KUMI.gates.length = 0; KUMI.walls.length = 0; GH_ALL.length = 0; });   // GH_ALL：?f87suke の時、門の組の選びの兵の写し（前の戦の兵→組の onArrive→Battle）
 function kumiZones(cam, units, self) {
   const Z = CAM_NEAR_KUMI.value, cx = cam.position.x, cz = cam.position.z; let n = 0;
   const near = []; for (const u of units) { if (!u || u === self || !u.pos || !u.alive) continue; const dx = u.pos.x - cx, dz = u.pos.z - cz, d2 = dx * dx + dz * dz; if (d2 < 30 * 30) near.push(u); }
@@ -83,8 +102,9 @@ function kumiZones(cam, units, self) {
   if (F87) CAM_NEAR_F19.value.z = globalThis.__f87Off ? 0 : 1;   // 12/24 F87：横向きの床・頭の上の抜きの残し（player.js）の入・切（道具の比べ用に __f87Off で切る）   // 道具の比べ用の切り替え（KADOAB）
   if (KADO) { let lift = 0; const y0 = self && self.pos ? self.pos.y : 0; for (const u of units) { if (!u || u === self || !u.pos || !u.alive) continue; const dx = u.pos.x - cx, dz = u.pos.z - cz; if (dx * dx + dz * dz > 16 * 16) continue; const l = u.pos.y - y0; if (l > lift) lift = l; } CAM_NEAR_F19.value.x = lift > 1 ? Math.min(8, lift) : 0; CAM_NEAR_F19.value.y = globalThis.__f19kadoOff ? 1 : 0; }   // ?f19kado：残す壁の高さの上限に一律に足す分（camNearKumi[0].w）
 }   // 12/18 F19：本人の足元の高さ（札の青＝兵の足元の高さをここからの差で書く。±8m）
-const GH = F87 ? Array.from({ length: 64 }, () => ({ pos: { x: 0, y: 0, z: 0 }, alive: true })) : [], GH_ALL = []; let GH_N = 0;   // ?f87suke：門の組の選びに足す見せの兵の仮の兵（使い回す）
+const GH = Array.from({ length: 64 }, () => ({ pos: { x: 0, y: 0, z: 0 }, alive: true })), GH_ALL = []; let GH_N = 0;   // ?f87suke：門の組の選びに足す見せの兵の仮の兵（使い回す）
 let target = null, mesh = null, scene = null;
+f17Sync();   // 12/24 F76：読み込みの時の値（URL・その時の __apx）
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _sz = new THREE.Vector2(), _c = new THREE.Color();
 
 function build(w, h) {
@@ -117,6 +137,7 @@ function build(w, h) {
 //   into＝本の描き先（後で描き先が絵の時はその大きさで gl_FragCoord を割る）
 export function soldierMask(renderer, cam, units, self, into) {
   if (!renderer || !units) return;
+  f17Sync();   // 12/24 F76：__apx.f17maru・f87suke が替わった時だけ作り直す（替わらなければ数を比べるだけ）
   if (into && into.width) _sz.set(into.width, into.height); else renderer.getDrawingBufferSize(_sz);
   const w = Math.max(1, Math.ceil(_sz.x / 4)), h = Math.max(1, Math.ceil(_sz.y / 4));
   if (!target) build(w, h); else if (target.width !== w || target.height !== h) target.setSize(w, h);

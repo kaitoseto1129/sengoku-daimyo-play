@@ -3262,6 +3262,11 @@ const tano = {
           else if (rt.t - s.t >= 10 && !rt.army.units.some((o) => o.team === 1 && o.alive && !o.gone && !o.fleeing && !o.isStruct && Math.abs(o.pos.x - c.x) < 40 && Math.abs(o.pos.z - c.z) < 40)) {
             g._tanoMvSt = null; g._tanoParkAt = { x: c.x, z: c.z };
           }
+          // 12/24 13:40 UTC クラウド 田野の持ち主（act bot --mobile 1323 の546・572秒『敵を前に20秒止まった』型=敵が遠く歩けず：『滝川の後備え 16 二』(-96,-34)・『12 一』(-100,40) の
+          //   一人残りが谷道の外で move のまま、四十m 内に居る歩いて届かない敵へ寄れず止まる＝上の手は四十m 内に敵が居ると外れる）→ 十八秒三m も進まず誰も打ち合っていなければ、敵が近くても構えさせて保つ（?k1224mv=0 で前）
+          else if (!K1224MV_OFF && rt.t - s.t >= 18 && !g.units.some((u) => u.alive && u.atk)) {
+            g._tanoMvSt = null; g._tanoParkAt = { x: c.x, z: c.z };
+          }
         }
         // 12/19 08:30 UTC クラウド 田野の持ち主（act bot --mobile 0819-2 の733秒 ★★『滝川の後備え 14 二』二十四人 attack・重なり56組・0825-3 の799秒 ★★ 同じ組 move・重なり8組
         //   ＝本人から二百m 余り後ろ (-177,-33) の省いた考えの組。四十m 内の何かの敵・十秒の待ちで上の二つの手の外）→ 六十m より遠い味方の後備えが attack か move で、誰も打ち合っておらず、
@@ -3699,6 +3704,7 @@ const K1219AI_OFF = /[?&]k1219ai=0(&|$)/.test(globalThis.location?.search || '')
 const K1212TW_OFF = /[?&]k1212tw=0(&|$)/.test(globalThis.location?.search || '');
 const K1212RH_OFF = /[?&]k1212rh=0(&|$)/.test(globalThis.location?.search || '');
 const K1219MV_OFF = /[?&]k1219mv=0(&|$)/.test(globalThis.location?.search || '');
+const K1224MV_OFF = /[?&]k1224mv=0(&|$)/.test(globalThis.location?.search || '');
 const K1219AS_OFF = /[?&]k1219as=0(&|$)/.test(globalThis.location?.search || '');
 const K1219RP_OFF = /[?&]k1219rp=0(&|$)/.test(globalThis.location?.search || '');
 const K1212TS_OFF = /[?&]k1212ts=0(&|$)/.test(globalThis.location?.search || '');
@@ -4275,7 +4281,7 @@ function tanoGuardHome(rt, dt) {
         for (const da of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2, Math.PI]) {
           const tx = P.x + Math.cos(a0 + da) * 30, tz = P.z + Math.sin(a0 + da) * 30, h = W.heightAt(tx, tz);
           if (Math.abs(h - P.y) > 6 || (W.walkable && W.walkable(tx, tz, h) === false) || crossesCurtain({ x: tx, z: tz }, P) || crossesHouse({ x: tx, z: tz }, P)) continue;
-          u.pos.x = tx; u.pos.z = tz; u.pos.y = h; u._cpx = undefined; u.jamT = 0; u.jammed = false; u.moveTo = null; u.target = null; u.aiT = 0;
+          u.pos.x = tx; u.pos.z = tz; u.pos.y = h; u._cpx = undefined; u.warpedOnce = true; u.jamT = 0; u.jammed = false; u.moveTo = null; u.target = null; u.aiT = 0;
           if (u.mesh) u.mesh.position.copy(u.pos);
           F._tanoGsN = (F._tanoGsN || 0) + 1;
           break;
@@ -4286,7 +4292,7 @@ function tanoGuardHome(rt, dt) {
         const tx = g.anchor.x + ox + (Math.random() - 0.5), tz = g.anchor.z + oz + (Math.random() - 0.5), h = W.heightAt(tx, tz);
         if (W.walkable && W.walkable(tx, tz, h) === false) continue;
         if (Math.hypot(tx - P.x, tz - P.z) < 30) break;   // 本人の目の前には置かない
-        u.pos.x = tx; u.pos.z = tz; u.pos.y = h; u._cpx = undefined; u.jamT = 0; u.jammed = false; u.moveTo = null; u.target = null; u.aiT = 0;
+        u.pos.x = tx; u.pos.z = tz; u.pos.y = h; u._cpx = undefined; u.warpedOnce = true; u.jamT = 0; u.jammed = false; u.moveTo = null; u.target = null; u.aiT = 0;
         if (u.mesh) u.mesh.position.copy(u.pos);
         F._tanoGhN = (F._tanoGhN || 0) + 1;
         break;
@@ -4362,7 +4368,8 @@ function tanoHighBack(rt, dt) {
     }
     if (!spot) return;
     const tx = spot.x + (Math.random() - 0.5) * 3, tz = spot.z + (Math.random() - 0.5) * 3;
-    u.pos.x = tx; u.pos.z = tz; u.pos.y = W.heightAt(tx, tz); u._cpx = undefined; u.jamT = 0; u.jammed = false; u.moveTo = null; u.target = null; u.aiT = 0;
+    // 12/24 15:20 UTC クラウド 田野の持ち主（act bot --mobile 1503 の145秒・1503-3 の219秒 ★★『兵が一息で飛んだ』＝ここと上の守りの置き直し（4284・4295）が warpedOnce を付けず、置き直しを飛びと数えていた）→ 三か所に warpedOnce を付けた
+    u.pos.x = tx; u.pos.z = tz; u.pos.y = W.heightAt(tx, tz); u._cpx = undefined; u.warpedOnce = true; u.jamT = 0; u.jammed = false; u.moveTo = null; u.target = null; u.aiT = 0;
     if (u.mesh) u.mesh.position.copy(u.pos);
     F._tanoHiN = (F._tanoHiN || 0) + 1;
   }

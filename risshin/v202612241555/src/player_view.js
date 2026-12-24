@@ -14,7 +14,7 @@ import { deckAt, FL } from './floors.js';
 import { cameraWallBlocked as sightWallBlocked, inouSignHeight } from './battle_sight.js';
 import { flagBlocksView as flagMeshBlocksView } from './units_flags.js';
 import { _fpS, hideCameraEnemy, hideFirstPersonWeapon, _cT, _cW, _cLk, _WORLD_UP, _downRotation, _downGoalRotation, _PF_OFFSETS, _cUP, camBlockSphere, camBlockWorld, camBlockVisible, CAM_NEAR_PROJECTION, CAM_NEAR_FOOT, CAM_NEAR_BODY, CAM_NEAR_SCREEN_CUT, CAM_NEAR_CLEAR_DEPTH, CAM_NEAR_SLAB, CAM_NEAR_FADE, camNearMesh, camGrid, camBlockRaycast, camIdxLean, cameraGroundAt, terrainSideClear, terrainCameraClamp , CAM_NEAR_LANE, F66_TRI, f66TriMesh } from './player.js';
-import { LANE2, MARU, soldierMask } from './camnear_mask.js';
+import { LANE2, MARU, soldierMask, f17Sync } from './camnear_mask.js';
 import { V1218 } from './play_voice_1218.js';   // 12/18 遊んだ人の声（?v1218=0 で前）
 const SLAB_OVER_OFF = typeof location !== 'undefined' && /[?&]k111slab=0/.test(location.search);   // 12/04 クラウド F10：?k111slab=0 で前（見下ろしの時も屋根の裾を残す）
 const GD_OFF = typeof location !== 'undefined' && /[?&]k1216gd=1(&|$)/.test(location.search);
@@ -776,6 +776,7 @@ export class PlayerView {
       CAM_NEAR_BODY.value.applyMatrix4(cam.matrixWorldInverse);
     }
     // 12/12 F17（?sukemon=2）：帯で抜く間だけ、近くの兵の居場所を小さな絵に描く（camnear_mask.js。既定は切で何もしない）
+    if (globalThis.__apx && (globalThis.__apx.f17maru !== undefined || globalThis.__apx.f87suke !== undefined)) f17Sync();   // 12/24 F76：実行時の口（__apx.f17maru・f87suke）を使う時だけ、ここでも合わせる（既定の道は通らない）
     if (LANE2 && on && cam === this.rt.camera && CAM_NEAR_LANE.value > 1.5 && CAM_NEAR_SLAB.value > 0 && CAM_NEAR_BODY.value.z < -0.5) soldierMask(this.drawRd, cam, this.rt.army?.units, this.u, this.drawInto);
     if (CAM_NEAR_FADE.value || (MARU && cam)) CAM_NEAR_PROJECTION.value.set(cam.projectionMatrix.elements[0], cam.projectionMatrix.elements[5]);
     if (!on) {

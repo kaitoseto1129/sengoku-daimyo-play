@@ -19,5 +19,5 @@ export function mulMW(out, a, b) {
 //   戦の途中で頁じゅうの行列の並びが「物の並び」に化けると（f18_field_cull_1205.md 二十二章）、骨を一本書くたびに数の箱を作っていた。
 //   Float64Array は JS の数と同じ 64 ビットの数を持つので、読む値・掛け算の答えは前と同じ（一つも変わらない）。化けないので箱を作らない。
 //   ?f18f64=1 で入る（既定は切）
-export const F18F64 = typeof location !== 'undefined' && /[?&]f18f64=1(&|$)/.test(location.search);
+export const F18F64 = typeof location !== 'undefined' && /[?&](f18f64|f88gc)=1(&|$)/.test(location.search);
 export function f64(m) { if (m && m.elements && !(m.elements instanceof Float64Array)) m.elements = Float64Array.from(m.elements); return m; }

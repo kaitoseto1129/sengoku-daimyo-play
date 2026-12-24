@@ -30,6 +30,9 @@ export function f85TeDraw(army) {
     if (!h || !h.bones || !h.root || !h.drove || h.poseHidden || h.root.visible === false) continue;
     if (!hd || !wp || !hd.parent || wp.parent !== hd && wp.parent?.parent !== hd || wp.visible === false || !u.alive || u.dying || u.dragging && !F24D || u.ramGrip || h.cmdHid) continue;
     if (u.isPlayer && (u.fpk || 0) > 0.5) continue;
+    // 12/24 F24 の知らせ（iPhone 874×402 の 6 戦・作り直す量り）：馬上の騎馬（行列を下げる留め・鞍の入れ物の上の骨）と名のある家臣（keepForm・握りの置き場 gset）は、
+    //   寄せると手の置き場から 23〜84cm 外れて数えられた。この二つは寄せない（骨を動かす所の F12・F11・F44 の合わせのまま）
+    if (u.mounted || u.isSub || u.name && !u.isPlayer) continue;
     const w = u.wpnKind || u.lookWeapon, std = w === 'none' && !!(wp.userData && wp.userData.standard);   // 馬印・手持ちの幟（竿は得物の縦の軸・右手）も同じく（姉川・箕作 28 秒の幟 0.21m）
     if (w !== 'spear' && w !== 'sword' && w !== 'gun' && w !== 'bow' && w !== 'naginata' && !std) continue;
     if (!h.root.parent) continue;

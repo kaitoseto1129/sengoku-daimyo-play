@@ -84,6 +84,7 @@ import { stageNow } from './stages.js';
 import { k780Tick } from './k780_guard.js';
 import { veilBegin, veilEnd } from './veil_pause.js';   // 12/04 kaito 宇佐山⑬：画面が見えない間は戦を止める
 import { sweepAfterUpdate } from './k1305_field.js';
+import { sekiTick } from './k1433_seki.js';   // K1433：上限 150 の席を、遠い味方を眠らせて近くの敵へ回す（?try=1・?k1433seki=0 で前）
 import { jikanTick, jikanAfter, jikanHold, jikanFrozen, jikanRescue } from './k780_jikan.js';
 import { arriveTick } from './k1253_arrive.js';
 import { arrowTick, arrowHide } from './k1268_arrow.js';
@@ -3314,6 +3315,7 @@ export class Battle extends BattleShape {
     } else this._holdTry = 0;
     if (this.player.u.alive) this.player.update(dt, hold || veiled ? (HOLD_INPUT || (HOLD_INPUT = botInput())) : input, controlDt);
     if (!this._prologue) { jikanTick(this, dt); jikanAfter(this); }
+    if (!this._prologue) sekiTick(this, dt);
     if (!this._prologue) arriveTick(this, dt);
     nameTick(this);   // K1297：戦の名を下の真ん中に（k1297_name.js）
     arrowTick(this, dt);   // K1268：行き先を指す大きな矢印（k1268_arrow.js・?k1268arrow=0 で前）   // K1253：行き先に着いて何も変わらない時は任務の札を光らせる（k1253_arrive.js）   // K780 遊び時間：敵の山と段を数え、終の逆寄せの波を回す（k780_jikan.js）
