@@ -2978,6 +2978,11 @@ tobinosu.retreatForLimbWounds = false;
 const K1224WF = !(typeof location !== 'undefined' && /[?&]k1224wf=0/.test(location.search));
 const K1224WH = !(typeof location !== 'undefined' && /[?&]k1224wh=0/.test(location.search));
 const TOBI_WAVE_OLD = typeof location !== 'undefined' && /[?&]tobiwave=old/.test(location.search);
+// 12/24 10:50 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 1039 足軽 討10・POSLOG_X で波の人数と本人からの距離）：逆寄せの波は出た所の辺りの
+//   味方の隊に吸われ（一波目が本人の百m 先のまま 25→9・打ちかかる味方はまだ選ばれず／二波目は本人から離れ百六十m へ）、本人へ届かなかった。
+//   波は本人へ寄せる（共通の k780_jikan の def.k780FocusMe・天王寺砦と同じ口）。?k1224fm=0 で前
+const K1224FM = !(typeof location !== 'undefined' && /[?&]k1224fm=0/.test(location.search));
+tobinosu.k780FocusMe = () => K1224FM;
 tobinosu.k780WaveTick = (rt, wave, dt) => {
   if (TOBI_WAVE_OLD) return;
   wave.tobiT = (wave.tobiT || 0) - dt;

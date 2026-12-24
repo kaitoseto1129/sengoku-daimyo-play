@@ -148,6 +148,7 @@ const K1213WL_OFF = typeof location !== 'undefined' && /[?&]k1213wl=0(&|$)/.test
 const K1212KT_OFF = typeof location !== 'undefined' && /[?&]k1212kt=0(&|$)/.test(location.search);
 const K1212SM_OFF = typeof location !== 'undefined' && /[?&]k1212sm=0(&|$)/.test(location.search);
 const K1212SF_OFF = typeof location !== 'undefined' && /[?&]k1212sf=0(&|$)/.test(location.search);
+const K1224BW_OFF = typeof location !== 'undefined' && /[?&]k1224bw=0(&|$)/.test(location.search);   // 12/24 10:40 打って出で味方の一段目が堀の外へ来るまで東の角の北で待たせる直しを前に戻す旗
 const K1219AR_OFF = typeof location !== 'undefined' && /[?&]k1219ar=0(&|$)/.test(location.search);
 const K1224BK_OFF = typeof location !== 'undefined' && /[?&]k1224bk=0(&|$)/.test(location.search);   // 12/24 07:00 段3 の打って出を破れ口の門徒を払うまで待たせる直しを前に戻す旗
 const K1224FS_OFF = typeof location !== 'undefined' && /[?&]k1224fs=0(&|$)/.test(location.search);
@@ -269,7 +270,16 @@ function sortieFront(rt) {
     for (const u of q.units) if (u.alive && !u.gone && !u.dying && !u.fleeing && !u.woundOut && !u.isPlayer && u.pos.x >= 28) { if (u.pos.z < front) front = u.pos.z; if (zs) zs.push(u.pos.z); }
   }
   // 東へ出た戦える味方がいなければ、存在しない列を待たず北の道を示す。
-  if (front === Infinity) return null;
+  // 12/24 10:40 UTC クラウド 天王寺砦の持ち主（act bot --mobile 0857 の POSLOG：本人が味方の一段目（八秒遅れ）より先に東の角へ着き、
+  //   印が北の道 (42,-110) を示して一人で北の本隊へ駆け、孤立して味方の居る南 (40,-32) へ戻り段4 の討0〜2）：家臣の版は、
+  //   一段目（佐久間・明智）にまだ戦える者が居て、打って出から四十五秒の内なら、東の角の北 (42,-40) で一段目を待たせる。?k1224bw=0 で前
+  if (front === Infinity) {
+    if (!K1224BW_OFF && !rt.G.lord && F.stepT != null && rt.t - F.stepT < 45 &&
+        [F.saku, F.ake].some((q) => q && q.units && q.units.some((u) => u.alive && !u.gone && !u.fleeing && !u.woundOut))) {
+      SORTIE_FRONT.z = -40; return SORTIE_FRONT;
+    }
+    return null;
+  }
   // 11/21 22:40 クラウド 天王寺砦の持ち主（K582：信長で出陣の act bot 4回とも 186〜241 秒の打って出で倒れた。跡：印は一番北の一人の六歩後ろで、
   //   本人の二歩内に味方0・本願寺勢の本隊16人に囲まれ十一秒で命120→43）：信長で出陣の時は列の真ん中（北から数えて半ば）の六歩後ろ
   if (zs && zs.length >= 4) { zs.sort((x, y) => x - y); front = zs[zs.length >> 1]; }
@@ -5276,8 +5286,11 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
           if (!t?.pos || !t.fleeing && !(WA3 && v.type !== 'gun' && v.type !== 'bow' && Math.hypot(t.pos.x - v.pos.x, t.pos.z - v.pos.z) > 8)) { v._tnWa = null; continue; }
           const W0 = v._tnWa;
           v._tnWa = { x: v.pos.x, z: v.pos.z, n: W0 && Math.hypot(v.pos.x - W0.x, v.pos.z - W0.z) < 0.4 ? W0.n + 1 : 0 };
-          if (v._tnWa.n >= 10 && rt.army.wallBetween(v.pos, -1, t.pos, false)) {
-            v.crowdSkip = t; v.crowdSkipT = (rt.army.time || 0) + 6;
+          // 12/24 10:55 UTC クラウド 天王寺砦の持ち主（act bot --mobile 1038 の 217秒 sortie ★：二段目の安藤守就が砦の内 (13,-69) で塀越し十六m の的を持ったまま
+          //   隊速0 で二十秒＝十秒止まって外しても六秒で同じ的へ戻る）：打って出の段は六秒止まれば外し、十五秒その的を持たせない。?k1224wa=0 で前
+          const WA24 = F.step === 3 && !/[?&]k1224wa=0/.test(globalThis.location?.search || '');
+          if (v._tnWa.n >= (WA24 ? 6 : 10) && rt.army.wallBetween(v.pos, -1, t.pos, false)) {
+            v.crowdSkip = t; v.crowdSkipT = (rt.army.time || 0) + (WA24 ? 15 : 6);
             v.target = null; v.moveTo = null; v.aiT = 0; v._tnWa = null;
           }
         }

@@ -855,6 +855,8 @@ export const nagashinojo = {
   // K564（11/22 09:50 UTC 持ち主）：信長で出陣では旗本の鉄砲百人が幅六十m の城の中へ湧き、一コマ約24ms（籠城の版 約7ms・frame_prof MOBILE=1 250秒 40コマ）。
   //   11/21 18:50 に足した供の数の決まりが main から消えていたので戻す（森部・本能寺と同じく供を二十四挺に）
   lordHata: { gun: 24 },
+  // 12/24 クラウド 長篠城の持ち主：信長で出陣でも締めの前に全戦共通の逆寄せ（k780_jikan）を出す（籠城と同じ十二〜十三分・本人の手で進む）。?k1224lw=0 で前
+  k780Lord: () => !/[?&]k1224lw=0/.test(globalThis.location?.search || ''),
   autoLeadTarget(rt) {
     if (rt.phase === 'sune' || rt.phase === 'brief' || rt.phase === 'end') return null;
     let q = null; try { q = missionTarget(rt); } catch (e) { return null; }

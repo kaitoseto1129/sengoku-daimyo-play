@@ -2460,6 +2460,11 @@ k09_imafuku.k780Resume = (rt) => {
   return true;
 };
 
+// 12/24 クラウド今福の持ち主（⑥写真の目 act --mobile --render 0938_3：終わりの札が共通の「合戦に勝利／敵を退けた」で今福の戦に合わない）：
+//   今福の戦の終わりの札の字（金の勝ちの札・victory_card.js が読む。字だけで兵・描き方は同じ）
+k09_imafuku.victoryTitle = '今福の砦を守り抜いた';
+k09_imafuku.victoryCaption = '木村・後藤の反撃を、上杉とともに押し返した';
+
 export { k09_imafuku };
 export default k09_imafuku;
 // K652②（11/25 Sanae）：勝った後の史実の続きの段。tokugawa_more.js

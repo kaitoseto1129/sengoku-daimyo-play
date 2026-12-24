@@ -159,7 +159,9 @@ export function jikanHold(rt, info, delay) {
   const S = st(rt);
   if (S.done) return false;
   if (S.wave || S.gap != null) { S.info = info; S.delay = delay; return true; }
-  if ((rt.t || 0) >= JIKAN.MIN || timeLimitOf(rt) || rt.G?.lord) return false;
+  // 12/24 クラウド 長篠城の持ち主（台帳 12/19 15:45［未］・12/24 台帳4「信長で出陣が 8分で討3・斬り合う相手が少なくて退屈」）：信長で出陣は逆寄せを出さず
+  //   七分半で締まっていた（同じ戦の籠城は逆寄せで 722秒・討29）。戦の定義が k780Lord(rt) で true を返す戦だけ、信長で出陣でも逆寄せを出す（他の戦は前のまま）
+  if ((rt.t || 0) >= JIKAN.MIN || timeLimitOf(rt) || (rt.G?.lord && !rt.def.k780Lord?.(rt))) return false;
   // 敵の居ない戦（静かな城下などの締めの場）には新手を出さない
   if ((st(rt).peak || 0) < 12) return false;
   // 段が残る間の勝ち（大将を討った等）は battle.js の heldWin が最後の段まで待たせる。逆寄せはその後、本当に締める時だけ（小牧で段の途中に始まり、段と重なった）

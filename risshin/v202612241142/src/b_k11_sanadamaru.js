@@ -4590,7 +4590,12 @@ function refillMaru(rt, dt) {
           cx /= us.length; cz /= us.length;
           // 12/05 08:10 UTC クラウド 真田丸の一時間の持ち主 act bot --mobile（0756・176秒 ★★ 惣構の備 1 二・五人・号令 attack・行き先無・(-6,-18)・散らしの二秒後）：
           //   attack のままでは三秒ごとに〇・六m ほどいても、狙いの無い寄りで同じ一点へ戻った → 斬り合っていない attack の組はその場を持ち場（hold）にして並ばせる
-          if (!k11Guard && g.order === 'attack' && !g.units.some((u) => u.alive && u.atk) && !g.focus) { g.order = 'hold'; g.dest = null; g.onArrive = null; g.anchor = { x: cx, z: cz }; }
+          // 12/24 11 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 0958・713秒 ★★ 惣構の備 1 二・十五人・attack・行き先無・(-8,-6)・行き先の種類13・持ち場15・散らし四秒前）：
+          //   的（g.focus）の有る attack の組は上の持ち場への切り替えから外れ、三秒ごとに散らしても的へ向かう軽い兵の行き先で同じ一点へ戻り二十秒重なった
+          //   → 散らした後、七秒内にまた重なった斬り合っていない惣構の備は、的が有っても外してその場を持ち場にする（数・強さは同じ・?k11sf=0 で前）
+          const reStack = g._k11Sc != null && rt.t - g._k11Sc < 7 && !/[?&]k11sf=0/.test(globalThis.location?.search || '');
+          g._k11Sc = rt.t;
+          if (!k11Guard && g.order === 'attack' && !g.units.some((u) => u.alive && u.atk) && (!g.focus || reStack)) { g.order = 'hold'; g.dest = null; g.onArrive = null; g.focus = null; g.anchor = { x: cx, z: cz }; }
           for (let i = 0; i < us.length; i++) {
             const u = us[i], a = i * 2.4, r = 1.3 * Math.sqrt(i + 0.5);
             const dx = cx + Math.cos(a) * r - u.pos.x, dz = cz + Math.sin(a) * r - u.pos.z;

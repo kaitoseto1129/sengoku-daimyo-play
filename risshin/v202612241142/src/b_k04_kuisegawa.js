@@ -17,6 +17,7 @@ import { k652Escort } from './k652_escort.js';
 import { addMeisho } from './meisho.js';   // 12/15 名所の札（軍配の地図）
 import { wideOf } from './field_wide.js';
 import { localPoint } from './army_local_way.js';
+import { weatherSees } from './weather_gameplay.js';
 const WD = wideOf('k04_kuisegawa');   // K834 共通の倍（field_wide.js）
 import * as THREE from 'three';
 import { plumeTuftGeo, plumeTuftMat } from './world_grass.js';
@@ -1103,6 +1104,28 @@ const k04_kuisegawa = {
       //   ②159秒 行き先に着いた手勢・中村一栄の旗本 [move] が二十〜二十九m の逃げる刈田の殿を前に立つ）：①本人から十二m より遠い focus の兵も、立っている時だけ本人でない相手を的に
       //   ②着いた move の味方の兵は、三十m 内の一番近い敵が逃げる者なら追い討ちに掛ける。?k1224fm=0 で前
       const fmOn = csOn && !/[?&]k1224fm=0\b/.test(globalThis.location?.search || ''), PU = rt.player.u;
+      const vsOn = !/[?&]k1224vs=0\b/.test(globalThis.location?.search || '');
+      // 12/24 11:05 UTC クラウド 杭瀬川の持ち主（歴史好き bot --mobile 1048-2 の630秒★★「有馬豊氏の旗本[attack]8・頼母の組[attack]1 が棒立ち」。POSLOG_X：
+      //   626〜636秒 攻めの下知の兵が二十六〜二十九m の逃げる蒲生の殿（川の向こう）を前に、寄せる先が川で塞がれ（localPoint が足元を返す）立つ）：
+      //   本人の組でない味方の攻めの備で、三十二m 内に立つ敵が無く、兵の半ば以上が的無く四秒止まったら、その場で持ち場を受ける（hold）に戻す。
+      //   立つ敵が三十二m 内へ来たら攻めへ戻す（数・強さ・刃は同じ）。?k1224rs=0 で前
+      if (fmOn && !/[?&]k1224rs=0\b/.test(globalThis.location?.search || '')) for (const g of A.groups) {
+        if (g.team !== 0 || g.isPlayerSquad || g.routed || !g.count) continue;
+        if (g._k04Rest) {
+          if (g.order !== 'hold') { g._k04Rest = false; continue; }
+          const c = g.center();
+          if (A.units.some((o) => o.team === 1 && o.alive && !o.fleeing && !o.surrender && !o.woundOut && !o.noTarget && !o.isStruct && Math.hypot(o.pos.x - c.x, o.pos.z - c.z) < 32)) { g.order = 'attack'; g._k04Rest = false; g._k04RestT = 0; }
+          continue;
+        }
+        if (g.order !== 'attack' || g.dest || g.marching) { g._k04RestT = 0; continue; }
+        let idle = 0, n = 0;
+        for (const u of g.units) { if (!u.alive || u.isPlayer || u.woundOut) continue; n++; if (!u.target && !u.atk && !u.fleeing && Math.hypot(u.vel.x, u.vel.z) < 0.1) idle++; }
+        const c = g.center();
+        if (!n || idle * 2 < n || A.units.some((o) => o.team === 1 && o.alive && !o.fleeing && !o.surrender && !o.woundOut && !o.noTarget && !o.isStruct && Math.hypot(o.pos.x - c.x, o.pos.z - c.z) < 32)) { g._k04RestT = 0; continue; }
+        if ((g._k04RestT = (g._k04RestT || 0) + 1) < 4) continue;
+        g._k04RestT = 0; g._k04Rest = true; g.order = 'hold'; g.anchor.x = c.x; g.anchor.z = c.z;
+        for (const u of g.units) if (u.alive && !u.target) u.moveTo = null;
+      }
       if (fmOn) for (const g of A.groups) {
         if (g.team !== 0 || g.order !== 'move' || g.routed || !g.count) continue;
         for (const u of g.units) {
@@ -1125,6 +1148,9 @@ const k04_kuisegawa = {
         for (const u of g.units) {
           if (!u.alive || u.isPlayer || u.fleeing || u.target || u.atk || u.woundOut || Math.hypot(u.vel.x, u.vel.z) >= 0.1) continue;
           const e = A.nearestEnemy(u, 30, (o) => !o.fleeing && !o.surrender && !o.woundOut && !o.noTarget && !o.isStruct && !(g.team === 1 && o.isPlayer) && A.crowdOk(u, o) && !A.wallBetween(u.pos, u.team, o.pos));
+          // 12/24 11:20 UTC 同じ持ち主（歴史好き 1054 の POSLOG_X：的を渡せる（込み合い可）立つ敵が十五〜二十九m に居るのに、有馬・中村の兵が立つ＝
+          //   堤・葦の陰で見通しが切れ、渡した的を次のコマで捨てていた）：見えない相手には的を渡さず、その方へ歩いて寄せる（見えたら的を取る）。?k1224vs=0 で前
+          if (e && vsOn && !weatherSees(A.world, u.pos, e.pos)) { u.moveTo = localPoint(A, u, u.moralePoint || (u.moralePoint = { x: 0, z: 0, y: 0 }), e.pos.x, e.pos.z); u.watch = null; u.aiT = Math.max(u.aiT || 0, 1.2); continue; }
           if (e) { u.target = e; u.watch = null; u.aiT = Math.max(u.aiT || 0, 1.2); continue; }
           // 12/23 22:50 UTC クラウド 杭瀬川の持ち主（歴史好き bot 2124 の★★：明石全登の囲みが込み合いの上限で的が渡らず、中村一栄の旗本[attack]・頼母の組が立つ）：
           //   込み合いで的の渡らない兵は、一番近い立つ敵の三・五m 手前（自分の側）の輪まで寄せ、空いた時に槍を入れられるように構えさせる。?k1223rg=0 で前

@@ -26,7 +26,8 @@ export default [
   ['佐竹　千五百', 'Satake 1,500'], ['豊臣　六百', 'Toyotomi 600'],
   ['慶長十九年十一月二十六日　大坂城の北東', 'Dec 26, 1614. Northeast of Osaka Castle'],
   ['慶長十九年（1614）十一月二十六日　夜明け前・薄霧', 'Dec 26, 1614. Before dawn, light mist'],
-  ['夜明け前・薄霧', 'Before dawn, light mist'],   // 出陣の札は日付を全角の間で二つの span に分けるので、後ろの半分も訳す（11/29）
+  ['夜明け前・薄霧', 'Before dawn, light mist'],
+  ['今福の砦を守り抜いた', 'Held the Imafuku fort'], ['木村・後藤の反撃を、上杉とともに押し返した', 'With the Uesugi, we drove back Kimura and Goto'],   // 12/24 終わりの札   // 出陣の札は日付を全角の間で二つの span に分けるので、後ろの半分も訳す（11/29）
   ['夜明け前の今福。鯰江川と大和川にはさまれた一筋の堤を、梅津憲忠の隊と西へ寄せる。豊臣方の四重の柵を破り、砦を奪え。',
     'Imafuku before dawn. With Umezu Noritada’s troop, push west along the single dike between the Namazue and Yamato rivers. Break the four palisades and take the fort.'],
   // 任務（右上の一行）
