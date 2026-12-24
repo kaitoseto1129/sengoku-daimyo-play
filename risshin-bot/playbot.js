@@ -2894,6 +2894,7 @@ async function playPersona(game, spec, aud, c) {
     return d; };
   // 指：本当の input を捕まえる（main の毎コマの b.update は、bot が回すので止める）
   const pad = new TouchPad(game, c);
+  if (typeof window !== 'undefined') window.__botPad = pad;   // 12/24 小田原の持ち主：POSLOG_X から指の様子（輪・なぞり）を覗く手がかり（遊びは変えない）
   pad.real = touchInput(game);
   const step = b.update.bind(b);
   const inp = fake();
