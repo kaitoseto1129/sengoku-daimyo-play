@@ -946,6 +946,28 @@ const K11S2ME = !(typeof location !== 'undefined' && /[?&]k11s2me=0\b/.test(loca
 //   正面の攻めの始め、本人がまだ口から百二十五m より遠いうちに、丸の内の予備から同じ数を外して九人を口の番として立たせ、段の時にその組を起こす（adopt・数・強さ・出る刻は同じ・見える所に湧かせない）。?k11s2in=0 で前
 //   本物の兵の上限（K1270・既定 150）を越えている時は空の組に二人しか出ないので、この九人は capKeep で出し、同じ数を丸の内の予備から外す（山は増やさない）
 const K11S2IN = !(typeof location !== 'undefined' && /[?&]k11s2in=0\b/.test(location.search));
+// 12/24 17:55 UTC クラウド 真田丸の一時間の持ち主（台帳 14484「②柵を引き倒せの刃の寄り 内0／狙0」・_k11_s2probe：起こした東の口の槍は attack・的＝本人の号令の後も
+//   口 (38,-9) の脇の寄せ手と組み合って十八〜二十秒動かず、本人の三十m 外のまま柵を引く二十秒が終わった）。起こした後は本人の居所へ駆け足で行軍（move・道中で脇の兵と組まない）させ、
+//   本人の九m 内・十四秒のどちらかで元の attack・的＝本人へ戻す。数・強さは同じ（?k11s2mv=0 で前）
+const K11S2MV = !(typeof location !== 'undefined' && /[?&]k11s2mv=0\b/.test(location.search));
+function k11s2March(rt, g) {
+  if (!g || !g.count || g.routed || !rt.player?.u?.alive) return;
+  const P = rt.player.u, sp0 = g.speed, t0 = rt.t || 0;
+  const c0 = g.center ? g.center() : g.anchor;
+  if (Math.hypot(c0.x - P.pos.x, c0.z - P.pos.z) < 10) return;
+  const ag0 = g.aggro, ne0 = g.noEngage;
+  g.order = 'move'; g.dest = { x: P.pos.x, z: P.pos.z }; g._k11s2mv = true; g.aggro = 0; g.noEngage = true;   // 行軍の間は脇の寄せ手と組まない（army_think の『近い敵へ必ず出る』も外す）
+  if (!g.noRun && sp0 < 3.4) g.speed = 3.4;
+  const tick = () => {
+    if (!g._k11s2mv) return;
+    const c = g.center ? g.center() : g.anchor;
+    const done = !g.count || g.routed || !P.alive || (rt.t || 0) - t0 > 14 || Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 9;
+    if (done) { g._k11s2mv = false; g.aggro = ag0; g.noEngage = ne0; if (g.order === 'move') { g.order = 'attack'; g.dest = null; } g.anchor = { x: P.pos.x, z: P.pos.z }; g.focus = P; if (g.speed === 3.4) g.speed = sp0; return; }
+    g.dest = { x: P.pos.x, z: P.pos.z };
+    rt.after(0.5, tick);
+  };
+  rt.after(0.5, tick);
+}
 const K11S3ME = !(typeof location !== 'undefined' && /[?&]k11s3me=0\b/.test(location.search));
 const K11ALLY = !(typeof location !== 'undefined' && /[?&]k11ally=0\b/.test(location.search));
 // 12/19 17:50 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 1739 二本・_k11_wave.mjs の二秒ごとの記録）：逆寄せの二十人の波は本人一人を的に
@@ -2563,7 +2585,7 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         waves: [{ t: 6, say: ['山崎長徳', '皆で引け！　斬れ、縄を引けっ！'], foes: () => [] },
           // 12/05 13:05 UTC 真田丸の一時間の持ち主 act bot --mobile（一秒ごとの記録 1258×2）：九秒目に東の口を出た槍は本人まで四十m を二十秒余りかけて歩き、
           //   柵を引く二十秒の終わりに着いた（本人の十m 内に入るのは段の終わり・②の討ち取り 0〜2）→ 柵に取り付いて二秒で出す（数・強さは同じ。?k11s2=0 で前）
-          { t: /[?&]k11s2=0/.test(globalThis.location?.search || '') ? 9 : 2, say: ['足軽', '東の口から槍が出てきた！　縄を引く者を突きに来るぞ！'], foes: () => { const g0 = K11S2IN ? F.s2G : null, ok = !!(g0 && g0.count && !g0.routed), real = !K11S2IN || (F.step === 2 && !!F.breaking); if (real) F.s2Sally = true; if (isTouch && !ok && real) sallyFromReserve(rt, 8, 8); return [{ name: '東の口の真田の兵', from: PORT(1), off: { x: -3, z: 3 }, list: [uS(1), uA(7)], seek: 40, dmg: 0.4, hunt: true, noRout: 12, ...(K11S2IN ? { adopt: () => (F.s2G && F.s2G.count && !F.s2G.routed ? F.s2G : null) } : {}) }]; } }] }), T3, false),
+          { t: /[?&]k11s2=0/.test(globalThis.location?.search || '') ? 9 : 2, say: ['足軽', '東の口から槍が出てきた！　縄を引く者を突きに来るぞ！'], foes: () => { const g0 = K11S2IN ? F.s2G : null, ok = !!(g0 && g0.count && !g0.routed), real = !K11S2IN || (F.step === 2 && !!F.breaking); if (real) F.s2Sally = true; if (isTouch && !ok && real) sallyFromReserve(rt, 8, 8); if (K11S2IN && K11S2MV && ok && real) rt.after(0.05, () => k11s2March(rt, F.s2G)); return [{ name: '東の口の真田の兵', from: PORT(1), off: { x: -3, z: 3 }, list: [uS(1), uA(7)], seek: 40, dmg: 0.4, hunt: true, noRout: 12, ...(K11S2IN ? { adopt: () => (F.s2G && F.s2G.count && !F.s2G.routed ? F.s2G : null) } : {}) }]; } }] }), T3, false),
       Object.assign(this.holdStep(DP.hold({ at: T3at, dur: 10, r: 14, noRefill: true, obj: '倒した柵の前で踏みとどまれ',
         waves: [{ t: 1.5, say: ['塀の上の声', '柵の前に詰まったぞ、放て！'], foes: () => { F.volT = rt.t + 0.3; return []; } }] }), 10), { skip: () => F.s2Bail,
         // 12/19 04 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 0415 の三本に一本・220秒で負け）：本人は倒した柵の前の印の四m 内 (14,10) に

@@ -1467,10 +1467,31 @@ export function mount3D(api) {
     scene.fog.near = 1e5; scene.fog.far = 2e5;
   };
   const DMIN = 70, DMAX = 1900;
+  // K1306（12/25）：寄せるほど、見る中心を陸の近くに留める（寄せたら海しか写らない、を無くす）。?k1306riku=0 で前
+  const RIKU = typeof location === 'undefined' || !/[?&]k1306riku=0\b/.test(location.search);
+  let rikuOf = null, rikuT = null;
+  const nearLand = (x, z) => {
+    const { gc, gr } = GRID, L = TER.L, N = gc * gr;
+    if (rikuT !== TER) {   // 一番近い陸の升（陸から外へ一度だけ広げる）
+      rikuT = TER; rikuOf = new Int32Array(N).fill(-1); const qu = new Int32Array(N); let h = 0, t = 0;
+      for (let i = 0; i < N; i++) if (L[i]) { rikuOf[i] = i; qu[t++] = i; }
+      while (h < t) { const i = qu[h++], q = i % gc, r = (i - q) / gc, src = rikuOf[i];
+        if (q > 0 && rikuOf[i - 1] < 0) { rikuOf[i - 1] = src; qu[t++] = i - 1; } if (q < gc - 1 && rikuOf[i + 1] < 0) { rikuOf[i + 1] = src; qu[t++] = i + 1; }
+        if (r > 0 && rikuOf[i - gc] < 0) { rikuOf[i - gc] = src; qu[t++] = i - gc; } if (r < gr - 1 && rikuOf[i + gc] < 0) { rikuOf[i + gc] = src; qu[t++] = i + gc; } }
+    }
+    const q = clamp(Math.round((x - 1.5) / S), 0, gc - 1), r = clamp(Math.round((z - 1.5) / S), 0, gr - 1), src = rikuOf[r * gc + q];
+    if (src < 0) return null;
+    const lx = (src % gc) * S + 1.5, lz = Math.floor(src / gc) * S + 1.5;
+    return [lx, lz, L[r * gc + q] ? 0 : Math.hypot(lx - x, lz - z)];
+  };
   const bounded = () => {
     const [bx0, bz0, bx1, bz1] = TER.bounds;
     goal.d = clamp(goal.d, DMIN, DMAX); goal.tilt = clamp(goal.tilt, -14, 20);
     goal.x = clamp(goal.x, bx0 - 40, bx1 + 40); goal.z = clamp(goal.z, bz0 - 40, bz1 + 40);
+    if (RIKU) {
+      const nl = nearLand(goal.x, goal.z), free = Math.max(0, goal.d - DMIN * 1.5) * 0.3;   // 一番寄った時は陸の上・全国まで引けば縛らない
+      if (nl && nl[2] > free) { const k = (nl[2] - free) / nl[2]; goal.x += (nl[0] - goal.x) * k; goal.z += (nl[1] - goal.z) * k; }
+    }
   };
   const fit = (x0, z0, x1, z1) => {
     const W = mapEl.clientWidth || 800, H = Math.max(200, (mapEl.clientHeight || 600) - 130);
@@ -1699,7 +1720,7 @@ export function mount3D(api) {
     if (K1429 && !FB) await Promise.race([loadBase().then((b) => { FB = b; }).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
     if (disposed) return;
     const tb = performance.now();
-    try { build(); window.__j3 = { cam, goal, all: () => fit(...TER.bounds), home, focus, zoom: (k) => zoomBy(k), ms: Math.round(performance.now() - tb) }; } catch (e) { console.error(e); wait.textContent = ''; offer2D('立体の地図を作れませんでした。'); return; }
+    try { build(); window.__j3 = { cam, goal, land: (x, z) => { const n = nearLand(x, z); return n ? +n[2].toFixed(1) : null; }, all: () => fit(...TER.bounds), home, focus, zoom: (k) => zoomBy(k), ms: Math.round(performance.now() - tb) }; } catch (e) { console.error(e); wait.textContent = ''; offer2D('立体の地図を作れませんでした。'); return; }
     wait.remove();
     ready = true;
     hud();

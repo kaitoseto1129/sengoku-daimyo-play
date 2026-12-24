@@ -1016,7 +1016,12 @@ function matabeiShot(rt) {
   };
   // 二十八秒待っても撃てる射手がいなければ（味方が射線に並び続ける等）、本人が頂にいる時に物語の最期で締める。
   // 11/18 15:05 持ち主：本人が頂の三十二歩の外で残兵を追うと、この締めが来ずに頂の段が147秒（一戦479秒＝八分）まで延びた。四十五秒待てば本人の居場所を問わず締める。
-  if (v?.alive && rt.t - F.shotWaitFrom >= 28 && rt.player.u.alive && (Math.hypot(p.x - TOP.x, p.z - TOP.z) < 32 || rt.t - F.shotWaitFrom >= 45)) {
+  // 12/24 16:10 UTC クラウド k13_domyoji の持ち主：act bot 1338・1345 で又兵衛が本人の八十〜八十六m 先で果てた（名 味方1）＝四十五秒の締めが本人の居場所を問わず来ていた。
+  //   四十五秒からは本人が又兵衛の五十m 内に来た時に締め、来なければ七十五秒で締める（段の上限は前のまま・?k1224k13sh=0 で前）
+  const K13SH = !/[?&]k1224k13sh=0\b/.test(globalThis.location?.search || '');
+  const waitT = rt.t - F.shotWaitFrom;
+  const lateOk = K13SH ? (waitT >= 45 && v && Math.hypot(p.x - v.pos.x, p.z - v.pos.z) < 50) || waitT >= 75 : waitT >= 45;
+  if (v?.alive && waitT >= 28 && rt.player.u.alive && (Math.hypot(p.x - TOP.x, p.z - TOP.z) < 32 || lateOk)) {
     rt.say('片倉重綱', 'あの黒の具足、又兵衛ぞ。鉄砲、揃えて放て！', 3);
     sfx('gun', 0.8);
     v.hp = 1; v.stagger = 1.2;
@@ -1845,7 +1850,13 @@ const k13_domyoji = {
       // 12/24 10:45 UTC 同じ持ち主：act bot 1028 の POSLOG で、的を本人にしても次の考えで片倉・松倉・松平へ戻り、又兵衛は本人の十m に命満ちたまま百秒（②が百三十四秒）。
       //   兼相の死に物狂いと同じく、考えを〇・六秒止めて本人へ馬を寄せる（七m より遠ければ本人の二歩手前へ歩み・数と強さは同じ・?k1224k13mv=0 で前）
       const dM = v ? Math.hypot(v.pos.x - P13.pos.x, v.pos.z - P13.pos.z) : 99;
-      if (v && !v.fleeing && !v.downed && P13.hp >= P13.maxHp * 0.4 && dM < 35 && !/[?&]k1224k13mv=0\b/.test(globalThis.location?.search || '')) {
+      // 12/24 18:50 UTC 同じ持ち主：act bot 1612・1619 で又兵衛は命一割五分の床で四十五〜五十四秒待った後、本人の六十〜九十m 先で討たれた
+      //   （heroFinishCap の待ち＝本人が四十m より遠いと四十五秒）。②の間は待つ間合いを百四十m・待つ秒を百二十秒にし、
+      //   本人が三十五m の外へ離れても命六割より下の又兵衛は百十m 内なら本人へ馬を寄せる（史実：自ら槍を入れた・数と強さは同じ・?k1224k13hw=0 で前）
+      const K13HW = v && !/[?&]k1224k13hw=0\b/.test(globalThis.location?.search || '');
+      if (K13HW) { v.heroReach = 140; v.heroWaitS = 120; }
+      const reach = K13HW && v.hp < v.maxHp * 0.6 ? 110 : 35;
+      if (v && !v.fleeing && !v.downed && P13.hp >= P13.maxHp * 0.4 && dM < reach &&!/[?&]k1224k13mv=0\b/.test(globalThis.location?.search || '')) {
         if (!v.atk && !v.swing) {
           if (dM > 7) { v.target = null; v.watch = null; v.moveTo = { x: P13.pos.x - (P13.pos.x - v.pos.x) / dM * 2, z: P13.pos.z - (P13.pos.z - v.pos.z) / dM * 2 }; }
           else { v.target = P13; v.watch = null; v.moveTo = null; }
@@ -1855,7 +1866,11 @@ const k13_domyoji = {
       // 12/24 00:35 UTC クラウド k13_domyoji の持ち主：act bot 0025 で又兵衛を本人の四十m で味方が討った（名 本人0／味方2）。旧大坂編の道明寺（?k1223dml2）と同じく、
       //   本人が四十五m 内の間は本人でない者の傷で命三割五分より下へ削らない（離れていれば段の三割のまま・数と強さは同じ・?k1224k13f=0 で前）
       if (v && !/[?&]k1224k13f=0\b/.test(globalThis.location?.search || '')) {
-        const lowNear = v.hp < v.maxHp * 0.35 && Math.hypot(v.pos.x - P13.pos.x, v.pos.z - P13.pos.z) < 45;
+        // 12/24 16:20 UTC 同じ持ち主：act bot 1612 でも又兵衛を本人の五十九m 先で味方の刃が討った（army_combat.js:639・名 本人1／味方1）。
+        //   ②の間は本人の遠近を問わず、本人でない者の刃では命五割より下へ削らない（締めは片倉の鉄砲の筋書き＝史実・数と強さは同じ・?k1224k13fa=0 で前）
+        const lowNear = /[?&]k1224k13fa=0\b/.test(globalThis.location?.search || '')
+          ? v.hp < v.maxHp * 0.35 && Math.hypot(v.pos.x - P13.pos.x, v.pos.z - P13.pos.z) < 45
+          : v.hp < v.maxHp * 0.5;
         F._mataLow = lowNear ? v : null;   // 上の段の傷の割合（毎コマ）でも〇のまま
         if (lowNear) v.takeNonPlayer = 0; else if (v.takeNonPlayer === 0) v.takeNonPlayer = 0.3;
       }

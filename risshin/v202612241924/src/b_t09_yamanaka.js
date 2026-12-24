@@ -80,6 +80,7 @@ const K1223IY_OFF = typeof location !== 'undefined' && /[?&]k1223iy=0/.test(loca
 const K1224UB_OFF = typeof location !== 'undefined' && /[?&]k1224ub=0/.test(location.search);   // 12/24 07:00 打って出の馬出しの隊が尽きたら門の段へ・印を逃げていない兵に
 const K1224WF_OFF = typeof location !== 'undefined' && /[?&]k1224wf=0/.test(location.search);   // 12/24 08:20 逆寄せの新手のピンを歩ける足元に
 const K1224PS_OFF = typeof location !== 'undefined' && /[?&]k1224ps=0/.test(location.search);   // 12/24 09:45 道の下知で止まった味方の遠い兵の重なりを解く
+const K1224HB_OFF = typeof location !== 'undefined' && /[?&]k1224hb=0/.test(location.search);   // 12/24 17:45 持ち場で控える秀次の後備えの遠い兵の重なりを解く（名で絞る）
 const K1224RG_OFF = typeof location !== 'undefined' && /[?&]k1224rg=0/.test(location.search);   // 12/24 06:55 殿が尽きた後の印を本丸の奥に・二の手を待たず落城
 const K1224DN_OFF = typeof location !== 'undefined' && /[?&]k1224dn=0/.test(location.search);   // 12/24 14:40 本丸・二の丸から南へ下りる時は口と坂を通す
 const K1224WR_OFF = typeof location !== 'undefined' && /[?&]k1224wr=0/.test(location.search);   // 12/24 14:35 西の斜面の城兵の持ち場が出丸の西の土塁の際なら内へ
@@ -2989,6 +2990,16 @@ html:root body #hud:has(#h-prog[data-battle="t09_yamanaka"]):has(.enc-name:not([
       F._psAt = rt.t + 0.5;
       for (const g of rt.army.groups) {
         if (!g || g.team !== 0 || g.order !== 'path' || g.isPlayerSquad || gone(g)) continue;
+        for (const u of g.units) if (u.alive && !u.gone && u.qualityAbstract && !u.isPlayer && !u.fleeing && !u.atk && !u.target && !u.perch && !u.climb && !u.downed && !u.mounted) rt.army.farSeparate(u, true);
+      }
+    }
+    // 12/24 17:45 UTC クラウド kaito2 山中城の一時間の持ち主（14:40 の【未】act bot 1412 の391秒 honmaru ★★「秀次の後備え 西寄り 二」十七人が持ち場の下知（hold）のまま
+    //   (35,-26) で九組重なった。持ち場の組の全部を 0.5秒ごとに見る枝 claude/t09-holdsep-1224 は gate ✕〔一コマ +20%〕）：名で「秀次の後備え」の組だけに絞り、
+    //   斬り合っていない遠い兵の重なりを二秒に一度だけ解く（持ち場・数は変えない。?k1224hb=0 で前）
+    if (!K1224HB_OFF && rt.phase === 'honmaru' && rt.army?.farSeparate && rt.t >= (F._hbAt || 0)) {
+      F._hbAt = rt.t + 2;
+      for (const g of rt.army.groups) {
+        if (!g || g.team !== 0 || g.order !== 'hold' || gone(g) || !/^秀次の後備え/.test(g.name || '')) continue;
         for (const u of g.units) if (u.alive && !u.gone && u.qualityAbstract && !u.isPlayer && !u.fleeing && !u.atk && !u.target && !u.perch && !u.climb && !u.downed && !u.mounted) rt.army.farSeparate(u, true);
       }
     }

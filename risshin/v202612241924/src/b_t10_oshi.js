@@ -678,6 +678,7 @@ const K1224NN_OFF = typeof location !== 'undefined' && /[?&]k1224nn=0\b/.test(lo
 const K1224BK_OFF = typeof location !== 'undefined' && /[?&]k1224bk=0\b/.test(location.search);
 const K1224BW_OFF = typeof location !== 'undefined' && /[?&]k1224bw=0\b/.test(location.search);
 const K1224BV_OFF = typeof location !== 'undefined' && /[?&]k1224bv=0\b/.test(location.search);
+const K1224DF_OFF = typeof location !== 'undefined' && /[?&]k1224df=0\b/.test(location.search);
 // 12/20 02 UTC クラウド 忍城の持ち主（00:45 の【未】・act bot 226秒 堰「石田の先手 三 一」(113,69)・612秒 (114,71)・0205 の567秒 mend「堤の東の備 一」(17,29)：
 //   三つとも陣幕の南西の角（丸墓山の幕 (114,69.5)・堤の外の陣の幕 (19,29)）。幕の当たりが寄せ手の組の通り道を塞ぎ、角に押し込まれて一点に重なった）：
 //   二つの陣幕は本人だけを止め、味方の組は通す（K168 の enemy_jin と同じ solid:'player'）。?k1220jm=0 で前
@@ -1541,7 +1542,8 @@ const t10_oshi = {
       //   組が立った時に本人の四十m より遠ければ、本人の十六〜二十八m・同じ高さ・水でない・塀を挟まない所へ組ごと移す（画に入らない所を先に選ぶ）。段の数・敵の数・強さは同じ。?k1224bw=0 で前
       //   12/24 16 UTC 同：組は列（queue・見えない所の待ち）で少しずつ立つので、一度きりでは後から立つ者が元の遠い所に残り、本丸の内では十六m 以遠が全部塀の外で移し先が無かった。
       //   組が出て十五秒の間は半秒ごとに、本人の四十m より遠い者を移し先へ寄せる（移し先は本人が十五m 動いたら選び直す・八〜二十八m）
-      if (boat && !K1224BW_OFF && F0._bsT0 != null && rt.t - F0._bsT0 < 15) {
+      // 12/24 18 UTC クラウド 忍城の持ち主 K1224DF：K1224BW の寄せを関数にし、「開城を肯ぜぬ城兵」にも使う（下）
+      const bwPull = (boat, kTo) => {
         const W = rt.world, H = (x, z) => W.heightAt(x, z);
         // 12/24 17 UTC クラウド 忍城の持ち主 K1224BV（16 UTC の bot 一本で「兵が一息で飛んだ（6m 超）★」835秒 kaijo：見え判定がカメラの向き±0.9 rad だけで、
         //   画の端・霧の手前で移しが見えた）：見え判定を共通の inViewSpot（視錐台・霧・建物の陰）に替え、移す元が画に見えている者は移さず駆けさせる（K1224BK の速さ4）。
@@ -1549,7 +1551,7 @@ const t10_oshi = {
         const bv = !K1224BV_OFF;
         const far = boat.units.filter((u) => u.alive && !u.gone && Math.hypot(u.pos.x - PP.x, u.pos.z - PP.z) > 40 && !(bv && inViewSpot(rt, u.pos.x, u.pos.z, 2)));
         if (far.length) {
-          let to = F0._bwTo;
+          let to = F0[kTo];
           if (!to || Math.hypot(to.px - PP.x, to.pz - PP.z) > 15 || (bv && Number.isFinite(to.x) && inViewSpot(rt, to.x, to.z, 4))) {
             const y0 = PP.y ?? H(PP.x, PP.z), wb = rt.army?.wallBetween?.bind(rt.army), wy = F0.lakeY ?? -9, cam = rt.camera, c = boat.center();
             const seen = bv ? (x, z) => inViewSpot(rt, x, z, 4) : (x, z) => { if (!cam) return false; const v = cam.position, f = Math.atan2(PP.x - v.x, PP.z - v.z), a = Math.atan2(x - v.x, z - v.z); let d = a - f; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) < 0.9; };
@@ -1561,15 +1563,22 @@ const t10_oshi = {
               if (!bestSeen) bestSeen = { x, z };
             }
             const q = best || (bv ? null : bestSeen);
-            to = F0._bwTo = q ? { x: q.x, z: q.z, px: PP.x, pz: PP.z } : bv ? null : { x: NaN, px: PP.x, pz: PP.z };   // K1224BV：見えない所が無ければ次の半秒にまた探す（カメラが余所を向いた時に移す）
+            to = F0[kTo] = q ? { x: q.x, z: q.z, px: PP.x, pz: PP.z } : bv ? null : { x: NaN, px: PP.x, pz: PP.z };   // K1224BV：見えない所が無ければ次の半秒にまた探す（カメラが余所を向いた時に移す）
           }
           if (to && Number.isFinite(to.x)) {
             let k = 0;
-            for (const u of far) { const a = k++ * 2.4, r = 1.2 * Math.sqrt(k); u.pos.x = to.x + Math.sin(a) * r; u.pos.z = to.z + Math.cos(a) * r; u.pos.y = H(u.pos.x, u.pos.z); if (u.mv) { u.mv.x = 0; u.mv.z = 0; } u.moveTo = null; u.path = null; u.target = null; }
-            const c2 = boat.center(); boat.anchor = { x: c2.x, z: c2.z }; boat.path = null; boat._bmGo = false; boat.dest = null;
+            for (const u of far) { const a = k++ * 2.4, r = 1.2 * Math.sqrt(k); u.pos.x = to.x + Math.sin(a) * r; u.pos.z = to.z + Math.cos(a) * r; u.pos.y = H(u.pos.x, u.pos.z); if (u.mv) { u.mv.x = 0; u.mv.z = 0; } u.moveTo = null; u.path = null; u.target = null; if (bv) { u.warpedOnce = true; u._cpx = undefined; } }   // K1224BV：画に見えない者を見えない所へ移すだけなので「一息で飛んだ」に数えない（act bot 1820・1821 の★）
+            const c2 = boat.center(); boat.anchor = { x: c2.x, z: c2.z }; boat.path = null; boat._bmGo = false; boat.dest = null; if (kTo !== '_bwTo') { boat.order = 'attack'; boat.stay = false; }
           }
         }
-      }
+      };
+      if (boat && !K1224BW_OFF && F0._bsT0 != null && rt.t - F0._bsT0 < 15) bwPull(boat, '_bwTo');
+      // 12/24 18 UTC クラウド 忍城の持ち主 K1224DF（act bot --mobile 1830-2 の842秒〔失〕：続きの段「開城を肯ぜぬ城兵を押し返せ」の組が本人の百三十m 先 (-180,-149) に湧き、
+      //   駆けても六十秒で届かず本人は討0 で K780 の負け＝舟の組の K1224BW と同じ根）：組が出て十五秒の間、本人の四十m より遠く画に見えない者を、本人の八〜二十八m の画に見えない所へ寄せる。
+      //   段の数・敵の数・強さは同じ。?k1224df=0 で前
+      const dfy = !K1224DF_OFF && rt.army.groups.find((g) => g && g.team !== me && g.name === '開城を肯ぜぬ城兵' && g.units?.some((u) => u.alive && !u.gone));
+      if (dfy && F0._dfT0 == null) F0._dfT0 = rt.t;
+      if (dfy && rt.t - F0._dfT0 < 15) bwPull(dfy, '_dfTo');
       const on = boat && F0._bsT0 != null && rt.t - F0._bsT0 < 35 && (rt.stats?.kills || 0) - F0._bsK0 < 2;
       if (on) {
         for (const g of rt.army.groups) if (g && g.team === me && !g.isPlayerSquad && g._bsDm == null && g.units?.some((u) => u.alive && !u.gone && !u.isPlayer && near(u.pos, PP, 45))) { g._bsDm = g.dmgMult ?? 1; g.dmgMult = g._bsDm * 0.2; F0._bsG.push(g); }

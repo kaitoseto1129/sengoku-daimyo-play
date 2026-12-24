@@ -165,6 +165,7 @@ const K09_FW2_OFF = typeof location !== 'undefined' && /[?&]k1223fw=0\b/.test(lo
 const K09_ST1_OFF = typeof location !== 'undefined' && /[?&]k1224st=0\b/.test(location.search);   // 12/24 ①の待ち伏せで息を戻す
 const K09_ST1NT_OFF = typeof location !== 'undefined' && /[?&]k1224nt=0\b/.test(location.search);   // 12/24 ①の鉄砲は本人でない者の傷を三割に・bot は着いた後も突く
 const K09_RF2_OFF = typeof location !== 'undefined' && /[?&]k1224rf=0\b/.test(location.search);   // 12/24 崩れた敵の組は的を外して背を向ける
+const K09_TF_OFF = typeof location !== 'undefined' && /[?&]k1224tf=0\b/.test(location.search);   // 12/24 的が裏の柵の向こうの味方も口へ寄せる
 const K09_RA_OFF = typeof location !== 'undefined' && /[?&]k1224ra=0\b/.test(location.search);   // 12/24 本人の組でない味方の崩れた組も背を向ける
 const K09_RF_OFF = typeof location !== 'undefined' && /[?&]k1220rf=0\b/.test(location.search);   // 12/20 続きの段の豊臣の組を裏の柵の口へ
 const K09_FG2_OFF = typeof location !== 'undefined' && /[?&]k1220fg=0\b/.test(location.search);   // 12/20 番手・守兵も破れた木戸の口へ
@@ -1718,6 +1719,11 @@ const k09_imafuku = {
         //   軽い味方も持ち場が柵の向こうなら、柵の同じ側を0.3歩ずつ口（|z|3.2）へ寄せる（数・強さ・持ち場は同じ・?k1223fw=0 で前）
         else if (!K09_FW2_OFF && u.team === 0 && (u.qualityAbstract || u.farSim) && u._farWant && !GAP_TO.has(u) && Math.abs(rx) < 5 && az > 5 && az < WADE + 3 && !u.group?._fjR &&
           Math.abs(u._farWant.x - REAR_FENCE_X) > 1 && (Math.abs(rx) < 0.8 || (u._farWant.x - REAR_FENCE_X) * rx < 0)) { u.pos.z = Math.sign(u.pos.z) * Math.max(3.2, az - 0.3); if (u.mesh) u.mesh.position.z = u.pos.z; }
+        // 12/24 16:20 UTC クラウド今福の持ち主（act --mobile 1422 ★★「567秒 戸村義国の組 10人が (-142,-9) で一点に重なる」・1616 も 516秒に同じ組が砦の裏で二十秒止まる）：
+        //   (-142,-9) は裏の柵（FORT.x−14）の西・口の外。上の寄せは行き先（moveTo・持ち場）だけを見るので、行き先を持たず敵を的にして柵の向こうへ斬りかかる味方は柵に貼り付いていた。
+        //   的が柵の向こうにいる味方も、柵の同じ側を0.3歩ずつ口（|z|3.2）へ寄せる（数・強さ・的は同じ・?k1224tf=0 で前）
+        else if (!K09_TF_OFF && u.team === 0 && !u.moveTo && u.target?.pos && !GAP_TO.has(u) && Math.abs(rx) < 5 && az > 5 && az < WADE + 3 && !u.group?._fjR &&
+          (u.target.pos.x - REAR_FENCE_X) * rx < 0) { u.pos.z = Math.sign(u.pos.z) * Math.max(3.2, az - 0.3); if (u.mesh) u.mesh.position.z = u.pos.z; }
         else if (GAP_TO.has(u) && (az <= 5 || u.moveTo !== GAP_TO.get(u))) { if (u.moveTo === GAP_TO.get(u)) { u.moveTo = null; u.aiT = 0; } GAP_TO.delete(u); }
         // 12/19 22:25 UTC クラウド今福の持ち主（act --mobile 2205-3 ★「584秒 戸村義国（騎馬）が砦の矢来 (-105,12) で行き先 (-113,15)・間に塀のまま二十秒」）：
         //   木戸が破れた後も砦の矢来（FORT.x+12・|z| 3.4〜縁）は残り、向こうの行き先へまっすぐ寄った味方が矢来に貼り付いていた。裏の柵と同じく、まず破れた木戸の口の前へ寄せる（?k1219fg=0 で前）

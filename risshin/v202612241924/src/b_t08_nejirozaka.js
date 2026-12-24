@@ -2244,12 +2244,15 @@ function sortieGunsOff(rt, F, C, zMin = WALL_Z + 9, nearR = 0) {
       if (v.atk?.target === P && (v.atk.ranged || v.atk.bow)) { v.atk = null; v.shotWarnUntil = 0; }
       v.aiT = Math.max(v.aiT || 0, 0.6);
       if (K1224GS && (v.pos.x - P.pos.x) ** 2 + (v.pos.z - P.pos.z) ** 2 < 36) capBusy(rt, v, P);
-    } else if (K1224GS && !v.target && !v.atk && !v.moveTo && !v.fleeing && (v.pos.x - P.pos.x) ** 2 + (v.pos.z - P.pos.z) ** 2 < 36) capBusy(rt, v, P);
+    // 12/24 17:35 UTC クラウド t08（act bot --mobile 1654 509秒 ★ 新手の弓が本人の 3.1m で行き先〈本人の五m の輪・残り3m〉を持ったまま六秒立ち尽くす）：
+    //   行き先が本人の七m 内なら行き先無しと同じに見て、もう一度 capBusy（近い味方へ斬りかかるか輪を回り直す）。?k1224t08gw=0 で前
+    } else if (K1224GS && !v.target && !v.atk && (!v.moveTo || (K1224GW && (v.moveTo.x - P.pos.x) ** 2 + (v.moveTo.z - P.pos.z) ** 2 < 49)) && !v.fleeing && (v.pos.x - P.pos.x) ** 2 + (v.pos.z - P.pos.z) ** 2 < 36) capBusy(rt, v, P);
   }
 }
 // 12/24 06:40 UTC クラウド t08（act bot --mobile 0624 の二戦目 545秒 ★「島津の寄せの大軍」の鉄砲二人が脇差を抜いたまま本人の 2.7〜3.1m で六秒立ち尽くす
 //   〈号令 move・行き先無・的無〉＝鉄砲の間引き〈sortieGunsOff〉で的を外された後の行き先が無い）：本人の六m 内で的を外した・的の無い段の外の鉄砲・弓は、
 //   段の寄せと同じく capBusy で近い味方へ斬りかかるか本人の輪へ回り込む（本人は狙わない）。兵の数・強さは変えない。?k1224t08gs=0 で前
+const K1224GW = !(typeof location !== 'undefined' && /[?&]k1224t08gw=0\b/.test(location.search));
 const K1224GS = !(typeof location !== 'undefined' && /[?&]k1224t08gs=0\b/.test(location.search));
 
 // 11/18 クラウド持ち主（act bot 508・607秒 達成・受けた傷 0・29「ちょっと簡単すぎる。もっと強い奴と斬り合いたい」）：

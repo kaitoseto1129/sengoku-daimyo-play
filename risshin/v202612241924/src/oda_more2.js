@@ -302,6 +302,15 @@ MORE2.shigisan.fromAt = (rt, P, d, yAt) => { const W = rt.world, y0 = yAt ?? rt.
   for (let r = 18; r <= 30; r += 4) for (const da of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, Math.PI]) {
     const x = P.x + Math.sin(d + da) * r, z = P.z + Math.cos(d + da) * r, h = W.heightAt(x, z);
     if (Math.abs(h - y0) < 4 && W.walkable?.(x, z, h) !== false && !rt.army.wallBetween?.({ x: P.x, y: y0, z: P.z }, -1, { x, y: h, z }) && pathOk(W, P, x, z)) return { x, z }; }
+  // 12/24 19時 クラウド 信貴山の持ち主（act bot 携帯 1843 の353秒★「土橋の殿」が (-92,-131)→(-92,-138) へ一息で飛ぶ×3）：
+  //   届く場所が無い時の十二歩先は歩けるかを見ずに置き、西の斜面（歩けない所）に出た兵が押し出しで七歩飛んだ。
+  //   残りの手でも、歩けて高さの差六歩の内の所を近い方から選ぶ（無ければ本人の足元から四歩）。?k1224fb=0 で前
+  if (!/[?&]k1224fb=0(&|$)/.test(globalThis.location?.search || '')) {
+    for (let r = 8; r <= 40; r += 4) for (let k = 0; k < 12; k++) {
+      const a = d + k * Math.PI / 6, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, h = W.heightAt(x, z);
+      if (Math.abs(h - y0) < 6 && W.walkable?.(x, z, h) !== false && !(W.slopeTan && W.slopeTan(x, z) > 0.7)) return { x, z }; }
+    return { x: P.x + Math.sin(d) * 4, z: P.z + Math.cos(d) * 4 };
+  }
   return { x: P.x + Math.sin(d) * 12, z: P.z + Math.cos(d) * 12 }; };
 // 雑賀の続きの段（川べり・社家の辻・東岸）は三段とも百秒の上限で切れ（610・710・810・910秒）、戦が十五分に延び、終わりに東岸の新手に倒れた（act bot 11/28 0418）
 //   → 信貴山と同じく上限六十秒・後の寄せは二十秒で本人を狙うのは後の足軽の組だけ。出所は川の中・竹矢来の向こうを外す（tanoFrom）
