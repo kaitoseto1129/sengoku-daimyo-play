@@ -71,6 +71,7 @@ const K1220ICHRW_OFF = typeof location !== 'undefined' && /[?&]k1220ichrw=0(&|$)
 const K1220ICHRG_OFF = typeof location !== 'undefined' && /[?&]k1220ichrg=0(&|$)/.test(location.search);   // 12/20 04時 クラウド一宮：寄せ直しの着きを八m 内で数える（砦の際で重なって止まらない）
 const K1220ICHEB_OFF = typeof location !== 'undefined' && /[?&]k1220icheb=0(&|$)/.test(location.search);   // 12/20 04時 クラウド一宮：江村の手を生まれた時から本丸の口に（後で百m 飛ばさない）
 const K1219ICHLAST_OFF = typeof location !== 'undefined' && /[?&]k1219ichlast=0(&|$)/.test(location.search);   // 12/19 21時 クラウド一宮：続きの段で逃げ残りの二人が踏み止まり本人へ斬り掛かる
+const K1224ICHSTAND_OFF = typeof location !== 'undefined' && /[?&]k1224ichstand=0(&|$)/.test(location.search);   // 12/24 04時 クラウド一宮：続きの段の組は出て六十秒、一人ずつ背を向けない
 const K1219ICHPOP_OFF = typeof location !== 'undefined' && /[?&]k1219ichpop=0(&|$)/.test(location.search);   // 12/19 16時 クラウド一宮：続きの段の組頭を端の群れへ移さない
 const K1212ICHRS = typeof location === 'undefined' || !/[?&]k1212ichrs=0(&|$)/.test(location.search);   // 12/12 21時 クラウド一宮：江村親俊を戦の作り置きへ（出る時の馬の作り 25ms）
 const K1212ICHPW = typeof location === 'undefined' || !/[?&]k1212ichpw=0(&|$)/.test(location.search);   // 12/12 19時 クラウド一宮：途中で出る名のある将三人の姿を読み込みで先に作る
@@ -1741,6 +1742,15 @@ export const t05_ichinomiya = {
           if (n) { g.routed = false; g.wavered = false; g.noRout = true; g.morale = Math.max(g.morale || 0, 80); g.focus = P; g.order = 'attack'; g.seekRange = Math.max(g.seekRange || 0, 140); }
         }
       } else if (C) C._k1219lt0 = undefined;
+    }
+    // 12/24 04時 クラウド 一宮の持ち主（act bot --mobile 0436 POSLOG_X：続きの段「麓の道の長宗我部の物見を討て」五人が出て十秒で味方に二人討たれ、
+    //   共通の決め（b_depth：組が四人を切ると不退転を外し士気を十五に）で残る三人が一人ずつ背を向け〔個人の逃げ〕組ごと崩れ、本人は一人も討てず
+    //   場を移す決め（k1220ichclr）で歩いて済んだ。上の踏み止まり（k1219ichlast）で向き直っても次のコマで共通の決めがまた崩し、崩れ・向き直りを繰り返した）：
+    //   続きの段の斬り合いでは、出て六十秒の間、段の組の兵は一人ずつ背を向けない（army_morale の turnBack。組の数・強さ・刻限・深手の退きは同じ。本人が討てば段が締まる）。?k1224ichstand=0 で前
+    if (F.k652m === 'on' && !K1224ICHSTAND_OFF && !(F._k1224sT > rt.t)) {
+      F._k1224sT = rt.t + 0.5;
+      const C = F.dp?.cur, A = rt.army;
+      if (C && A && C.s?.kind === 'fight' && rt.t - (C.t0 ?? rt.t) < 60) for (const g of C.groups || []) for (const u of g?.units || []) if (u.alive && !u.gone && !u.fleeing) u.turnBack = Math.max(u.turnBack || 0, A.time + 1.5);
     }
     // 12/20 00時 クラウド 一宮の持ち主（act bot --mobile 0037-2 の二戦目 888秒〔失〕：続きの段「山の砦から撃つ長宗我部の鉄砲組」四人が出て十三秒で
     //   味方に討たれ・深手で退き（生きた組の兵0＝上の踏み止まりも掛からない）、本人は段の場 (-6,110) の内に立ったまま討ち0・二十秒より長く一歩も動かず、

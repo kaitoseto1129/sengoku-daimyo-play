@@ -17,14 +17,23 @@ import { groundAt } from './floors.js';
 //   上の大きな矢印・行き先の▼・画面の端の矢印はやめ、本人から行き先へ、地面に薄い丸の矢印を三つ並べる（行き先のピンは残す）。
 //   形と材質は一つを使い回し、毎コマは置き場を書くだけ。?k1380=0 で前
 export const K1380 = typeof location !== 'undefined' && !(globalThis.__k71off ? globalThis.__k71off('k1380') : /[?&]k1380=0/.test(location.search));
+export const K1427 = typeof location !== 'undefined' && !(globalThis.__k71off ? globalThis.__k71off('k1427') : /[?&]k1427=0/.test(location.search));
 const G = { list: null, scene: null, t: 0 };
 function groundMake(rt) {
   if (G.list && G.scene === rt.scene) return G.list;
   groundDrop();
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
+  if (K1427) {   // K1427（kaito 12/24「もっとみやすいように色味をあげて」）：濃い金の丸に黒い縁、白い矢印に黒い縁。草や土の上でも浮く
+    c.fillStyle = 'rgba(255,190,40,0.85)'; c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2); c.fill();
+    c.lineWidth = 6; c.strokeStyle = 'rgba(40,20,0,0.9)'; c.stroke();
+    c.lineWidth = 3; c.strokeStyle = 'rgba(255,245,200,1)'; c.beginPath(); c.arc(64, 64, 53, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(64, 14); c.lineTo(106, 60); c.lineTo(79, 60); c.lineTo(79, 110); c.lineTo(49, 110); c.lineTo(49, 60); c.lineTo(22, 60); c.closePath();
+    c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 5; c.strokeStyle = 'rgba(60,25,0,0.95)'; c.stroke();
+  } else {
   c.fillStyle = 'rgba(240,215,140,0.55)'; c.beginPath(); c.arc(64, 64, 60, 0, Math.PI * 2); c.fill();
   c.lineWidth = 4; c.strokeStyle = 'rgba(255,240,190,0.9)'; c.stroke();
   c.fillStyle = 'rgba(255,255,245,1)'; c.beginPath(); c.moveTo(64, 16); c.lineTo(104, 60); c.lineTo(78, 60); c.lineTo(78, 108); c.lineTo(50, 108); c.lineTo(50, 60); c.lineTo(24, 60); c.closePath(); c.fill();
+  }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const geo = new THREE.PlaneGeometry(2.2, 2.2); geo.rotateX(-Math.PI / 2);
   G.list = []; G.scene = rt.scene;
@@ -50,7 +59,7 @@ function groundTick(rt, dt, want) {
     m.position.set(x, groundAt(rt.world, x, z, me.y) + 0.07, z);
     m.rotation.y = yaw + Math.PI;
     // 薄く、手前から奥へゆっくり明るさが流れる（走る向きを示す）
-    m.material.opacity = 0.26 + 0.12 * (0.5 + 0.5 * Math.sin(G.t * 3));
+    m.material.opacity = K1427 ? 0.72 + 0.2 * (0.5 + 0.5 * Math.sin(G.t * 3)) : 0.26 + 0.12 * (0.5 + 0.5 * Math.sin(G.t * 3));
     m.visible = true;
   }
 }

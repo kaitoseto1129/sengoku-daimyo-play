@@ -710,7 +710,8 @@ function paceFriends(rt, dt) {
     //   味方の刃を0.5に（砦の段の fortHold と同じ型。数・本人の刃・寄せる動きは変えない）。?k1219yk=0 で前
     if (F.dp.i === 4 && F.k02YonK0 == null) F.k02YonK0 = rt.stats.kills;
     const yonHold = !K1219YK_OFF && !K1219YM_OFF && F.dp.i === 4 && rt.stats.kills - F.k02YonK0 < 6;
-    g.dmgMult = !near ? 0.3 : fortHold ? 0.25 : yonHold ? 0.5 : 0.85;
+    const kitaHold = !K1224GK_OFF && F.dp.i === 2 && !F.northBroke && F.k02KitaArr != null && rt.stats.kills - F.k02KitaK0 < 4 && rt.t - F.k02KitaArr < 40;   // 12/24 段2 の本人の討ち（北岸の段の kitaWait と同じ）
+    g.dmgMult = !near ? 0.3 : fortHold ? 0.25 : (yonHold || kitaHold) ? 0.5 : 0.85;
     F.k02FortHold = fortHold;
     if ((F.dp.i === 2 && F.northBroke) || (F.dp.i === 4 && F.k02March)) continue;
     if (g === F.hitotsu && F.iinumaOut && !F.otsukaDone) continue;   // 大塚と飯沼の一騎打ちの間は otsukaTick が動かす
@@ -870,7 +871,10 @@ const k02_kawada = {
   fujinWakeHold: (rt, g) => {
     const F = rt.flags;
     if (F.dp?.on && F.dp.i === 2 && F._k02s2T == null) F._k02s2T = rt.t;
-    if (g.team !== 1 || F.northBroke || F._k02s2T == null || rt.t - F._k02s2T < 90) return false;
+    // 12/24 05:00 UTC クラウド（持ち主 k02・段2 の本人の討ち 0〜3）：act bot --mobile 描かず 0437・0444 の足跡で、本人が柵の際（z −50〜−61）に着く
+    //   段の三十〜六十秒に、起きた木造の後備・岐阜方の後詰・旗本の後ろ（十五〜二十一人）が本人へ寄せ、命が三割〜0 まで落ちて退き、旗本を討てず討1〜2。
+    //   → 柵の口から五十歩より遠い塊を起こさず持ち場に置くのを、段②の九十秒からでなく四十秒からに（数・強さ・崩れた後の起こしは同じ）。?k1224wh=0 で前
+    if (g.team !== 1 || F.northBroke || F._k02s2T == null || rt.t - F._k02s2T < (K1224WH_OFF ? 90 : 40)) return false;
     let x = 0, z = 0, n = 0;
     for (const u of g.units) if (u.alive) { x += u.pos.x; z += u.pos.z; n++; }
     return n > 0 && Math.hypot(x / n - GATE.x, z / n - GATE.z) > 50;
@@ -1326,7 +1330,12 @@ const k02_kawada = {
       const atG = atG0 || (!/[?&]k1224ag=0\b/.test(globalThis.location?.search || '') && F._k02atGT != null && rt.t - F._k02atGT < 20 && Math.hypot(PP.x - GUARD.x, PP.z - GUARD.z) < 60);
       // 段が始まる前に旗本が全滅すると foes は空の組を登録しない。
       // 本人が北岸に着いた後は、残兵ゼロとして退却へ進める。
-      if (!F.gumasaDown && atG && (!g || (!g._dpFill && guardStrength(g, (q) => Math.hypot(q.x - GUARD.x, q.z - GUARD.z) < 30) <= 6))) F.gumasaDown = true;
+      // 12/24 05:05 UTC クラウド（持ち主 k02・段2 の本人の討ち 0〜3）：act bot --mobile 描かず 0455-2 の足跡で、本人が柵の口へ着いた時は旗本が味方の刃で
+      //   三十歩内六人まで減っていて、着いて数秒で段が済み討1。→ 柵の口に着いてからこの段で本人が四人討つか、着いて四十秒たつまでは旗本を崩さない
+      //   （その間は味方の刃も米野と同じ0.5・paceFriends）。数・強さ・旗本の補いは同じ。?k1224gk=0 で前（後備の起こしの留め k1224wh と組で）
+      if (atG && F.k02KitaArr == null) { F.k02KitaArr = rt.t; F.k02KitaK0 = rt.stats.kills; }
+      const kitaWait = !K1224GK_OFF && F.k02KitaArr != null && rt.stats.kills - F.k02KitaK0 < 4 && rt.t - F.k02KitaArr < 40;
+      if (!F.gumasaDown && atG && !kitaWait && (!g || (!g._dpFill && guardStrength(g, (q) => Math.hypot(q.x - GUARD.x, q.z - GUARD.z) < 30) <= 6))) F.gumasaDown = true;
       if (g && !F.gumasaDown) g.noRout = true;
       // 木造の旗本が五人を切ったら、木造は岐阜へ退き、北岸の守りは崩れて段が済む（木造は討たせない）
       if (F.gumasaDown && !F.northBroke) {
@@ -1560,6 +1569,8 @@ const K1219FC_OFF = typeof location !== 'undefined' && /[?&]k1219fc=0\b/.test(lo
 const K1219NW_OFF = typeof location !== 'undefined' && /[?&]k1219nw=0\b/.test(location.search);
 const K1219YF_OFF = typeof location !== 'undefined' && /[?&]k1219yf=0\b/.test(location.search);
 const K1219YK_OFF = typeof location !== 'undefined' && /[?&]k1219yk=0\b/.test(location.search);
+const K1224WH_OFF = typeof location !== 'undefined' && /[?&]k1224wh=0\b/.test(location.search);
+const K1224GK_OFF = typeof location !== 'undefined' && /[?&]k1224gk=0\b/.test(location.search);
 const K1219MV_OFF = typeof location !== 'undefined' && /[?&]k1219mv=0\b/.test(location.search);
 const K1220WS_OFF = typeof location !== 'undefined' && /[?&]k1220ws=0\b/.test(location.search);   // 12/20 逆寄せの波の弓・鉄砲は本人の十m 内で脇差を抜く
 const K1220YU_OFF = typeof location !== 'undefined' && /[?&]k1220yu=0\b/.test(location.search);   // 12/20 続きの段で山内の手を本人の東へ寄せる

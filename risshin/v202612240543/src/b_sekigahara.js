@@ -47,6 +47,7 @@ const K1223SR = typeof location === 'undefined' || !/[?&]k1223sr=0(&|$)/.test(lo
 //   着く前に戦が終わった）：義弘の隊と殿は、前へ駆け出した島津の陣（表の軽い描き）から抜け出る形（_swapIn）で道の頭に組み、殿は義弘の後ろから道を下って持ち場へ（数・刃・強さは同じ）。?k1223sw=0 で前
 const K1223SW = typeof location === 'undefined' || !/[?&]k1223sw=0(&|$)/.test(location.search);
 const K1223YS = typeof location === 'undefined' || !/[?&]k1223ys=0(&|$)/.test(location.search);
+const K1224TD = typeof location === 'undefined' || !/[?&]k1224td=0(&|$)/.test(location.search);   // 島津の段の締め：豊久が本人へ馬を向けて一騎打ち（討てば本人の手柄・四十秒で今まで通り）
 const K1224SF = typeof location === 'undefined' || !/[?&]k1224sf=0(&|$)/.test(location.search);   // 捨て奸の段の寄せを島津方（faction shimazu）で組む＝大谷方の見張りに崩されない
 const K1224FB = typeof location === 'undefined' || !/[?&]k1224fb=0(&|$)/.test(location.search);   // 段の寄せの出所を本人から百二十m 内へ寄せる
 const K1219HF = typeof location === 'undefined' || !/[?&]k1219hf=0(&|$)/.test(location.search);
@@ -1319,6 +1320,7 @@ const sekigahara = {
         a = prev ? prev(u, a, src) : a;
         const T = F.toyo;
         if (!(a > 0) || !T || u.group !== T || F.step !== 4 || F.toyoEnd || T.routed || !src || src.isPlayer || src.team === u.team) return a;
+        if (F.tyDuel && u.type === 'busho') return Math.min(a, Math.max(0, u.hp - u.maxHp * 0.3));   // 一騎打ちの間、豊久は味方の刃で討たれない（本人の手柄に残す）
         if (T.count > 12 || rt.stats.kills - (F.k4 || 0) >= 6) return a;
         return Math.min(a, Math.max(0, u.hp - u.maxHp * 0.3));
       };
@@ -2237,7 +2239,23 @@ const sekigahara = {
       // 12/19 12:50 UTC クラウド 関ヶ原の持ち主（act bot 携帯 1228-2：島津の段 762→1034秒・捨て奸の段の途中の1080秒で戦の刻限〔失〕）：打ち切りの三百秒を、捨て奸の段が収まる 960秒 まで（百四十秒より早めない）。?k1219yl=0 で前
       // 12/23 20:50 UTC クラウド 関ヶ原の持ち主（act bot 携帯 描かず 2032：島津の段 705→832秒の127秒で討4・殿は本人二人討ちと三割半減りで崩れた＝★「島津の段の討ちの薄さ」）：
       //   殿を崩すのは本人がこの段で六人討ってから（刻の打ち切り 960秒まで・殿が皆討たれれば今まで通り）。?k1223k6=0 で前
-      } else if (F.toyoLast && !F.toyoEnd && (K4OFF || rt.stats.kills - (F.k4 || 0) >= (K1223K6 ? 6 : 2) || rt.t - F.stepT > (K1219YL ? Math.min(300, Math.max(140, 960 - F.stepT)) : 300)) && (rt.t - F.stepT > 140 || R.count <= (F.toyoPeak || 0) * 0.65)) {
+      } else if (F.toyoLast && !F.toyoEnd && (F.tyDuel || K4OFF || rt.stats.kills - (F.k4 || 0) >= (K1223K6 ? 6 : 2) || rt.t - F.stepT > (K1219YL ? Math.min(300, Math.max(140, 960 - F.stepT)) : 300)) && (rt.t - F.stepT > 140 || R.count <= (F.toyoPeak || 0) * 0.65)) {
+        // 12/24 04:50 UTC クラウド 関ヶ原の持ち主（act bot 三連 0417・0420・0423 の三本とも手柄 名0・「もっと強い奴と斬り合いたい」）：
+        //   殿を崩す時、豊久は追い手の槍で台本のまま討たれていた（討った者 null）＝本人が名のある将を討てる所が無かった。
+        //   本人が豊久の四十m 内にいれば、豊久が本人へ馬を向けて名乗り、一騎打ち（army_duel の見せ方・殿の兵は輪になる）。本人が討てば本人の手柄。
+        //   四十秒・本人が倒れる・二十四m 離れる時は今まで通り追い手の槍で討たれて殿が崩れる（その間、味方の刃では豊久を三割より下へ削らない）。?k1224td=0 で前
+        const tyU = R.units.find((u) => u.type === 'busho' && u.alive), PU4 = rt.player.u;
+        const tyNear = tyU && PU4 && PU4.alive && !PU4.downed && Math.hypot(tyU.pos.x - PU4.pos.x, tyU.pos.z - PU4.pos.z) < 40;
+        if (K1224TD && !F.tyDuel && tyNear && !rt.army.duel) {
+          F.tyDuel = rt.t;
+          tyU.invuln = false; tyU.noTarget = false; tyU.duelOpponent = true; tyU.announced = true;
+          R.noRout = true; R.focus = PU4; R.order = 'attack'; R.seekRange = 60; R.aggro = 40;
+          rt.say('島津豊久', '我こそは島津中務少輔豊久！　そこの足軽、相手にとって不足なし。参れ！', 4);
+        } else if (F.tyDuel && tyU && rt.t - F.tyDuel < 40 && PU4 && PU4.alive && Math.hypot(tyU.pos.x - PU4.pos.x, tyU.pos.z - PU4.pos.z) < 24) {
+          if (R.focus !== PU4) R.focus = PU4;   // 一騎打ちの間は何もしない（共通の寄せが focus を外したら戻す）
+        } else {
+        if (tyU) tyU.duelOpponent = false;
+        if (rt.army.duel && rt.army.duel.foe === tyU) rt.army.duelEnd(false, '');
         // 12/05 11:40 UTC：刻限を待たず、殿が一番多かった時の三割半を討たれたら崩れる（本人と藤堂の手の斬り合いで崩す）
         // それでも残れば、追いついた井伊の赤備えと押し包んで崩す（戦は止めない）
         F.toyoEnd = true;
@@ -2249,6 +2267,7 @@ const sekigahara = {
         if (ty) { ty.invuln = false; ty.hp = 0; rt.army.kill(ty, null); }
         // 倒れて手当ての間の頭が残っても、殿の残りはここで崩れて南東へ散る
         R.routed = true; R.order = 'flee'; calm(R);
+        }
       }
     }
   },
