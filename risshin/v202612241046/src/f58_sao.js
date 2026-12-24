@@ -5,9 +5,7 @@ import * as THREE from 'three';
 //   骨の人は骨の手、焼いた動き（vat）の兵は crowd_vat.js の今のコマの手（vatHandAt）。焼いた動きの旗持ちの隊旗（battle.js attachStd）も同じく寄せる（骨の旗持ちは F66 の ?f66std）。
 //   置く所は三つ：orphan_flags.js の付いて歩く所（手の体の根からの差を今の u.pos へ足す）・腕を動かし終えた所（humans_animate.js）・描く直前（units.js の vatDraw の後）。既定は切（?f58sao=1 で入れる）
 // 読み込みの輪を作らないよう、ほかの部品は import しない（焼いた動きの手は crowd_vat.js が setF58VatHand で渡す・持たれた竿は付いて歩く所で覚える）
-const F58_SAO_Q = typeof location !== 'undefined' && /[?&]f58sao=1\b/.test(location.search);
-// 12/24：実行時の口（globalThis.__apx.f58sao）も URL と OR（F60 の同じコマの前後の道具が切り替える）
-export const f58SaoOn = () => F58_SAO_Q || !!(globalThis.__apx && globalThis.__apx.f58sao);
+export const F58_SAO = typeof location !== 'undefined' && /[?&]f58sao=1\b/.test(location.search);
 const F59_F66 = typeof location !== 'undefined' && /[?&]f66std=1\b/.test(location.search);   // 12/23 F59：F66 の隊旗の寄せが入っている時（下の _std）
 let vatHandAt = () => null; export function setF58VatHand(fn) { vatHandAt = fn; }
 // 手が体の根（竿の元の根）からこれより遠い時は寄せない（倒れ・引きずりの途中）。焼いた動きの歩き・構えで手が 0.8〜0.95m 前に出る姿があり 0.8 では届かなかった（上杉 八幡原）
@@ -26,7 +24,7 @@ function handOf(u, sd) {
 }
 // 竿の根を置く所（abs＝手の真下そのまま・偽＝手の根からの差を今の u.pos へ足す）。手が根から 0.8m より遠い（倒れ・引きずり）・手が読めない時は null＝今まで通り 0.32m の横
 export function f58SaoAt(g, u, abs) {
-  if (!f58SaoOn()) return null;
+  if (!F58_SAO) return null;
   HELD.add(g);
   const free = freeOf(u);
   for (const sd of [free, free === 'Right' ? 'Left' : 'Right']) {
@@ -66,13 +64,13 @@ function _std(u) {
 }
 // humans_animate.js の腕の所（F66 の f66Std の直後）が呼ぶ：焼いた動きで描かれている旗持ちでも骨の人が裏で動かされ、F66 が見えない骨の手へ竿を寄せ直す
 //   （上杉 八幡原の画面の外寄りの旗持ちで 0.17〜0.46m）。焼いた動きの手へ置き直して、描く体の手と揃える
-export function f58Std(u) { if (f58SaoOn() && u.vatOn && u.vat && u.mesh && !humShown(u)) _std(u); }
+export function f58Std(u) { if (F58_SAO && u.vatOn && u.vat && u.mesh && !humShown(u)) _std(u); }
 let _army = null;
 // 12/24 F51（?f51leak=1 の時だけ）：_army（前の戦の軍）と HELD（前の戦の竿の組）が次の戦の一コマ目まで残り、Army.lethal.rt・組の onArrive から前の戦（Battle）が
 //   題へ戻った後も丸ごと残った（旗の全部入り・携帯の道で毎戦。?f58sao 一本で出る・写しの根からの道はこの二本）。戦の片付けで忘れる（次の戦の一コマ目で忘れるのと同じ）
-if (f58SaoOn() && typeof location !== 'undefined' && /[?&]f51leak=1(&|$)/.test(location.search)) (globalThis.__f51leakHooks ||= []).push(() => { _army = null; HELD.clear(); });
+if (F58_SAO && typeof location !== 'undefined' && /[?&]f51leak=1(&|$)/.test(location.search)) (globalThis.__f51leakHooks ||= []).push(() => { _army = null; HELD.clear(); });
 export function f58SaoDraw(army) {
-  if (!f58SaoOn()) return; if (army !== _army) { _army = army; HELD.clear(); return; }   // 戦が替われば前の戦の竿を忘れる
+  if (!F58_SAO) return; if (army !== _army) { _army = army; HELD.clear(); return; }   // 戦が替われば前の戦の竿を忘れる
   if (HELD.size) for (const g of HELD) _redo(g);
   const U = army.units; for (let i = 0, n = U.length; i < n; i++) { const u = U[i]; if (u.stdHeld && u.alive && u.mesh) _std(u); }
 }

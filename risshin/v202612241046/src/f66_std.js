@@ -3,9 +3,7 @@ import * as THREE from 'three';
 //   近い旗持ちの手と竿の芯が 0.11〜0.6m 離れていた（伊達 相馬 738 回に 612 回）。腕を動かし終えた所で、竿の傾きはそのまま、空いた手（得物を持つ手の逆）の高さで竿の芯が手のひらを通るように
 //   竿の根の置き場（x・z）だけを寄せる（形・色・大きさ・兵の体は変えない）。既定は切（?f66std=1 で入れる）
 //   呼ぶ所は二つ：humans_animate.js（腕を動かし終えた所）と battle.js（隊旗の傾き・振り〔下知の振り・dip〕を付けた後。腕を動かすのが一コマおきの兵でも、傾きの変わったコマで外れない）
-const F66_STD_Q = typeof location !== 'undefined' && /[?&]f66std=1\b/.test(location.search);
-// 12/24：実行時の口（globalThis.__apx.f66std）も URL と OR（F60 の同じコマの前後の道具が切り替える）
-export const f66StdOn = () => F66_STD_Q || !!(globalThis.__apx && globalThis.__apx.f66std);
+export const F66_STD = typeof location !== 'undefined' && /[?&]f66std=1\b/.test(location.search);
 // 馬印・手持ちの幟の竿を右の拳へ寄せる（humans_animate.js の F12 の寄せと同じ形）。既定は切（?f66uma=1 で入れる）
 export const F66_UMA = typeof location !== 'undefined' && /[?&]f66uma=1\b/.test(location.search);
 const _f66H = new THREE.Vector3(), _f66M = new THREE.Vector3(), _f66D = new THREE.Vector3();
@@ -56,7 +54,7 @@ export function f66StdFinal(battle) {
 // 12/23 F58（F66 の続きを引き取り・?f66std の中）：骨の旗持ちは腕を一コマおきに動かすと、動かさないコマには上の寄せが掛からず、竿が元の置き場（体の根の横 0.34m）で描かれた
 //   （九つの家 135 戦の 844×390 で 13 コマ・874×402 で引田・掛川の 2 コマ・0.11〜0.28m）。描く直前（units.js の束ねの前）に、今の骨の手（＝描く姿）でもう一度寄せる
 export function f66StdDraw(army) {
-  if (!f66StdOn() || !army) return;
+  if (!F66_STD || !army) return;
   const U = army.units;
   for (let i = 0, n = U.length; i < n; i++) {
     const u = U[i]; if (!u.stdHeld || !u.alive || u.vatOn || !u.mesh) continue;

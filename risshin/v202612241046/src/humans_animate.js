@@ -1,8 +1,8 @@
 // 人の処理：人の動作。外部向けの入口は humans.js。
 const K1402 = typeof location !== 'undefined' && !(globalThis.__k71off ? globalThis.__k71off('k1402') : /[?&]k1402=0/.test(location.search));
-import { f66StdOn, F66_UMA, f66Std } from './f66_std.js';
+import { F66_STD, F66_UMA, f66Std } from './f66_std.js';
 const K1305G = typeof location === 'undefined' || !/[?&]k1305=0\b/.test(location.search);   // K1289・K1305：離れた人の手も握りの形に
-import { f58SaoOn, f58Sao, f58Std } from './f58_sao.js';
+import { F58_SAO, f58Sao, f58Std } from './f58_sao.js';
 import * as THREE from 'three';
 import { ARMY, WORLD } from './humans_context.js';
 import { mulMW } from './mat_mul.js';
@@ -1050,9 +1050,9 @@ function driveHuman0(h, dt, fine = true, arms = true) {
   else sway(h, dt);
   // 12/04 F11：倒れる間の武器は、腕の最後の形（物理の倒れ ragdoll47・地面への当ての後）の手へ付ける。途中で付けると、後から動いた腕から 0.2〜0.4m 離れた（天王寺）
   deathGrip(h, B, u, w, fallen);
-  if (f66StdOn() && u.stdHeld && !fallen) f66Std(u, B, w);
-  if (f58SaoOn() && u.stdHeld && !fallen) f58Std(u);   // 12/19 F58：焼いた動きで描く旗持ちは、F66 の骨の手でなく描く体の手へ
-  if (f58SaoOn() && u._k2Flag && !fallen) f58Sao(u);   // 12/19 F58：兵に持たせた場の幟・馬印の竿を空いた手へ（?f58sao=1）
+  if (F66_STD && u.stdHeld && !fallen) f66Std(u, B, w);
+  if (F58_SAO && u.stdHeld && !fallen) f58Std(u);   // 12/19 F58：焼いた動きで描く旗持ちは、F66 の骨の手でなく描く体の手へ
+  if (F58_SAO && u._k2Flag && !fallen) f58Sao(u);   // 12/19 F58：兵に持たせた場の幟・馬印の竿を空いた手へ（?f58sao=1）
 }
 function deathGrip(h, B, u, w, fallen) {
   const hd = u.hand, wp = u.wpn, held = DEATH_GRIP && fallen && hd && hd.parent && wp && !u.mounted && !u.dragging && (wp.parent === hd || wp.parent && wp.parent.parent === hd);

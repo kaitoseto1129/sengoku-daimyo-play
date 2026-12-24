@@ -5,7 +5,6 @@ const kanji = (s) => { let n = 0, cur = 0; for (const c of s) { if (c === '千')
 const D = '(\\d[\\d,]*)';
 const NAME = { 留吉: 'Tomekichi', 与作: 'Yosaku', 弥助: 'Yasuke', 小平次: 'Kobeiji', 亀吉: 'Kamekichi' };
 const NAME2 = { 喜三郎: 'Kisaburo', 兵太: 'Hyota', 太郎左: 'Tarozae', 清蔵: 'Seizo', 藤八: 'Tohachi', 長井甲斐守: 'Nagai Kai-no-kami' };
-const ERA = { 元亀: 'Genki', 天正: 'Tensho', 永禄: 'Eiroku', 弘治: 'Koji', 天文: 'Tenbun', 文禄: 'Bunroku', 慶長: 'Keicho' };
 const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th');
 const E = [
   // 森部・金ヶ崎の任務
@@ -195,20 +194,6 @@ const E = [
   [/^(\d+)貫(\d+)文$/, (m) => `${m[1]} kan ${m[2]} mon`],
   [/^褒美 ([一二三四五六七八九十]+)貫([一二三四五六七八九十]+)文$/, (m) => `Reward ${kanji(m[1])} kan ${kanji(m[2])} mon`],
   ['金ヶ崎の城は降った。木下勢と共に、峠道の朝倉勢を押し返そう。', 'Kanegasaki Castle has fallen. Let us push back the Asakura on the pass road together with Kinoshita’s men.'],
-
-  // ---- 全206戦を T=240 の見える字の流しで拾った残り（12/24 F83） ----
-  ['加茂城を攻める羽柴の手の侍大将', 'Samurai commander of Hashiba’s force attacking Kamo Castle'], ['佐竹・蘆名らの連合の旗本の侍大将', 'Samurai commander of the Satake–Ashina coalition guard'],
-  ['高原城の伊東方の新手の侍大将', 'Samurai commander of the Ito fresh troops at Takahara Castle'], ['高原城の伊東方の旗本の侍大将', 'Samurai commander of the Ito guard at Takahara Castle'],
-  ['城兵の大勢の新手の侍大将', 'Samurai commander of the garrison’s fresh troops'],
-  [/^(.+?)の(先手の新手|弓衆の新手|二の手の新手|二の手|先手|弓衆|鉄砲衆|新手|旗本|伏兵|本隊|赤備え|手)の侍大将$/, (m, tr) => {
-    const U = { 先手の新手: 'fresh vanguard', 弓衆の新手: 'fresh archers', 二の手の新手: 'fresh second wave', 二の手: 'second wave', 先手: 'vanguard', 弓衆: 'archers', 鉄砲衆: 'gunners', 新手: 'fresh troops', 旗本: 'guard', 伏兵: 'ambushers', 本隊: 'main force', 赤備え: 'Red Devils', 手: 'force' };
-    const o = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(o) ? undefined : `Samurai commander of ${o}’s ${U[m[2]]}`; }],
-  ['武田・徳川軍の侍大将を討て', 'Kill the samurai commanders of the Takeda–Tokugawa army'],
-  [/^(元亀|天正|永禄|弘治|天文|文禄|慶長)(元|[一二三四五六七八九十]+)年([一二三四五六七八九十]+)月([一二三四五六七八九十]+)日（旧暦）$/, (m) => `${ord(kanji(m[4]))} day of the ${ord(kanji(m[3]))} month, ${ERA[m[1]]} ${m[2] === '元' ? 1 : kanji(m[2])} (lunar)`],
-  [/^(元亀|天正|永禄|弘治|天文|文禄|慶長)(元|[一二三四五六七八九十]+)年([一二三四五六七八九十]+)月(上旬|中旬|下旬)$/, (m) => `${({ 上旬: 'Early', 中旬: 'Mid', 下旬: 'Late' })[m[4]]} ${ord(kanji(m[3]))} month, ${ERA[m[1]]} ${m[2] === '元' ? 1 : kanji(m[2])}`],
-  ['小谷城：尾根に沿って、城の区画が連なる山城。', 'Odani Castle: a mountain castle whose compounds line the ridge.'], ['尾根に沿って、城の区画が連なる山城。', 'A mountain castle whose compounds line the ridge.'],
-  ['風雨の峠道。観音丸の一揆勢を押し返せ。退く敵を追って木戸を抜け、郭を取れ。', 'A pass road in wind and rain. Push back the Ikko rebels at Kannonmaru. Chase the retreating enemy through the gate and take the bailey.'],
-  ['七尾城は落ちた。上杉謙信は撤退を見抜き、雨の中で追手を送る。背後は増水した手取川。篝火で追手を止め、合図で浅瀬を渡れ。', 'Nanao Castle has fallen. Uesugi Kenshin has seen through the withdrawal and sends pursuers through the rain. The Tedori River, in flood, lies behind you. Hold the pursuers off with bonfires and cross the shallows on the signal.'],
   [/^負け：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Defeat: ${x}`; }],
   [/^評定の理由：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Reason for the rating: ${x}`; }],
   [/^理由：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Reason: ${x}`; }],

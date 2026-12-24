@@ -1241,14 +1241,6 @@ export class WorldTerrain {
     //   描く順を 0→0.4（順 0 の不透明の後・0.5 以上の物の前）に回し、隠れる画素は奥行きの試しで計算ごと捨てる（画は同じ・F17 の設楽原の手を全戦へ）。
     //   高遠 d14 の同じコマで −9〜22%（docs/status/f03_d14_omosa.md）。?f03gorder=0 で前
     if (!(typeof location !== 'undefined' && /[?&]f03gorder=0/.test(location.search))) mesh.renderOrder = 0.4;
-    // 12/24 F73 ?f73zpre=1（既定は切・画は同じ）：地面は一枚の形を三角の並びの順に描くので、奥の山を重い式で塗ってから手前の山で塗り直す所がある。
-    //   同じ形・同じ置き場で奥行きだけを先に描く一枚（色は書かない・影を出さない・当たりを取らない）を地面の子に付け、地面の直前に描く。本の地面は手前の画素だけを塗る
-    //   （頂点の式は同じなので奥行きは同じ値になり LessEqual で通る）。d15 230 秒で違う画素は地面に 0・一コマ −2〜−8%（この箱の揺れの内・実機で量る）
-    if (typeof location !== 'undefined' && /[?&]f73zpre=1(&|$)/.test(location.search)) {
-      const zm = new THREE.MeshBasicMaterial({ colorWrite: false }); zm.name = 'f73zpre'; zm.userData.camNearSolid = true;
-      const zp = new THREE.Mesh(geo, zm); zp.name = 'f73zpre'; zp.renderOrder = mesh.renderOrder - 0.01; zp.castShadow = false; zp.receiveShadow = false; zp.raycast = () => {}; zp.userData.noFreeze = true;
-      mesh.add(zp);
-    }
     // 11/14 K287（真上から見ると 地面の端の外が白い空白）：地形の外へ 大きな遠景の地面を一枚敷く（地形の最も低い所の少し下・霧で空へ溶ける）。二枚の三角形だけ
     try {
       let lo = 1e9; const H = this.half || 300;

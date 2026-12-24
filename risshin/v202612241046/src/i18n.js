@@ -287,16 +287,7 @@ export function numFix(t) {
     .replace(/\b1 (man|soldier|enemy|ally|squad|unit|gunner|archer|horseman|spearman|member) (are|were|have|fall|hold|join|stay|go|come|remain|reach|break|attack|guard|march|wait|stand|face|push|rush|charge|retreat|cross|burn|do)\b/g, (m, n, v) => `1 ${n} ${({ are: 'is', were: 'was', have: 'has', go: 'goes', do: 'does' })[v] || v + 's'}`)
     .replace(/\b(Kills|Gold|Merit|Troops|Morale|Wounded|Score|Rank|Allies|Enemy|Squad|Men):(?=\d)/g, '$1: ').replace(/\b(Promotion|Reward|Rewards|Result|Next|Note|Cost|Effect|Requires):(?=[A-Z])/g, '$1: ');
 }
-// 12/24 F51（?f51en=1 の時だけ・既定は切）：英語の表の二つが呼び合い（en_map_names_k516.js の『漢字2〜5字』→ 城を足して引く／i18n_en_f62_miss.js の『〇〇城城』→ 城を一つ減らして引く）、
-//   「A城」→「A城城」→「A城」と戻って終わらず、?lang=en で戦の支度が RangeError で止まった（main 247ff6b417f・桶狭間）。同じ字を訳している途中にもう一度呼ばれたら元の字を返す（回らない字の訳は同じ）
-const F51EN = typeof location !== 'undefined' && /[?&]f51en=1(&|$)/.test(location.search);
-const TR_BUSY = new Set();
 export function tr(s) {
-  if (!F51EN || typeof s !== 'string') return trCore(s);
-  if (TR_BUSY.has(s)) return s;
-  TR_BUSY.add(s); try { return trCore(s); } finally { TR_BUSY.delete(s); }
-}
-function trCore(s) {
   if (LANG !== 'en' || typeof s !== 'string' || !s || !JA.test(s)) return s;
   const hit = memo.get(s); if (hit !== undefined) return hit;
   const lead = s.match(/^\s*/)[0], tail = s.match(/\s*$/)[0], core = s.trim().replace(/\u200b/g, '');   // 折り目の幅0の空白は外して引く

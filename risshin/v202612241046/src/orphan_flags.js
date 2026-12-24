@@ -5,7 +5,7 @@ const OFF = typeof location !== 'undefined' && /[?&]orphanflag=1\b/.test(locatio
 import { Vector3 } from 'three';
 import { onBattleExit } from './f63_leak.js';
 import { noboriAll, poleAll } from './props.js';
-import { f58SaoOn, f58SaoAt } from './f58_sao.js';
+import { F58_SAO, f58SaoAt } from './f58_sao.js';
 // 11/30 K470（kaito「宙に浮く旗・旗だけ立つ所を無くす」）：30m では人のいない所に幟だけ立つ（描かずで 6 戦の見える幟の 4〜7 割が 8m 内に誰もいない）。
 //   本能寺（持ち手 4.5m）にならい、8m 内に兵がいる時だけ立てる。境で点いたり消えたりしないよう、消すのは 10m 離れてから。
 const R = 8, R_OFF = 10, SLICES = 30, P = new Vector3();
@@ -63,7 +63,7 @@ function visit(u) {
 function follow(grp, u, sc) {
   if (grp.parent !== sc) sc.attach(grp);
   const h = u.heading ?? u.mesh?.rotation.y ?? 0; let x = u.pos.x + Math.cos(h) * SIDE, z = u.pos.z - Math.sin(h) * SIDE; const y = u.pos.y + LIFT;
-  if (f58SaoOn()) { const q = f58SaoAt(grp, u); if (q) { x = q.x; z = q.z; } }   // 12/19 F58：腕の所（f58_sao.js）で手へ寄せた差で置く（?f58sao=1）
+  if (F58_SAO) { const q = f58SaoAt(grp, u); if (q) { x = q.x; z = q.z; } }   // 12/19 F58：腕の所（f58_sao.js）で手へ寄せた差で置く（?f58sao=1）
   const p = grp.position;
   if (Math.abs(p.x - x) + Math.abs(p.z - z) + Math.abs(p.y - y) < 0.02) return;
   // 12/05 クラウドせ：据えた台の上の撃ち手（u.k2FlagFace＝真田丸の塀）は、布の面を兵の向き（寄せ手）へ向ける。歩く兵の幟は後ろへ流す今のまま
@@ -122,7 +122,7 @@ function poleTick(b) {
     if (u.camHidden) { poleHide(g); continue; }   // 持ち手がカメラの前で隠れている間は、馬印も一緒に隠す（竿だけ宙に残さない）
     if (!g.visible) { g.visible = true; ud.orphanHid = false; }
     const h = u.heading ?? u.mesh?.rotation.y ?? 0, y = u.pos.y, p = g.position; let x = u.pos.x + Math.cos(h) * SIDE, z = u.pos.z - Math.sin(h) * SIDE;
-    if (f58SaoOn()) { const q = f58SaoAt(g, u); if (q) { x = q.x; z = q.z; } }   // 12/19 F58：馬印も手へ寄せた差で（?f58sao=1）
+    if (F58_SAO) { const q = f58SaoAt(g, u); if (q) { x = q.x; z = q.z; } }   // 12/19 F58：馬印も手へ寄せた差で（?f58sao=1）
     if (Math.abs(p.x - x) + Math.abs(p.z - z) + Math.abs(p.y - y) < 0.02) continue;
     p.set(x, y, z); g.rotation.y = h; g.updateMatrixWorld(true);
   }

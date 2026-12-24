@@ -8,9 +8,6 @@ import * as THREE from 'three';
 //   形・色・大きさ・兵の体・束の位置の値・当たりは変えない。自分で自動から止めた行列だけを次のコマの初めに自動へ戻す（他の留め〔gripHold・F12・馬上の下げ〕の行列は戻さない）
 export const F85_TE = typeof location !== 'undefined' && /[?&]f85te=1(&|$)/.test(location.search);
 const _P = new THREE.Vector3(), _M = new THREE.Vector3(), _A = new THREE.Vector3(), _D = new THREE.Vector3(), _G = new THREE.Vector3();
-// 仲間を引きずる間（u.dragging）は、F24 の ?f24yari と同じく得物を拳へ寄せる（F24 は humans_animate.js の F12 の寄せを引く間も効かせた・F24YARI_D）。
-//   ?f24yari の無い時は前のまま外す（道明寺 52 秒の侍の刀が束ごと 0.85m 離れた・iPhone 932×430）
-const F24D = typeof location !== 'undefined' && /[?&]f24yari=1(&|$)/.test(location.search);
 export const F85_STAT = { n: 0, fix: 0, ms: 0, calls: 0 };
 export function f85TeDraw(army) {
   if (!F85_TE || !army || (typeof window !== 'undefined' && window.__f85off)) return;
@@ -21,7 +18,7 @@ export function f85TeDraw(army) {
     const hd = u.hand, wp = u.wpn;
     // 前のコマに自分で止めた行列は、誰も書いていなければ自動へ戻す（units.js の置き方へ）
     if (h.f85m) { const e = hd && hd.matrix.elements; if (hd && h.f85auto && !hd.matrixAutoUpdate && e[12] === h.f85m[0] && e[13] === h.f85m[1] && e[14] === h.f85m[2]) { hd.matrixAutoUpdate = true; hd.matrixWorldNeedsUpdate = true; hd.updateMatrixWorld(true); if (h.mtMat) h.mtMat = false; } h.f85m = null; }
-    if (!hd || !wp || !hd.parent || wp.parent !== hd && wp.parent?.parent !== hd || wp.visible === false || !u.alive || u.dying || u.dragging && !F24D || u.ramGrip || h.cmdHid) continue;
+    if (!hd || !wp || !hd.parent || wp.parent !== hd && wp.parent?.parent !== hd || wp.visible === false || !u.alive || u.dying || u.dragging || u.ramGrip || h.cmdHid) continue;
     if (u.isPlayer && (u.fpk || 0) > 0.5) continue;
     const w = u.wpnKind || u.lookWeapon, std = w === 'none' && !!(wp.userData && wp.userData.standard);   // 馬印・手持ちの幟（竿は得物の縦の軸・右手）も同じく（姉川・箕作 28 秒の幟 0.21m）
     if (w !== 'spear' && w !== 'sword' && w !== 'gun' && w !== 'bow' && w !== 'naginata' && !std) continue;

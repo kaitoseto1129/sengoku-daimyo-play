@@ -1,7 +1,7 @@
 import { F63UI as F63UI_B } from './mission_pin_target.js';   // 12/23 F63 ?f63ui の口（warmStep の写しの作り置き）
 import { k1345Prewarm } from './k1345_buhin.js';
 import { ARMY_STRENGTH } from './army_scale.js';   // 12/22 K1234 兵の多い戦の濃さ
-import { f66StdOn, f66Std, f66StdFinal } from './f66_std.js';
+import { F66_STD, f66Std, f66StdFinal } from './f66_std.js';
 import { fillGateGaps } from './gate_fill.js';   // K665・K666 門の脇の隙間
 import { F63LEAK, runBattleExit } from './f63_leak.js';
 import { F44LEAK, runF44Exit } from './f44_leak.js';
@@ -3052,7 +3052,7 @@ export class Battle extends BattleShape {
   // 12/11 改修17 t45：部品ごとの時間（sub_prof.js・window.__subprof で入る）。本の update は _update
   update(dt, input, controlDt = dt) {
     // 12/14 spawn_hide.js：一コマの終わり（描く前）に、見える所へ新しく出た敵を画面の外へ移す
-    try { return this.update0(dt, input, controlDt); } finally { if (f66StdOn()) { try { f66StdFinal(this); } catch (e) { /* 12/23 F59：寄せ直せなければ前のまま */ } } try { spawnHide(this); } catch (e) { /* 移せなければ元のまま */ } try { warpGuard(this); } catch (e) { /* 12/16 Kaito：一コマの飛びの見張り（warp_guard.js）が出来なくても戦は進む */ } try { popWatch(this); } catch (e) { /* 数えられなくても戦は進む */ } }
+    try { return this.update0(dt, input, controlDt); } finally { if (F66_STD) { try { f66StdFinal(this); } catch (e) { /* 12/23 F59：寄せ直せなければ前のまま */ } } try { spawnHide(this); } catch (e) { /* 移せなければ元のまま */ } try { warpGuard(this); } catch (e) { /* 12/16 Kaito：一コマの飛びの見張り（warp_guard.js）が出来なくても戦は進む */ } try { popWatch(this); } catch (e) { /* 数えられなくても戦は進む */ } }
   }
   update0(dt, input, controlDt = dt) {
     // 12/16 クラウドせ：戦の定義（def）を V8 の速い形へ（obj_shape.js fastProps・始めと三秒ごと・?k1216df=0 で前）
@@ -4343,7 +4343,7 @@ export class Battle extends BattleShape {
           s.rotation.x = -d.lean + dip + wave + Math.sin(t * fq + ph) * amp + d.lay;
           s.rotation.z = Math.sin(t * fq * 0.7 + ph * 1.3) * amp * 0.8 - d.lean * 0.3;
           s.position.y = d.baseY - d.low + (s.parent === this.scene ? u.pos.y : 0);
-          if (f66StdOn() && s.parent === u.mesh && u.human && u.human.bones && u.human.drove && !u.human.poseHidden && u.human.root?.visible !== false) f66Std(u, u.human.bones, u.wpnKind || u.lookWeapon);   // 12/19 F66：傾き・振りを付けた後に竿を手へ（?f66std=1）
+          if (F66_STD && s.parent === u.mesh && u.human && u.human.bones && u.human.drove && !u.human.poseHidden && u.human.root?.visible !== false) f66Std(u, u.human.bones, u.wpnKind || u.lookWeapon);   // 12/19 F66：傾き・振りを付けた後に竿を手へ（?f66std=1）
         }
         if (dc < 150) {
           // 布は風に振れる。吹流しは風下へ流れる

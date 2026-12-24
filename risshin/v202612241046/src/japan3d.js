@@ -854,7 +854,6 @@ export function mount3D(api) {
   let scene, camera, mesh, tex, texCv, texG, clouds = [], keeps = [];
   const cam = { x: 500, z: 700, d: 900, yaw: 0, tilt: 0 }, goal = { x: 500, z: 700, d: 900, yaw: 0, tilt: 0 };
   const FOV = 34;
-  const F64MAP_J3 = typeof location !== 'undefined' && /[?&]f64map=1(&|$)/.test(location.search);
   let goalId = null, homeD = 520, need = true, texSig = '', lastT = performance.now(), topH0 = 0;
   const inkRGB = {};
   for (const [id, css] of Object.entries(D.ink)) inkRGB[id] = rgbOf(css);
@@ -1281,9 +1280,7 @@ export function mount3D(api) {
     const touchLayout = MOBILE || (W <= 1000 && H <= 520);
     const sel = api.sel();
     const far = cam.d > 1000, veryFar = cam.d > 1500, mid = cam.d > Math.min(520, homeD * 0.8);
-    let topH = topH0 || top.offsetHeight || 60;
-    // 12/24 F64（K516・?f64map=1・既定切）：iPad など広い画面では、見え方の押しボタンの列（.jp-tools）が地図の上の端に浮き、家名・城の名札（Hongan-ji・Jinbo clan・Asakura clan）の上に乗る。札を押しボタンの列の下から置く
-    if (F64MAP_J3 && tools) { const tb = tools.getBoundingClientRect(), mb = mapEl.getBoundingClientRect(); const bot = tb.height ? tb.bottom - mb.top : 0; if (bot > topH && bot < topH + 220 && bot < H * 0.4) topH = Math.round(bot + 4); }
+    const topH = topH0 || top.offsetHeight || 60;
     const items = [];
     for (const c of D.castles) {
       // 旗の竿の根は天守の屋根の上（寄った時に天守を隠さない）

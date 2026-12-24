@@ -24,7 +24,6 @@ function dropAfterUpload() {
   this.array = emptyLike(a); delete this.onUploadCallback;   // 元（prototype）の手に戻す
 }
 
-const DRY = typeof location !== 'undefined' ? +((location.search.match(/[?&]f53inadry=(\d)/) || [])[1] || 0) : 0;   // 道具だけ：1＝洗うだけ・2＝印だけ（送り直さない）
 export function f53InaLean(battle) {
   const sc = battle.scene; if (!sc) return STAT;
   const unitRoots = new Set(); for (const u of battle.army?.units || []) for (const o of [u.mesh, u.human?.root, u.horse]) if (o && o.isObject3D) unitRoots.add(o);
@@ -40,11 +39,10 @@ export function f53InaLean(battle) {
   //   束の配列を手放すと写し戻しが空を写し、片付けの途中で写し戻しが走ると前の戦の物が残る。束（dst）と、束ねの元・GPU だけの写し（?f02gpucopy の _gpuRef）の属性は触らない
   sc.traverse((o) => { const g = o.geometry; if (!g || !g.attributes) return; for (const k in g.attributes) { const at = g.attributes[k]; const sl = at && at._sbLean; if (sl && sl.dst) badA.add(sl.dst); if (at && (at._gpuRef || at._sbLean)) bad.add(g); } });
   for (const b0 of [globalThis.__sbBatches, globalThis.__gpuOnly?.attrs].filter(Boolean)) try { for (const x of b0) { const at = x?.geometry?.attributes || x?.attributes; if (at) for (const k in at) badA.add(at[k]); else if (x?.isBufferAttribute) badA.add(x); } } catch (e) { /* 無ければ見ない */ }
-  if (DRY === 1) { STAT.geos = good.size; return STAT; }
   for (const g of good) {
     if (bad.has(g)) { STAT.skipped++; continue; }
     let n = 0;
-    for (const k of DROP) { const a = g.attributes[k]; if (!a || !a.isBufferAttribute || a.isInterleavedBufferAttribute || a._unitShared || Object.prototype.hasOwnProperty.call(a, 'onUploadCallback') || a._sbLean || a._gpuRef || a._poolRef || a.keepCpu || badA.has(a)) continue; const dsc = Object.getOwnPropertyDescriptor(a, 'array'); if (!dsc || !('value' in dsc) || !dsc.value || !dsc.value.length) continue;   /* 12/24 F53：束ねの lean（static_batch の K675）は array を読むと束から写し戻すので、読まずに中身の有無を見る */ a.onUploadCallback = dropAfterUpload; if (DRY !== 2) a.needsUpdate = true; n++; }
+    for (const k of DROP) { const a = g.attributes[k]; if (!a || !a.isBufferAttribute || a.isInterleavedBufferAttribute || a._unitShared || Object.prototype.hasOwnProperty.call(a, 'onUploadCallback') || a._sbLean || a._gpuRef || a._poolRef || a.keepCpu || badA.has(a)) continue; const dsc = Object.getOwnPropertyDescriptor(a, 'array'); if (!dsc || !('value' in dsc) || !dsc.value || !dsc.value.length) continue;   /* 12/24 F53：束ねの lean（static_batch の K675）は array を読むと束から写し戻すので、読まずに中身の有無を見る */ a.onUploadCallback = dropAfterUpload; a.needsUpdate = true; n++; }
     if (n) STAT.geos++;
   }
   return STAT;
