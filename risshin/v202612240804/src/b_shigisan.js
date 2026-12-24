@@ -2895,6 +2895,7 @@ const K1224FL = typeof location === 'undefined' || !/[?&]k1224fl=0(&|$)/.test(lo
 const K1224HD = typeof location === 'undefined' || !/[?&]k1224hd=0(&|$)/.test(location.search);   // 12/24 06時 クラウド 信貴山の持ち主：段1 の伏兵の固さは百五十秒まで・二百十秒で崩して門前へ
 const K1224SH = typeof location === 'undefined' || !/[?&]k1224sh=0(&|$)/.test(location.search);   // 12/24 06時 クラウド 信貴山の持ち主：土橋で本人が討たない間は打って出を本人へ向け縛りを延ばす
 const K1224AB = typeof location === 'undefined' || !/[?&]k1224ab=0(&|$)/.test(location.search);   // 12/24 クラウド 信貴山の持ち主：段1 の伏兵は本人が一人討つまで本人でない刃に固い
+const K1224GS2 = typeof location === 'undefined' || !/[?&]k1224gs2=0(&|$)/.test(location.search);   // 12/24 07時半 クラウド 信貴山の持ち主：城内の段で押しても二十秒動けない本人を近い道の角へ運ぶ
 const K1223PK = typeof location === 'undefined' || !/[?&]k1223pk=0(&|$)/.test(location.search);   // 12/23 20時 クラウド 信貴山の持ち主：段1 は本人が伏兵を討つまで門前で進めず、伏兵を本人へ懸からせる
 const K1223YS = typeof location === 'undefined' || !/[?&]k1223ys=0(&|$)/.test(location.search);   // 12/23 16時 クラウド 信貴山の持ち主：松永屋敷の構えの組の重なりを毎秒解き、置き直しの輪を七m まで広げる
 const K1219MY4 = typeof location === 'undefined' || !/[?&]k1219my4=0(&|$)/.test(location.search);   // 12/19 22時半 クラウド 信貴山の持ち主：松永屋敷の攻めの組も遠くで止まれば構えに・遠い兵の真ん中で見る
@@ -3082,6 +3083,32 @@ function playerCliffFree(rt) {
       if (best && best.h - P.pos.y < 6) best = null;
       // 11/27 クラウド k365-03（K667 kaito 11/25「ワープは全部禁止」・司令塔 11/27 字の釦は足さない）：六m より遠い戻しは一コマで飛ばさず数秒かけて運ぶ（sgGlide）
       if (best) { const bb = best; F._cfLN = 0; sgGlide(rt, bb.x, bb.z, () => { P.pos.x = bb.x; P.pos.z = bb.z; P.pos.y = bb.h; P.mesh?.position.copy(P.pos); F._cfLX = bb.x; F._cfLZ = bb.z; }); return; }
+    }
+  }
+  // 12/24 07時半 クラウド 信貴山の持ち主（act bot 携帯 描かず THREE_LOCAL --speed=4 0654 の★★「前へ進もうとしても進めない」二十三回・千三百八十秒の〔失〕）：
+  //   城内の段で本人が門の西の物見櫓の脚の脇の高み (-17,-69)・高さ111 に上がると、どの向きへも一歩が通らず（道は七m 下）、印 (-16,-67) へ押し続けて動けなかった
+  //   （描かずの見張り prototype/tools/_shig_gate17.mjs で置くと四十秒一歩も動かず）。段3.5・4 で、押しているのに二十秒で一・五m も動けず、
+  //   三m 内に打ち合える敵がいなければ、一番近い歩ける道の角へ運ぶ（sgGlide・?k1224gs2=0 で前）
+  if (K1224GS2 && (F.step === 3.5 || F.step === 4) && P.alive && !P.naka && !P.climb && !P.perch && F.castleRoute?.length) {
+    const pushing = Math.abs(rt.player.inX || 0) + Math.abs(rt.player.inZ || 0) > 0.3;
+    const mv = F._cfIX == null ? 9 : Math.hypot(P.pos.x - F._cfIX, P.pos.z - F._cfIZ);
+    let foe = false;
+    if (pushing && mv <= 1.5) for (const u of rt.army.units) {
+      if (u.team === P.team || !u.alive || u.gone || u.isStruct || u.fleeing || u.downed) continue;
+      if (Math.abs(u.pos.y - P.pos.y) < 1.5 && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 3) { foe = true; break; }
+    }
+    if (!pushing || mv > 1.5 || foe) { F._cfIX = P.pos.x; F._cfIZ = P.pos.z; F._cfIN = 0; } else F._cfIN = (F._cfIN || 0) + 1;
+    if (F._cfIN >= 20) {
+      let best = null, bd = Infinity;
+      for (const q of F.castleRoute) {
+        const d = Math.hypot(P.pos.x - q[0], P.pos.z - q[1]);
+        if (d < 2 || d > 30 || d >= bd) continue;
+        const h = W.heightAt(q[0], q[1]);
+        if (!W.walkable(q[0], q[1], h)) continue;
+        bd = d; best = { x: q[0], z: q[1], h };
+      }
+      F._cfIN = 0;
+      if (best) { const bb = best; sgGlide(rt, bb.x, bb.z, () => { P.pos.x = bb.x; P.pos.z = bb.z; P.pos.y = bb.h; P.mesh?.position.copy(P.pos); F._cfIX = bb.x; F._cfIZ = bb.z; }); return; }
     }
   }
   if (!P.alive || P.naka || P.climb || P.perch || W.walkable(P.pos.x, P.pos.z, P.pos.y)) { F._cfN = 0; return; }

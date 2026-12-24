@@ -1704,7 +1704,10 @@ html:root body #hud.nejiro-goals:has(#center-call .cc) #goal-sign .gs-tag { opac
       //   9〜14m から 22・28 と撃ち込み〈鉄砲の傷 94〉倒れた。塀の四m 先に出ていない間は鉄砲の間引きが掛からなかった）：
       //   土橋へ戻る段で本人の命が半分を割ったら、塀の内でも段の外の鉄砲・弓は本人を狙わない。段の寄せ（義珍の旗本）・兵の数・強さは変えない。?k1224t08dg=0 で前
       const low = K1224DG && !!rt.player?.u && rt.player.u.hp < rt.player.u.maxHp * 0.5;
-      if ((out || low) && C) sortieGunsOff(rt, F, C, out ? WALL_Z + 4 : -1e9);
+      // 12/24 07:30 UTC クラウド t08（act bot --mobile 0701 の一戦目 438秒：dg の後も、命33 の本人が段の寄せ『義珍の旗本』と組み合う間、
+      //   表の『寄せの後ろ 13 一』の鉄砲が十一〜十四m から本人の隣の味方を撃ち、その弾が本人に当たって 15・14・11・11 で倒れた〈的は本人でない＝dg の外〉）：
+      //   命が半分を割った間は、段の外の鉄砲・弓が本人の三m 内の者を狙う一発も止める。段の寄せ・兵の数・強さは変えない。?k1224t08nb=0 で前
+      if ((out || low) && C) sortieGunsOff(rt, F, C, out ? WALL_Z + 4 : -1e9, low && K1224NB ? 3 : 0);
       sortieMob(rt, F, C, true, out, true);
     }
     // 12/20 05:50 UTC クラウド t08（act bot --mobile 0441 194秒：破れ口の段〈di6〉で本人が破れ口の外の坂 (-5,35) へ追って出ると、
@@ -2044,6 +2047,7 @@ const K1223KB = !(typeof location !== 'undefined' && /[?&]k1223t08kb=0\b/.test(l
 const K1224CB = !(typeof location !== 'undefined' && /[?&]k1224t08cb=0\b/.test(location.search));
 const K1224MW = !(typeof location !== 'undefined' && /[?&]k1224t08mw=0\b/.test(location.search));
 const K1224DG = !(typeof location !== 'undefined' && /[?&]k1224t08dg=0\b/.test(location.search));
+const K1224NB = !(typeof location !== 'undefined' && /[?&]k1224t08nb=0\b/.test(location.search));
 const K1224QA = !(typeof location !== 'undefined' && /[?&]k1224t08qa=0\b/.test(location.search));
 const K1223GB = !(typeof location !== 'undefined' && /[?&]k1223t08gb=0\b/.test(location.search));
 const K1223DS = !(typeof location !== 'undefined' && /[?&]k1223t08ds=0\b/.test(location.search));
@@ -2164,7 +2168,7 @@ const K1213SR = !(typeof location !== 'undefined' && /[?&]k1213t08sr=0\b/.test(l
 const K1212GN = !(typeof location !== 'undefined' && /[?&]k1212t08gn=0\b/.test(location.search));
 const K1212TM = !(typeof location !== 'undefined' && /[?&]k1212t08tm=0\b/.test(location.search));
 
-function sortieGunsOff(rt, F, C, zMin = WALL_Z + 9) {
+function sortieGunsOff(rt, F, C, zMin = WALL_Z + 9, nearR = 0) {
   const P = rt.player?.u;
   if (!P?.alive || P.pos.z < zMin) return;
   if ((F._sgT = (F._sgT || 0) - 1) > 0) return;
@@ -2176,6 +2180,8 @@ function sortieGunsOff(rt, F, C, zMin = WALL_Z + 9) {
     //   段の寄せ（C.groups）の鉄砲は変えない。数・強さも変えない。?k1219t08wg=0 で前
     const g = v.group;
     if (!v.alive || v.team === P.team || v.type !== 'gun' && v.type !== 'bow' || !(g?._fjR || (K1219WG && (g?.wideReal || g?._rsv || g?.isReserve))) || C.groups.includes(g)) continue;
+    const at = v.atk?.target;
+    if (nearR > 0 && at && at !== P && (v.atk.ranged || v.atk.bow) && Math.abs(at.pos.x - P.pos.x) < nearR && Math.abs(at.pos.z - P.pos.z) < nearR) { v.atk = null; v.aiT = Math.max(v.aiT || 0, 0.6); continue; }
     if (v.target === P || v.atk?.target === P) {
       if (v.target === P) v.target = null;
       if (v.atk?.target === P && (v.atk.ranged || v.atk.bow)) { v.atk = null; v.shotWarnUntil = 0; }

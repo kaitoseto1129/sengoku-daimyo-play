@@ -66,6 +66,8 @@ const S5TNP = !/[?&]k1219s5=0/.test(globalThis.location?.search || '');
 //   渡河の段も本人が西岸へ着いた後は、本人の十二m 内の敵の徒を本人でない者からの傷三割に（下の S5TNP の輪・数と強さ・本人の刃は同じ・?k1220c2=0 で前）
 const SWMOVE = !/[?&]k1220sw=0/.test(globalThis.location?.search || '');   // 川上・川下の寄せの、柵の向こうへ歩く先を握って立つ兵を仲間の斬り合いへ（下の _sWall・?k1220sw=0 で前）
 const K1223GUN = !/[?&]k1223gun=0/.test(globalThis.location?.search || '');   // 渡河の段の孫一の手の鉄砲衆を法尻の道で味方に先に討たせない（下の farBladeT）
+const K1223NSF = !/[?&]k1223nsf=0/.test(globalThis.location?.search || '');   // 本人に当たる筋書きの組を眠らせず（noSleepFar）・寄せの組は上限 150 を越えても出す（capKeep・下の F.raiders・?k1223nsf=0 で前）
+const K1224RK = !/[?&]k1224rk=0/.test(globalThis.location?.search || '');   // 柵を守る雑賀衆を間引き（saikaMemCap）で四人へ削らない（下の F.reserve・?k1224rk=0 で前）
 const C2TNP = !/[?&]k1220c2=0/.test(globalThis.location?.search || '');   // 竹束と堤の段の本人の十二m 内の敵を味方が先に討たない（下の farBladeT・?k1219s5=0 で前）
 function saikaMemCap(rt, dt) {
   const capN = MEM_BUDGET.real || 250;
@@ -4067,12 +4069,16 @@ const saika = {
       for (const u of g.units) u.cd = 2 + i * 4 + u.slot;
       return g;
     });
-    F.reserve = enemyGroup(rt, { faction: 'saika', fixed: true, name: '柵を守る雑賀衆', anchor: { x: -57, z: 0 }, facing: EAST, formation: 'yari', width: 10,
+    F.reserve = enemyGroup(rt, { faction: 'saika', fixed: true, name: '柵を守る雑賀衆', anchor: { x: -57, z: 0 }, facing: EAST, formation: 'yari', width: 10, ...(K1223NSF ? { capKeep: 20 } : {}),
       order: 'hold', guard: true, guardSight: 20, guardLeash: 5, aggro: 10, fleeDir: { x: -1, z: 0 } }, dress([{ type: 'samurai', n: 1, o: { name: '雑賀の組頭', flagScale: 2.2, haori: 0 } }, { type: 'samurai', n: 1 }, { type: 'bow', n: 5 }, { type: 'ashigaru', n: 13 }], SAIKA));
     F.saikaBoss = F.reserve.units[0];
     // 11/28 14:50 UTC クラウド 雑賀の持ち主（K582・携帯 act bot 1418 の★★：渡河の段の187〜210秒、西岸で本人の背から柵を守る雑賀衆の足軽に35ずつ三突きで倒れた）：
     //   本人に当たる刃だけ六割に（兵の数・味方との斬り合いの強さは同じ）
     F.reserve.dmgMultPlayer = 0.6;
+    // 12/24 00:40 UTC クラウド 雑賀の持ち主（描かずの跡 _saika_rsvwho・_saika_rsvcount：柵を守る雑賀衆は二十人で立つが、t=0 に支度の間引きで十二人、
+    //   一秒の内に saikaMemCap（本人の百m 外で待つ組は四人まで）で四人へ消され、渡河の段に本人の前へ出るのは組頭と三人だった）：
+    //   この組の前の十二人に「消さない印」（keepReal・寄せの控えと同じ）を付け、間引きは他の遠い組から取る（本物の兵の総数は同じ・?k1224rk=0 で前）
+    if (K1224RK) for (const u of F.reserve.units.slice(0, 12)) u.keepReal = true;   // 十二人まで（支度の間引きの芯と同じ数・総数の増えを小さく）
     // 地元の小組は、川上・川下を渡った東岸の道に初めからいる。開始後に兵を足さない。
     // 川上から寄せ、持ち場から見て杭抜きの組の正面で当たる（10/30 採点：兵が左に寄る）。
     F.skirmish = enemyGroup(rt, { faction: 'saika', fixed: true, name: '川べりの雑賀衆', anchor: { x: -9, z: -24 }, facing: 0,
@@ -4081,12 +4087,12 @@ const saika = {
     //   前は ±64 に置き、杭抜きの間に味方の見回りと斬り合って全滅し、④で敵が一人も来なかった。
     //   川上・川下の外れ（±100。11/5 fixc1732 で ±128 から寄せた）で槍を構えて待たせ、④の初めに駆けて寄せる。人数も一組十一人へ。
     F.flanks = [34, -34, 100, -100].map((z) => enemyGroup(rt, { faction: 'saika', fixed: true, name: z > 0 ? '川下の雑賀衆' : '川上の雑賀衆',
-      anchor: { x: -9, z }, facing: z > 0 ? Math.PI : 0, formation: 'yari', order: 'hold', aggro: 10,
+      anchor: { x: -9, z }, facing: z > 0 ? Math.PI : 0, formation: 'yari', order: 'hold', aggro: 10, ...(K1223NSF ? { capKeep: 15 } : {}),
       fleeDir: { x: 0, z: z > 0 ? 1 : -1 } }, dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: Math.abs(z) >= 100 ? 10 : 6 }, { type: 'ashigaru', n: 3, o: SAIKA_HACHI }, { type: 'gun', n: 1 }], SAIKA)));   // 11/18 K358 クラウド kaito2：④の寄せ（±100）は一組十一人だと野に数人がまばら（写真）・act bot「斬り合う相手が少ない」。四人足して十五人に
     // かつて戦闘中に足していた二十人も準備時に置き、人数と道筋を保つ。
     F.bankRelief = [80, -80, 96, -96].map((z) => {
       const g = enemyGroup(rt, { faction: 'saika', fixed: true, name: z > 0 ? '川下の寄せの控え' : '川上の寄せの控え',
-        anchor: { x: -9, z }, facing: z > 0 ? Math.PI : 0, formation: 'yari', order: 'hold', aggro: 10,
+        anchor: { x: -9, z }, facing: z > 0 ? Math.PI : 0, formation: 'yari', order: 'hold', aggro: 10, ...(K1223NSF ? { capKeep: 7 } : {}),
         fleeDir: { x: 0, z: z > 0 ? 1 : -1 } }, dress([{ type: 'ashigaru', n: 7 }], SAIKA));   // 10/30 五人→二人（川の中の斬り合いへ回す）
       // 12/12 23:55 UTC クラウド 雑賀の持ち主（kaito「敵はちょびちょび湧かせず、まとまった数で押し寄せる」・描かずの跡 _saika_gaptrace：杭の段 70〜76秒に四組が本人の九m 内へ揃うが
       //   一組三〜五人で一人二人討たれると崩れ、82秒から二十秒余り寄せが切れた。天王寺の関所の斬り合う 7／14）：控えを一組五人→七人（四組で八人増し・道と強さは同じ）
@@ -4126,6 +4132,10 @@ const saika = {
     // 開戦25秒の乱戦（10/30 夜）：浅瀬の押し合いと川べりの雑賀衆は二十八秒まで崩れず討たれにくく、持ち場の前十〜二十歩で斬り合いを続ける。後からは常の通り（兵の数は同じ）
     F.fordRaid.defMult = 2.4; F.fordSally.defMult = 1.6; F.skirmish.noRout = true; F.skirmish.defMult = 2;
     rt.after(28, () => { F.fordRaid.defMult = 1; F.fordSally.defMult = 1; F.skirmish.noRout = false; F.skirmish.defMult = 1; });
+    // 12/23 23:40 UTC クラウド 雑賀の持ち主（20:30 の★「斬り合う相手が少なくて退屈」・描かずの跡 _saika_s1foe：杭の段・渡河の段に本人の二十五m 内の敵0、五分で討3）：
+    //   「柵を守る雑賀衆」17人・「川べりの雑賀衆」13人が支度の後すぐ real_focus.js の眠らせ（sleepFarFor）で三人に減り、本人が来ても起きなかった。
+    //   川上川下の寄せ・寄せの控えは上限 150（K1270）で並べる人数より少なく出ていた。本人に当たる組は眠らせず、寄せの組は書いた人数まで出す（数の書きは同じ）
+    if (K1223NSF) for (const g of [F.reserve, F.skirmish, F.fordRaid, ...F.flanks, ...F.bankRelief]) if (g) g.noSleepFar = true;
     F.defenders = [F.hori, F.workers, F.teppo];
     // 援護の鉄砲の前に用意済みの竹束。後で四束を無から作らない。
     // 鉄砲の列の幅に合わせ、四束とも射手の前へ据える。

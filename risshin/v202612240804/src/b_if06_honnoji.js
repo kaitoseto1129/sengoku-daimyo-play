@@ -255,7 +255,10 @@ if (!/[?&]k1224uchi=0\b/.test(globalThis.location?.search || '')) {
     // 12/24 06 UTC クラウドせ（直した形の act bot --mobile：裏門の段の後の「油小路へ」で、本人が内塀 x −84 の西の細道〔(-86,-4)〕に居て、
     //   北の築地の口の向き先 (-48,-9) が内塀の向こうで、内塀に八十秒押し付けて時切れ）→北の築地の口は内塀の東（x −84 より東）だけ、
     //   内塀の西の細道からは西の築地 x −151 の裏門の口（z 75〜77）を潜る（九つ目は塀からの遠さの限り）。?k1224nishi=0 で前
-    ...(K1224NISHI ? [['z', -16, -48, 2, P(-48, -23), P(-48, -9), -84, -31], ['x', -151, 76, 1.5, { x: -158, z: 76, botRadius: 0.6 }, { x: -147.5, z: 76, botRadius: 0.6 }, -16, 104, 80]]
+    ...(K1224NISHI ? [['z', -16, -48, 2, P(-48, -23), P(-48, -9), -84, -31], ['x', -151, 76, 1.5, { x: -158, z: 76, botRadius: 0.6 }, { x: -147.5, z: 76, botRadius: 0.6 }, -16, 104, 80],
+        // 12/24 07 UTC クラウドせ（act bot：裏手の庭の段で寄せを追って南の勝手口〔x −47・z 104〕から寺の外へ出た本人が、内塀の口 (-80,79) へ真っ直ぐ戻ろうとして
+        //   南の築地に掛かり、回り込みで南の野 (8,178) まで百三十m 流れて段の上限で負けた）→南の築地は勝手口を潜る（外からは遠くても）
+        ['z', 104, -47, 1.2, { x: -47, z: 100.5, botRadius: 0.7 }, { x: -47, z: 108, botRadius: 0.9 }, -220, 120, 140]]
       : [['z', -16, -48, 2, P(-48, -23), P(-48, -9), -151, -31]])];
   const way = (army, p, want) => {
     for (const [ax, w, g, gw, L, H, a0, a1, far = 45] of GAPS) {
@@ -272,12 +275,45 @@ if (!/[?&]k1224uchi=0\b/.test(globalThis.location?.search || '')) {
   };
   // ③（同じ流し）内塀の口の段で、本堂の北東 (-41,38) から内塀の口 (-80,79) へ真っ直ぐ向かい本堂の棟（北の壁 z 40・西の際 x −70）に四十秒掛かって負けた
   //   → 本人が本堂の東か北の通りに居て行き先が本堂の西の奥（x −72 より西・z 44 より南）の時は、織田編の「裏手を回る」道（北の通り z 38 → 西の際の通り x −70.5）を踏む
-  const URA_KADO = { x: -70, z: 38, botRadius: 0.9 }, URA_HIGASHI = P(-49, 37), URA_NISHI = P(-70.5, 75);
+  const URA_KADO = { x: -70, z: 38, botRadius: 0.9 }, URA_HIGASHI = P(-49, 37), URA_NISHI = P(-70.5, 75)
+  const URA_NISHI_N = P(-70.8, 50.5), URA_NISHI_M = { x: -65.4, z: 52.2, botRadius: 0.9 };   // 渡り廊下の北の端を回る
   // 兵に印を足さない（兵の形を変えない）。塀を跨ぐ行き先の兵だけが塀の当たりを引く
+  // 12/24 07 UTC クラウドせ（直した形の act bot --mobile・_se_if06_near.mjs：本堂の段で寄せを追って堂の内陣〔格子の仕切り x −56 の西〕の (-59,41) に入った本人が、
+  //   次の「裏手の庭」で北の外の寄せの真ん中 (-70,-30) へ真っ直ぐ向かい、北の壁 z 40〔口は x −53.5 だけ・仕切りの東〕に百二十秒押し付けて立った。
+  //   堂の壁は塀の当たり（wallBetween）に載らない）→本人が堂の内に居て行き先が堂の外の時だけ、行き先の側の堂の口（西 z46・南 x−60/−50・北 x−53.5・東の障子 z46・
+  //   仕切りの格子 z43/49）を潜る。?k1224hondo=0 で前
+  const HONDO_OFF = /[?&]k1224hondo=0\b/.test(globalThis.location?.search || '');
+  const DOOR = (ax, az, bx, bz) => [{ x: ax, z: az, botRadius: 0.8 }, { x: bx, z: bz, botRadius: 1.2 }];
+  const hondoWay = (p, want) => {
+    const inB = (q) => q.x > -63 && q.x < -47 && q.z > 40 && q.z < 52;
+    // 表の宿坊（x −42〜−34・z 33〜39。戸口は南の壁 x −38 の一つ・ほかの三方は窓）：同じ流しで内塀の口の段に (-41,37) で四十秒立った
+    const inS = (q) => q.x > -42 && q.x < -34 && q.z > 33 && q.z < 39;
+    if (inS(p) && !inS(want)) { const a = { x: -38, z: 37.2, botRadius: 0.7 }; return Math.abs(p.x + 38) < 0.9 && p.z > 36.2 ? { x: -38, z: 40.8, botRadius: 1.2 } : a; }
+    if (!inB(p) || inB(want)) return null;
+    const zc = Math.abs(p.z - 43) < Math.abs(p.z - 49) ? 43 : 49;
+    let d;
+    if (p.x < -56) {   // 内陣（畳）
+      if (want.z > 52 && want.x < -54) d = DOOR(-60, 50.6, -60, 54.6);
+      else if (want.x < -63 || (want.z < 40 && want.x < -58)) d = DOOR(-61.6, 46, -65.6, 46);
+      else d = DOOR(-57.6, zc, -54.4, zc);
+    } else {   // 外陣（板）
+      if (want.z < 40 && want.x > -66) d = DOOR(-53.5, 41.6, -53.5, 37.6);
+      else if (want.z > 52 && want.x > -56) d = DOOR(-50, 50.6, -50, 54.6);
+      else if (want.x > -47) d = DOOR(-48.6, 46, -44, 46);
+      else d = DOOR(-54.4, zc, -57.6, zc);   // 西の外へは内陣を通って西の口
+    }
+    const [a, o] = d, vx = o.x - a.x, vz = o.z - a.z, L = Math.hypot(vx, vz);
+    const along = ((p.x - a.x) * vx + (p.z - a.z) * vz) / L, side = Math.abs((p.x - a.x) * vz - (p.z - a.z) * vx) / L;
+    return along > -1.1 && side < 0.9 ? o : a;   // 口の軸に乗ったら抜ける（手前の点の着いたとみなす幅 0.8 より広く取り、手前で止まらない）
+  };
   if06_honnoji.world.moveWay = (army, u, want) => {
     if (!u || !want) return want;
     const p = u.pos;
+    if (u.isPlayer && !HONDO_OFF) { const h = hondoWay(p, want); if (h) return h; }
     if (u.isPlayer && want.x < -72 && want.z > 44 && p.z > 20 && p.x > -84 && p.x < -32) {
+      // 12/24 07 UTC クラウドせ（同じ流し）：本堂の南の庭 (-56,52) から内塀の口へ真っ直ぐ向かうと渡り廊下（x −69〜−67・z 52.5〜80.5）に掛かり七十秒立った
+      //   → 本堂の南〜西の脇に居る時は渡り廊下の北の端 (-70.8,51) を回る（その後は下の西の際の通り）。?k1224hondo=0 で前
+      if (!HONDO_OFF && p.x > -68.8 && p.x < -47 && p.z > 39.5 && p.z < 64 && (p.z >= 52 || p.x < -63) && !(p.z > 56 && p.x > -64 && p.x < -58)) return (p.x < -64 && p.z < 52.4) || Math.hypot(p.x - URA_NISHI_M.x, p.z - URA_NISHI_M.z) < 1.5 ? URA_NISHI_N : URA_NISHI_M;   // 手前の点に着いたら北の端へ（着いて止まらない）
       if (p.x > -68.8) {
         if (p.z < 39.5) return URA_KADO;
         if (p.z < 62 && p.x > -52) return URA_HIGASHI;   // 本堂の東の縁の前：先に北東の角へ

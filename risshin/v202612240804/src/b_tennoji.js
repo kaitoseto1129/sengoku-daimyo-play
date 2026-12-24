@@ -149,6 +149,8 @@ const K1212KT_OFF = typeof location !== 'undefined' && /[?&]k1212kt=0(&|$)/.test
 const K1212SM_OFF = typeof location !== 'undefined' && /[?&]k1212sm=0(&|$)/.test(location.search);
 const K1212SF_OFF = typeof location !== 'undefined' && /[?&]k1212sf=0(&|$)/.test(location.search);
 const K1219AR_OFF = typeof location !== 'undefined' && /[?&]k1219ar=0(&|$)/.test(location.search);
+const K1224BK_OFF = typeof location !== 'undefined' && /[?&]k1224bk=0(&|$)/.test(location.search);   // 12/24 07:00 段3 の打って出を破れ口の門徒を払うまで待たせる直しを前に戻す旗
+const K1224FS_OFF = typeof location !== 'undefined' && /[?&]k1224fs=0(&|$)/.test(location.search);
 const K1219NG_OFF = typeof location !== 'undefined' && /[?&]k1219ng=0(&|$)/.test(location.search);   // 12/19 10:50 破れ口の門徒を共通の置き直し（hiddenFrom・guardSpawn）を通さず西の長屋の陰に出す直しを前に戻す旗
 // 12/19 18:00 UTC クラウド 天王寺砦の一時間の持ち主（act bot --mobile 1750 の 93秒 fort ★★「行き先の印に着いても6秒なにも起きない」）：入城の段で本人が門の口 (2,-35)〜(0,-39) の道しるべに着いても、
 //   信長の列と門の口で揉み合って番所の裏の十六m 内へ入れず、破れ口の門徒が出るのが十秒遅れた → 番所の裏の二十四m 内（門の口の内）で出す。?k1219tf=0 で前
@@ -5548,8 +5550,8 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       //   合流の段（後詰が南の門へ入る隙）に、西の柵の破れ口（籠城で焼け落ちた所）から門徒の小さな組が砦の内へ入り直し、
       //   番所の裏で待つ本人へ寄せる（入城の間も囲みは解けていない・公記の「懸け合い」）。四人の組を一度だけ。人数と道は推定
       if ((F.step === 2 && elapsed >= 2 || F.step === 2.75) && !F.fortSneak && !rt.G.lord && u.alive && !u.woundOut && (inPoly(SOTO_POLY, p.x, p.z) || !K1219NG_OFF && (d < (K1219TF_OFF ? 16 : 24) || !K1219RG_OFF && F.step === 2.75 && rt.t - F.stepT > 5 && d < 60))) {   // 12/19 10:58：門の内の一歩手前 (-1,-42・印から十四m) で待つと柵の内と数えず、組が段3 の終わり際（116〜122秒）まで出なかった
-        F.fortSneak = enemyGroup(rt, { formation: 'column', faction: 'honganji', name: '破れ口から入り直す門徒', anchor: K1219NG_OFF ? { x: -15, z: -64 } : { x: 15, z: -57.5 }, ...(K1219NG_OFF ? {} : { fixed: true, noGuard: true, popOk: true }), facing: Math.PI / 2, order: 'hold', aggro: 30, seekRange: 40, width: 4, morale: 80, fleeDir: { x: -1, z: 0 } },
-          dress([{ type: 'samurai', n: 1, o: { hat: 'hachimaki' } }, { type: 'ashigaru', n: 3 }], IKKO));
+        F.fortSneak = enemyGroup(rt, { formation: 'column', faction: 'honganji', name: '破れ口から入り直す門徒', anchor: K1219NG_OFF ? { x: -15, z: -64 } : { x: 15, z: -57.5 }, ...(K1219NG_OFF ? {} : { fixed: true, noGuard: true, popOk: true }), ...(K1224BK_OFF ? {} : { capKeep: 6 }), facing: Math.PI / 2, order: 'hold', aggro: 30, seekRange: 40, width: 4, morale: 80, fleeDir: { x: -1, z: 0 } },
+          dress([{ type: 'samurai', n: 1, o: { hat: 'hachimaki' } }, { type: 'ashigaru', n: K1224FS_OFF ? 3 : 5 }], IKKO));   // 12/24 06:40 UTC 天王寺砦の持ち主：段3 の寄せが四人＋三人のちょびちょびで本人の討1（act bot 0608）→ 六人＋四人のまとまりに（?k1224fs=0 で前）
         const g = F.fortSneak;
         g.colW = 2; g.guard = false; g.noRing = true; g.focus = rt.player.u;
         // 12/05 18:00 UTC クラウド 天王寺砦の一時間の持ち主（描かずの通し：入城の段の八秒目に出て本人の四歩へ着くのが十五秒後、段の終わりの間際＝本人の討ち取り0）：
@@ -5568,6 +5570,9 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
         // fixed は出る所を決めるためだけ（持ち場に縛ると戸口から動かなかった・11:08 の跡）。11:15 の跡で戸口の脇の明智勢と三.五m で斬り合い十秒で討たれた
         //   → 本人の三十m 内なら近くの明智勢より本人へ打ち込む（focusMeFirst・道明寺と同じ）。味方からの傷は三割→五分（11:19 の跡で一割五分でも本人の六m 手前で明智勢に討たれた。数・強さ・本人の刃は同じ）
         if (!K1219NG_OFF) { g.focus = rt.player.u; g.fixed = false; g.focusMeFirst = true; g.focusMeRange = 30; for (const v of g.units) v.takeNonPlayer = 0.05; }
+        // 12/24 07:10 UTC 天王寺砦の持ち主（act bot 0655・0656：段3 の本人の討1〜2＝組の頭を討つと残りが崩れて逃げ、払ったと数えられた）：破れ口の門徒は「進まば往生極楽」の死兵として頭を討たれても崩れない（?k1224bk=0 で前）
+        //   あわせて生きた兵の上限（realcap 百五十）で組が二人に削られていた（描かずの足跡 0721：六人の組が侍一・足軽一）→ capKeep で組の人数を残す
+        if (!K1224BK_OFF) g.noRout = true;
         F.foes.push(g);
         rt.army.play?.('eshout', { x: -15, z: -64 }, 1.2);
         rt.say('足軽', '西の破れ口から門徒が入ったぞ！　番所の裏で迎えよ！', 3);
@@ -5579,8 +5584,8 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       //   0756 の 95秒も同じ★★（一組目は柵の外へ押し出されて寄らず）：一組目の生き死にでなく、着いた時に本人の二十m 内に敵が居なければ寄せる
       if (!K1219AR_OFF && F.step === 2 && F.fortSneak && !F.fortSneak2 && !rt.G.lord && u.alive && !u.woundOut &&
           d < 13 && inPoly(SOTO_POLY, p.x, p.z) && !rt.army.nearestEnemy(u, 20)) {
-        const g = F.fortSneak2 = enemyGroup(rt, { formation: 'column', faction: 'honganji', name: '破れ口から続く門徒', anchor: K1219NG_OFF ? { x: -15, z: -64 } : { x: 15, z: -57.5 }, ...(K1219NG_OFF ? {} : { fixed: true, noGuard: true, popOk: true }), facing: Math.PI / 2, order: 'hold', aggro: 30, seekRange: 40, width: 3, morale: 80, fleeDir: { x: -1, z: 0 } },
-          dress([{ type: 'ashigaru', n: 3 }], IKKO));
+        const g = F.fortSneak2 = enemyGroup(rt, { formation: 'column', faction: 'honganji', name: '破れ口から続く門徒', anchor: K1219NG_OFF ? { x: -15, z: -64 } : { x: 15, z: -57.5 }, ...(K1219NG_OFF ? {} : { fixed: true, noGuard: true, popOk: true }), ...(K1224BK_OFF ? {} : { capKeep: 4 }), facing: Math.PI / 2, order: 'hold', aggro: 30, seekRange: 40, width: 3, morale: 80, fleeDir: { x: -1, z: 0 } },
+          dress([{ type: 'ashigaru', n: K1224FS_OFF ? 3 : 4 }], IKKO));
         g.colW = 2; g.guard = false; g.noRing = true; g.focus = rt.player.u; g.speed = Math.max(g.speed || 0, 3.2);
         for (const v of g.units) v.takeNonPlayer = 0.3;
         g.units.forEach((v, i) => { v.pos.x = (K1219NG_OFF ? -16 : 14.4) + (i % 2) * 1.3; v.pos.z = (K1219NG_OFF ? -65 : -57.5) + (i >> 1) * 1.1; });
@@ -5588,6 +5593,8 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
         // fixed は出る所を決めるためだけ（持ち場に縛ると戸口から動かなかった・11:08 の跡）。11:15 の跡で戸口の脇の明智勢と三.五m で斬り合い十秒で討たれた
         //   → 本人の三十m 内なら近くの明智勢より本人へ打ち込む（focusMeFirst・道明寺と同じ）。味方からの傷は三割→五分（11:19 の跡で一割五分でも本人の六m 手前で明智勢に討たれた。数・強さ・本人の刃は同じ）
         if (!K1219NG_OFF) { g.focus = rt.player.u; g.fixed = false; g.focusMeFirst = true; g.focusMeRange = 30; for (const v of g.units) v.takeNonPlayer = 0.05; }
+        // 12/24 07:10 UTC 天王寺砦の持ち主（act bot 0655・0656：段3 の本人の討1〜2＝組の頭を討つと残りが崩れて逃げ、払ったと数えられた）：破れ口の門徒は「進まば往生極楽」の死兵として頭を討たれても崩れない（?k1224bk=0 で前）
+        if (!K1224BK_OFF) g.noRout = true;
         F.foes.push(g);
         rt.army.play?.('eshout', { x: -15, z: -64 }, 1.2);
         rt.say('足軽', 'まだ破れ口から来るぞ！　殿が入るまで番所の裏を守れ！', 3);
@@ -5653,10 +5660,16 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
         march(F.ake, [[-5, T_GATE.z - 9]], 'hold', 0);
       }
       const ready = nobuIn && inside >= 6;
-      rt.objProgress('main', treating ? '出撃前に奥の護衛へ退き、血を止めよ' : !playerIn ? `${gateDirection(rt, F.gz)} 番所の裏の印へ。あと${Math.ceil(d)}m` : !nobuIn ? reliefDistance > 10 ? `南門内の槍の列に並べ。信長は門まで約${reliefDistance}m` : '南門内の槍の列に並べ。門の真ん中を空けよ' : inside < 6 ? `門の内の味方 ${inside}／六人。道を空けよ` : F.step === 2 ? '味方が揃った。門内で列に並べ' : akeWounded ? '明智光秀が深手。南門内で味方と構えよ' : !akeIn ? `南門内で列を揃えよ。明智勢の集合 ${akeNear}／${Math.min(3, akeLive)}人${akeCommanderIn ? '' : '。列の頭に並べ'}` : !K1219SC_OFF && elapsed >= 12 && F.fortSneak && !spent(F.fortSneak) && elapsed < 30 ? '破れ口の門徒を払え。払えば出撃' : `門内で列を保て。出撃まで${Math.max(0, Math.ceil(12 - elapsed))}秒`);   // 12/19 天王寺砦の持ち主：数えが0秒のまま六秒止まって見えた→破れ口の組が残る間は払う下知
+      rt.objProgress('main', treating ? '出撃前に奥の護衛へ退き、血を止めよ' : !playerIn ? `${gateDirection(rt, F.gz)} 番所の裏の印へ。あと${Math.ceil(d)}m` : !nobuIn ? reliefDistance > 10 ? `南門内の槍の列に並べ。信長は門まで約${reliefDistance}m` : '南門内の槍の列に並べ。門の真ん中を空けよ' : inside < 6 ? `門の内の味方 ${inside}／六人。道を空けよ` : F.step === 2 ? '味方が揃った。門内で列に並べ' : akeWounded ? '明智光秀が深手。南門内で味方と構えよ' : !akeIn ? `南門内で列を揃えよ。明智勢の集合 ${akeNear}／${Math.min(3, akeLive)}人${akeCommanderIn ? '' : '。列の頭に並べ'}` : !K1219SC_OFF && elapsed >= 12 && (K1224BK_OFF ? F.fortSneak && !spent(F.fortSneak) && elapsed < 30 : elapsed < 50 && [F.fortSneak, F.fortSneak2].some((q) => q && !spent(q))) ? '破れ口の門徒を払え。払えば出撃' : `門内で列を保て。出撃まで${Math.max(0, Math.ceil(12 - elapsed))}秒`);   // 12/19 天王寺砦の持ち主：数えが0秒のまま六秒止まって見えた→破れ口の組が残る間は払う下知
+      // 12/24 07:00 UTC クラウド 天王寺砦の持ち主（act bot 0608・0614・0617：段3 の本人の討1＝破れ口の寄せが本人に届く前に、信長の入城から二十〜四十五秒で打って出へ進んだ）：
+      //   本人が印の六十m 内で戦える間は、破れ口の二組（入り直す門徒・続く門徒）を払うまで打って出を待つ（本人がやらないと進まない・K780）。?k1224bk=0 で前
+      //   07:25 の足跡 0718：七十五秒待つと、門の外の信長の手が削られて打って出の後に崩れた〔失〕・残る者は奥の弓で本人に寄らなかった
+      //   → 待つのは破れ口の者が本人の二十五m 内で戦える間だけ・段の五十秒まで
+      const bkWait = !K1224BK_OFF && F.step === 2.75 && elapsed < 50 && !u.gone && !u.dying && !u.woundOut && !u.fleeing &&
+        [F.fortSneak, F.fortSneak2].some((q) => q && !spent(q) && q.units.some((v) => v.alive && !v.dying && !v.fleeing && !v.woundOut && Math.hypot(v.pos.x - p.x, v.pos.z - p.z) < 25));
       if ((joined || ready && elapsed >= 30) && F.step === 2) this.regroup(rt);
       // 破れ口から入った組を払うまで（三十秒まで）打って出を待つ（11/18 クラウド 天王寺の持ち主）
-      else if (F.step === 2.75 && !treating && !akeWounded && ((joined && akeIn && elapsed >= 12 || joined && elapsed >= 25) && (!F.fortSneak || spent(F.fortSneak) || elapsed >= 30) || playerIn3 && !u.gone && !u.dying && !u.woundOut && !u.fleeing && elapsed >= (K1211_TN_OFF ? 40 : 20))) this.sortie(rt);   // 12/11 kaito 紙7：揃うのを待つのは二十秒まで（前は四十秒）
+      else if (F.step === 2.75 && !bkWait && !treating && !akeWounded && ((joined && akeIn && elapsed >= 12 || joined && elapsed >= 25) && (!F.fortSneak || spent(F.fortSneak) || elapsed >= 30) || playerIn3 && !u.gone && !u.dying && !u.woundOut && !u.fleeing && elapsed >= (K1211_TN_OFF ? 40 : 20))) this.sortie(rt);   // 12/11 kaito 紙7：揃うのを待つのは二十秒まで（前は四十秒）
       // 11/17 K361 長さ（n-tennoji）：明智の列が門内へ揃うのを待つだけで六十秒余り止まる回があった。本人が揃えば二十五秒、揃わなくても四十秒で打って出る
     } else if (F.step === 3) {
       let broken = true;
