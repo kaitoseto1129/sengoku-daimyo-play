@@ -319,6 +319,10 @@ const K1224SAI = !/[?&]k1224sai=0/.test(globalThis.location?.search || '');
 // 12/24 06:10 UTC クラウド 山崎の持ち主（act bot --mobile 796秒 倒れ★★）：段5 の川の北岸で阿閉貞征の隊に囲まれ、命十割から五秒で二割七分（侍26 が続けて）。
 //   四割五分の手当ては削られ切った後にしか効かない。段6 と同じく、命が七割を切ったら先に一段（0.35）弱める。?k1224ats=0 で前
 const K1224ATS = !(globalThis.__k71off ? globalThis.__k71off('k1224ats') : /[?&]k1224ats=0/.test(globalThis.location?.search || ''));   // ?try=1 の裏
+// 12/24 17:50 UTC クラウド 山崎の持ち主（act bot --mobile 823秒 倒れ★★：段5 の川の北岸 (-6,-49) で命四割台のまま、名の無い明智の組（名札の無い侍四人）が
+//   一太刀26・28 を入れ続けた。上の手当ては名のある組（阿閉・御牧・新手・明智の備）だけで、名の無い組は倍が掛からず素通りだった）：段6 と同じく、
+//   段5 も本人に刃を向ける明智の組すべてに同じ手当て（七割で0.35・四割五分で0.2）を掛ける。味方の組との斬り合い・数・寄せ方は同じ。?k1224ym5=0 で前
+const K1224YM5 = !(globalThis.__k71off ? globalThis.__k71off('k1224ym5') : /[?&]k1224ym5=0/.test(globalThis.location?.search || ''));
 const K1219SAI = !/[?&]k1219sai=0/.test(globalThis.location?.search || '');   // 12/19 段4 より後に斎藤の組を崩し直す   // 12/11 kaito_play_1211 の30・39（fujin_layout.js と同じ旗）
 // 12/11 kaito_play_1211 の30・31（act bot 603秒：味方360対敵254なのに、二十二人の中川・高山の隊が四人を切って負け）：
 //   前で支える隊は、その将の布陣の備（中川清秀の一の備 左・高山右近の先鋒 中央＝千五百の塊）も合わせて数える。備が立っていれば崩れていない。?k1211_17=0 で前
@@ -1647,7 +1651,7 @@ const t01_yamazaki = {
       {
         const pu = rt.player.u, ratio = pu.maxHp > 0 ? pu.hp / pu.maxHp : 1, low = ratio < 0.45, mid = K1224ATS && ratio < 0.7;
         for (const g of rt.army.groups) {
-          if (g.team !== 1 || !(g === F.atsuji || g === F.mimaki || g === F.mimaki2 || g.name === '新手' || /^(明智の備|一の備|二の備)/.test(g.name || ''))) continue;
+          if (g.team !== 1 || !(K1224YM5 || g === F.atsuji || g === F.mimaki || g === F.mimaki2 || g.name === '新手' || /^(明智の備|一の備|二の備)/.test(g.name || ''))) continue;
           if (low) { if (!g._ymLowDm) g._ymLowDm = { v: g.dmgMultPlayer }; g.dmgMultPlayer = 0.2; }
           else if (mid) { if (!g._ymLowDm) g._ymLowDm = { v: g.dmgMultPlayer }; g.dmgMultPlayer = Math.min(g._ymLowDm.v ?? 1, 0.35); }
           else if (g._ymLowDm) { g.dmgMultPlayer = g._ymLowDm.v; g._ymLowDm = null; }
