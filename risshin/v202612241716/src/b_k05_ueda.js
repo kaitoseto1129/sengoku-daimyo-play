@@ -1676,7 +1676,7 @@ html:root body #hud:has(#h-prog[data-battle="k05_ueda"]):has(#center-call .cc:no
       // 12/24 08:15 UTC 同じ持ち主（act --mobile 0804「142秒 行き先の印に着いても六秒なにも起きない」★★：田の口へ戻ったが、追い討ちの槍は三十m より遠く、
       //   近くの林の伏兵三人は味方と斬り合い本人へ寄らず、追手を待つ三十秒の間なにも起きなかった）：田の口に着いて八秒、追手が三十m 内に一人も居なければ段4 へ（?k1224k05o=0 で前）
       if (K1224K05O && F.s3atT == null && dist(P.pos, OUT) < 12) F.s3atT = rt.t;
-      const s3far = K1224K05O && F.s3atT != null && rt.t - F.s3atT > 8 && el > 12 && dist(P.pos, OUT) < 16 && !chasers.some((g) => g.units.some((u) => canFight(u) && dist(u.pos, P.pos) < 30));
+      const s3far = K1224K05O && F.s3atT != null && rt.t - F.s3atT > (K1224K05Q ? 4 : 8) && el > 12 && dist(P.pos, OUT) < 16 && !chasers.some((g) => g.units.some((u) => canFight(u) && dist(u.pos, P.pos) < 30));
       if ((dist(P.pos, OUT) < 12 && el > 16 && s3wait) || s3home || s3far || ringGone || over) {
         this.toStep(rt, 4);
       }
@@ -2366,6 +2366,8 @@ k05_ueda.k780WaveTick = (rt, wave, dt) => {
     }
   }
 };
+// 12/24 13:30 UTC クラウド 上田の持ち主（act --mobile 1313「107秒 行き先の印に着いても六秒なにも起きない」★★＝段3 の田の口に着いて八秒待ってから段4 で七秒空いた）：八秒→四秒（?k1224k05q=0 で前）
+const K1224K05Q = !/[?&]k1224k05q=0\b/.test(globalThis.location?.search || '');
 const K1224K05O = !/[?&]k1224k05o=0\b/.test(globalThis.location?.search || '');
 const K1224K05A = !/[?&]k1224k05a=0\b/.test(globalThis.location?.search || '');
 const K1224K05P = !/[?&]k1224k05p=0\b/.test(globalThis.location?.search || '');

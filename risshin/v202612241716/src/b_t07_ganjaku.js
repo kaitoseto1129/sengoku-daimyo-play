@@ -1489,6 +1489,7 @@ ${P} .pg-goals :is(h3 b, li em) { display:none !important; }`;
     gkBowNear(rt, dt);   // K1224GAN47 本人の三m半の射手は坂の高さの差があっても脇差を抜く
     // 12/24 15時 クラウド t07（act bot 1506 の2遊び目：勝った後の続きの段 815〜835秒に前田勢が本丸の内 (-4,-11) で『持ち場で待つ』二回）：続きの段の間も逆寄せと同じ輪の広げ（K1224GAN50・?k1224gan50=0 で前）
     if (F.k652m === 'on' && !K1224GAN50_OFF) gkWaveHold(rt, dt);
+    gkWoundRest(rt, dt);   // K1224GAN52 手負いだけになった寄せ手の組は、その場で控える
     // 12/19 06時 クラウド t07（act bot --mobile 0556 の★「自分が遠景の大軍の中に立っている」1秒・brief：共通の後詰の群れ（spawn_hide.js edgeSpot）の味方の側が
     //   戦場の端 (-252,201) に置かれ、端の外から歩き出す本人 (-269,187) と行軍の列の頭を覆った）：本人から四十m 内なら、群れと後詰の出所を本陣の手前 (-250,224) へ寄せる
     //   （群れの数・後詰の数は同じ・?k1219gan4=0 で前）
@@ -2763,6 +2764,28 @@ const K1224GAN50_OFF = typeof location !== 'undefined' && /[?&]k1224gan50=0\b/.t
 const K1224GAN51_OFF = typeof location !== 'undefined' && /[?&]k1224gan51=0\b/.test(location.search);
 const K1224GAN49_OFF = typeof location !== 'undefined' && /[?&]k1224gan49=0\b/.test(location.search);
 const K1224GAN48_OFF = typeof location !== 'undefined' && /[?&]k1224gan48=0\b/.test(location.search);
+// 12/24 16時半 クラウド t07（act bot --mobile 描かず --speed=4 1630 の1遊び目：『敵を前に二十秒止まった』十六回のうち十五回が
+//   蒲生の先手（n=1〜2）・二番手（n=1）の『行き先無し』＝組の生き残りが手負い（woundOut・片膝の深手）だけになっても組は attack のまま、
+//   二の丸 (-44,46)・(-30,30) で相手も行き先も無く百秒余り立っていた）：二秒ごとに、味方の寄せ手の組の生きた者が全部手負いなら、
+//   組を hold にして今いる所を持ち場に（手負いの者の動きと数・強さは同じ・手負いが癒えて戦える者が出れば元の下知へ戻す・?k1224gan52=0 で前）
+const K1224GAN52_OFF = typeof location !== 'undefined' && /[?&]k1224gan52=0\b/.test(location.search);
+function gkWoundRest(rt, dt) {
+  const F = rt.flags;
+  if (K1224GAN52_OFF || !F.allies || (F._gkWrT = (F._gkWrT || 0) - (dt || 0.016)) > 0) return;
+  F._gkWrT = 2;
+  for (const g of [...F.allies, F.maeda]) {
+    if (!g || g.routed || !g.units) continue;
+    let x = 0, z = 0, n = 0, ok = 0;
+    for (const u of g.units) if (u.alive && !u.gone && !u.isPlayer) { n++; x += u.pos.x; z += u.pos.z; if (!u.woundOut && !u.fleeing) ok++; }
+    if (n && !ok) {
+      if (g._gkWrO == null) { g._gkWrO = g.order; g._gkWrA = g.anchor ? { x: g.anchor.x, z: g.anchor.z } : null; }
+      g.order = 'hold'; if (g.anchor) { g.anchor.x = x / n; g.anchor.z = z / n; }
+    } else if (ok && g._gkWrO != null) {
+      g.order = g._gkWrO; if (g.anchor && g._gkWrA) { g.anchor.x = g._gkWrA.x; g.anchor.z = g._gkWrA.z; }
+      g._gkWrO = null; g._gkWrA = null;
+    }
+  }
+}
 function gkWaveHold(rt, dt) {
   const F = rt.flags, A = rt.army;
   if (K1224GAN48_OFF || !A || !F.allies || (F._gkWhT = (F._gkWhT || 0) - (dt || 0.016)) > 0) return;

@@ -476,7 +476,14 @@ function iinumaTick(rt, C) {
     return;
   }
   if (!far && !iu.fleeing) {
-    iu.target = P; iu.moveTo = null;
+    // 12/24 16:40 UTC クラウド（持ち主 k02・米野の段の本人の討ちの揺れ）：act bot --mobile 描かず 1629 の足跡で、一騎打ちの後の飯沼が本人の十七〜二十四m 先の
+    //   家並みの陰で的（target）だけ持って寄らず、本人も命百・速0 のまま九十秒（札が外れる k02IiFree の九十秒まで米野の段 討12 のまま）。
+    //   刃の届く間合い（馬九m・徒六m）より遠い間は、札の外れた後と同じく本人の所へ馬を進めて寄る（強さ・命・数は同じ・?k1224im=0 で前）
+    //   あわせて、旗本の尽きた将を味方の隊の後ろへ下げる共通の口（K468・army_think）を飯沼の手には掛けない（1640 の足跡：命十二で本人の二十二m 先へ下がり続けた）
+    const gap = Math.hypot(P.pos.x - iu.pos.x, P.pos.z - iu.pos.z);
+    if (!K1224IM_OFF && iu.group) { iu.group.noLone = true; iu._loneTo = null; iu._loneHome = null; }
+    if (!K1224IM_OFF && gap >= (iu.mounted ? 9 : 6)) { iu.target = null; iu.atk = null; iu.moveTo = { x: P.pos.x, z: P.pos.z }; }
+    else { iu.target = P; iu.moveTo = null; }
     if (!F._k02IiCall) { F._k02IiCall = true; rt.say('飯沼長資', 'そこの者、名のある者と見た。勝負！', 3); }
   }
 }
@@ -1647,6 +1654,7 @@ k02_kawada.k780WavePlace = (rt, P) => {
 //   五十m に着かないので的が本人にならず、六十秒そのまま本人の六十五〜七十六m 先に立って次の波へ（波の本人の討3）。
 //   → 出て二十五秒たっても五十m に着かない波も、着いた波と同じく寄せる的を本人に（数・強さ・出所は同じ・?k1224fa=0 で前）
 const K1224FA_OFF = typeof location !== 'undefined' && /[?&]k1224fa=0\b/.test(location.search);
+const K1224IM_OFF = typeof location !== 'undefined' && /[?&]k1224im=0\b/.test(location.search);   // 12/24 一騎打ちの後の飯沼は間合いの外なら本人の所へ寄る
 k02_kawada.k780FocusMe = (rt, W) => {
   if (/[?&]k1219ff=0\b/.test(typeof location !== 'undefined' ? location.search : '') || (W.arr == null && (K1224FA_OFF || rt.t - W.t0 < 25)) || (rt.stats?.kills || 0) - W.k0 >= Math.max(3, Math.ceil(W.n * 0.25))) return false;
   const P = rt.player.u.pos; let n = 0;
