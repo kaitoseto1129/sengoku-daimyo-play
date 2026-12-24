@@ -40,7 +40,6 @@ const K1223PN = typeof location === 'undefined' || !/[?&]k1223pn=0(&|$)/.test(lo
 const K1223K6 = typeof location === 'undefined' || !/[?&]k1223k6=0(&|$)/.test(location.search);   // 島津の段：本人が六人討つまで殿を崩さない
 const K1223TK = typeof location === 'undefined' || !/[?&]k1223tk=0(&|$)/.test(location.search);   // 島津の段：殿の最後の十二人は本人の六人討ちまで味方の刃で倒れない
 const K1224AKF = typeof location === 'undefined' || !/[?&]k1224akf=0(&|$)/.test(location.search);   // 明石の手が将一人になったら西へ退く
-const K1224FQ = typeof location === 'undefined' || !/[?&]k1224fq=0(&|$)/.test(location.search);    // 福島の手が将一人になったら東の後ろへ退いて野から外す
 const K1224AS = typeof location === 'undefined' || !/[?&]k1224as=0(&|$)/.test(location.search);   // 福島・明石の手：的へ寄れず八秒一m も動かない時は、その的の隊を外して近い敵へ替える
 const K1224FD = typeof location === 'undefined' || !/[?&]k1224fd=0(&|$)/.test(location.search);   // 福島・明石の手：四十五m より遠く離れた的は捨てて近い敵へ替える
 const K1223SR = typeof location === 'undefined' || !/[?&]k1223sr=0(&|$)/.test(location.search);   // 島津の段の始めに殿の枠を空ける
@@ -751,17 +750,6 @@ const sekigahara = {
               g.focus = null; g.fleeDir = { x: dx / dl, z: dz / dl }; g.noRout = false; g.morale = 0; g.routed = true; g.order = 'flee'; calm(g);
               return;
             }
-            // 12/24 20:50 UTC クラウド 関ヶ原の持ち主（act bot 携帯 描かず 2037 三本とも「福島正則の手 n=1 attack 着いて待つ」(-22,14)・(-35,-62)・(1,53) で二十〜四十秒）：
-            //   手の者が皆討たれ、討てない福島正則が一騎だけ野に立ち尽くした→ 十二秒続けて将一人なら、東の後ろ（福島の本隊の側）へ退いて野から外す（味方なので崩れにはしない・?k1224fq=0 で前）
-            if (K1224FQ && g === F.fuku && g.units.some((u) => u.alive && u.type !== 'busho')) F._fkSeen = rt.t;
-            else if (K1224FQ && g === F.fuku && F._fkSeen && rt.t - F._fkSeen > 12 && !g._fq) {
-              const c = g.center();
-              g._fq = true; g.focus = null; g.order = 'move'; g.dest = { x: c.x + 60, z: c.z }; g.speed = 2.4;
-              g.onArrive = (gg) => { for (const u of gg.units) if (u.alive && !u.gone) rt.army.despawn(u); };
-              rt.after(30, () => { for (const u of g.units) if (u.alive && !u.gone) rt.army.despawn(u); });
-              return;
-            }
-            if (g._fq) return;
             // 12/24 04:10 UTC クラウド 関ヶ原の持ち主（act bot 携帯 描かず 0351・195秒「行き先があるのに20秒動かない兵：敵の明石全登」attack・行き先(-196,85)・隊速0 at(-95,62)）：
             //   一度つかんだ的が百m 先の西の山の裏へ去っても的のまま追い、山に塞がれて立ち尽くした→ 的が四十五m より遠い時は捨てて、近い敵を選び直す（数と刃は同じ・?k1224fd=0 で前）
             if (K1224FD && g.focus && g.focus.pos) { const c0 = g.center(); if (Math.hypot(g.focus.pos.x - c0.x, g.focus.pos.z - c0.z) > 45) g.focus = null; }
