@@ -871,6 +871,17 @@ const domyoji = {
         if (g.routed) g.fleeDir = { x: -1, z: 0 };
       }
     }
+    // 12/24 14:40 UTC クラウド domyoji の持ち主（act bot 1241 の 718秒に味方の侍二人が南の端 (-63,-207) の外・POSLOG 1431 の 709秒に隊の無い味方が逃げて (-175,-106)）：
+    //   崩れた徳川方の兵は一人ずつの逃げる向き（近い敵から離れる向き）で戦場の外へ流れた。一秒ごとに、背を向けた味方の向きを東の後ろ（国分の道 (150,10)）へ向け、
+    //   それでも端（百七十m）を越えた者は戦場を去った事にする（数と強さは同じ・?k1224dmE=0 で前）
+    if ((F.allyFT = (F.allyFT || 0) - dt) <= 0 && !/[?&]k1224dmE=0/.test(globalThis.location?.search || '')) {
+      F.allyFT = 1;
+      const me = rt.player?.u, A = rt.army, gone2 = [];
+      for (let i = 0, U = A.units; i < U.length; i++) { const u = U[i]; if (!u.alive || u === me || u.team !== 0 || u.isStruct || !u.fleeing) continue;
+        if (Math.abs(u.pos.x) > 170 || Math.abs(u.pos.z) > 170) { gone2.push(u); continue; }
+        const dx = 150 - u.pos.x, dz = 10 - u.pos.z, dl = Math.hypot(dx, dz) || 1; u.moraleFleeDir = { x: dx / dl, z: dz / dl }; }
+      for (const u of gone2) A.despawn(u);
+    }
     // 控えは前の隊が崩れたら一緒に崩れる（KIT.backTick は遠くの軍勢まで本物に替えるので、崩れだけを見る）
     for (const q of F.backs || []) if (!q.gone && (q.g.routed || !q.g.count)) { q.gone = true; q.b.rout({ hideAfter: 16 }); rt.after(16.5, () => { q.b.visible = false; }); }
     // 11/18 08:20 クラウド kaito2（POSLOG：水野・本多・松平の三手が 150秒までに大将ひとりずつになり、本人が後藤勢百五十の中に孤立。
