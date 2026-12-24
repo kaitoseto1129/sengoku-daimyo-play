@@ -1,0 +1,240 @@
+// K516 F83（12/24）：戦の終わりの評定の札の『戦功の内訳』（金ヶ崎の負けで見つけた。全戦共通の字）と、金ヶ崎・森部の任務の字。英語の時だけ i18n.js が読む。
+//   F60 の k516_miss.mjs --dom で『見えている日本語』だけを拾って訳した（bot の報告の字は数えない）。
+const KN = '〇一二三四五六七八九';
+const kanji = (s) => { let n = 0, cur = 0; for (const c of s) { if (c === '千') { n += (cur || 1) * 1000; cur = 0; } else if (c === '百') { n += (cur || 1) * 100; cur = 0; } else if (c === '十') { n += (cur || 1) * 10; cur = 0; } else cur = KN.indexOf(c); } return n + cur; };
+const D = '(\\d[\\d,]*)';
+const NAME = { 留吉: 'Tomekichi', 与作: 'Yosaku', 弥助: 'Yasuke', 小平次: 'Kobeiji', 亀吉: 'Kamekichi' };
+const NAME2 = { 喜三郎: 'Kisaburo', 兵太: 'Hyota', 太郎左: 'Tarozae', 清蔵: 'Seizo', 藤八: 'Tohachi', 長井甲斐守: 'Nagai Kai-no-kami' };
+const ERA = { 元亀: 'Genki', 天正: 'Tensho', 永禄: 'Eiroku', 弘治: 'Koji', 天文: 'Tenbun', 文禄: 'Bunroku', 慶長: 'Keicho' };
+const cn = (t) => (/^\d+$/.test(t) ? +t : kanji(t));
+const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th');
+const E = [
+  // 森部・金ヶ崎の任務
+  ['②森部の前備へ戻り、槍を揃えよ', '② Fall back to the Moribe front line and level your spears'],
+  ['③森部の前備へ戻り、槍を揃えよ', '③ Fall back to the Moribe front line and level your spears'],
+  ['麓の一の備で朝倉の先陣を止めよ', 'Stop the Asakura vanguard at the first unit at the foot of the pass'],
+  ['①退き口で追手に槍を向けよ', '① Turn your spears on the pursuers at the retreat route'],
+  ['味方が退ききる前に備が崩れた', 'The unit broke before the allies finished withdrawing'],
+  
+  ['一の備で退く味方を守った', 'Protected the withdrawing allies at the first unit'],
+  ['残る者と退いたが、追手は止めきれなかった', 'You fell back with the others, but could not stop the pursuers'],
+  // 評定の札
+  ['しくじり', 'Failed'], [], [], 
+  ['敵の組を崩した', 'Broke an enemy squad'], [], [],
+  ['“……次は、しかと務めを果たせ”', '“…Next time, see your duty through.”'], 
+  ['功', 'Merit'], [], 
+  [], [], [],
+  
+  [],
+  
+  [], [], [], [], [], [], ['雑兵の扶持', 'Foot soldier’s stipend'],
+  [], [], [],
+  [],
+  [], [], [], [], [], [], [],
+  
+  ['敵の組を崩した・特別戦功', 'Broke an enemy squad · Special merit'], ['任務失敗・歴史の負け戦', 'Mission failed · historical defeat'],
+  [],
+  ['この遊びでは任務を果たせなかった。史実では、浅井長政が朝倉方についたため、信長は攻めをやめて退き、京へ帰った。兵を立て直した織田・徳川勢は、六月に姉川で浅井・朝倉勢と戦った。', 'In this game the mission was not achieved. Historically, Asai Nagamasa sided with the Asakura, so Nobunaga broke off the attack and withdrew to Kyoto. The rebuilt Oda–Tokugawa army fought the Asai and Asakura at Anegawa in the sixth month.'],
+  [], [], [], [], [], [],
+  // 数の入る字
+  [new RegExp(`^槍列で待ち、寄る敵を突け。味方 ${D}／${D}人$`), (m) => `Wait in the spear line and thrust at those who close in. Allies ${m[1]}/${m[2]}`],
+  [new RegExp(`^大手柄 \\+${D}点$`), (m) => `Great feat +${m[1]} pts`],
+  [new RegExp(`^自ら討ち取った数 ${D}人$`), (m) => `Enemies you killed yourself: ${m[1]}`],
+  [new RegExp(`^良かったこと：自ら討ち取った数 ${D}人$`), (m) => `Good: enemies you killed yourself: ${m[1]}`],
+  [new RegExp(`^次の課題：任務を果たせなかった（-${D}点）$`), (m) => `To work on: mission not achieved (−${m[1]} pts)`],
+  [new RegExp(`^任務を果たせなかった（-${D}点）$`), (m) => `Mission not achieved (−${m[1]} pts)`],
+  [new RegExp(`^(.+?)（[＋+]${D}点）$`), (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `${x} (+${m[2]} pts)`; }],
+  [new RegExp(`^ほかの評価${D}件を見る$`), (m) => `See ${m[1]} other ratings`],
+  [new RegExp(`^この戦の上限 ${D}$`), (m) => `Cap for this battle: ${m[1]}`],
+  [new RegExp(`^${D}文$`), (m) => `${m[1]} mon`],
+  [new RegExp(`^（所持 ${D}貫${D}文）$`), (m) => `(Held: ${m[1]} kan ${m[2]} mon)`],
+  [new RegExp(`^（所持 ${D}貫）$`), (m) => `(Held: ${m[1]} kan)`],
+  [/^(.+?)より、永楽銭 ([一二三四五六七八九十百]+)貫(?:([一二三四五六七八九十百]+)文)?を賜る$/, (m, tr) => { const n = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(n) ? undefined : `${n} grants you ${kanji(m[2])} kan${m[3] ? ` ${kanji(m[3])} mon` : ''} in Eiraku coins`; }],
+  [new RegExp(`^戦功${D}$`), (m) => `Merit ${m[1]}`],
+  [new RegExp(`^\\+${D}貫${D}文$`), (m) => `+${m[1]} kan ${m[2]} mon`],
+  [new RegExp(`^\\+${D}貫$`), (m) => `+${m[1]} kan`],
+  [new RegExp(`^次の身分「(.+?)」まで$`), (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `To the next rank, ${x}`; }],
+  [new RegExp(`^今回 \\+${D}$`), (m) => `This battle +${m[1]}`],
+  [new RegExp(`^あと ${D}$`), (m) => `${m[1]} to go`],
+  [new RegExp(`^戦功の内訳と戦いの記録を見る（${D}項目）$`), (m) => `See the merit breakdown and battle record (${m[1]} items)`],
+  [new RegExp(`^${D}分${D}秒$`), (m) => `${m[1]}m ${m[2]}s`],
+  [new RegExp(`^${D}人$`), (m) => `${m[1]} ${m[1] === '1' ? 'man' : 'men'}`],
+  [new RegExp(`^鉄砲 ${D}・矢 ${D}・槍 ${D}・刀 ${D}・騎馬 ${D}$`), (m) => `Guns ${m[1]} · Arrows ${m[2]} · Spears ${m[3]} · Swords ${m[4]} · Cavalry ${m[5]}`],
+  [new RegExp(`^${D}回$`), (m) => `${m[1]} ${m[1] === '1' ? 'time' : 'times'}`],
+  [new RegExp(`^${D}歩$`), (m) => `${m[1]} steps`],
+  [new RegExp(`^武：足軽の討ち取りは${D}、侍は${D}、首級は${D}まで。武将は一人${D}。$`), (m) => `Combat: up to ${m[1]} for ashigaru kills, ${m[2]} for samurai and ${m[3]} for heads. ${m[4]} per named commander.`],
+  [new RegExp(`^任：主の任務は${D}、地点の確保は${D}。副任務と救援は各${D}。$`), (m) => `Mission: ${m[1]} for the main mission, ${m[2]} for securing a point. ${m[3]} each for side missions and rescues.`],
+  [new RegExp(`^将：組の討ち取りは${D}、横槍は${D}、生き残りは${D}まで。$`), (m) => `Command: up to ${m[1]} for squad kills, ${m[2]} for flank thrusts and ${m[3]} for survivors.`],
+  [new RegExp(`^忠：下知を守り通すと${D}。違反と追撃は差し引く。合計はこの戦の上限まで。$`), (m) => `Duty: ${m[1]} for keeping every order. Violations and chasing are deducted. The total is capped for this battle.`],
+  [new RegExp(`^手柄 \\+${D}点$`), (m) => `Feats +${m[1]} pts`],
+  [new RegExp(`^差し引き [−-]${D}点$`), (m) => `Net −${m[1]} pts`],
+  [new RegExp(`^ひとこと（任意・${D}字まで）$`), (m) => `Comment (optional, up to ${m[1]} characters)`],
+
+  // 組の働き・戦功の内訳（森部・金ヶ崎）
+  ['敵の横腹を一度突いた', 'Struck the enemy’s flank once'], [], [],
+  ['「よう働いた」', '“Well done.”'], [], [], ['組の者が一人を討った', 'A squad member killed one'],
+  
+  ['これから', 'Coming up'], ['上洛と包囲網', 'Entering Kyoto and the encirclement'],
+  [], 
+  [],
+  ['川の砦で朝倉の騎馬を止めよ', 'Stop the Asakura cavalry at the river fort'], ['②川の砦の柵で騎馬の追手を止めよ', '② Stop the mounted pursuers at the river fort’s palisade'],
+  ['川の砦の柵の内で、橋へ槍を向けよ', 'Inside the river fort’s palisade, point your spears at the bridge'], ['川の砦の柵で騎馬の追手を止めよ', 'Stop the mounted pursuers at the river fort’s palisade'],
+  ['②退き口で追手に槍を向けよ', '② Turn your spears on the pursuers at the retreat route'],
+  ['笙の川の砦へ退いた', 'Fell back to the Sho River fort'], ['川の砦で退く味方を守った', 'Protected the withdrawing allies at the river fort'],
+  [new RegExp(`^果たした目標（${D}つ）$`), (m) => `Objectives achieved (${m[1]})`],
+  [new RegExp(`^果たした目標（${D}つ）・特別戦功$`), (m) => `Objectives achieved (${m[1]}) · Special merit`],
+  [new RegExp(`^組の${D}/${D}人（${D}%）が生き残った$`), (m) => `${m[1]}/${m[2]} of the squad (${m[3]}%) survived`],
+  [new RegExp(`^${D}/${D}人$`), (m) => `${m[1]}/${m[2]}`],
+  [new RegExp(`^部下の撃破・${D}人（${D}人ごとに\\+${D}）$`), (m) => `Subordinate kills · ${m[1]} (+${m[3]} per ${m[2]})`],
+  [new RegExp(`^加点なし ±${D}点$`), (m) => `No points ±${m[1]}`],
+  [new RegExp(`^側面攻撃成功・${D}回$`), (m) => `Flank attacks · ${m[1]}`],
+  [new RegExp(`^部下生存率・${D}/${D}人（${D}%）$`), (m) => `Survival rate · ${m[1]}/${m[2]} (${m[3]}%)`],
+  [new RegExp(`^達成率 ${D}/${D}$`), (m) => `Progress ${m[1]}/${m[2]}`],
+  [/^(留吉|与作|弥助|小平次|亀吉)、槍を並べ、浅手で生き残る$/, (m) => `${NAME[m[1]]} lined up spears and survived with a light wound`],
+  [/^(留吉|与作|弥助|小平次|亀吉)、槍を並べ、生き残る$/, (m) => `${NAME[m[1]]} lined up spears and survived`],
+  [/^(留吉|与作|弥助|小平次|亀吉)、一人を討ち、生き残る$/, (m) => `${NAME[m[1]]} killed one man and survived`],
+  [new RegExp(`^一人も欠けることなく戦い抜いた。一番の働きは(留吉|与作|弥助|小平次|亀吉)（${D}人を討つ）。$`), (m) => `Not a man was lost. Best performer: ${NAME[m[1]]} (killed ${m[2]}).`],
+  [/^現在：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Now: ${x}`; }],
+  [/^次：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Next: ${x}`; }],
+  [/^元亀元年（(\d{4})）([一二三四五六七八九十]+)月([一二三四五六七八九十]+)日、(.+)。$/, (m, tr) => { const p = tr(m[4]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(p) ? undefined : `${ord(kanji(m[3]))} day of the ${ord(kanji(m[2]))} month, ${m[1]}, ${p}.`; }],
+
+  // ---- 森部・金ヶ崎：設定の説明・任務・結果の字（F60 の k516_miss で拾った、全戦に出る字の続き） ----
+  [], ['葛西', 'Kasai'], [], ['美濃・森部', 'Mino · Moribe'], [],
+  ['立体の表示が使えないようです', '3D display does not seem to be available'], ['閲覧画面を最新版に更新し、設定で描画の高速化を有効にしてからお試しください', 'Update your browser to the latest version, turn on graphics acceleration in its settings, and try again'],
+  ['あと', 'In'], [], [], ['達成率', 'Progress'], ['まだ来る', 'More are coming'],
+  [new RegExp(`^${D}段のうち${D}段目$`), (m) => `Stage ${m[2]} of ${m[1]}`],
+  [/^勝つには：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `To win: ${x}`; }],
+  [/^まだ：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Not yet: ${x}`; }],
+  [/^済み：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Done: ${x}`; }],
+  [/^(任務の一覧を開く。)?(残り \d+件)?(?:・)?(済 ?\d+件)?(?:・)?(失敗 \d+件)?。?$/, (m) => {
+    if (!m[2] && !m[3] && !m[4]) return undefined;
+    const part = [m[2] && `${m[2].match(/\d+/)[0]} left`, m[3] && `${m[3].match(/\d+/)[0]} done`, m[4] && `${m[4].match(/\d+/)[0]} failed`].filter(Boolean).join(' · ');
+    return (m[1] ? 'Open the mission list. ' : '') + part + (m[1] ? '' : '.'); }],
+  [new RegExp(`^敵 ${D}／${D}人$`), (m) => `Enemies ${m[1]}/${m[2]}`],
+  [new RegExp(`^(北岸のあぜ道|北岸の畦)を守れ（仲間の到着まで${D}秒）$`), (m) => `Hold the north-bank path (allies arrive in ${m[2]} s)`],
+  [/^源八殿の下知じゃ。「(.+)」$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Genpachi’s order: “${x}”`; }],
+  [/^(\d+) (.+)$/, (m, tr) => { const x = tr(m[2]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `${m[1]} ${x}`; }],
+  ['楡俣川を渡り、北岸のあぜ道へ上がれ', 'Cross the Niremata River and climb onto the north-bank path'], [],
+  [], ['北岸の畦で先に来る敵を止めよ', 'Stop the first enemies at the north-bank ridge'],
+  ['①北岸の畦で先に来る敵を止めよ', '① Stop the first enemies at the north-bank ridge'], ['北岸の畦で先に来る敵を迎え撃つ', 'Meet the first enemies at the north-bank ridge'],
+  ['北岸の畦で先に来る敵を押し返す', 'Push back the first enemies at the north-bank ridge'], 
+  ['②西の畦で斎藤の弓・鉄砲衆を討ち破れ', '② Break the Saito archers and gunners at the west ridge'], ['②西の畦で斎藤の弓', '② Break the Saito archers'],
+  [], ['日比野の旗本の侍を討つ', 'Kill the samurai of the Hibino guard'],
+  ['墨俣への道で斎藤のしんがりを破れ', 'Break the Saito rear guard on the road to Sunomata'], ['稲葉山から来た斎藤の新しい兵を迎え撃て', 'Meet the fresh Saito troops coming from Inabayama'],
+  ['矢を避けて、物陰へ', 'Dodge the arrows and take cover'], ['両将が討たれた。薬師堂の前へ首を運べ', 'Both commanders are down. Carry the heads to the front of the Yakushi hall'], ['首実検じゃ。名乗り、首を見せよ', 'Time for the head inspection. Name yourself and show the head'],
+  [], ['墨俣への道で斎藤の殿を破れ！', 'Break Saito’s rear guard on the road to Sunomata!'], ['青柳へは追うな。墨俣への道で殿を破れ', 'Do not chase toward Aoyagi. Break the rear guard on the road to Sunomata'],
+  ['よう戦った。勝鬨を上げよ！', 'Well fought. Raise the victory cry!'], ['味方がもう持たぬ！　このままでは戦が崩れる。すぐそばの旗へ寄れ', 'The allies cannot hold any longer! The battle will collapse. Get to the nearest banner'],
+  ['夏・雨（時刻不詳）', 'Summer · rain (time unknown)'], ['尾張統一と美濃攻めの戦', 'The battle of Owari’s unification and the Mino campaign'],
+  ['斎藤義龍が死に、美濃が揺れている。雨の川を渡り、森部で斎藤勢の大将たちを討つ。', 'With Saito Yoshitatsu dead, Mino is in turmoil. Cross the rain-swollen river and strike down the Saito commanders at Moribe.'],
+  ['信長はわずかな供で京へ逃れ、金ヶ崎には殿（しんがり）が残る。', 'Nobunaga flees to Kyoto with a few attendants, and a rear guard stays behind at Kanegasaki.'], ['上洛と包囲網の戦', 'The battle of the march on Kyoto and the encirclement'],
+  ['①峠道の手前の柵', '① The palisade before the pass road'], ['峠道の手前の柵。', 'The palisade before the pass road.'], ['峠道の手前。', 'Before the pass road.'], ['峠道の柵へ。峠道の手前の柵', 'To the pass palisade. The palisade before the pass road'],
+  ['金ヶ崎の麓、一の隊の旗へ進め', 'Advance to the banner of the first unit at the foot of Kanegasaki'], ['①金ヶ崎の麓の一', '① The foot of Kanegasaki, first'], ['①一の備の旗の前', '① In front of the first unit’s banner'], ['槍列で待ち、寄る敵を突け。', 'Wait in the spear line and thrust at those who close in.'],
+  ['無念じゃ……。者ども、離れるな', 'Damn it… Men, stay together'], ['備が持たぬ！　残った者を連れて退け！', 'The unit cannot hold! Take those who remain and fall back!'], ['南の退き口。', 'The southern retreat route.'], ['南の退き口へ退け。', 'Fall back to the southern retreat route.'], ['遠くの様子は分からぬ。南の退き口へ退け', 'We cannot see what is happening far off. Fall back to the southern retreat route'],
+  // 設定の説明
+  
+  
+  [],
+  
+  [],
+  [],
+  [],
+  
+  [], [],
+  [],
+  
+  [],
+  [], [],
+  
+  [],
+  [],
+  // 結果の札・記録
+  ['森部の戦いの結果', 'Result of the Battle of Moribe'], ['金ヶ崎の退き口の結果', 'Result of the Kanegasaki Retreat'], ['森部の戦いの戦功', 'Merit from the Battle of Moribe'], ['金ヶ崎の退き口の戦功', 'Merit from the Kanegasaki Retreat'],
+  [new RegExp(`^星 ${D}つのうち ${D}つ$`), (m) => `${m[2]} of ${m[1]} stars`], [new RegExp(`^目標 ${D}つのうち ${D}つを果たした$`), (m) => `Achieved ${m[2]} of ${m[1]} objectives`],
+  ['配下の生死', 'Fate of your men'], [], [],
+  [/^評定 (甲上|甲|乙上|乙|丙上|丙)（(.+)）$/, (m) => `Rating ${({ 甲上: 'A+', 甲: 'A', 乙上: 'B+', 乙: 'B', 丙上: 'C+', 丙: 'C' })[m[1]]} (${({ 上々: 'excellent', しくじり: 'failed', まずまず: 'fair', 良し: 'good' })[m[2]] || m[2]})`],
+  [/^勝ち：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Victory: ${x}`; }],
+  [/^次は：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Next time: ${x}`; }],
+  ['長井・日比野の両将を討ち、斎藤勢を墨俣へ退けた。', 'You killed both Nagai and Hibino and drove the Saito back to Sunomata.'], [],
+  ['味方の旗のそばで、任務の札を先に果たそう。', 'Stay near allied banners and clear the mission cards first.'],
+  [new RegExp(`^手柄 ${D}点 (足軽|侍|武将|雑兵)$`), (m) => `Feats ${m[1]} pts · ${({ 足軽: 'Ashigaru', 侍: 'Samurai', 武将: 'Commander', 雑兵: 'Foot soldier' })[m[2]]}`],
+  [], ['足軽に取り立てられる見込み（次の戦でも条件が必要）', 'Likely to be promoted to ashigaru (conditions still apply next battle)'],
+  [new RegExp(`^かかった時間：${D}分${D}秒$`), (m) => `Time taken: ${m[1]}m ${m[2]}s`], [], [], [], [],
+  [new RegExp(`^組の生き残り ${D}／${D}人$`), (m) => `Squad survivors ${m[1]}/${m[2]}`], 
+  [/^褒美 ([一二三四五六七八九十百千]+)貫(?:([一二三四五六七八九十百千]+)文)?$/, (m) => `Reward ${kanji(m[1])} kan${m[2] ? ` ${kanji(m[2])} mon` : ''}`],
+  [], [], [], [], ['足軽の候補に名が挙がった', 'Your name was put forward as an ashigaru candidate'],
+  ['組頭 源八「この戦で上がれるのはここまでじゃ。次の戦の働きを見ておる」', 'Squad leader Genpachi: “This battle is as far as you can rise. I will be watching you next battle.”'],
+  ['良かったこと', 'What went well'], [],
+  [new RegExp(`^ほかの手柄 ${D}件と、評定の内訳を読めます。$`), (m) => `Read ${m[1]} other feats and the rating breakdown.`], [new RegExp(`^ほかの評価${D}件を見る$`), (m) => `See ${m[1]} other ratings`],
+  [], [], ['任：任務を果たす', 'Mission: fulfill the mission'], ['将：組を率いる', 'Command: lead the squad'], ['忠：下知を守る', 'Duty: follow orders'],
+  [new RegExp(`^次の課題：組の半ばより多くを失った（-${D}点）$`), (m) => `To work on: lost more than half the squad (−${m[1]} pts)`],
+  [/^首を一つ挙げた（＋(\d+)点）$/, (m) => `Took one head (+${m[1]} pts)`], [/^足軽を一人突き伏せた（＋(\d+)点）$/, (m) => `Cut down one ashigaru (+${m[1]} pts)`], [/^任務を果たした（＋(\d+)点）$/, (m) => `Fulfilled the mission (+${m[1]} pts)`],
+  [/^敵の組を(\d+)つ崩した（＋(\d+)点）$/, (m) => `Broke ${m[1]} enemy squads (+${m[2]} pts)`], [/^敵の組を(\d+)つ崩した・特別戦功$/, (m) => `Broke ${m[1]} enemy squads · Special merit`],
+  [/^敵の横腹を(一|二|三|四|五|六)度突いた（＋(\d+)点）$/, (m) => `Struck the enemy’s flank ${({ 一: 'once', 二: 'twice', 三: '3 times', 四: '4 times', 五: '5 times', 六: '6 times' })[m[1]]} (+${m[2]} pts)`],
+  ['西の畦で斎藤の弓・鉄砲衆を討ち破った（＋20点）', 'Broke the Saito archers and gunners at the west ridge (+20 pts)'], ['“ようやった。これほどの働き、殿にも申し上げておく”', '“Well done. I will tell the lord of such service.”'],
+  [new RegExp(`^上限${D}に到達（計算上 ${D}）$`), (m) => `Cap of ${m[1]} reached (calculated ${m[2]})`], ['源八の覚え', 'Genpachi’s regard'],
+  [/^尊敬 \+(\d+)（(\d+)）$/, (m) => `Respect +${m[1]} (${m[2]})`], [/^警戒 [−-](\d+)（(\d+)）$/, (m) => `Wariness −${m[1]} (${m[2]})`], 
+  [/^　足軽(\d+)・侍(\d+)・武将(\d+)$/, (m) => `  Ashigaru ${m[1]} · Samurai ${m[2]} · Commanders ${m[3]}`], ['　首・旗・拠点', '  Heads · banners · positions'], ['　足軽の扶持', '  Ashigaru stipend'],
+  [/^討たれた者：(.+)。一番の働きは(.+)（(\d+)人を討つ）。$/, (m) => `Fallen: ${m[1].split('、').map((x) => NAME2[x] || x).join(', ')}. Best performer: ${NAME2[m[2]] || m[2]} (killed ${m[3]}).`],
+  [/^(喜三郎|兵太|太郎左|清蔵|藤八)、槍を合わせ、討死$/, (m) => `${NAME2[m[1]]} crossed spears and fell`], [/^(喜三郎|兵太|太郎左|清蔵|藤八)、一人を討ち、討死$/, (m) => `${NAME2[m[1]]} killed one man and fell`],
+  ['称号「横槍の名手」', 'Title: “Master of the Flank Thrust”'], ['称号「初陣の功」', 'Title: “First Battle Honors”'], 
+  ['称号「大将首」', 'Title: “Commander’s Head”'], [],
+  ['足軽の討ち取りは40、侍は30、首級は20まで。武将は一人30。', 'Up to 40 for ashigaru kills, 30 for samurai and 20 for heads. 30 per named commander.'],
+  [new RegExp(`^武：足軽の討ち取りは${D}、侍は${D}、首級は${D}まで。$`), (m) => `Combat: up to ${m[1]} for ashigaru kills, ${m[2]} for samurai and ${m[3]} for heads.`],
+  [new RegExp(`^主の任務は${D}、地点の確保は${D}。副任務と救援は各${D}。$`), (m) => `${m[1]} for the main mission, ${m[2]} for securing a point. ${m[3]} each for side missions and rescues.`],
+  [new RegExp(`^任：主の任務は${D}、地点の確保は${D}。$`), (m) => `Mission: ${m[1]} for the main mission, ${m[2]} for securing a point.`],
+  [new RegExp(`^組の討ち取りは${D}、横槍は${D}、生き残りは${D}まで。$`), (m) => `Up to ${m[1]} for squad kills, ${m[2]} for flank thrusts and ${m[3]} for survivors.`],
+  [new RegExp(`^下知を守り通すと${D}。違反と追撃は差し引く。合計はこの戦の上限まで。$`), (m) => `${m[1]} for keeping every order. Violations and chasing are deducted. The total is capped for this battle.`],
+  [new RegExp(`^忠：下知を守り通すと${D}。$`), (m) => `Duty: ${m[1]} for keeping every order.`],
+  [/^討ち取りの証：(.+?)。討ち取りの名乗りが戦場に響いた・特別戦功$/, (m) => `Proof of kill: ${NAME2[m[1]] || m[1]}. The kill cry rang across the field · Special merit`],
+  [new RegExp(`^討ち取りの証：首袋で${D}人分、味方の証言で${D}人分を確かめた・特別戦功$`), (m) => `Proof of kill: ${m[1]} by the head bag, ${m[2]} confirmed by allied testimony · Special merit`],
+  [new RegExp(`^${D}人（${D}人ごとに\\+${D}）$`), (m) => `${m[1]} (+${m[3]} per ${m[2]})`], [new RegExp(`^側面攻撃成功・${D}回（上限）$`), (m) => `Flank attacks · ${m[1]} (cap)`],
+  [new RegExp(`^部下生存率${D}%未満・${D}/${D}人（${D}%）$`), (m) => `Survival rate under ${m[1]}% · ${m[2]}/${m[3]} (${m[4]}%)`], ['下知を守り通した・命令違反', 'Kept every order · violations'],
+  [new RegExp(`^織田・徳川の軍: ${D} left$`), (m) => `Oda–Tokugawa army: ${m[1]} left`],
+  ['味方を守った', 'Protected the allies'], ['金ヶ崎の退き口（信長包囲網）', 'The Kanegasaki Retreat (Nobunaga Encirclement)'], ['合戦結果　浅井の離反で織田軍 越前から撤退', 'Battle result: Oda army withdraws from Echizen after Asai’s defection'], ['任務結果　朝倉の追手を止めて退く　失敗', 'Mission result: stop the Asakura pursuers and withdraw — failed'],
+  [new RegExp(`^目標 ${D}つのうち ${D}つを果たした$`), (m) => `Achieved ${m[2]} of ${m[1]} objectives`],
+  [/^評定 丙（しくじり）$/, () => 'Rating C (failed)'],
+  [/^(\d+)貫(\d+)文$/, (m) => `${m[1]} kan ${m[2]} mon`],
+  [/^褒美 ([一二三四五六七八九十]+)貫([一二三四五六七八九十]+)文$/, (m) => `Reward ${kanji(m[1])} kan ${kanji(m[2])} mon`],
+  ['金ヶ崎の城は降った。木下勢と共に、峠道の朝倉勢を押し返そう。', 'Kanegasaki Castle has fallen. Let us push back the Asakura on the pass road together with Kinoshita’s men.'],
+
+  // ---- 全206戦を T=240 の見える字の流しで拾った残り（12/24 F83） ----
+  ['加茂城を攻める羽柴の手の侍大将', 'Samurai commander of Hashiba’s force attacking Kamo Castle'], ['佐竹・蘆名らの連合の旗本の侍大将', 'Samurai commander of the Satake–Ashina coalition guard'],
+  ['高原城の伊東方の新手の侍大将', 'Samurai commander of the Ito fresh troops at Takahara Castle'], ['高原城の伊東方の旗本の侍大将', 'Samurai commander of the Ito guard at Takahara Castle'],
+  ['城兵の大勢の新手の侍大将', 'Samurai commander of the garrison’s fresh troops'],
+  [/^(.+?)の(先手の新手|弓衆の新手|二の手の新手|二の手|先手|弓衆|鉄砲衆|新手|旗本|伏兵|本隊|赤備え|手)の侍大将$/, (m, tr) => {
+    const U = { 先手の新手: 'fresh vanguard', 弓衆の新手: 'fresh archers', 二の手の新手: 'fresh second wave', 二の手: 'second wave', 先手: 'vanguard', 弓衆: 'archers', 鉄砲衆: 'gunners', 新手: 'fresh troops', 旗本: 'guard', 伏兵: 'ambushers', 本隊: 'main force', 赤備え: 'Red Devils', 手: 'force' };
+    const o = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(o) ? undefined : `Samurai commander of ${o}’s ${U[m[2]]}`; }],
+  ['武田・徳川軍の侍大将を討て', 'Kill the samurai commanders of the Takeda–Tokugawa army'],
+  [/^(元亀|天正|永禄|弘治|天文|文禄|慶長)(元|[一二三四五六七八九十]+)年([一二三四五六七八九十]+)月([一二三四五六七八九十]+)日（旧暦）$/, (m) => `${ord(kanji(m[4]))} day of the ${ord(kanji(m[3]))} month, ${ERA[m[1]]} ${m[2] === '元' ? 1 : kanji(m[2])} (lunar)`],
+  [/^(元亀|天正|永禄|弘治|天文|文禄|慶長)(元|[一二三四五六七八九十]+)年([一二三四五六七八九十]+)月(上旬|中旬|下旬)$/, (m) => `${({ 上旬: 'Early', 中旬: 'Mid', 下旬: 'Late' })[m[4]]} ${ord(kanji(m[3]))} month, ${ERA[m[1]]} ${m[2] === '元' ? 1 : kanji(m[2])}`],
+  ['小谷城：尾根に沿って、城の区画が連なる山城。', 'Odani Castle: a mountain castle whose compounds line the ridge.'], ['尾根に沿って、城の区画が連なる山城。', 'A mountain castle whose compounds line the ridge.'],
+  ['風雨の峠道。観音丸の一揆勢を押し返せ。退く敵を追って木戸を抜け、郭を取れ。', 'A pass road in wind and rain. Push back the Ikko rebels at Kannonmaru. Chase the retreating enemy through the gate and take the bailey.'],
+  ['七尾城は落ちた。上杉謙信は撤退を見抜き、雨の中で追手を送る。背後は増水した手取川。篝火で追手を止め、合図で浅瀬を渡れ。', 'Nanao Castle has fallen. Uesugi Kenshin has seen through the withdrawal and sends pursuers through the rain. The Tedori River, in flood, lies behind you. Hold the pursuers off with bonfires and cross the shallows on the signal.'],
+  ['信長の隊が退き、救援が崩れた', 'Nobunaga’s unit fell back and the relief broke'],
+
+  // ---- 評定の加点の文を型で（数は漢数字・算用数字どちらでも。F60 の表の F83 の持ち分） ----
+  ['下知を守り通した・命令違反・勝手な追撃なし', 'Kept every order · no violations · no unauthorized pursuit'], [], ['一番首', 'First head'],
+  [/^([^（]+?)（[-−](\d+)点）$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `${x} (−${m[2]} pts)`; }],
+  [/^足軽を([一二三四五六七八九十\d]+)人突き伏せた(?:（([＋+])(\d+)点）)?$/, (m) => { const n = cn(m[1]); return `Cut down ${n === 1 ? 'one ashigaru' : `${n} ashigaru`}${m[3] ? ` (+${m[3]} pts)` : ''}`; }],
+  [/^侍を([一二三四五六七八九十\d]+)人討った(?:（([＋+])(\d+)点）)?$/, (m) => { const n = cn(m[1]); return `Killed ${n === 1 ? 'one samurai' : `${n} samurai`}${m[3] ? ` (+${m[3]} pts)` : ''}`; }],
+  [/^首を([一二三四五六七八九十\d]+)つ挙げた(?:（([＋+])(\d+)点）)?$/, (m) => { const n = cn(m[1]); return `Took ${n === 1 ? 'one head' : `${n} heads`}${m[3] ? ` (+${m[3]} pts)` : ''}`; }],
+  [/^敵の横腹を([一二三四五六七八九十\d]+)度突いた(?:（([＋+])(\d+)点）)?$/, (m) => { const n = cn(m[1]); return `Struck the enemy’s flank ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}${m[3] ? ` (+${m[3]} pts)` : ''}`; }],
+  [/^敵の組を([一二三四五六七八九十\d]+)つ崩した(?:（([＋+])(\d+)点）)?$/, (m) => { const n = cn(m[1]); return `Broke ${n === 1 ? 'one enemy squad' : `${n} enemy squads`}${m[3] ? ` (+${m[3]} pts)` : ''}`; }],
+  [/^組の者が([一二三四五六七八九十\d]+)人を討った(?:（([＋+])(\d+)点）)?$/, (m) => { const n = cn(m[1]); return `Squad members killed ${n === 1 ? 'one' : n}${m[3] ? ` (+${m[3]} pts)` : ''}`; }],
+  [/^[　 ]*足軽(\d+)・侍(\d+)・武将(\d+)$/, (m) => `  Ashigaru ${m[1]} · Samurai ${m[2]} · Commanders ${m[3]}`],
+
+  // ---- iPad 横 1180×820 の流しで拾った残り ----
+  ['元亀元年四月の退き口', 'The retreat of the 4th month, Genki 1 (1570)'],
+  ['浅瀬に城兵！　味方と共に荷駄の護衛を退けよ', 'Garrison troops in the shallows! Drive off the supply escorts together with your allies'],
+  ['西の槍組が危うい！　味方の旗へ寄り、列を支えよ！', 'The western spear squad is in danger! Rally to an allied banner and hold the line!'],
+  [/^(.+?)[　 ]([一二三四五六七八九十百千]*万[一二三四五六七八九十百千]*|[一二三四五六七八九十百千]+)$/, (m, tr) => {
+    const x = tr(m[1]); if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(x)) return undefined;
+    const t = m[2], i = t.indexOf('万'); const n = i < 0 ? kanji(t) : (i === 0 ? 1 : kanji(t.slice(0, i))) * 10000 + (t.slice(i + 1) ? kanji(t.slice(i + 1)) : 0);
+    return `${x}: ${n.toLocaleString('en-US')}`; }],
+  [/^負け：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Defeat: ${x}`; }],
+  [/^評定の理由：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Reason for the rating: ${x}`; }],
+  [/^理由：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Reason: ${x}`; }],
+  [/^次の課題：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `To work on: ${x}`; }],
+  [/^良かったこと：(.+)$/, (m, tr) => { const x = tr(m[1]); return /[\u3040-\u30ff\u4e00-\u9fff]/.test(x) ? undefined : `Good: ${x}`; }],
+];
+export default E;
