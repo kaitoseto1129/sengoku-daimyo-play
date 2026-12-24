@@ -543,6 +543,9 @@ const ZK2_CSS = `
 }`;
 const yearTxt = (p) => `${p.b ? `${p.b}年` : '生年不詳'}〜${p.d ? `${p.d}年` : '没年不詳'}`;
 let root = null, lastFocus = null, faceIO = null, dlg = null;
+// K729 当て込み⑥（12/24・要件書 6-11）：編ごとの見出しと会った数・会った者は家の名と討った印・まだの者は会える戦の名・PC は右に一人の札を据える（?k729zk=0 で前）
+const K729ZK = !(typeof location !== 'undefined' && /[?&]k729zk=0\b/.test(location.search));
+const docked = () => K729ZK && typeof matchMedia === 'function' && matchMedia('(min-width: 1200px) and (min-height: 600px)').matches;
 const V = { tab: 'busho' };
 
 // まだ会っていない者の影絵（兜の武将・坊主）
@@ -572,6 +575,7 @@ function watchFaces(scope) {
 
 function renderBusho(pane) {
   const { list } = db();
+  if (K729ZK) { renderBusho729(pane, list); return; }
   pane.innerHTML = `<ul class="zk-grid2" aria-label="武将の並び">${list.map((p, i) => {
     const m = isMet(p.name);
     return `<li><button type="button" class="zk-g ${m ? '' : 'un'}" data-p="${esc(p.name)}" tabindex="${i === 0 ? 0 : -1}" aria-label="${esc(m ? `${p.name}（${p.clan}）` : 'まだ会っていない武将')}">${faceHtml(p)}<b>${m ? esc(p.name) : '？'}</b></button></li>`;
@@ -579,6 +583,26 @@ function renderBusho(pane) {
   const order = list.map((p) => p.name);
   pane.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => openCard(b.dataset.p, order));
   watchFaces(pane);
+}
+
+function renderBusho729(pane, list) {
+  const secs = [];
+  for (const p of list) { const k = p.where[0]?.scn || 'ほかの戦'; let s = secs.find((x) => x.k === k); if (!s) secs.push(s = { k, ps: [] }); s.ps.push(p); }
+  let first = true;
+  pane.innerHTML = secs.map((s) => {
+    const n = s.ps.filter((p) => isMet(p.name)).length;
+    return `<section class="zk-sec"><h3 class="zk-sh"><b>${esc(s.k)}</b><span>会った ${n}／${s.ps.length}人</span><i class="zk-shm" aria-hidden="true"><i style="width:${(n / s.ps.length * 100).toFixed(1)}%"></i></i></h3>
+    <ul class="zk-grid2" aria-label="${esc(s.k)}">${s.ps.map((p) => {
+      const m = isMet(p.name), t0 = first; first = false;
+      const sub = m ? `<small>${esc(p.clan)}</small>` : (p.where[0] ? `<small>${esc(p.where[0].name)}</small>` : '');
+      return `<li><button type="button" class="zk-g ${m ? '' : 'un'}" data-p="${esc(p.name)}" tabindex="${t0 ? 0 : -1}" aria-label="${esc(m ? `${p.name}（${p.clan}）` : 'まだ会っていない武将')}">${faceHtml(p)}<b>${m ? esc(p.name) : '？'}</b>${sub}${m && isSlain(p.name) ? '<em class="zk-uchi">討</em>' : ''}</button></li>`;
+    }).join('')}</ul></section>`;
+  }).join('');
+  const order = list.map((p) => p.name);
+  pane.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => openCard(b.dataset.p, order));
+  watchFaces(pane);
+  // PC：右の札を空にしない（会った者がいれば一番新しく並ぶ一人、いなければ先頭）
+  if (docked()) openCard((list.find((p) => isMet(p.name)) || list[0]).name, order, true);
 }
 
 // 並びを矢印キーで動く（並びの中は Tab 一つで入れる）
@@ -598,7 +622,7 @@ function rovingKeys(e) {
 }
 
 // 開いた一人の札：絵・名・読み・生没年・家・主な戦・一言。会っていない者は影絵と、会える戦だけ
-function openCard(name, order) {
+function openCard(name, order, quiet) {
   const p = db().byName.get(name);
   if (!p) return;
   const m = isMet(name);
@@ -624,6 +648,8 @@ function openCard(name, order) {
   dlg._go = go;
   const box = dlg.querySelector('.zk-d');
   box.scrollTop = 0;
+  if (K729ZK) root.querySelectorAll('.zk-grid2 [data-p]').forEach((x) => { if (x.dataset.p === name) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+  if (docked()) { if (!quiet) { try { sfx('ui'); } catch (e) { /* 音が無くても */ } } return; }   // 据えた札は並びから手を離さない
   box.focus({ preventScroll: true });
   try { sfx('ui'); } catch (e) { /* 音が無くても */ }
 }
@@ -697,7 +723,7 @@ function setTab(k, focus) {
 function onKey(e) {
   // 図鑑の中の操作は、下の画面（題・戦）へ渡さない
   e.stopPropagation();
-  if (dlg && !dlg.hidden) {
+  if (dlg && !dlg.hidden && !(docked() && !dlg.contains(e.target))) {
     if (e.key === 'Escape') { e.preventDefault(); closeCard(); return; }
     if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); dlg._go(e.key === 'ArrowRight' ? 1 : -1); return; }
     if (e.key === 'Tab') trap(e, dlg);
@@ -727,6 +753,7 @@ export function zukanOpen(which = 'busho') {
   lastFocus = document.activeElement;
   root = document.createElement('div');
   root.id = 'zk';
+  if (K729ZK) root.className = 'zk729';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-labelledby', 'zk-h');

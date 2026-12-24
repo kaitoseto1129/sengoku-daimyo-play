@@ -1040,7 +1040,12 @@ const domyoji = {
       //   本人が離れていれば元の一割のまま（本人の居ない所の討死は残す）・百三十秒の伊達の一斉射の締めもそのまま・?k1223dm=0 で前
       if (F.step === 3 && F.gotoU?.alive && !F.gotoU.invuln && F.gotoU.takeNonPlayer != null && !/[?&]k1223dm=0/.test(globalThis.location?.search || '')) {
         const gu = F.gotoU, P = rt.player?.u, d = P?.alive ? Math.hypot(gu.pos.x - P.pos.x, gu.pos.z - P.pos.z) : 1e9;
-        gu.takeNonPlayer = d < 45 && gu.hp < gu.maxHp * 0.35 ? 0 : 0.1;
+        // 12/24 06:20 UTC クラウド domyoji の持ち主（台帳 13995『逆寄せの前の本人の討ち取りが薄い』の次の手・K1393「二斬りとかで倒せるくらいに」）：
+        //   act bot 0508・0510 で本人は又兵衛一人に五十秒かかり、古沢の組へ回れなかった → 本人の刃だけ又兵衛へ二倍通す（共通の dmgTakenK）。
+        //   本人でない者の傷は元の一割のまま（0.1÷2 を掛けて打ち消す）・数・刃・伊達の一斉射の締めは同じ・?k1224dml=0 で前
+        const kM = /[?&]k1224dml=0/.test(globalThis.location?.search || '') ? 1 : 2;
+        gu.dmgTakenK = kM;
+        gu.takeNonPlayer = d < 45 && gu.hp < gu.maxHp * 0.35 ? 0 : 0.1 / kM;
         if (d < 25 && gu.target !== P && !gu.atk && !gu.swing && !gu.bind && !rt.army.duel && rt.t >= (F.gotoPullT || 0)) { F.gotoPullT = rt.t + 3; gu.target = P; gu.watch = null; gu.moveTo = null; gu.aiT = 3; }
       }
       if (F.step === 2 && F.g1.count < 10) this.charge(rt);

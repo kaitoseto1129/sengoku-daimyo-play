@@ -58,6 +58,7 @@ const K1220O1 = !/[?&]k1220o1=0\b/.test(globalThis.location?.search || '');   //
 const K1224OG = !/[?&]k1224og=0\b/.test(globalThis.location?.search || '');   // 12/24 南の尾根の山田の手が尽きた後、小川祐忠の手を攻めのまま立たせず、その場の構えに（?k1224og=0 で前）
 const K1224OG2 = !/[?&]k1224og2=0\b/.test(globalThis.location?.search || '');   // 12/24 05:50 小川の手の構えの持ち場を太鼓丸の塀から三十m 東の平らへ（?k1224og2=0 で前）
 const K1224NI = !/[?&]k1224ni=0\b/.test(globalThis.location?.search || '');   // 12/24 段3（二の丸の下の段）も本人が曲輪に入るまで味方の刃を四割のさらに四割に
+const K1224WV = !/[?&]k1224wv=0\b/.test(globalThis.location?.search || '');   // 12/24 印の崩れかけの組に本人が着いたら残兵を返させる
 const K1249TE = !/[?&]k1249te=0\b/.test(globalThis.location?.search || '');   // 12/20 K1249 ④ 手勢を日暮れに立て直し、本人に付いて歩かせる
 const K1249TE2 = K1249TE && !/[?&]k1249te2=0\b/.test(globalThis.location?.search || '');   // 12/23 K1249 ④ の続き：遅れた手勢の道の先への送りを三十六m・三秒ごと（?k1249te2=0 で 12/20 の五十m・六秒）
 const K1249TE3 = K1249TE2 && !/[?&]k1249te3=0\b/.test(globalThis.location?.search || '');   // 12/23 K1249 ④ の三つ目：三の丸の坂で本人より道の後ろに十六m 遅れた手勢の要を、本人の五m 後ろの道の上へ（?k1249te3=0 で前）
@@ -2224,8 +2225,11 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
       if (C && C.s.kind === 'fight' && !C._k07Tb && PU?.alive && !C.later?.length && !C.pend?.length && (rt.stats?.kills || 0) - (C.k0 || 0) < 2) {
         const gs = (C.groups || []).filter((g) => g && g.count);
         const sp = (g) => g.routed || (K1219SP && !g._dpFill && (g.count <= 2 || g.units.every((u) => !u.alive || u.fleeing)));
-        if (gs.length && gs.every(sp)) {
-          if (rt.t - (C._k07TbAt ??= rt.t) >= 5) {
+        // 12/24 06:10 UTC 佐和山の持ち主（act bot 0604 の★★ 642秒：本人が印『湖岸の残兵・崩れかけ』に着いて六秒、崩れかけ（wavered・士気三十未満）の組は逃げ切らず寄りもせず何も起きない）：
+        //   崩れかけの組の真ん中の十五m 内に本人が着いたら、その組も「崩れた」と数え、待ちを二秒にして残兵を返させる（新しく湧かせない・強さは同じ・?k1224wv=0 で前）
+        const wv = (g) => K1224WV && (g.wavered || (g.morale ?? 100) < 30) && g.center && (() => { const c = g.center(); return Math.hypot(c.x - PU.pos.x, c.z - PU.pos.z) < 15; })();
+        if (gs.length && gs.every((g) => sp(g) || wv(g))) {
+          if (rt.t - (C._k07TbAt ??= rt.t) >= (gs.some(wv) ? 2 : 5)) {
             C._k07Tb = true;
             for (const g of gs) {
               g.routed = false; g.order = 'attack'; g.focus = PU; g.morale = 60; g.wavered = false; g.fleeSet = false; g.marching = false; g.dest = null; g.path = null;

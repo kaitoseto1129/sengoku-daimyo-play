@@ -1682,6 +1682,37 @@ function leash2(rt) {
     for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; u.noTarget = true; if (me.target === u) me.target = null; }
   }
 }
+// 12/24 05:55 UTC クラウド b_osaka 持ち主（act bot --mobile 描かず 0539 の一本が 443秒に「持ち場の務めを果たせず」で負け）：④の終わりに命の減った本人が
+//   丸の北西の裏 (-71,-97)〜(-86,-99)（柵の四十〜五十m 外）へ退くと、④で西の口から打って出た槍（s4Sally・本人へ focus）がそこまで追い、命百→三十。
+//   ⑤の入りの chargeToPlayer もその槍を百m 先の本人へ駆けさせ、本人は⑤の持ち場（柵の前 (0,6)）へ戻れず刻限で負けた。
+//   丸から打って出た槍は柵の際の詰まりを突く物で、丸から遠くへは追わない（leash2 と同じ考え）→ ④⑤で本人が柵の三十m より外かつ段の印の五十m より遠い間は、
+//   その槍を柵の外の際（組の今の向きの弧の九m 外）へ引かせて狙いを解き、本人が柵の二十二m 内か印の四十五m 内へ戻れば本人へ掛からせ直す（数・強さは同じ・?osleash45=0 で前）
+const LEASH45 = !/[?&]osleash45=0/.test(globalThis.location?.search || '');
+function leash45(rt) {
+  const F = rt.flags, me = rt.player && rt.player.u, g = F.s4Sally;
+  if (!LEASH45 || !g || !g.count || g.routed || (F._lsh45T || 0) > rt.t) return;
+  F._lsh45T = rt.t + 1;
+  const on = me && me.alive && (F.step === 4 || F.step === 5) && !F.ending;
+  const at = F.dp && F.dp.cur && F.dp.cur.at;
+  const pr = me ? arcR(me.pos.x, me.pos.z) : 0, pd = me && at ? Math.hypot(me.pos.x - at.x, me.pos.z - at.z) : 1e9;
+  const far = on && pr > ARC_FR + 30 && pd > 50;
+  if (far) {
+    const c = g.center();
+    if (!g._lsh45) {
+      g._lsh45 = true; g._chArr = true; g.focus = null; g.hunt = false; g.fixed = false; g.noFrontline = false; g.noNudge = false; g.keepMoveOrder = true;
+      const a = Math.atan2(c.x - ARC_C.x, c.z - ARC_C.z), rr = (ARC_FR + 9) * arcSq(a);
+      g.order = 'move'; g.dest = { x: ARC_C.x + Math.sin(a) * rr, z: ARC_C.z + Math.cos(a) * rr }; g.anchor = { x: g.dest.x, z: g.dest.z };
+      for (const u of g.units) { u.target = null; u.moveTo = null; u.aiT = 0; u.noTarget = true; if (me && me.target === u) me.target = null; }
+    } else if (g.order === 'move' && g.dest && Math.hypot(c.x - g.dest.x, c.z - g.dest.z) < 6) {
+      g.order = 'hold'; g.anchor = { x: g.dest.x, z: g.dest.z }; g.dest = null; g.keepMoveOrder = false;
+    }
+    return;
+  }
+  if (!g._lsh45 || on && pr > ARC_FR + 22 && pd > 45) return;
+  g._lsh45 = false; g.order = 'attack'; g.dest = null; g.keepMoveOrder = false; g.seekRange = Math.max(g.seekRange || 0, 40);
+  if (on) g.focus = me;
+  for (const u of g.units) { u.noTarget = false; u.aiT = 0; }
+}
 // K582 12/12 16:30 UTC クラウド b_osaka 持ち主（15:08 の［未］act bot 1459：⑥「篠山の北の麓へ味方を退かせろ」で本人が丸の東の口の外 (44,-12)〜(50,-38) を
 //   二十秒ごとに回り、491→656秒の百六十五秒で刻限切れ・負け）：柵の際へ帰る真田の槍（東の口の帰り先の辺り）に本人の狙いが引かれ、麓へ向かっては柵へ戻った。
 //   b_osaka の六十秒の締め（minEl）も、本人が麓に着いていない（K780 depthDid）ので共通の判定に取り消されていた。
@@ -2136,6 +2167,7 @@ sanadamaru.update = function (rt, dt) {
   openTrim(rt);
   leash2(rt);
   leash6(rt);
+  leash45(rt);
   const r = k11_sanadamaru.update.call(this, rt, dt);
   openTrim(rt);   // 徳川編の update が一コマ目に立てる分（0.15秒の 262）もそのコマで戻す
   // K582 11/28 09:31 UTC クラウド b_osaka 持ち主 act bot --mobile（516秒で倒れた・⑥⑦の百秒を破れ口 (0,6) の前で打って出の槍と斬り合い、

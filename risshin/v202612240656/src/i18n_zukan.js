@@ -116,5 +116,6 @@ export default [
   [/^(\d+)年〜没年不詳$/, (m) => `${m[1]}–?`],
   [/^生年不詳〜没年不詳$/, () => 'Unknown'],
   [/^(.+)・(\d+)年$/, (m, tr) => { const e = tr(m[1]); return e !== m[1] ? `${e}, ${m[2]}` : undefined; }],
+  [/^会った (\d+)／(\d+)人$/, (m) => `Met ${m[1]} / ${m[2]}`],['討','Slain'],['ほかの戦','Other battles'],
   [/^(.+)で会える$/, (m, tr) => { const e = tr(m[1]); return e !== m[1] ? `Met in: ${e}` : undefined; }],
 ];

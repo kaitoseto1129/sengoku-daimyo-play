@@ -1444,3 +1444,54 @@ html.k1292 #screen #tt-home .tt-hero .title-act > .btn.primary {
 html.k1292 #screen #tt-home .tt-hero .title-act > .btn.primary:is(:hover, :active) { background: #fff; color: #000; text-shadow: none; }
 html.k1292 #screen #tt-home .tt-hero .title-act > .btn:not(.primary) { background: rgba(0,0,0,.55); color: #fff; border: 1px solid #fff9; border-radius: 0; }
 html.k1292 #screen #tt-home .tt-secondary .btn { background: rgba(0,0,0,.6); color: #ddd; border: 1px solid #fff6; }
+
+/* K729 当て込み⑥（12/24 クラウド kaito2 毎時二）：武将図鑑（zukan.js・要件書 6-11）を K729 の印と部品へ。?k729zk=0 で前。
+   前＝「？」の同じ札が 174 枚並ぶだけ・PC は札の拡大だけ（11 章「全部同じ長方形カード」「PC をカードの拡大だけで埋める」「未開放・選択が見分けられない」）。
+   後＝編ごとの見出し（明朝・金の下線・会った数と棒）／会った者は紙の色の名札と家の名・討った者は朱の印／まだの者は灰茶の面に会える戦の名／
+   選んだ札は金の縁／PC は並びの右に一人の札を据える（左＝並び・右＝詳細）／タブは .ds-tab の選び方（金の下線）。
+   前後 docs/status/kaito_1205/K729/zukan_{mae,ato}_{list,card}_{844x390,1600x900}.png・撮り道具 prototype/tools/_k729_zk_shot.mjs */
+#zk.zk729 { background: var(--ds-bg); color: var(--ds-text); }
+#zk.zk729 .zk-top { border-bottom-color: var(--ds-line); }
+#zk.zk729 .zk-top h2 { font-family: var(--ds-font-title); font-size: var(--ds-fs-h1); color: var(--ds-text); }
+#zk.zk729 .zk-scope { font: var(--ds-fs-note)/1.6 var(--ds-font-body); color: var(--ds-gold); border-color: var(--ds-gold-muted); padding: 2px var(--ds-s2); border-radius: var(--ds-radius); }
+#zk.zk729 .zk-tabs button { border: 0; border-bottom: 2px solid transparent; box-shadow: none; padding: 0 var(--ds-s3); font: 600 var(--ds-fs-btn)/1 var(--ds-font-body); letter-spacing: .04em; color: var(--ds-text-2);
+  transition: color var(--ds-t-tab) var(--ds-ease), border-color var(--ds-t-tab) var(--ds-ease); }
+#zk.zk729 .zk-tabs button:hover { color: var(--ds-text); border-bottom-color: var(--ds-gold-muted); }
+#zk.zk729 .zk-tabs button[aria-selected=true] { color: var(--ds-text); border-bottom-color: var(--ds-gold); box-shadow: none; }
+#zk.zk729 .zk-sec + .zk-sec { margin-top: var(--ds-s6); }
+#zk.zk729 .zk-sh { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--ds-s2) var(--ds-s4); margin: 0 0 var(--ds-s3); padding-bottom: var(--ds-s2); border-bottom: 1px solid var(--ds-line); font-weight: 400; }
+#zk.zk729 .zk-sh b { font: 600 var(--ds-fs-h2)/1.3 var(--ds-font-title); letter-spacing: .12em; color: var(--ds-text); }
+#zk.zk729 .zk-sh span { font: var(--ds-fs-note)/1.4 var(--ds-font-body); color: var(--ds-text-2); font-variant-numeric: tabular-nums; }
+#zk.zk729 .zk-shm { flex: 0 1 200px; min-width: 96px; height: 4px; align-self: center; background: rgba(242, 232, 208, .12); position: relative; }
+#zk.zk729 .zk-shm i { position: absolute; inset: 0 auto 0 0; background: var(--ds-gold); }
+#zk.zk729 .zk-grid2 { gap: var(--ds-s2); }
+#zk.zk729 .zk-g { background: var(--ds-paper); border-color: var(--ds-gold-muted); border-radius: var(--ds-radius); overflow: hidden; color: #1d1712; padding-bottom: var(--ds-s2);
+  transition: border-color var(--ds-t-press) var(--ds-ease), transform var(--ds-t-press) var(--ds-ease); }
+#zk.zk729 .zk-g b { font: 600 15px/1.3 var(--ds-font-title); padding: var(--ds-s1) var(--ds-s1) 0; color: #1d1712; }
+#zk.zk729 .zk-g small { display: block; padding: 0 var(--ds-s1); font: 13px/1.35 var(--ds-font-body); color: #4a3d2c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#zk.zk729 .zk-g.un { background: var(--ds-surface); border-color: #3a3126; color: var(--ds-text-2); }
+#zk.zk729 .zk-g.un .fc { background: var(--ds-bg-deep); opacity: .8; }
+#zk.zk729 .zk-g.un b { color: var(--ds-text-2); font-family: var(--ds-font-body); }
+#zk.zk729 .zk-g.un small { color: var(--ds-text-2); }
+#zk.zk729 .zk-g:hover { border-color: var(--ds-gold); }
+#zk.zk729 .zk-g:active { transform: translateY(1px); }
+#zk.zk729 .zk-g[aria-current=true] { border-color: var(--ds-gold); box-shadow: 0 0 0 2px var(--ds-gold); }
+#zk.zk729 .zk-uchi { position: absolute; top: var(--ds-s1); right: var(--ds-s1); width: 24px; height: 24px; display: grid; place-items: center; font: 600 14px/1 var(--ds-font-title); font-style: normal; color: #fff4e6; background: var(--ds-red); border-radius: 2px; transform: rotate(-6deg); }
+#zk.zk729 .zk-d2 h3 { font-family: var(--ds-font-title); }
+#zk.zk729 .zk-d2 .ft button { border-radius: var(--ds-radius); font: 600 var(--ds-fs-btn)/1.2 var(--ds-font-body); }
+#zk.zk729 .zk-d2 .ft button.pri { background: var(--ds-red-deep); border-color: var(--ds-gold-muted); min-height: var(--ds-hit-primary); }
+#zk.zk729 .zk-d2 .ft button[disabled] { opacity: 1; color: #6b5f4c; border-color: #a8997a; cursor: not-allowed; }
+@media (min-width: 1200px) and (min-height: 600px) {
+  #zk.zk729 #zk-p-busho { padding-right: 496px; }
+  #zk.zk729 #zk-p-busho .zk-grid2 { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--ds-s3); }
+  #zk.zk729 .zk-dlg { inset: 0 0 0 auto; width: 480px; padding: 124px var(--ds-s5) var(--ds-s5) 0; background: transparent; place-items: start stretch; pointer-events: none; }
+  #zk.zk729:has(#zk-p-busho[hidden]) .zk-dlg { display: none; }
+  #zk.zk729 .zk-dlg .zk-d { pointer-events: auto; width: 100%; box-sizing: border-box; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); border-radius: var(--ds-radius); }
+  #zk.zk729 .zk-dlg .zk-d2 .hd { grid-template-columns: 1fr; }
+  #zk.zk729 .zk-dlg .zk-d2 .fc { width: 100%; height: 300px; }
+  #zk.zk729 .zk-dlg #zk-dx { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { #zk.zk729 .zk-g, #zk.zk729 .zk-tabs button { transition: none; } }
+html.reduce-motion #zk.zk729 .zk-g, html.reduce-motion #zk.zk729 .zk-tabs button { transition: none; }
+@media (max-width: 960px), (max-height: 460px) { #zk.zk729 .zk-g b { letter-spacing: 0; font-size: 14px; } }
+html[lang="en"] #zk.zk729 .zk-g b { white-space: normal; font-size: 13px; line-height: 1.2; letter-spacing: 0; }   /* 英語の名は二行に折る（「Oda Nobu…」と切らない） */
