@@ -7,10 +7,6 @@ import { withCastle } from './light_castle.js';
 import { stopMusic } from './audio.js';
 import { MINAMATA_PLAN } from './castles/minamata.js';   // K655 11/26 クラウドし：城が場に無く当てられなかった→丘の上の水俣城を置く
 import { deepDef } from './house_deep_rt.js';   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
-import * as THREE from 'three';
-import { litWood } from './lit_wood.js';
-import { poleHeld } from './props.js';
-import { troops, move as goTo } from './toyo15/kit.js';
 
 const W = wideOf('s14_minamata');   // K834 共通の倍（field_wide.js）。座標は wideCfg で広げ、配列の地形と城の置き所はここで通す
 const SHIMAZU = { flag: 'shimazu', armor: 0x1c1a1a };
@@ -24,42 +20,6 @@ function quietEnd(rt) {
   F._s14Quiet = true;
   try { stopMusic(2); } catch (e) { /* なし */ }
   for (const g of rt.army?.groups || []) if (g.team !== rt.player?.u?.team && g.count) { g.order = 'hold'; g.aggro = 0; g.seekRange = 0; }
-}
-// K717 見せ場（12/24 クラウドさ）：「城門から白旗の使者が出てくる」が台詞だけで、絵に使者も白旗も無かった。
-//   奥の曲輪を降した後の静かな間（十四秒）に、本丸の館の前から白旗を掲げた使者（侍一・供二＝本物の兵・戦わない・討たれない）が出て、
-//   本丸の口を抜けて城門の前（最後の段の行き先）まで歩き、島津の側を向いて待つ。白旗は供の一人が持つ（orphan_flags の決まり）。?k1224s14=0 で前
-const K1224S14 = !/[?&]k1224s14=0(&|$)/.test(globalThis.location?.search || '');
-const ENVOY_FROM = { x: -4 * W, z: -82 * W - 12 }, ENVOY_TO = { x: 0, z: -72 * W - 3 };
-function envoyOut(rt) {
-  const F = rt.flags;
-  if (F.s14Envoy) return;
-  try {
-    const g = F.s14Envoy = troops(rt, false, '降伏の使者', ENVOY_FROM, [{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 2 }], FOE, { aggro: 0, seek: 0, faction: 'sagara', facing: 0 });
-    g.peaceful = true; g.fire = false; g.civ = true; g.keepOnWin = true; g.noRout = true;
-    for (const u of g.units) { u.noTarget = true; u.invuln = true; }
-    goTo(g, ENVOY_TO); g.marching = true;
-    const y = rt.world.heightAt(ENVOY_FROM.x, ENVOY_FROM.z);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5.2, 5), litWood({ color: 0x5a4632 }));
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), new THREE.MeshLambertMaterial({ color: 0xf2efe6, side: THREE.DoubleSide }));
-    const fly = new THREE.Group(); cloth.position.set(0.58, 0, 0); fly.add(cloth); fly.position.set(0, 4.0, 0); pole.position.set(0, 2.6, 0);
-    const wf = new THREE.Group(); wf.position.set(ENVOY_FROM.x, y, ENVOY_FROM.z); wf.add(pole, fly);
-    rt.scene.add(poleHeld(wf, 1)); F.s14White = fly; F.s14WhiteStand = wf;
-  } catch (e) { console.warn(e); }
-}
-function envoyTick(rt) {
-  const F = rt.flags, g = F.s14Envoy;
-  if (!g) return;
-  if (F.s14White) F.s14White.rotation.y = Math.sin(rt.t * 1.7) * 0.25;
-  const e0 = g.units.find((u) => u.alive), hm = F.s14WhiteStand?.userData.k2Home;
-  if (hm && e0) { hm.x = e0.pos.x; hm.z = e0.pos.z; }
-  // 使者は戦わず、一人ずつ城門の前へ歩いて島津の側（+z）を向く（組の下知だけだと近くの島津の兵に構えて足踏みする）
-  g.units.forEach((u, i) => {
-    if (!u.alive) return;
-    u.target = null; u.atk = null; u.watch = null; u.fleeing = false;
-    const q = u._envoyTo || (u._envoyTo = { x: ENVOY_TO.x + (i - 1) * 1.6, z: ENVOY_TO.z - Math.abs(i - 1) * 0.8 });
-    u.moveTo = Math.hypot(q.x - u.pos.x, q.z - u.pos.z) > 0.8 ? q : null;
-  });
-  g.facing = 0;
 }
 export const s14_minamata = withCastle(lightBattle(wideCfg(W, {
   id: "s14_minamata",
@@ -129,11 +89,10 @@ export const s14_minamata = withCastle(lightBattle(wideCfg(W, {
     // K717 見せ場（要件書 水俣城）：最後は斬り合いではない。兵糧の尽きた城、降伏の使者、戦いの音が止み、城門が開く
     fightS({ x: 0, z: -90 }, '兵糧の尽きた奥の曲輪の城兵を降す', '奥の曲輪', '兵糧が尽きて痩せた相良の兵', [['島津義弘', '城の兵糧は尽きておる。降る者は斬るな。刃向かう者だけ討て', 3]],
       [foe('奥の曲輪の兵', 0, -104, [uS(2), uA(10), uB(3)])], { reward: '奥の曲輪の城兵を降した', limit: 80 }),
-    ...(K1224S14 ? [{ kind: 'rest', dur: 14, heal: 0, fn: (r) => envoyOut(r), say: [['組頭', '……鉄砲の音が止んだ。城の中が静かじゃ', 3.2], ['足軽', '館の前に白い旗じゃ！　使者が出て来るぞ', 3.2]] }] : []),
     { kind: 'move', at: { x: 0, z: -72 }, label: '城門の前', obj: '戦いの音が止む。降伏の使者を迎え、城門が開くのを見届ける', r: 12, max: 90,
-      say: [...(K1224S14 ? [] : [['組頭', '……鉄砲の音が止んだ。城の中が静かじゃ', 3.2]]), ['犬童頼安', '降り申す。兵糧は尽きた。城の者の命を助けてくだされ', 3.6], ['島津義弘', '白旗が出た。刀を収めよ。門を開けさせよ', 3.4]] },
+      say: [['組頭', '……鉄砲の音が止んだ。城の中が静かじゃ', 3.2], ['犬童頼安', '降り申す。兵糧は尽きた。城の者の命を助けてくだされ', 3.6], ['島津義弘', '白旗が出た。刀を収めよ。門を開けさせよ', 3.4]] },
   ],
-  update(rt) { quietEnd(rt); if (K1224S14) envoyTick(rt); },
+  update(rt) { quietEnd(rt); },
   win: {
     banner: "水俣城 降る", sub: "戦いの音が止み、城門が開いた", award: "水俣城を攻め、相良義陽を降した",
     say: [["相良の使者", "城門を開け申す。どうか、民に手を出されますな", 3.2], ["島津義弘", "肥後が開けた。九州の中ほどまで、島津の旗が届く", 3.4]],

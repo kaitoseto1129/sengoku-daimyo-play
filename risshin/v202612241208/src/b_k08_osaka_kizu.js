@@ -345,7 +345,6 @@ const northTarget = (F, p) => fightingTarget(F.s4, p, F) || fightingTarget(F.s4,
 //   砦の内の一点との間に塀があるかで側を決める（試し役の頭だけ・?k1224kzs=0 で前）
 const FLEE_W = { x: 0, z: 0 }, FLEE_B = { army: null };
 const KZ1224S = !/[?&]k1224kzs=0(&|$)/.test(globalThis.location?.search || '');
-const KZ1224A = !/[?&]k1224kza=0(&|$)/.test(globalThis.location?.search || '');
 function northOut(b, pos) {
   if (!KZ1224S || Math.abs(pos.z - WALL_N) > 1.2 || Math.abs(pos.x) > WALL_X) return pos.z < WALL_N;
   try { return !!b.army.wallBetween(pos, -1, { x: pos.x, z: WALL_N + 3 }); } catch (e) { return pos.z < WALL_N; }
@@ -1824,12 +1823,6 @@ const k08_osaka_kizu = {
       // 12/12 11:20 UTC 同（act bot 0743：退かせた後も 581秒に同じ名の組の矢で倒れた）：退かせた組が共通の寄せ直し（wall_volley.js の _p7Until の follow・refill）に
       //   残っていて、六秒ごとに本人の十二〜四十m の塀へ新しい組（退いていない）を据え直していた → 寄せ直しの帳から外し、退く者は撃ち手に数えない（fleeing）。?k1212kz5=0 で前
       const KZ5 = !/[?&]k1212kz5=0(&|$)/.test(globalThis.location?.search || '');
-      // 12/24 11:25 UTC 同じ持ち主（act bot --mobile 1109：『浅野の後備』二人が 286〜391秒 砦の内 (8,-45) に行軍の終点のまま立ち尽くした）：
-      //   ④の押し返しの前に⑤へ移ると、後備は行軍を続け、着いた後の下知（engun.update は④だけ）が来ない。⑤で終点の十二m 内に着いたら打ちかかる（?k1224kza=0 で前）
-      if (KZ1224A && !F.engunPushedBack && alive(F.asano2) && F.asano2.order === 'path' && F.asano2.path?.length && F.asano2.pathIdx >= F.asano2.path.length - 1) {
-        const c = F.asano2.center(), l = F.asano2.path[F.asano2.path.length - 1];
-        if (c && Math.hypot(c.x - l[0], c.z - l[1]) < 12) { F.asano2.order = 'attack'; F.asano2.aggro = 24; F.asano2.seekRange = 40; F.asano2.onArrive = null; }
-      }
       if (rt._k826) { rt._k826.made = 3;
         if (KZ5 && rt._p7Until) for (let i = rt._p7Until.length - 1; i >= 0; i--) if (rt._p7Until[i].g.k826) rt._p7Until.splice(i, 1);
         if (!F.k826Off || (KZ5 && !(F.k826OffT > rt.t))) { F.k826Off = true; F.k826OffT = rt.t + 0.5; for (const g of rt.army.groups) if (g.k826 && !g.routed && g.count) { g.order = 'flee'; g.routed = true; g.focus = null; rt.army.routStep?.(g, 0); if (KZ5) for (const u of g.units) if (u.alive) { u.fleeing = true; u.target = null; } } } }
