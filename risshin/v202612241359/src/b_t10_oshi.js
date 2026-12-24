@@ -157,6 +157,7 @@ const K1212RK = !(typeof location !== 'undefined' && /[?&]k1212rk=0\b/.test(loca
 const K1223MP = !(typeof location !== 'undefined' && /[?&]k1223mp=0\b/.test(location.search));   // 切れ口の寄せは浅瀬の口から出る（端の群れへ移さない）
 const K1223MC = !(typeof location !== 'undefined' && /[?&]k1223mc=0\b/.test(location.search));   // 切れ口の時の寄せは前の寄せが四人を切ってから（重ねない）
 const K1223MV = !(typeof location !== 'undefined' && /[?&]k1223mv=0\b/.test(location.search));   // 切れ口の寄せは土手を辿る間、囲みの矢玉にも固く
+const K1224TK = !(typeof location !== 'undefined' && /[?&]k1224tk=0\b/.test(location.search || ''));
 const K1223CK = !(typeof location !== 'undefined' && /[?&]k1223ck=0\b/.test(location.search));   // 戦の途中の寄せの組は本物の兵の上限（K1270）で二人に削らない
 const K1223RD = !(typeof location !== 'undefined' && /[?&]k1223rd=0\b/.test(location.search));   // 夜討ちは土手を辿る間 本人でない刃と矢玉に固く（本人の獲物を味方が先に斬らない）
 const K1223MQ = !(typeof location !== 'undefined' && /[?&]k1223mq=0\b/.test(location.search));   // 切れ口の段：寄せが本人に十秒来なければ次の寄せ
@@ -1450,6 +1451,13 @@ const t10_oshi = {
   },
 
   update(rt, dt) {
+    // 12/24 11 UTC クラウド 忍城の持ち主 K1224TK（act bot --mobile 1119〔失・倒れた〕531秒 舟の段：受けた傷 鉄砲 466 の出所の八割が「柵の内で鬨をあげる城兵」573）：
+    //   退く段だけ柵の内に置く鬨の十四人（chikara.js・撃たない・一コマ二人ずつ組む）は、本物の兵の上限 150 で組みが待たされると、夜の段で消した後に
+    //   残りが組み上がり、夜の段で撃つなの下知が解けると近くの本人を撃ち続けた。夜の段から後は一秒ごとにこの組の残りを消す（数・段は同じ）。?k1224tk=0 で前
+    if (K1224TK && (rt.flags.step | 0) >= 3 && rt.t >= (rt.flags._tkT || 0)) {
+      rt.flags._tkT = rt.t + 1;
+      for (const g of rt.army.groups) if (g.name === '柵の内で鬨をあげる城兵' && g.units?.length) for (const u of g.units) if (u.alive && !u.gone) rt.army.despawn(u);
+    }
     // 12/23 11 UTC クラウド 忍城の持ち主（act bot --mobile 描かず・足跡：切れ口の寄せ一〜三度目は出た時から二人だけ〔侍と足軽〕で、二人以下は退く決まりで出てすぐ逃げ、
     //   段の百五十秒に本人の三十五歩へ一人も来ず討0。舟の寄せ・夜討ちも二人ずつ）：12/21 の本物の兵の上限 150（K1270・units.js）が、味方の大軍で埋まった後に出る寄せを二人に削っていた。
     //   本人に掛かる筋書きの寄せの組だけ、書いた人数まで出す（共通の capKeep・道明寺と同じ）。?k1223ck=0 で前
@@ -2304,6 +2312,29 @@ if (OSHI_MORE?.t10_oshi?.clampFrom && !(typeof location !== 'undefined' && /[?&]
     const P = rt.player?.u?.pos;
     if (P && p && Math.hypot(p.x - P.x, p.z - P.z) > 60) return OSHI_MORE.t10_oshi.fromAt(rt, P, 0);
     return c0(rt, p);
+  };
+}
+// 12/24 11 UTC クラウド 忍城の持ち主 K1224HN（10 UTC の K1224HM を絞った物。act bot --mobile 1023〔失〕：続きの段「舟の鉄砲を討て」の時、本人が前の段の寄せを追って
+//   本丸の中 (-100,-107) にいると、出所の選び（fromAt）は本丸の四十m 内を外すので候補が全部外れ、本人の十四m 先の塀の向こうに湧いて六十秒 討0＝K780 の負け）：
+//   K1224HM は全部の段で外しを除いたので、重さの帳の測りの場面（本人が本丸の内）でも寄せが画に入り三角 +50% で ✕。舟の鉄砲組を立てる時だけに絞る
+//   （段の表の foes を読む間だけ印を立てる）。本人が本丸の四十m 内なら本丸の外しを除き、同じ高さ・水でない・塀を挟まない所を選ぶ。段の数・敵の数・強さは同じ。?k1224hn=0 で前
+if (OSHI_MORE?.t10_oshi?.fromAt && !(typeof location !== 'undefined' && /[?&]k1224hn=0\b/.test(location.search || ''))) {
+  let boat = false;
+  const bf = OSHI_MORE.t10_oshi.rows.filter((r) => r.fight).map((r) => r.fight).find((f) => /舟の鉄砲/.test(f.obj || ''));
+  if (bf && Array.isArray(bf.foes)) {
+    const list = bf.foes;
+    Object.defineProperty(bf, 'foes', { configurable: true, get() { boat = true; Promise.resolve().then(() => { boat = false; }); return list; } });
+  }
+  const f0 = OSHI_MORE.t10_oshi.fromAt;
+  OSHI_MORE.t10_oshi.fromAt = (rt, P, d) => {
+    if (!boat || !P || Math.hypot(P.x + 95, P.z + 108) >= 40) return f0(rt, P, d);
+    const W = rt.world, H = (x, z) => W.heightAt(x, z), y0 = rt.player?.u?.pos?.y ?? H(P.x, P.z), wb = rt.army?.wallBetween?.bind(rt.army), wy = rt.flags?.lakeY ?? -9;
+    for (let r = 24; r >= 8; r -= 4) for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4, x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r, h = H(x, z);
+      if (h < wy + 0.3 || Math.abs(h - y0) >= 3 || (W.waterDepthAt && W.waterDepthAt(x, z) > 0.3) || (wb && wb(P, 0, { x, z }))) continue;
+      return { x, z };
+    }
+    return f0(rt, P, d);
   };
 }
 toyotomiMore(t10_oshi, 't10_oshi');   // K674：勝った後の続きの段（一戦10任務）
