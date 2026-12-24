@@ -4321,11 +4321,17 @@ if (!(typeof location !== 'undefined' && /[?&]k1224nw=0/.test(location.search)))
     ymPop = false;
     const y0 = rt.player?.u?.pos?.y ?? rt.world.heightAt(P.x, P.z), wb = rt.army?.wallBetween?.bind(rt.army);
     const d = Math.atan2(KURUWA.kita.x - P.x, KURUWA.kita.z - P.z);
-    for (const r of [34, 30, 26, 22, 18, 14, 40, 46]) for (const da of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, Math.PI]) {
+    // 12/24 21:30 UTC クラウド kaito2 山中城の一時間の持ち主（20:05 の【未】の続き）：本丸の外で三十四〜四十六m に映らない所が無い時、
+    //   二回目は五十二〜六十四m・高さの差七m まで広げて映らない所を探す（端の陣・百五十七m より近い）。?k1224nw2=0 で前
+    const wide = !(typeof location !== 'undefined' && /[?&]k1224nw2=0/.test(location.search));
+    const passes = [{ rs: [34, 30, 26, 22, 18, 14, 40, 46], dh: 4, ph: 5 }];
+    if (wide) passes.push({ rs: [52, 58, 64], dh: 7, ph: 8 });
+    for (const { rs, dh, ph } of passes) for (const r of rs) for (const da of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, Math.PI]) {
       const x = P.x + Math.sin(d + da) * r, z = P.z + Math.cos(d + da) * r;
-      if (Math.abs(rt.world.heightAt(x, z) - y0) >= 4 || rt.world.walkable?.(x, z) === false) continue;
+      if (Math.abs(rt.world.heightAt(x, z) - y0) >= dh || rt.world.walkable?.(x, z) === false) continue;
       let ok = true;
-      for (let k = 1; k < 8 && ok; k++) { const t = k / 8, ax = P.x + (x - P.x) * t, az = P.z + (z - P.z) * t; if (rt.world.walkable?.(ax, az) === false || Math.abs(rt.world.heightAt(ax, az) - y0) >= 5) ok = false; }
+      const n = r > 46 ? 12 : 8;
+      for (let k = 1; k < n && ok; k++) { const t = k / n, ax = P.x + (x - P.x) * t, az = P.z + (z - P.z) * t; if (rt.world.walkable?.(ax, az) === false || Math.abs(rt.world.heightAt(ax, az) - y0) >= ph) ok = false; }
       if (!ok) continue;
       try { if (wb && wb(P, 0, { x, z })) continue; } catch (e) { continue; }
       if (seenSpot(rt, x, z)) continue;

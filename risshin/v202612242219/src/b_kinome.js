@@ -389,6 +389,7 @@ function kinomeHonBreak(rt) {
 // 11/28 kinome 持ち主（act bot 0519 位置の記録 391〜1052秒：副郭が落ちて主郭の段へ移った後も、櫓を捨てて逃げる守り二人（u.perch で櫓から降りられない）と
 //   逃げる弓衆一人が副郭に残り、本人が副郭の中 (-22,34) で逃げる三人を追って七百秒、主郭へ向かわず 1080秒の時切れ）
 //   → 主郭の段で、副郭の中で逃げたまま十二秒たった者は去らせる（逃げ切った扱い・数はもう郭の残りに入らない）
+const K1224KLS_OFF = typeof location !== 'undefined' && /[?&]k1224kls=0(&|$)/.test(location.search);
 const K1224KFE_OFF = typeof location !== 'undefined' && /[?&]k1224kfe=0(&|$)/.test(location.search);
 function kinomeFukuLeft(rt) {
   const F = rt.flags, z = F.SZ?.byId?.kinome_fuku;
@@ -447,6 +448,16 @@ function kinomeFukuClose(rt) {
   const F = rt.flags, g = F.d?.kinomeFuku?.real, P = rt.player.u;
   if (!g || !g.count || g.routed || rt.phase !== 'fuku' || !P.alive || rt.t < (F.fukuCloseAt || 0)) return;
   F.fukuCloseAt = rt.t + 0.5;
+  // 12/24 21:30 UTC クラウド kinome 持ち主（台帳 9690 の残り・act bot 1545-2：副郭の弓衆の一人が脇差を抜いて本人を追い、持ち場を捨てて
+  //   木戸の外 (14,-216) まで二百m 下り、副郭の印は敵0 のまま時切れ〔失〕）→ 副郭の段で、副郭の真ん中から六十m より離れた弓衆は追うのをやめて逃げる
+  //   （持ち場を捨てた者は戻らない・数と強さは同じ・?k1224kls=0 で前）
+  if (!K1224KLS_OFF && F.C?.kuruwa?.kinome_fuku) {
+    const fc = F.C.kuruwa.kinome_fuku.centroid;
+    for (const u of g.units) {
+      if (!u.alive || u.gone || u.fleeing || Math.hypot(u.pos.x - fc.x, u.pos.z - fc.z) <= 60) continue;
+      u.fleeing = true; u.target = null; u.atk = null; u.swing = null; u.aiT = 0;
+    }
+  }
   for (const u of g.units) {
     // 12/12 22:25 UTC クラウド kinome 持ち主（act bot --mobile 2219・2220 の位置の記録：副郭の段で本人が弓衆の十二〜十五m に詰めても、弓を引く十三人の矢を避け続け（庇）、
     //   命百・息八割のまま副郭の段の討ち取り0〜2）→ 本人が十六m 内まで詰めれば脇差を抜く（狭い郭で弓を引く間合いが無い・?k1212kf=0 で前の十一m）

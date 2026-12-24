@@ -3644,6 +3644,10 @@ const echizen_ikko = {
   // 共通の行き先印へ一本化する。印を無効にすると敵を指す間も案内が消えてしまう。
   // 退避先を探している間も行き先を残し、有効な退避の印が出てから切り替える。
   goalSignOff: (rt) => !!(rt.hud.retreatGuide?.active && rt.hud.retreatGuide.valid),
+  // 12/24 21:45 UTC クラウド 越前一向の持ち主（act bot --mobile 2122 582〜779秒：『滝川一益の陣所と旗本』が号令 move のまま (-15,-138) で二百秒止まる／
+  //   2130 の罠：77秒に all_out.js の前線を張る手（frontSpread→sendFront）が旗本を (0,-57) へ送り、麓の陣所に据える stay と引き合って参道の途中で止まり、178秒に陣所へ戻された）：
+  //   総大将の旗本は、退く前（generalRetired 前）は全力の寄せに使わない（数と持ち場は同じ・?k1224ikao=0 で前）
+  allOutSkip: (rt, g) => !rt.flags.generalRetired && ikHataG(g) && !(typeof location !== 'undefined' && /[?&]k1224ikao=0\b/.test(location.search)),
   goalSignOnly: true,
   goalSignNavigation: true,
   goalSignDistanceAlways: true,

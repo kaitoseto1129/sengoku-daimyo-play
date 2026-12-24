@@ -198,6 +198,12 @@ function roomFar(rt, extra) {
 // 11/28 21:15 UTC 持ち主（K564）：退く段（⑥⑦）の山（携帯の本物の兵 278〜285）は、⑤で打って出た隊（大助・伊木・槍の二番手・東の口）が丸へ引いた後も立ったまま残り、
 //   その上に取り残された組・追い討ち・竹束の陣の備が立つ分。打って出は丸の内へ戻った物なので、越えた分だけ、本人から六十m より遠い名の無い者を外す（本人の目の届かない丸の内の際）（将と名のある者は残す）
 const K11FQ = new WeakMap();   // 12/23 逃げる行き先を端の内に留める時の入れ物（兵に字を足さない）
+// 12/24 21:40 UTC クラウド 真田丸の一時間の持ち主（台帳 14641「立つのは四人のまま」・_k11_s2cap）：①の間（本人が口から百m 余り）に置いた東の口の番の槍九人のうち五人を、
+//   打って出の後片付け（sallyHome・本物の兵が上限を越えたら本人の六十m より遠い打って出の兵を外す）が外していた（名が SALLY_RE に入る）。
+//   ②が済むまでこの組は外さない（置く時に丸の内の予備から同じ数を外し済み＝山は増えない）。
+//   もう一つ：残った四人は鉄砲二・弓二だった（共通の飛び道具の混ぜが槍の足軽を替えた）ので、口から二十五m で立ち止まって撃ち、本人へ寄らなかった。
+//   「槍が出てきた」の筋どおり、この組の足軽は替えない（o.keep・数は同じ）。?k11s2kp=0 で前
+const K11S2KP = !(typeof location !== 'undefined' && /[?&]k11s2kp=0\b/.test(location.search));
 const SALLY_RE = /^(真田大助の隊|伊木遠雄の隊|真田の槍の二番手|東の口の真田の兵|東の口の番の槍)$/;
 function sallyHome(rt) {
   const me = rt.player?.u;
@@ -208,6 +214,7 @@ function sallyHome(rt) {
   const L = [];
   for (const u of rt.army.units) {
     if (!u.alive || u.gone || u.name || u.type === 'busho' || u.target === me || !SALLY_RE.test(u.group?.name || '')) continue;
+    if (K11S2KP && u.group === rt.flags.s2G && (rt.flags.step || 0) <= 2) continue;   // 12/24 21:40：②の東の口の番の槍は柵を引く時まで外さない（下の K11S2KP）
     const d = Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z);
     if (d > 60) L.push([d, u]);
   }
@@ -950,6 +957,10 @@ const K11S2IN = !(typeof location !== 'undefined' && /[?&]k11s2in=0\b/.test(loca
 //   口 (38,-9) の脇の寄せ手と組み合って十八〜二十秒動かず、本人の三十m 外のまま柵を引く二十秒が終わった）。起こした後は本人の居所へ駆け足で行軍（move・道中で脇の兵と組まない）させ、
 //   本人の九m 内・十四秒のどちらかで元の attack・的＝本人へ戻す。数・強さは同じ（?k11s2mv=0 で前）
 const K11S2MV = !(typeof location !== 'undefined' && /[?&]k11s2mv=0\b/.test(location.search));
+// 12/24 21:25 UTC クラウド 真田丸の一時間の持ち主（台帳 14641 の続き・_k11_s2cap の二秒ごとの記録）：行軍の号令の後も隊は毎秒〇・八m ほどしか進まなかった。
+//   訳＝口（chokes）で兵が一人でも詰まると要の歩みが g.speed の四分の一（3.4×0.25）に落ち、隊列の遅れ待ち（marchPace の六・五m で止まる）も重なった。
+//   行軍の間だけ遅れた兵を待たず（共通の paceFree）、要を半秒ごとに本人の方へ一・七m（毎秒三・四m）押す。兵は駆けて要へ追う。数・強さは同じ（?k11s2pf=0 で前）
+const K11S2PF = !(typeof location !== 'undefined' && /[?&]k11s2pf=0\b/.test(location.search));
 function k11s2March(rt, g) {
   if (!g || !g.count || g.routed || !rt.player?.u?.alive) return;
   const P = rt.player.u, sp0 = g.speed, t0 = rt.t || 0;
@@ -958,10 +969,13 @@ function k11s2March(rt, g) {
   const ag0 = g.aggro, ne0 = g.noEngage;
   g.order = 'move'; g.dest = { x: P.pos.x, z: P.pos.z }; g._k11s2mv = true; g.aggro = 0; g.noEngage = true;   // 行軍の間は脇の寄せ手と組まない（army_think の『近い敵へ必ず出る』も外す）
   if (!g.noRun && sp0 < 3.4) g.speed = 3.4;
+  const pf0 = g.paceFree; if (K11S2PF) g.paceFree = true;
   const tick = () => {
     if (!g._k11s2mv) return;
     const c = g.center ? g.center() : g.anchor;
     const done = !g.count || g.routed || !P.alive || (rt.t || 0) - t0 > 14 || Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 9;
+    if (done && K11S2PF) g.paceFree = pf0;
+    if (!done && K11S2PF && g.anchor) { const ax = P.pos.x - g.anchor.x, az = P.pos.z - g.anchor.z, ad = Math.hypot(ax, az); if (ad > 3) { const k = Math.min(ad - 3, 1.7) / ad; g.anchor.x += ax * k; g.anchor.z += az * k; } }
     if (done) { g._k11s2mv = false; g.aggro = ag0; g.noEngage = ne0; if (g.order === 'move') { g.order = 'attack'; g.dest = null; } g.anchor = { x: P.pos.x, z: P.pos.z }; g.focus = P; if (g.speed === 3.4) g.speed = sp0; return; }
     g.dest = { x: P.pos.x, z: P.pos.z };
     rt.after(0.5, tick);
@@ -2254,7 +2268,7 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         const me = rt.player?.u?.pos, q = PORT(1); if (!me) return;
         if (Math.hypot(q.x - me.x, q.z - me.z) < 125) { rt.after(1, place); return; }
         if (isTouch) sallyFromReserve(rt, 8, 8);
-        F.s2G = enemyGroup(rt, { faction: 'toyotomi', name: '東の口の番の槍', anchor: { x: q.x - 3, z: q.z + 3 }, fixed: true, popOk: true, capKeep: 9, order: 'hold', facing: GATE, width: 5, spacing: 1.3, aggro: 6, morale: 90, formation: 'yari' }, dress([uS(1), uA(8)], SANADA));
+        F.s2G = enemyGroup(rt, { faction: 'toyotomi', name: '東の口の番の槍', anchor: { x: q.x - 3, z: q.z + 3 }, fixed: true, popOk: true, capKeep: 9, order: 'hold', facing: GATE, width: 5, spacing: 1.3, aggro: 6, morale: 90, formation: 'yari' }, dress([uS(1), K11S2KP ? { ...uA(8), o: { keep: true } } : uA(8)], SANADA));   // keep：共通の飛び道具の混ぜ（mixList・yari_mae の rangedList）で槍を鉄砲・弓に替えない（下の K11S2KP）
         if (F.s2G) F.s2G.stay = true;
       };
       rt.after(3, place);
