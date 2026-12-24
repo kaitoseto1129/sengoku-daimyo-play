@@ -105,18 +105,6 @@ export default {
     // 11/17 コ四：中学生 bot「30秒、札も印も敵も変わらず迷った」→ 二の丸の残りの根来衆を右上一行に出す
     // 11/17 コ四：塀の内（二の丸）へ入らない間は、段が進まない訳が分かるよう二の丸までの距離を出す（中学生 bot が585秒で迷った）
     const pp = rt.player.u.pos;
-    // 12/24 08:30 UTC クラウド 紀州の一時間の持ち主（act bot --mobile 0804 の456秒★★「堀秀政の手 26人が (0,6) で attack のまま重なり止まる」・07:01 の 864秒 筒井 (1,7) も同じ形）：
-    //   ④の間、本丸の門（z 7.8・⑤で焼け落ちる）はまだ閉じているのに、味方の寄せ手が門の内の根来衆を狙って門の手前 (0,0〜8) に押し付いていた。
-    //   門が立つ間、門の前の十m に中心が入った味方の寄せ手は、二の丸の持ち場（niSpots）へ戻して攻めに替える（数と強さは同じ）。?k1224sghg=0 で前
-    if (!/[?&]k1224sghg=0\b/.test(globalThis.location?.search || '') && F.honGate?.alive && (F._hgT = (F._hgT || 0) - dt) <= 0) {
-      F._hgT = 2;
-      [F.friends, F.follow, F.hori].forEach((g, i) => {
-        if (!g || g.routed || !(g.count > 0)) return;
-        const c = g.center(); if (!c || Math.abs(c.x) > 10 || c.z < -2 || c.z > 8) return;
-        const s = [{ x: 0, z: -22 }, { x: -7, z: -24 }, { x: 7, z: -24 }][i];
-        move(g, s, true); g.onArrive = (q) => { q.onArrive = null; if (F.step === 4) { q.order = 'attack'; q.seekRange = 18; } };
-      });
-    }
     // 先に本丸側まで進んだ場合も、二の丸を通過したものとして記録する。
     if (Math.abs(pp.x) < 22 && pp.z > -30 && pp.z < 48) F.niEntered = true;
     // 虎口や小屋の脇で足止めされても、二の丸のすぐ近くで戦い続ければ寄せが届いたとみなす。

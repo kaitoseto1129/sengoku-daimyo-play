@@ -136,11 +136,6 @@ export function confirmBox(box, msg, yesLabel, onYes, { noLabel = 'やめる', s
     } else if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
   };
   no.focus({ preventScroll: true });
-  // K1436（kaito 12/24「新しく始める押すと下に画面が動くのやめて」）：題の画面の確認札は画面の下に重ねて出し、画面を送らない。?k1436=0 で前
-  if (box.id === 'new-confirm' && !(globalThis.__k71off ? globalThis.__k71off('k1436') : /[?&]k1436=0/.test(location.search))) {
-    if (!document.getElementById('k1436-css')) { const st = document.createElement('style'); st.id = 'k1436-css'; st.textContent = '#new-confirm:not(:empty){position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom,0px));width:min(94vw,1100px);margin:0;z-index:60}'; document.head.appendChild(st); }
-    return;
-  }
   scrollIn(box, 'nearest');
 }
 

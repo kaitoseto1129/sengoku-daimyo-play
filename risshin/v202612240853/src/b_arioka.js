@@ -4176,17 +4176,6 @@ function prepareDefenders(rt) {
       }
     }
   }
-  // 12/24 08:05 UTC クラウド 有岡の持ち主（act bot --mobile 0752・0803 の POSLOG：④『侍町の辻を守り』で本人の二十五m 内の敵0 が五十〜百秒）：
-  //   辻へ寄せ返す四組（侍町から寄せ返す・侍町の鉄砲衆・南の通り・久左衛門の手）は、携帯では読み込みの一秒に共通の枠の空け（fujin_place freeRoom の
-  //   眠らせ sleepFarFor と pruneFar）で 9→0・6→2・2→0 に外され、守りの寄せの時には空だった（眠らせた兵は本人が七十五m に来ないと起きない）。
-  //   この四組だけ眠らせず・間引かせない（兵の数・強さ・持ち場は同じ）。?k1224keep=0 で前
-  if (!/[?&]k1224keep=0(&|$)/.test(globalThis.location?.search || '')) {
-    for (const n of ['侍町から寄せ返す荒木勢', '侍町の鉄砲衆', '南の通りから来る荒木勢', '荒木久左衛門の手']) {
-      const g = F.defenders.get(n); if (!g?.units) continue;
-      g.noSleepFar = true;
-      for (const u of g.units) u.keepReal = true;
-    }
-  }
 }
 
 // 11/28 19:20 クラウド 有岡の一時間の持ち主（K564 記憶・?mem=4＝予算205）：開幕の兵が 261 で予算を越えていた。

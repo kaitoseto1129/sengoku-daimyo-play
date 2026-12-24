@@ -491,9 +491,6 @@ const K1345NB = typeof location === 'undefined' || !/[?&]k1345nb=0/.test(locatio
 export function k705Want(u, L) {
   if (!K705_ON.on || !K697_ON.on || !K705.ready || !K697.ready || !u || u.isPlayer || u.mounted && !K705_ON.kiba || u.bakeRig) return false;
   if (k697Tokichi(u) && L && !L.kosode && !L.sohei && !L.nanban) return false;   // 12/23：1570 より前の藤吉郎は足軽の体（k697_body.js k697Tokichi）
-  // K453（kaito「小姓・武将の着物がおかしい」）：本能寺の前夜・寝込みの着物（look.honnoCloth）の人には、下の手本の具足を着せない
-  //   （12/23 に名のある将が「小袖でも具足」の組に入り、茶会の信長が甲冑と兜のまま座っていた）。?try=1 で入・?k453=0 で前
-  if (L?.honnoCloth && !(globalThis.__k71off ? globalThis.__k71off('k453') : true)) return false;
   // 12/22 K1304：手本どおりの具足を形に持つ関ヶ原の人（大谷の小袖・頭巾の見た目）も、小袖の体でなくその具足を着る
   if (L && !L.hero && !L.hero9 && K697_B3OWN.has(u.name) && typeof L.face === 'string' && L.face.startsWith('g:')) return true;
   if (!L || L.hero || L.hero9 || L.sohei || L.kosode || L.nanban && !K1345NB) return false;

@@ -508,7 +508,6 @@ const K1223YW = !(typeof location !== 'undefined' && /[?&]k1223yw=0\b/.test(loca
 const K1220FM = !(typeof location !== 'undefined' && /[?&]k1220fm=0\b/.test(location.search));
 const K1223FT = !(typeof location !== 'undefined' && /[?&]k1223ft=0\b/.test(location.search));
 const K1224ND = !(typeof location !== 'undefined' && /[?&]k1224nd=0\b/.test(location.search));
-const K1224HD = !(typeof location !== 'undefined' && /[?&]k1224hd=0\b/.test(location.search));
 const K1224FB = !(typeof location !== 'undefined' && /[?&]k1224fb=0\b/.test(location.search));
 function honnoFarMoveStall(rt) {
   const F = rt.flags, me = rt.player?.u?.pos;
@@ -584,10 +583,7 @@ function honnoStreetStay(rt) {
     if (!g.histStay) g.histStay = true;
     // 12/19 07:00 同じ持ち主（act bot 0627-2 883秒 end1・uradori の西の通り (-170,86) で倒れ：『蛸薬師の備 五』の侍の一太刀42・『藤田伝五の寄せの頭』に九秒で110→0）：
     //   落ちのびる段（p8 から後）は、通りの布陣の備が本人に当たる一太刀を筋書きの『通りを見張る明智勢』と同じ半分に（備どうしの斬り合いは同じ）。?k1219hd=0 で前
-    // 12/24 07:20 クラウド本能寺の持ち主（act bot --mobile 0646 422秒 kyoto で倒れ：本人と上様が表門の口 (-22,44) に立ち、受けた傷の多くは
-    //   通りの備『油小路の備 一』72・『蛸薬師の備 二』71・『西洞院の備 四』36。0459 の448秒 kyoto も同じ型）：本堂の段（hp5）から、通りの備が本人に当たる
-    //   一太刀を半分に（数・備どうしの斬り合い・筋書きの寄せ手の刃は同じ）。?k1224hd=0 で前
-    if (K1219HD && F.hp >= (K1224HD ? 5 : 8) && g.dmgMultPlayer == null) { g.dmgMultPlayer = 0.5 * (g.dmgMult ?? 1); g._hnHsD = true; }
+    if (K1219HD && F.hp >= 8 && g.dmgMultPlayer == null) { g.dmgMultPlayer = 0.5 * (g.dmgMult ?? 1); g._hnHsD = true; }
     const d = g._aoDest;
     // 12/19 07:05 同じ持ち主（act bot 0652 715秒 goten：上の印の後も『明智光秀の備』213 が御殿の中で本人を囲んだ＝全軍の寄せでない別の手が行き先か持ち場を寺の内に付けた）：
     //   寺の段の間は、全軍の寄せに限らず行き先（dest）か持ち場（anchor）が寺の内に付いた通りの備を、通りの持ち場へ戻す。?k1219hs2=0 で前

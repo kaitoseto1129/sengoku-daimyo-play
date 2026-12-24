@@ -108,7 +108,6 @@ const def = {
     if (rt.flags.ending) return;
     kishuMemTrim(rt, dt);   // 11/22 K564：記憶4GB 以下の携帯で本物の兵を予算の内へ（t04b_ota/memtrim.js）
     senHunt(rt);
-    senPull(rt, dt);
     fieldClash(rt);
     honStay(rt);
     // 退却の下知が出た敵は、続きの任務中も狙い直さず退く。
@@ -297,34 +296,6 @@ function fieldClash(rt) {
       g._lsh = null; g._home = { x: px, z: pz };
       g.dest = { x: best.pos.x, z: best.pos.z }; g.anchor = { x: best.pos.x, z: best.pos.z };
     }
-  }
-}
-// 12/24 08:10 UTC クラウド 紀州の一時間の持ち主（07:01 の【未】①「十七分で十四人」）：act bot --mobile 0754 の2戦で段の討ち取りが 段3 0・段4 0〜1・段5 0〜1、
-//   味方の討ち取り 113〜135 に対し本人 15〜17。虎口・二の丸・本丸の根来衆は本人の三十m 内でも味方の寄せ手と斬り合って討たれ、本人へ来ない。
-//   太田の逆寄せ（def.k780WaveTick）と同じ形で、段2〜5 の間・本人の命が半分より多い間、本人の三十m 内で味方の兵と斬り合う根来衆を、本人へ向かう者が四人になるまで本人へ向け、
-//   向けた者は味方の刃を三割五分だけ受ける（数・強さ・本人の刃は同じ。塀や楼の上の者は除く）。?k1224sgpl=0 で前
-const K1224SGPL = !(typeof location !== 'undefined' && /[?&]k1224sgpl=0\b/.test(location.search || ''));
-function senPull(rt, dt) {
-  const F = rt.flags, me = rt.player?.u, st = F.step || 1;
-  if (!K1224SGPL || st < 2 || st > 5 || F.ending) return;
-  if ((F._spDt = (F._spDt || 0) - dt) > 0) return;
-  F._spDt = 1;
-  if (!me?.alive || me.hp <= (me.maxHp || 110) * 0.5) return;
-  let on = 0; const cand = [];
-  for (const u of rt.army.units) {
-    if (!u.alive || u.team !== 1 || u.gone || u.fleeing || u.downed || u.civ || u.isStruct || u.perch) continue;
-    const dx = u.pos.x - me.pos.x, dz = u.pos.z - me.pos.z;
-    if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
-    const d = Math.hypot(dx, dz);
-    if (d >= 30) continue;
-    if (u.target === me) { on++; continue; }
-    if (u.target && u.target.alive && !u.target.isPlayer && !u.target.isStruct && u.type !== 'busho') cand.push([d, u]);
-  }
-  cand.sort((a, b) => a[0] - b[0]);
-  for (const [, u] of cand) {
-    if (on >= 4) break;
-    if (Math.abs(u.pos.y - me.pos.y) > 3 || rt.army.wallBetween?.(u.pos, u.team, me.pos)) continue;
-    u.target = me; u.aiT = 0.8; u.atk = null; if (u.takeNonPlayer == null) u.takeNonPlayer = 0.35; on++;
   }
 }
 function senHunt(rt) {

@@ -1594,16 +1594,6 @@ echizen.setup = function* (rt) {   // K112：木ノ芽の setup の段を yield*
       return tk;
     }; }
     { const P = rt.player, td = P.takeDamage, k = rt.def.cutFloor; P.takeDamage = function (a, s) { const m = this.u.hitKind === 'gun' || this.u.hitKind === 'arrow'; const d = td.call(this, a, s); if (m && d > 0 && !rt.flags.step) return d * 0.35;   /* 11/9：開戦の木戸前で塀の上の鉄砲・弓に三十秒で討たれていた（遊び手の bot）。木戸前の間だけ矢玉を軽く */ const hp = rt.flags.SZ?.byId?.kinome_hon?.pos, honNear = hp && Math.hypot(this.u.pos.x - hp.x, this.u.pos.z - hp.z) < 40; const fp = rt.flags.SZ?.byId?.kinome_fuku?.pos, fukuNear = fp && Math.hypot(this.u.pos.x - fp.x, this.u.pos.z - fp.z) < 40; const kanNear = [['kannon', GATE_KANNON], ['kinome_sou', GATE_KINOME]].some(([id, gp]) => { const z = rt.flags.SZ?.byId?.[id]; return z && z.owner !== 'friend' && (z.test(this.u.pos.x, this.u.pos.z) || gp && Math.hypot(this.u.pos.x - gp.x, this.u.pos.z - gp.z) < 30); }); if (m && d > 0 && (fukuNear || kanNear || honNear && !EC_HB_OFF)) return d * 0.6;   /* 11/18 クラウド02：副郭の弓衆の矢（一本11）で232秒に倒れた。副郭の40m内の矢を六割 */ return s && !s.isStruct && !m && d > 0 ? d * k * (honNear ? 0.45 : kanNear ? 0.55 : 1) * (rt.flags._ecSurrT > rt.t ? 0.5 : 1) : d; }; }   /* 11/17 20:55 クラウド02：kaito の直しで同時に打つ敵が四人に戻り、観音丸の郭で囲まれて94秒で倒れた（act bot 1/3）。観音丸・惣郭（木戸内で151秒にも）を取るまでその35m内の刃を五割五分（78秒で倒れた回も）。主郭の40m内は四割五分（22:25 主郭の守り二十八人に494秒で倒れた） */   // 11/1：刃の一太刀を def.cutFloor 倍に（共通の一太刀五割・六割は変えず、この戦だけ）。11/18 クラウド02：主郭の40m内はさらに六割（主郭の守り三十六人の床の一太刀15が2〜3秒おきに入り act bot が倒れた。組の倍率は床に効かない）
-    // 12/24 08:45 UTC クラウド 越前の一時間の持ち主（act bot --mobile POSLOG 0831 の 443〜466秒：西光寺真敬の殿を崩した後の峠道の追い（fuchu.js）で、
-    //   踏みとどまる「崩れた一揆勢」十二人（士気百・崩れない）に息6 のまま囲まれ、刃の一太刀十五が一秒に二つ入り二十三秒で命 110→0〔失〕★★）：
-    //   崩れた残りの衆（飢えと疲れの末の念仏の踏みとどまり）の刃の本人への当たりだけ六割に（数・寄せ・味方への当たりは同じ。返り値と内で減った命の両方を締める・?k1224efd=0 で前）
-    if (!(typeof location !== 'undefined' && /[?&]k1224efd=0\b/.test(location.search))) { const P = rt.player, td = P.takeDamage; P.takeDamage = function (a, s) {
-      const hp0 = this.u.hp, blade = !(this.u.hitKind === 'gun' || this.u.hitKind === 'arrow'), tk = td.call(this, a, s);
-      if (!(tk > 0) || !blade || s?.group !== rt.flags.echFuchu?.g) return tk;
-      const keep = tk * 0.6;
-      if (this.u.alive && hp0 - this.u.hp > keep) this.u.hp = Math.min(this.u.maxHp, hp0 - keep);
-      return keep;
-    }; }
   // 資料本の足軽：黒褐色の貸し胴と草摺、赤茶の漆の陣笠。金色の総具足にはしない。
   // 既存の陣笠・桶側胴・素懸威を共用し、兵・形・材質の種類を増やさない。
   const addUnit = rt.army.addUnit;
@@ -4858,8 +4848,3 @@ echizen.k780Live = (rt, live) => {
   if (freed) (S.log || (S.log = [])).push(`${rt.t | 0}:越空${freed}`);
   return live - freed;
 };
-
-// 12/24 08:35 UTC クラウド 越前の一時間の持ち主（台帳 08:10 の残り［未］：逆寄せの八波が本人の討で二十〜三十秒ごとに替わり、
-//   八波（共通の既定の上限）で使い切って一戦 600〜630秒＝十二分に届かない回がある）：長篠（sune）・樫井・道明寺と同じく、
-//   波の上限を二十に延ばし、共通の十三分（JIKAN.END）で締まるようにする（波の数・強さ・間は同じ・毎コマの重さは増えない・?k1224emw=0 で前）
-if (!/[?&]k1224emw=0(&|$)/.test(globalThis.location?.search || '')) echizen.k780MaxWaves = 20;
