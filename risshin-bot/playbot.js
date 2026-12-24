@@ -633,7 +633,7 @@ export function brain(b, inp) {
     const hk = b._headHold || (b._headHold = { id: null, t: 0, skip: new Set() });
     if (hi && hk.id !== hi.id) { hk.id = hi.id; hk.t = b.t; }
     if (hi && b.t - hk.t > 6) hk.skip.add(hi.id);
-    if (hi && hi.id.startsWith('head') && hi.hold && !hk.skip.has(hi.id) && !b.army.nearestEnemy(u, 4, (o) => !o.fleeing && !o.noTarget && !o.isStruct)) {
+    if (hi && hi.id.startsWith('head') && hi.hold && !hk.skip.has(hi.id) && !b.army.nearestEnemy(u, 4, (o) => !o.fleeing && !o.noTarget && !o.isStruct) && !b.def.botNoHeadHold?.(b)) {   // 12/24 クラウド k02：戦ごとに首の長押しを止める口（逆寄せの波が寄る間など・書かない戦は同じ）
       inp.k.clear(); inp.e.clear(); inp.leftPressed = false; inp.runHeld = false; inp.chargeHold = false; inp.quickCmd = null;
       inp.k.add('KeyE');
       b._botHeadUntil = b.t + 0.4;   // 性格の癖（突進・連打）が次の一押しまでの間に足を出して長押しを切らない
