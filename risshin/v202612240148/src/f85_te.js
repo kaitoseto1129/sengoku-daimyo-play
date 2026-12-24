@@ -5,7 +5,7 @@ import * as THREE from 'three';
 //   その後で骨を動かさないまま描かれる」コマ：開戦の始めの数コマで、骨の人を見せた所（幕の内の下稽古・F18 の作り直し）の骨は units.js が
 //   束を置き直す前に動いていて、F12 の寄せ（humans_animate.js の終わり）も束を置き直す前の値で済んでいた（寄せの印 f12on=0・束は自動の行列のまま）。
 //   描く直前（units.js の束ねの前・行列が新しくなった後）に、今の骨の手（＝描く姿）で F12 と同じ測りをもう一度して、離れていれば束の行列だけを寄せる。
-//   形・色・大きさ・兵の体・束の位置の値・当たりは変えない。自分で止めた行列は次のコマの初めに自動へ戻す（他の留め〔gripHold・F12〕が書いた行列には触らない）
+//   形・色・大きさ・兵の体・束の位置の値・当たりは変えない。自分で自動から止めた行列だけを次のコマの初めに自動へ戻す（他の留め〔gripHold・F12・馬上の下げ〕の行列は戻さない）
 export const F85_TE = typeof location !== 'undefined' && /[?&]f85te=1(&|$)/.test(location.search);
 const _P = new THREE.Vector3(), _M = new THREE.Vector3(), _A = new THREE.Vector3(), _D = new THREE.Vector3(), _G = new THREE.Vector3();
 export const F85_STAT = { n: 0, fix: 0, ms: 0 };
@@ -17,7 +17,7 @@ export function f85TeDraw(army) {
     const u = U[i], h = u.human; if (!h || !h.bones || !h.root || !h.drove || h.poseHidden || h.root.visible === false) continue;
     const hd = u.hand, wp = u.wpn;
     // 前のコマに自分で止めた行列は、誰も書いていなければ自動へ戻す（units.js の置き方へ）
-    if (h.f85m) { const e = hd && hd.matrix.elements; if (hd && !hd.matrixAutoUpdate && e[12] === h.f85m[0] && e[13] === h.f85m[1] && e[14] === h.f85m[2]) { hd.matrixAutoUpdate = true; hd.matrixWorldNeedsUpdate = true; hd.updateMatrixWorld(true); if (h.mtMat) h.mtMat = false; } h.f85m = null; }
+    if (h.f85m) { const e = hd && hd.matrix.elements; if (hd && h.f85auto && !hd.matrixAutoUpdate && e[12] === h.f85m[0] && e[13] === h.f85m[1] && e[14] === h.f85m[2]) { hd.matrixAutoUpdate = true; hd.matrixWorldNeedsUpdate = true; hd.updateMatrixWorld(true); if (h.mtMat) h.mtMat = false; } h.f85m = null; }
     if (!hd || !wp || !hd.parent || wp.parent !== hd || wp.visible === false || !u.alive || u.dying || u.dragging || u.ramGrip || h.cmdHid) continue;
     if (u.isPlayer && (u.fpk || 0) > 0.5) continue;
     const w = u.wpnKind || u.lookWeapon, std = w === 'none' && !!(wp.userData && wp.userData.standard);   // 馬印・手持ちの幟（竿は得物の縦の軸・右手）も同じく（姉川・箕作 28 秒の幟 0.21m）
@@ -38,7 +38,8 @@ export function f85TeDraw(army) {
     _D.copy(_A).add(_G); hd.parent.worldToLocal(_D); hd.parent.worldToLocal(_A); _D.sub(_A);
     // 寄せる前の束の出所（数えの道具・写真が読む）：auto＝units.js の置き方のまま／hold＝留め（F11・F18・F24 の gripHold が骨を動かした時の行列を写した）／held＝ほかの止めた行列（F12 の寄せ・馬上の下げ）
     h.f85src = hd.matrixAutoUpdate ? 'auto' : h.gripM && h.gripM.equals(hd.matrix) ? 'hold' : 'held';
-    if (hd.matrixAutoUpdate) { hd.updateMatrix(); hd.matrixAutoUpdate = false; h.mtMat = true; }
+    // 自動の行列を止めたのが自分の時だけ、次のコマに自動へ戻す（ほかの留め〔馬上の下げ・F12・gripHold〕の行列は、その持ち主が次に書くまで寄せたまま）
+    h.f85auto = hd.matrixAutoUpdate; if (hd.matrixAutoUpdate) { hd.updateMatrix(); hd.matrixAutoUpdate = false; h.mtMat = true; }
     (h.f85d || (h.f85d = new THREE.Vector3())).copy(_D);   // 寄せた量（写真の道具が同じコマの寄せる前を描く）
     const me = hd.matrix.elements; me[12] += _D.x; me[13] += _D.y; me[14] += _D.z;
     h.f85m = [me[12], me[13], me[14]];

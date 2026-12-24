@@ -30,7 +30,7 @@ function turn(b, axis, ang) {
 export function k1345Geo(D, lv, sit = false) {
   if (!K1345B || !D || !D.src || !D.lod) return null;
   const L = Math.min(lv, D.lod.length - 1), key = D.key + L + (sit ? 'q' : '');
-  if (CACHE.has(key)) return CACHE.get(key);
+  if (CACHE.has(key)) { if (PRE.size && PRE.has(key)) { const n = PRE.get(key); PRE.delete(key); for (let i = 0; i < n; i++) Math.random(); } return CACHE.get(key); }
   const t0 = performance.now();
   let g = null;
   try {
@@ -97,6 +97,31 @@ export function* k1345WarmSteps(sits = [false, true]) {
     for (let i = 1; i < D.lod.length; i++) { const g = D.lod[i]; if ((g.index ? g.index.count : g.attributes.position.count) / 3 <= 3500) { far = i; break; } }
     for (const sit of sits) for (const lv of new Set([0, far])) if (!CACHE.has(D.key + Math.min(lv, D.lod.length - 1) + (sit ? 'q' : ''))) { k1345Geo(D, lv, sit); yield; }
   }
+}
+// 12/23 クラウド F63（?f63ui=1・既定は切）：稲葉山の重いコマ（騎馬の将が馬に乗る一歩・k1345Geo の座り姿の写し 35ms）を読み込みの札の裏（battle.js warmStep）へ。
+//   作る形は k1345WarmSteps と同じ（K697S・K697 の立ち姿と座り姿の近い形・遠い形）。形を作ると three の名札（generateUUID）が Math.random を引くので、
+//   先に作る間は別の乱数で回し、引いた回数を形ごとに覚える。戦の中で初めてその形を使う時（元はそこで作っていた）に同じ回数だけ Math.random を空引きし、
+//   乱数の並び（＝戦の答え）を前と同じに保つ。形・見た目は同じ（CACHE に先に入るだけ）。使われない形は空引きもしない
+const PRE = new Map();
+export const K1345_PRE = PRE;
+export function k1345Prewarm() {
+  if (!K1345B) return 0;
+  const orig = Math.random; let x = 0x2545f491, made = 0;
+  for (const K of [K697S, K697]) {
+    if (!K.ready || !K.src || !K.lod) continue;
+    const D = k1345Kind(K.samurai ? { tier: 1 } : {}, null);
+    if (!D || D.K !== K) continue;
+    let far = D.lod.length - 1;
+    for (let i = 1; i < D.lod.length; i++) { const g = D.lod[i]; if ((g.index ? g.index.count : g.attributes.position.count) / 3 <= 3500) { far = i; break; } }
+    for (const sit of [false, true]) for (const lv of new Set([0, far])) {
+      const key = D.key + Math.min(lv, D.lod.length - 1) + (sit ? 'q' : '');
+      if (CACHE.has(key)) continue;
+      let n = 0; Math.random = () => { n++; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; };
+      try { k1345Geo(D, lv, sit); } finally { Math.random = orig; }
+      if (CACHE.has(key)) { PRE.set(key, n); made++; }
+    }
+  }
+  return made;
 }
 // 侍の形（K697S）が読み込みの後に読めた時：戦の前の札（introWaiting・戦は止まっている）の間か開戦一秒より前なら、その場で写しを作る（札を読む間の止まりは見えない）
 export function k1345WarmLate(rt) {

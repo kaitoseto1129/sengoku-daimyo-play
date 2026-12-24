@@ -258,6 +258,42 @@ const YR_OFF = typeof location !== 'undefined' && /[?&]k1212yr=0\b/.test(locatio
 // 12/12 クラウド八尾の持ち主（重さ）：戦の途中の後詰（二十二人）・野の新手と一手（十人ずつ）・段の後備（二十人）を一コマで組んでいた（描かずの一歩の山 60〜90ms の幾つかが兵の形作り）
 //   → 共通の queue で一コマ二人ずつ組む（数・並び・強さは同じ）。?k1212yq=0 で前（一コマで全部）
 const YQ = !(typeof location !== 'undefined' && /[?&]k1212yq=0\b/.test(location.search));
+// 12/23 19時 クラウド八尾の持ち主（12/19 12:42 の［未］段1 の味方の薄さ）：足跡 _k14_allyprobe act 0〜200秒＝段1 の本人の百m 内の味方は 31〜41 人で、
+//   その半分は本人の組（手勢・名の無い組）。藤堂の先手（高刑・桑名・鉄砲衆）は着く前に 11→1・10→2 と崩れ、藤堂高虎の旗本（侍十）は本陣で百五十五〜二百十m 先に立ったままだった
+//   → 段1 で本人が八尾の前の百六十m 内に入ったら、旗本の侍を本人の二十m 後ろ（東）へ出して備を厚くする（兵は足さない・高虎は本陣に残る）。?k1223tf=0 で前
+const YW_TF_OFF = typeof location !== 'undefined' && /[?&]k1223tf=0\b/.test(location.search);
+const YW_TF5_OFF = typeof location !== 'undefined' && /[?&]k1224tf5=0\b/.test(location.search);
+function k14TodoFwd(rt, F, dt) {
+  if (YW_TF_OFF || F.step !== 1 || !F.todoG || F.ending || rt.over) return;
+  if ((F.ywTfT = (F.ywTfT || 0) - dt) > 0) return;
+  F.ywTfT = 3;
+  const P = shMe(rt); if (!P?.alive) return;
+  if (!F.ywTf && dist(P.pos, YAO_FRONT) > 160) return;
+  // 12/24 0時 クラウド八尾の持ち主（gate の 95% +10.3% ✕）：旗本の全部（侍十）でなく名の無い侍五人だけを別の備に分けて出す（高虎と残りの五人は本陣のまま）。?k1224tf5=0 で十人の前
+  let g = F.ywTfG;
+  if (!g) {
+    const src = F.todoG; F.ywTf = true;
+    if (YW_TF5_OFF) g = src;
+    else {
+      g = rt.army.addGroup({ team: src.team, faction: src.faction || 'tokugawa', name: '藤堂高虎の旗本の先', order: 'hold', anchor: { x: P.pos.x + 20, z: P.pos.z },
+        facing: src.facing ?? -Math.PI / 2, formation: 'yari', width: 5, morale: src.morale || 90, aggro: 12, noRout: true });
+      g.dmgMult = src.dmgMult; g.noFrontline = src.noFrontline;
+      let n = 0;
+      for (let i = src.units.length - 1; i >= 0 && n < 5; i--) {
+        const u = src.units[i];
+        if (!u.alive || u.gone || u.name || u.stdHeld || u.isStandard || u.type !== 'samurai') continue;
+        src.units.splice(i, 1); u.group = g; u.slot = g.units.length; u.target = null; u.moveTo = null; u.aiT = 0; g.units.push(u); n++;
+      }
+      for (let i = 0; i < src.units.length; i++) src.units[i].slot = i;
+      src.initial = src.units.length; g.initial = g.units.length; g.leader = g.units[0];
+      if (!n) return;
+    }
+    F.ywTfG = g;
+  }
+  g.fixed = false; g.stay = false; g.noAI = false; g._fjGo = true; g.depthFree = true; g.onArrive = null; g.path = null;
+  g.order = 'hold'; g.speed = Math.max(g.speed || 0, 4.6); g.seekRange = Math.max(g.seekRange || 0, 18); g.aggro = Math.max(g.aggro || 0, 12);
+  g.anchor = { x: P.pos.x + 20, z: P.pos.z };
+}
 function k14AllyBack(rt, F, dt) {
   if (YW_BACK_OFF || !(F.step === 4 || (F.step === 3 && !YW_BACK2_OFF) || (F.step === 2 && !YW_BACK2_OFF && !YW_BACK3_OFF)) || F.kimuraDone || F.ending || rt.over) return;
   const P = shMe(rt); if (!P?.alive || !rt.army) return;
@@ -1218,6 +1254,7 @@ const k14_yao_wakae = {
     // 続きの段はその段の進行に任せ、終わった本戦の探索や指揮を繰り返さない。
     try { k14Unpile(rt, F, dt); } catch (e) { /* そのまま */ }
     try { k14AllyBack(rt, F, dt); } catch (e) { /* そのまま */ }
+    try { k14TodoFwd(rt, F, dt); } catch (e) { /* そのまま */ }
     try { k14IiGuard(rt, F, dt); } catch (e) { /* そのまま */ }
     try { k14MarchJoin(rt, F, dt); } catch (e) { /* そのまま */ }
     if (F.k652m === 'on') return;

@@ -359,7 +359,9 @@ function k26Waves(rt) {
         //   味方の後詰の寄せ（move）の組は、八秒ごとの置き直しの間に同じ一点へ寄り直していた。四秒に一度まで置き直す（数・号令・行き先は同じ。?k1223mi=0 で前）
         // 12/23 22時 クラウド 信貴山の持ち主（act bot 携帯 描かず THREE_LOCAL --speed=4 2202 の572秒★★「細川の後詰 二」5人が麓 (31,60) で hold・行き先無のまま六組重なる・散らし六秒前）：
         //   構えに替えた味方の後詰も同じく四秒に一度まで置き直す（?k1223mh=0 で前）
-        g._sgUnstackT = rt.t + (K1223MI && g.team === 0 && /の後詰/.test(g.name || '') && (sgMv && g.order === 'move' || K1223MH && g.order === 'hold') ? 4 : 8); g._sgUnstack = true;
+        // 12/24 00時半 クラウド 信貴山の持ち主（act bot 携帯 描かず THREE_LOCAL --speed=4 0030 の713秒★★「筒井の後詰 二」18人が麓 (66,2) で attack・行き先18m のまま二十一組重なる）：
+        //   攻めの号令の味方の後詰も、寄せ・構えと同じく四秒に一度まで置き直す（?k1224at=0 で前）
+        g._sgUnstackT = rt.t + (K1223MI && g.team === 0 && /の後詰/.test(g.name || '') && (sgMv && g.order === 'move' || K1223MH && g.order === 'hold' || K1224AT && sgMv && g.order === 'attack') ? 4 : 8); g._sgUnstack = true;
         // 12/19 06時半 クラウド 信貴山の持ち主（act bot 携帯 描かず 0634-2 の657秒「明智の後詰 二」10人が (98,10) で move・行き先無しのまま八組、
         //   0634-3 の602秒「細川の後詰 二」5人が (-29,-143) で move・行き先1m のまま三組重なる★★）：歩けない縁へ押し続ける兵は速さが残り「歩いている」と見なされ外れていた。
         //   前の置き直しから一m も動いていない兵は、速さがあっても止まった兵として置き直す（?k1219mv2=0 で前）
@@ -5692,7 +5694,15 @@ html.touch.tc-low body #hud.shigisan-work #prompt.work-action button[data-work] 
         }
         // 12/23 23時半 クラウド 信貴山の持ち主（act bot 携帯 描かず THREE_LOCAL --speed=4 2322 の448秒★★「本丸の南口」に着いても六秒なにも起きない＝印の十m 内まで来ても
         //   平場の内（zone）に入らないか切岸越しで到着にならず、出迎えも一声も無かった）：南口の印の十m 内に三秒いて到着にならない時は、口の内の松永勢（五人まで）を本人へ寄せ組頭が一声（八秒に一度・?k1223nr=0 で前）
-        if (K1223NR && F.step === 4 && !F.castleGuideArrived && !F.paceEnjou && !F.ending && route?.length) {
+        // 12/24 00時半 クラウド 信貴山の持ち主（act bot 携帯 描かず THREE_LOCAL --speed=4 0023 の531秒★★「本丸の南口」に着いても六秒なにも起きない＝口に着いて到着の扱いのまま
+        //   立ち続け、味方0・敵0で本丸の持ち主が松永のまま変わらず、到着し直しでないので一声も無かった）：到着の扱いのままでも同じ見張りを掛け、味方の先手を口へ寄せる。
+        //   本人が口の平場に六秒いて味方が来なければ、本丸は本人ひとりで取れる事にする（need 2→1・?k1224sa=0 で前）
+        const K1224SA = !/[?&]k1224sa=0(&|$)/.test(globalThis.location?.search || '');
+        if (K1224SA && F.step === 4 && F.castleGuideArrived && !F.paceEnjou && !F.ending && zone && zone.owner !== ZONE_STATE.FRIEND && zone.enemies === 0) {
+          F._k1224SaT = (F._k1224SaT || 0) + dt;
+          if (F._k1224SaT >= 6 && zone.need > 1) zone.need = 1;
+        } else if (F._k1224SaT) F._k1224SaT = 0;
+        if (K1223NR && F.step === 4 && (!F.castleGuideArrived || K1224SA) && !F.paceEnjou && !F.ending && route?.length) {
           const gl = route[route.length - 1];
           if (Math.hypot(gl[0] - p.x, gl[1] - p.z) <= 10) {
             if (F._k1223NrAt == null) F._k1223NrAt = rt.t;
@@ -5704,7 +5714,12 @@ html.touch.tc-low body #hud.shigisan-work #prompt.work-action button[data-work] 
                 if (!u.alive || u.gone || u.team === me.team || u.fleeing || !siegeFighter(u) || Math.abs(u.pos.y - p.y) > 4 || Math.hypot(u.pos.x - p.x, u.pos.z - p.z) > 45) continue;
                 u.target = me; u.aiT = 0; n++;
               }
-              rt.say('組頭', n ? '南口じゃ！　口の内から松永勢が寄せて来る、槍を構えよ！' : '南口が見えたぞ！　口の内へ踏み込め！', 3);
+              if (K1224SA && !n) {   // 寄せる敵が無い時は、近い味方の先手を口へ寄せる
+                let best = null, bd = 90;
+                for (const g of F.oda || []) { if (gone(g)) continue; const c = g.center(), d = Math.hypot(c.x - gl[0], c.z - gl[1]); if (d > 12 && d < bd) { bd = d; best = g; } }
+                if (best) { best.focus = null; for (const u of best.units) { u.target = null; u.aiT = 0; } march(rt, best, [[gl[0], gl[1]]]); }
+              }
+              rt.say('組頭', n ? '南口じゃ！　口の内から松永勢が寄せて来る、槍を構えよ！' : F.castleGuideArrived ? '南口を押さえた！　先手、口へ寄れ。本丸を取るぞ！' : '南口が見えたぞ！　口の内へ踏み込め！', 3);
             }
           } else F._k1223NrAt = null;
         }
@@ -6935,6 +6950,7 @@ const K1223MH = !/[?&]k1223mh=0(&|$)/.test(globalThis.location?.search || '');
 const K1223MI = !/[?&]k1223mi=0(&|$)/.test(globalThis.location?.search || '');
 const K1223SG = !/[?&]k1223sg=0(&|$)/.test(globalThis.location?.search || '');
 const K1223RE = !/[?&]k1223re=0(&|$)/.test(globalThis.location?.search || '');
+const K1224AT = !/[?&]k1224at=0(&|$)/.test(globalThis.location?.search || '');   // 12/24 00時半：攻めの味方の後詰の重なりも四秒に一度まで置き直す
 const K1223NR = !/[?&]k1223nr=0(&|$)/.test(globalThis.location?.search || '');   // 12/23 23時半：南口の印の十m 内で到着にならない時も一声と寄せ
 const K1223WN = !/[?&]k1223wn=0(&|$)/.test(globalThis.location?.search || '');
 function sgWaveUnstuck(rt) {

@@ -67,9 +67,15 @@ export function winMapSnap(game, b) {
 }
 
 // 片付けた後に地図を見せる。戦の毎コマはもう無いので、自分の rAF で進める。見終えたら・触ったら done
+// 12/23 F51（?f51leak=1 の時だけ）：地図の間に題へ戻ると、地図の 12.1 秒の待ち（replay_map.js の guard）が done＝showResult を掴み、
+//   その閉じ包みから前の戦（Battle）が残り、12 秒後に結果の札が題の上に出て、押されるまで戦を持ち続けた（稲葉山を勝ちで締めた十戦続けで 459MB のまま）。題へ戻る時に地図を done を呼ばずに閉じる
+const F51LEAK = /[?&]f51leak=1(&|$)/.test(Q);
+let f51Cancel = null;
+export function cancelWinMap() { if (F51LEAK && f51Cancel) { const f = f51Cancel; f51Cancel = null; f(); } }
 export function playWinMap(snap, title, replayMap, done) {
   let view = null, raf = 0, last = 0, ended = false;
-  const end = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); done(); };
+  const end = () => { if (ended) return; ended = true; f51Cancel = null; cancelAnimationFrame(raf); done(); };
+  if (F51LEAK) f51Cancel = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); try { view?.dispose?.(); } catch (e) { /* 閉じられなくても題へ */ } view = null; done = null; };
   try { view = replayMap(snap, title, () => end()); } catch (e) { console.warn('振り返りの地図を作れない', e); }
   if (!view) { end(); return null; }
   WINMEM.maps++;

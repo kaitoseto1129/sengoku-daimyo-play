@@ -1584,8 +1584,18 @@ function templeTaskPoint(rt) {
   if (zone && !gate?.struct.alive) templeEntry(rt, zone);
   const goal = templeTabaFollow(rt) || templeGateEntry(rt) || templeGateApproach(rt) || F.hallEntry || (foe && siegeFighter(foe) ? foe.pos : ikOkuNearFoe(rt)?.pos || F.target);
   // 任務の印も兵と同じ戸口を通す。堂の中から壁の向こうを直接指さない。
-  return goal ? templeWay(rt.army, rt.player.u, goal) : goal;
+  const pt = goal ? templeWay(rt.army, rt.player.u, goal) : goal;
+  // 12/23 23:40 UTC クラウド 越前一向の持ち主（act bot 1913：奥の院の段 396秒、印が「歩けない地面」に立った＝森の斜面に立つ敵の足元を
+  //   そのまま指した）：指す点が歩けない地面なら、直前の歩ける点を指し続ける。歩ける点が無い時は前の通り（?k1223ikwp=0 で前）
+  if (!pt || IK_WP_OFF) return pt;
+  const L = F.ikWalkPt || (F.ikWalkPt = { x: 0, y: 0, z: 0, has: false, at: -9, ok: true });
+  // 地面の調べは半秒に一度だけ（印は毎コマ読まれる・重さの帳）
+  if (!(rt.t - L.at < .5)) { L.at = rt.t; try { L.ok = rt.army.world.walkable(pt.x, pt.z) !== false; } catch (e) { L.ok = true; } }
+  const ok = L.ok;
+  if (ok) { L.x = pt.x; L.y = pt.y ?? 0; L.z = pt.z; L.has = true; return pt; }
+  return L.has && Math.hypot(L.x - pt.x, L.z - pt.z) < 25 ? L : pt;
 }
+const IK_WP_OFF = typeof location !== 'undefined' && /[?&]k1223ikwp=0(&|$)/.test(location.search || '');
 function templeGateLabel(rt, label) {
   const P = rt.player.u.pos;
   return nakaRoomAt(P.x, P.z, P.y) ? '堂の戸口を出る' : label;
@@ -2716,6 +2726,7 @@ function compactColumn(g) {
   al.forEach((u, i) => { if (u.slot !== i) { u.slot = i; changed = true; } });
   if (changed) g._mix = null;
 }
+const IK_RCW_OFF = typeof location !== 'undefined' && /[?&]k1223rcw=0(&|$)/.test(location.search || '');
 function tickRoutes(list, T = 0, gateOpen = false) {
   for (const b of list) {
     if (!b._route || b.aliveNominal() <= 0 || b.real && (b.real.routed || b.real._pinH)) continue;
@@ -2765,6 +2776,27 @@ function tickRoutes(list, T = 0, gateOpen = false) {
     if (b.pos.x > 12 && b.pos.x < 30 && b.pos.z > -95 && b.pos.z < -80 && x < 4 && z <= -83 && z > -100 && !(T < (b._pocketT ?? -99))) {
       b._pocketT = T + 15; b._stuckAt = null;
       b._route.splice(b._i - 1, 0, [14, -100]); b._i -= 1; advance(b); continue;
+    }
+    // 12/23 19:30 UTC クラウド 越前一向の持ち主（act bot --mobile 描かず 1913・1919：谷筋へ回る手（槍）十八人が小山の東の足 (26〜27,−84〜−86) で
+    //   move のまま 469〜645秒（百八十秒）止まった。下の止まりの見張りは隊の点 b.pos で測るが、b.pos は動く行き先（anchor が (21,−71)〜(25,−81) を往き来）
+    //   に付いて一歩半ずつ縮み、見張りが毎回やり直されていた）：本物の兵の中心で測り、十五秒で行き先へ二m も縮まなければ、小山の東の足なら東の筋 (33,−90)→(32,−76)
+    //   を回る二点を差し込み、ほかは次の点へ送る（?k1223rcw=0 で前）。
+    // 兵の中心は半秒に一度だけ測る（毎コマ兵を数えない・重さの帳）
+    if (!IK_RCW_OFF && b.real?.units?.length && !(T - (b._rcLast ?? -9) < .5)) {
+      b._rcLast = T;
+      let sx = 0, sz = 0, n = 0; for (const u of b.real.units) if (u.alive && !u.gone) { sx += u.pos.x; sz += u.pos.z; n++; }
+      if (n) {
+        const cx = sx / n, cz = sz / n;
+        const rd = Math.hypot(cx - x, cz - z);   // 兵が押し合って中心が二m ほど揺れるので、行き先へ縮んだ分で測る（1931：揺れで見張りがやり直された）
+        if (b._rcAt == null || b._rcI !== b._i || b._rcR !== b._route || rd < b._rcD - 2) { b._rcAt = T; b._rcI = b._i; b._rcR = b._route; b._rcD = rd; }
+        else if (T - b._rcAt > 15) {
+          b._rcAt = null; b._stuckAt = null;
+          if (cx > 18 && cx < 31 && cz > -95 && cz < -78 && z > -82 && !(x === 32 && z === -76) && !(x === 33 && z === -90)) {
+            b._route.splice(b._i - 1, 0, [33, -90], [32, -76]); b._i -= 1;
+          }
+          advance(b); continue;
+        }
+      }
     }
     const now = T, d = Math.hypot(b.pos.x - x, b.pos.z - z);
     if (b._stuckAt == null || b._stuckI !== b._i || d < b._stuckD - 1.5) { b._stuckAt = now; b._stuckI = b._i; b._stuckD = d; }

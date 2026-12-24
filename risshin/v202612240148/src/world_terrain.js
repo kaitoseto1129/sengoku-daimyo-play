@@ -53,7 +53,7 @@ function f82liteShader(sh) {
 }
 // 12/23 F82 ?f82gm=<案>（既定は切・画が変わる・kaito の献立 docs/status/f82_e09/kaito_ground_menu/ の実機の量り用）：地面の shader の項を一つ外す。「,」で並べると重ねて外す。
 //   ls＝野の重ね塗りを全部・kiri＝霧・kusa1＝草の絵を一読み・tsuchi1＝土の絵を一読み・ashimoto＝足もとの細かな絵・hada＝近くの細かな肌・tsubu＝近くの土の粒と小石と足跡・
-//   tamaishi＝玉石・kabu＝草の株・mizu＝水たまり・naka＝中ほどの斑・mura＝数 m の株と裸地のむら・ookimadara＝1〜3m の大きな斑・michi＝踏み跡と轍・pcf＝影のやわらかさ（soft→PCF）・kyuu＝急な面の枝・kyuutsubu／kyuuichi／kyuutoo＝急な面の軽い版（F76）
+//   tamaishi＝玉石・kabu＝草の株・mizu＝水たまり・naka＝中ほどの斑・mura＝数 m の株と裸地のむら・ookimadara＝1〜3m の大きな斑・michi＝踏み跡と轍・pcf＝影のやわらかさ（soft→PCF）・kyuu＝急な面の枝・kyuutsubu／kyuuichi／kyuutoo＝急な面の軽い版・sugiichi＝杉林の軽い版（F76）
 const F82GM = (() => { const m = typeof location !== 'undefined' && location.search.match(/[?&]f82gm=([a-z0-9,]+)/); return m ? m[1] : ''; })();
 export const f82gm = () => ((typeof window !== 'undefined' && window.__f82gm != null) ? window.__f82gm : F82GM);
 const F82GM_OFF = (x) => [x, x.replace(/^if \(/, 'if (false && ')];
@@ -85,6 +85,11 @@ export const F82GM_SET = {
     [/texture2D\(tBank, clastUvX\)\.rgb \* an\.x\s+\+ texture2D\(tBank, clastUvZ \+ 0\.37\)\.rgb \* an\.z/, 'texture2D(tBank, an.x > an.z ? clastUvX : clastUvZ + 0.37).rgb * (an.x + an.z)'],
     ['texture2D(tStone, uX * 0.53 + 0.31).rgb * an.x + texture2D(tStone, uZ * 0.53 + 0.31).rgb * an.z', 'texture2D(tStone, (an.x > an.z ? uX : uZ) * 0.53 + 0.31).rgb * (an.x + an.z)'],
     [/texture2D\(tGrass, uX \* (0\.42|0\.21)\)\.rgb \* an\.x \+ texture2D\(tGrass, uZ \* (?:0\.42|0\.21)\)\.rgb \* an\.z/, 'texture2D(tGrass, (an.x > an.z ? uX : uZ) * $1).rgb * (an.x + an.z)'],
+  ],
+  sugioff: [F82GM_OFF('if (forestHill > 0.0) {')],   // 12/24 F76：杉林の塗りを外す（量りの参考）
+  sugiichi: [   // 12/24 F76：杉林の塗りの三方貼り（絵を 6 種×3 向き＝18 読み）を、重みの一番大きい向きの一つだけ読む（6 読み。向きの替わり目に継ぎ目）
+    [/#define FTRI\(sc, off\) \(texture2D\(tMacro, vWP\.zy[^\n]*/, '#define F76FU (fw.x >= fw.y && fw.x >= fw.z ? 0 : (fw.z >= fw.y ? 1 : 2))\n            #define FTRI(sc, off) texture2D(tMacro, (F76FU == 0 ? vWP.zy : (F76FU == 1 ? vWP.xy : vWP.xz)) * (sc) + (off)).r'],
+    [/#define FTRA\(a, b, off\) \(texture2D\(tMacro, vec2\(vWP\.z[^\n]*/, '#define FTRA(a, b, off) texture2D(tMacro, (F76FU == 0 ? vec2(vWP.z * (a), vWP.y * (b)) : (F76FU == 1 ? vec2(vWP.x * (a), vWP.y * (b)) : vWP.xz * (a))) + (off)).r'],
   ],
   kyuutoo: [['if (steep > 0.001) {', `if (steep > 0.001 && soilViewDistance > 60.0) {   // F76 kyuutoo：60m より遠い急な面は、土の斑と岩と草の斑だけの短い式（雨溝・土塊・岩の粒・光の凹凸を省く）
             vec3 an = mix(abs(normalize(vWN)), abs(gN), 0.85); an = an * an; an /= max(1e-3, an.x + an.y + an.z);

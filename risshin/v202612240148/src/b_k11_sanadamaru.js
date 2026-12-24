@@ -1028,7 +1028,10 @@ const k11_sanadamaru = {
   },
   noWake: true,
   // 撤収と和議の後に共通の逆寄せを重ねると、停戦後に戦いが再開して結果まで進めなくなる。
-  k780NoEndWave: (rt, info) => !!rt.flags.returned && !!info?.scriptedEnd,
+  // 12/23 クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 0645・1080秒〔失〕：続きの段②が 543秒から打ち切りまで進まず＝続きの段（ownTick）の間に共通の逆寄せ（jikanHold）が始まると戦の update が止まり段の刻限も回らない）
+  //   → 続きの段の間（k652m＝on）は共通の逆寄せを始めない（逆寄せは続きの段が済んだ後の winEnd から・兵を増やさない・?k11dpjk=0 で前）
+  //   12/24 main へ（12/23 13:30 の gate 通 -19%・act bot 三本達成）
+  k780NoEndWave: (rt, info) => !!rt.flags.returned && !!info?.scriptedEnd || rt.flags.k652m === 'on' && !/[?&]k11dpjk=0/.test(globalThis.location?.search || ''),
   // 続きの段の後に始めた逆寄せ（winEnd）が済んだら、撤収と和議の締めへ戻る
   //   act bot --mobile（12/12 0346・801秒）：逆寄せの間は戦の update が止まり、柵の内の輪に入った前田の寄せ手十五人が一点に重なって攻めのまま立った → 始めに竹束の陣へ退かせる
   //   act bot --mobile 0407：兵の上限（250）で新手が五〜七人しか立たず、九十五m 先から寄せる間に退く味方に討たれ、本人は八十秒余り斬らずに八波が尽きた（討0）

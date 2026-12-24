@@ -45,6 +45,8 @@ const K1223SR = typeof location === 'undefined' || !/[?&]k1223sr=0(&|$)/.test(lo
 //   着く前に戦が終わった）：義弘の隊と殿は、前へ駆け出した島津の陣（表の軽い描き）から抜け出る形（_swapIn）で道の頭に組み、殿は義弘の後ろから道を下って持ち場へ（数・刃・強さは同じ）。?k1223sw=0 で前
 const K1223SW = typeof location === 'undefined' || !/[?&]k1223sw=0(&|$)/.test(location.search);
 const K1223YS = typeof location === 'undefined' || !/[?&]k1223ys=0(&|$)/.test(location.search);
+const K1224SF = typeof location === 'undefined' || !/[?&]k1224sf=0(&|$)/.test(location.search);   // 捨て奸の段の寄せを島津方（faction shimazu）で組む＝大谷方の見張りに崩されない
+const K1224FB = typeof location === 'undefined' || !/[?&]k1224fb=0(&|$)/.test(location.search);   // 段の寄せの出所を本人から百二十m 内へ寄せる
 const K1219HF = typeof location === 'undefined' || !/[?&]k1219hf=0(&|$)/.test(location.search);
 // 12/20 04:40 UTC クラウド 関ヶ原の持ち主（act bot 携帯 0416・0420・0420-2・0433 の足跡：持ち場の寄せは旗の九十〜百三十m 西で藤堂の手と斬り結び、本人もそこへ出て
 //   寄せの組と斬り合ったのに、持ち場の輪（r＋30m）の外なので守る秒に数えられず、段の終わりに「押し下げられた」〔失〕と出て手柄も出なかった）：
@@ -2314,7 +2316,9 @@ sekigahara.botBrain = (b, inp, { goTo }) => {
 // 大谷勢は寡兵でも粘り強く、藤堂・京極の手を何度も押し返したと伝わる。霧が晴れると、天満山の鉄砲も並んで撃ちかける
 const uS = (n) => ({ type: 'samurai', n }), uA = (n) => ({ type: 'ashigaru', n }), uG = (n) => ({ type: 'gun', n }), uC = (n) => ({ type: 'cavalry', n });
 const gunLine = (name, from, n, o = {}) => ({ name, from, list: [uS(1), uG(n)], formation: 'line', seek: 70, mass: 90, kind: 'gun', ...o });
-const shima = (list) => ({ flag: 'shimazu', armor: SHIMAZU.armor, list: dress(list, SHIMAZU) });
+// 12/24 00:40 UTC クラウド 関ヶ原の持ち主（00:15 の★①・足跡 m0崩flee）：捨て奸の段（C）の寄せは skCtx の faction 'otani' で組まれ、
+//   島津の段から続く「残る大谷方を三秒ごとに西の山へ崩す」見張りに組まれた三秒内に崩されていた。島津の者は島津方（faction shimazu）で組む（数と刃は同じ）。?k1224sf=0 で前
+const shima = (list) => ({ flag: 'shimazu', ...(K1224SF ? { faction: 'shimazu' } : {}), armor: SHIMAZU.armor, list: dress(list, SHIMAZU) });
 function skCtx(rt, which) {
   const F = rt.flags;
   // 11/18 クラウド：act bot 4回で3回、段A の押し返し（200〜231秒）で倒れた（足軽・侍の傷・息切れで囲まれる）。傷の重さ（K360⑦）は変えず、
@@ -2325,7 +2329,15 @@ function skCtx(rt, which) {
     ...(K1219FK ? { aidBorn: (rt2, want) => innerCamp(rt2, 0, rt2.player.u.pos, want) } : {}) } : {};
   // 12/19 07:00 UTC クラウド 関ヶ原の持ち主（act bot 携帯 0627・105秒 ★★27回 大谷の新手 (-282,111)→(-260,111)）：段の寄せ（大谷方）も西軍の陣を端の十二m 内へ寄せた所から出す。
   //   島津の退き口の寄せは道の上のまま（rushAt と同じ）。?k1219fk=0 で前
-  const foe = K1219FK ? { foeBorn: (rt2, f, sp) => (sp && sp.flag === 'shimazu' ? null : innerCamp(rt2, 1, rt2.player.u.pos, f)) } : {};
+  // 12/24 00:50 UTC クラウド 関ヶ原の持ち主（00:15 の★②・足跡 132〜212秒）：段A の寄せは西の端の群れ (-224,87) から出て二百m 歩き、持ち場 (-12,52) に着く前に持ち場の刻（68秒）が尽きて崩れていた。
+  //   出所が本人から百二十m より遠い時は、出所から本人への線の上で本人から百二十m の所へ寄せる（九十m より内へは寄せない・歩ける所だけ・数と刃は同じ）。?k1224fb=0 で前
+  const near120 = (rt2, o) => {
+    const P = rt2.player.u.pos; if (!K1224FB || !o) return o;
+    const d = Math.hypot(o.x - P.x, o.z - P.z); if (d <= 120) return o;
+    const q = { x: P.x + (o.x - P.x) * 120 / d, z: P.z + (o.z - P.z) * 120 / d };
+    return rt2.world && rt2.world.walkable && rt2.world.walkable(q.x, q.z) === false ? o : q;
+  };
+  const foe = K1219FK ? { foeBorn: (rt2, f, sp) => (sp && sp.flag === 'shimazu' ? null : near120(rt2, innerCamp(rt2, 1, rt2.player.u.pos, f))) } : {};
   // 11/18 クラウド：act bot が押し返しの段の 210秒で、南へ回る大谷勢と三度目の押し返しに同時に囲まれて倒れた（前にも230秒で一回）。兵の数は減らさず、一太刀を少し軽く・三度目を8秒遅らせて重ならないように
   // 11/18 クラウド：K360⑦ の後、段A の波の間で命が一〜二割のまま戻らず倒れた（act bot 306秒）。立て直しの段で八割五分まで息を整える（賤ヶ岳・越前と同じ。傷の重さは同じ）
   // 11/18 クラウド 持ち主：戸田の横の〔失〕6/12。深手で退く先を「敵から十四歩離れた一番近い味方」で探すと、敵が持ち場に群れる時は

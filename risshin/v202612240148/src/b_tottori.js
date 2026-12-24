@@ -2172,8 +2172,23 @@ const tottori = {
   k780NoEndWave: (rt) => !!rt.flags.ending,
   // 12/23 開城の前の逆寄せ（K1223JK）が済んだら、締めずに戦を続け、win の開城の語りへ戻す
   k780Resume(rt) { const F = rt.flags; if (!F.ttJikanOn) return false; F.ttJikanOn = false; F.ending = false; return true; },
-  k780WavePlace(rt, p) { return K1223JK ? MORE2.tottori.fromAt(rt, p, rt.player.yaw ?? 0) : null; },
+  // 12/23 16:25 UTC クラウド 鳥取の持ち主（act bot --mobile 1606：開城の前の逆寄せの二十一人が、木戸の前 (10,-78) で城の方を向く本人の二十四m 先＝木戸の内に出て、
+  //   attack のまま木戸と塀を越えられず百五十秒寄らず、本人も立ったまま討1）：本人が木戸の外にいる時は、出所も木戸の外（城道の側）に限る。向きは前・脇・後ろの順に試す。?k1223tgo=0 で前
+  k780WavePlace(rt, p) {
+    if (!K1223JK) return null;
+    const yaw = rt.player.yaw ?? 0;
+    if (/[?&]k1223tgo=0(&|$)/.test(globalThis.location?.search || '') || p.z <= GATE.z + 1) return MORE2.tottori.fromAt(rt, p, yaw);
+    let at = null;
+    for (const da of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) { at = MORE2.tottori.fromAt(rt, p, yaw + da); if (at && at.z > GATE.z + 4) return at; }
+    return at;
+  },
   k780PlacePop: true,
+  // 12/23 16:15 UTC クラウド 鳥取の持ち主（act bot --mobile 描かず 1556：開城の前の逆寄せが八波とも一人ずつ（送n:1）しか立たず、八十六m 先で一人が立ったまま、
+  //   一人の波は即「崩れ」と数えられて四秒ごとに次へ・三十五秒で討0のまま締まった＝本物の兵の上限（K1270）で波が削られていた）：諏訪原と同じく波を二十人までは上限で削らない。?k1223tcap=0 で前
+  // 12/23 16:55 UTC クラウド 鳥取の持ち主（act bot --mobile 描かず 1637：開城の前の逆寄せが「送0:1〜送7:1」＝波が一人ずつしか立たず、四秒ごとに尽きて八波が三十五秒で済み、
+  //   一戦 588秒・波の討ち0）：本物の兵の上限（K1270・150）で波の組まで一人に削られていた（台本の組の ttKeep と同じ根）→ 諏訪原と同じ共通の口で、波は十四人までは削らない。?k1223wck=0 で前
+  // 12/23 18:40 UTC 二つの回の直し（20・14）を一つに：波は十四人までは削らない（?k1223tcap=0 か ?k1223wck=0 で前）
+  k780CapKeep: /[?&]k1223(tcap|wck)=0(&|$)/.test(globalThis.location?.search || '') ? 0 : 14,
   // 頭上の▼の札も、今の目標と同じ場所と行い（「印へ進め」では何の印か分からない。AR1）
   goalSignAction(rt) { return this.missionHeading(rt); },
   missionOf(rt) {
@@ -4690,6 +4705,8 @@ function ttMobileCap(rt, dt) {
 //   → 波の兵が八秒で半m も動かず、本人との間に塀があり、画面の外か三十m より遠ければ、本人と塀を挟まない波の仲間の脇へ移す（数・強さ・寄せは同じ）。
 //   あわせて波の兵も夜討ちの城兵と同じく本人でない兵の刃を三割五分に（共通の npcTakeMult・★「斬り合う相手が少ない」）。?k1223tw=0 で前
 const K1223TTW = !/[?&]k1223tw=0(&|$)/.test(globalThis.location?.search || '');
+const K1223WA = !/[?&]k1223wa=0(&|$)/.test(globalThis.location?.search || '');
+const K1223TWS = !/[?&]k1223tws=0(&|$)/.test(globalThis.location?.search || '');
 if (K1223TTW) { const wt0 = tottori.k780WaveTick;
   tottori.k780WaveTick = function (rt, W, dt) {
     wt0?.call(this, rt, W, dt);
@@ -4698,6 +4715,12 @@ if (K1223TTW) { const wt0 = tottori.k780WaveTick;
     if (g._ttNpc !== true) { g._ttNpc = true; g.npcTakeMult = 0.35; }
     if (g.routed || (W._ttT ?? -9) > rt.t - 2) return;
     W._ttT = rt.t;
+    // 12/23 17:05 UTC クラウド 鳥取の持ち主（act bot --mobile 1645：波が十五人で立つようになった後、五波とも本人の二十二〜四十六m 先の出所に立ったまま寄らず、
+    //   本人は使いの供の印で百三十五秒止まり、波の討ち0）：寄せる先（anchor）が出所のままで、本人が aggro 三十m の外だと出所に留まっていた
+    //   → 波の寄せる先を二秒ごとに本人の所へ付け替える（本人の所へ歩いて来る・数・強さは同じ）。?k1223wa=0 で前
+    //   ただし波の真ん中と本人の間に塀か四m を越える高さの差がある時は付け替えない（1652 で城道の坂の下に十二人が一点に重なった★★）
+    const wc = g.count && g.center ? g.center() : null, wOk = wc && Math.abs(rt.world.heightAt(wc.x, wc.z) - me.pos.y) < 4 && !(() => { try { return !!rt.army.wallBetween?.({ x: wc.x, y: rt.world.heightAt(wc.x, wc.z), z: wc.z }, -1, me.pos); } catch (e) { return false; } })();
+    if (K1223WA && wOk && g.anchor && Math.hypot(g.anchor.x - me.pos.x, g.anchor.z - me.pos.z) > 4) { g.anchor.x = me.pos.x; g.anchor.z = me.pos.z; g.order = 'attack'; }
     const A = rt.army, P = me.pos, live = g.units.filter((u) => u.alive && !u.gone && !u.fleeing && !u.downed);
     const walled = (q) => { try { return !!A.wallBetween?.(q, -1, P); } catch (e) { return false; } };
     let open = null;
@@ -4705,12 +4728,14 @@ if (K1223TTW) { const wt0 = tottori.k780WaveTick;
       const S = UX(u)._ttSt;
       if (!S || Math.hypot(u.pos.x - S.x, u.pos.z - S.z) > 0.5) { UX(u)._ttSt = { x: u.pos.x, z: u.pos.z, t: rt.t }; continue; }
       if (rt.t - S.t < 8 || u.atk || Math.hypot(u.pos.x - P.x, u.pos.z - P.z) < 6) continue;
-      if (!(u.offscreen || Math.hypot(u.pos.x - P.x, u.pos.z - P.z) > 30) || !walled(u.pos)) continue;
-      if (open === null) open = live.filter((v) => v !== u && !walled(v.pos));
+      // 12/23 18:45 UTC クラウド 鳥取の持ち主（act bot 1645〜1659 の★★「兵が一息で飛んだ」13回＝この塀越しの移し）：映っている兵（三十m 先でも画面の内）は移さず、
+      //   移す先も映っていない仲間の脇か出所に限り、映らない所どうしの意図した移しとして warpedOnce を付ける。?k1223tws=0 で前
+      if (K1223TWS ? (!u.offscreen || !walled(u.pos)) : (!(u.offscreen || Math.hypot(u.pos.x - P.x, u.pos.z - P.z) > 30) || !walled(u.pos))) continue;
+      if (open === null) open = live.filter((v) => v !== u && !walled(v.pos) && (!K1223TWS || v.offscreen));
       const v = open.reduce((b, q) => !b || Math.hypot(q.pos.x - u.pos.x, q.pos.z - u.pos.z) < Math.hypot(b.pos.x - u.pos.x, b.pos.z - u.pos.z) ? q : b, null);
       const at = v ? { x: v.pos.x + (Math.random() - 0.5) * 2, z: v.pos.z + (Math.random() - 0.5) * 2 } : MORE2.tottori.fromAt(rt, P, rt.player.yaw ?? 0);
       if (!at || rt.world.walkable?.(at.x, at.z) === false) continue;
-      u.pos.x = at.x; u.pos.z = at.z; u.pos.y = rt.world.heightAt(at.x, at.z); u.moveTo = null; u.aiT = 0;
+      u.pos.x = at.x; u.pos.z = at.z; u.pos.y = rt.world.heightAt(at.x, at.z); u.moveTo = null; u.aiT = 0; if (K1223TWS) u.warpedOnce = true;
       UX(u)._ttSt = { x: at.x, z: at.z, t: rt.t };
       (rt.flags.ttWaveWarp = (rt.flags.ttWaveWarp || 0) + 1);
     }

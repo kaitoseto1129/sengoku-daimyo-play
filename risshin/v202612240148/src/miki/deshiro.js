@@ -16,6 +16,11 @@ import { chargeFujinBlocks } from '../mass_charge.js';   // K467
 //   退く下知は、本人がこの段で二人討ってから（木戸の六十m 内に敵が居ない時と、三の手から百十秒たてば今までどおり＝止まらない）。本人の十五m 内に敵の無いまま六秒たてば、
 //   木戸の六十m 内の一番近い寄せ手の組を本人へ打ち掛からせる（兵の数・強さは同じ）。?k1220ds=0 で前
 const K1220DS = !(typeof location !== 'undefined' && /[?&]k1220ds=0(&|$)/.test(location.search));
+// 12/23 20:50 UTC クラウド 三木の一時間の持ち主（act bot 0608・0608-3：この段が八十九秒・本人の討0 のまま済んだ＝味方が寄せ手を討ち切り、
+//   「木戸の六十m 内に敵無し」で退かせていた）：木戸へ戻ってから本人が二人討つまで、本人の組の刃を四分の一・ほかの味方の刃をさらに四割に
+//   （①②と同じ手・兵の数と強さは同じ・段の百五十秒で元へ）。「敵無し」で退かせるのは段の百二十秒から。?k1223dk=0 で前
+const K1223DK = !(typeof location !== 'undefined' && /[?&]k1223dk=0(&|$)/.test(location.search));
+const K1224DR = !(typeof location !== 'undefined' && /[?&]k1224dr=0(&|$)/.test(location.search));
 
 export const DESHIRO_LEN = 180;   // 長引いた時に木戸を守れているか確かめる秒
 
@@ -218,6 +223,13 @@ export function tick(rt, ctx) {
   // 11/18 14:25 クラウド kaito2（見回り 13:32 の POSLOG：一の寄せ16人が木戸で十秒のうちに12人まとめて背を向け、本人の討ち取りが段で3〜4）：
   //   木戸に着いて三十秒は、寄せ手の士気を三十六より下げない（崩れの境 22〜34 の上）。崩れなくはしない（noRout は追って散った）。三十秒の後は従来どおり崩れる
   for (const g of S.waves) if (!ctx.gone(g) && !g.routed && g.gateT != null && rt.t - g.gateT < 30) g.morale = Math.max(g.morale || 0, 36);
+  // 12/23（上の K1223DK）：木戸へ戻ってから本人が二人討つまで、味方の刃を弱める（段の百五十秒・二人討つ・段の終わりで元へ）
+  if (K1223DK && S.arrived && !S.dkDone) {
+    if (!S.dkMult) {
+      S.dkMult = new Map();
+      for (const g of rt.army.groups) if (g.team === 0 && !g.civ && g.count) { S.dkMult.set(g, g.dmgMult); g.dmgMult = (g.dmgMult ?? 1) * (g.isPlayerSquad ? 0.25 : 0.4); }
+    } else if ((rt.stats?.kills || 0) - (S.k0 || 0) >= 2 || t >= 150) dkRestore(S);
+  }
   // 12/20（上の K1220DS）：本人が二人討つまで、十五m 内に敵の無いまま六秒たてば、木戸の六十m 内の一番近い敵の組を本人へ打ち掛からせる（半秒ごとに見る）
   if (K1220DS && S.arrived && rt.player.u.alive && (rt.stats?.kills || 0) - (S.k0 || 0) < 2 && rt.t - (S.pullLook || 0) >= 0.5) {
     S.pullLook = rt.t;
@@ -229,6 +241,12 @@ export function tick(rt, ctx) {
       if (d < bd && Math.hypot(u.pos.x - G.x, u.pos.z - G.z) < 60 && !u.group.routed) { bd = d; best = u.group; }
     }
     S.noFoe = !near && !best;   // 木戸の六十m 内に打ち掛かれる敵が居ない（待たせても斬る相手が無い）
+    // 12/24 00:40 UTC クラウド 三木の一時間の持ち主（2119・2119-2：寄せ手が木戸へ着く前に尽き、本人の討0 のまま百二十秒で済んだ）：
+    //   本人が二人討つ前に木戸の辺りに敵が無くなれば、布陣の別所の塊を二つ木戸へ走り込ませる（兵は足さない・数と強さ同じ・二度まで・?k1224dr=0 で前）
+    if (K1224DR && S.noFoe && t < 110 && (S.drN || 0) < 2 && rt.t - (S.drT || -99) >= 20) {
+      S.drT = rt.t;
+      if (chargeFujinBlocks(rt, G, { n: 2, min: 4, maxD: 320 })) S.drN = (S.drN || 0) + 1;
+    }
     if (near) S.lonelyT = null;
     else if (S.lonelyT == null) S.lonelyT = rt.t;
     else if (rt.t - S.lonelyT >= 6 && best) {
@@ -295,7 +313,7 @@ export function tick(rt, ctx) {
     else if (!rt.player.u.alive || gd >= 45 || pressing > 3 && !waveExpired) S.heldSince = null;
     else if (S.heldSince == null) S.heldSince = rt.t;
     const held = S.heldSince != null && rt.t - S.heldSince >= 20;
-    const mine = !K1220DS || S.noFoe || (rt.stats?.kills || 0) - (S.k0 || 0) >= 2 || rt.t - S.w3T >= 110;
+    const mine = !K1220DS || S.noFoe && (!K1223DK || t >= 120) || (rt.stats?.kills || 0) - (S.k0 || 0) >= 2 || rt.t - S.w3T >= 110;
     // 遠くの弓兵が残っても、木戸を二十秒守れば退く。本人が持ち場を離れたまま時間だけで退かせない。
     if ((remaining <= 4 || held) && mine) {
       S.retreatOrdered = true; S.retreatT = rt.t;
@@ -304,7 +322,7 @@ export function tick(rt, ctx) {
     }
   }
   if (S.arrived && S.w3 && S.waves.length >= 3 && S.waves.every(ctx.gone) && rt.t - S.w3T >= 20 &&
-    (!K1220DS || S.noFoe || (rt.stats?.kills || 0) - (S.k0 || 0) >= 2 || rt.t - S.w3T >= 110)) {
+    (!K1220DS || S.noFoe && (!K1223DK || t >= 120) || (rt.stats?.kills || 0) - (S.k0 || 0) >= 2 || rt.t - S.w3T >= 110)) {
     once('won', () => rt.award((t2) => { if (!t2.side.includes('城の出撃から平田の付城を守った')) t2.side.push('城の出撃から平田の付城を守った'); }, '付城を守った'));
     S.done = true; backOff(rt, ctx, S); return true;
   }
@@ -321,7 +339,13 @@ export function tick(rt, ctx) {
   return false;
 }
 
+function dkRestore(S) {
+  S.dkDone = true;
+  if (S.dkMult) { for (const [g, m] of S.dkMult) g.dmgMult = m; S.dkMult = null; }
+}
+
 function backOff(rt, ctx, S) {
+  dkRestore(S);
   if (S.allyMult) { for (const [g, m] of S.allyMult) g.dmgMult = m; S.allyMult = null; }
   if (S.squadNoRout) { for (const [g, v] of S.squadNoRout) g.noRout = v; S.squadNoRout = null; }
   // 11/18 21:35 クラウド kaito2（中学生 bot 430秒：木戸を守った後の飢えの段で、組11人のうち9人が四百m余り逃げたまま「突撃」が空を切る）：

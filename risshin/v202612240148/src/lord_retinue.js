@@ -157,7 +157,8 @@ export function lordRetinueTick(rt, dt) {
       if (moved) {
         if (g.width === 1 && g.leader === L && g.formation !== 'ring' && !g.cav) g.formation = 'ring';
         L._k390lone = true;   // 三人で止めずに want まで囲む
-        for (const v of moved) { v.officerGuard = L; v.officerGuardSlot = slot(); guardPlace(rt, g, L, v); have++; rt._k390n = (rt._k390n || 0) + 1; }
+        // 12/23 16:05 UTC クラウド 鳥取の持ち主（act bot の★★「兵が一息で飛んだ」18回＝27〜31秒 吉川経家の本陣へ (-52,-22)→(8,-154)）：移す元も先も映らない所（swapFar・unseen）での意図した移しなので、本能寺の並べ直しと同じ印（warpedOnce）を付ける
+        for (const v of moved) { v.officerGuard = L; v.officerGuardSlot = slot(); guardPlace(rt, g, L, v); v.warpedOnce = true; have++; rt._k390n = (rt._k390n || 0) + 1; }
       }
     }
     const mid = t >= 5 && !RET_OLD;

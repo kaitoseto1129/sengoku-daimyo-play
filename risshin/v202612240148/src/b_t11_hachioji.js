@@ -341,6 +341,7 @@ const OTE_OLD = typeof location !== 'undefined' && /[?&]k1213ote=0/.test(locatio
 const NKF_OFF = typeof location !== 'undefined' && /[?&]k1213nkf=0/.test(location.search);
 const TOMO_OFF = typeof location !== 'undefined' && /[?&]k1213tomo=0/.test(location.search);
 const STUCK_OFF = typeof location !== 'undefined' && /[?&]k1223t11s=0/.test(location.search);   // 12/23 中山の供が戻る道で立ち尽くす時は打ち合う（nakayamaStep）
+const SIDE_OFF = typeof location !== 'undefined' && /[?&]k1224t11a=0/.test(location.search);   // 12/24 戻る道が塞がれ命の低い本人の脇で立つ供は塀の無い向きへ退く（nakayamaStep）
 function hachiojiGateWay(u, want) {
   // 近い敵でも柵の向こうへ直進しない。曲輪を出入りする時は開口の反対側まで通す。
   // 木戸そのものを目当てにすると、その手前で到着扱いになって柵越しに斬り続ける。
@@ -1390,6 +1391,26 @@ function nakayamaStep() {
       for (const q of rt.flags.nakaG?.units || []) {
         if (!canRejoin(q)) continue;
         const at = q._t11Home ||= { x: home.x, z: home.z };   // 後から組に入った兵は持ち場が無く、ここで落ちて戦が止まった（11/18 クラウド）
+        // 12/24 00時 クラウド 八王子の持ち主（act bot --mobile 2349 の ★「中山と供が本人のそばで六秒動かない」370・445秒・行37〜60m＝持ち場へ戻る下知のまま
+        //   塀・石垣で道が塞がり、命四割五分の下の本人の脇で立ち尽くした。打ち合いへ戻す手は命が四割五分より上の時だけ）：戻る途中で二秒半に〇・六m も進まず、
+        //   本人が六m 内なら、塀の無い向きへ本人から七m 離れて四秒退き、それから持ち場への道を取り直す（打たない・数は同じ）。?k1224t11a=0 で前
+        if (!SIDE_OFF) {
+          if (q._t11SideT > el && q._t11Side) { q.target = null; q.atk = null; q.moveTo = q._t11Side; continue; }
+          if (q._t11Side) { if (q.moveTo === q._t11Side) q.moveTo = null; q._t11Side = null; }
+          const PQ = rt.player.u;
+          const back = q._t11Returning || (C.lowP && q !== n);
+          const sp = q._t11Stk2;
+          if (!back || !sp || Math.hypot(q.pos.x - sp.x, q.pos.z - sp.z) > 0.6) q._t11Stk2 = back ? { x: q.pos.x, z: q.pos.z, t: el } : null;
+          else if (el - sp.t > 2.5 && PQ?.alive && PQ.hp <= PQ.maxHp * 0.45 && Math.hypot(q.pos.x - PQ.pos.x, q.pos.z - PQ.pos.z) < 6) {
+            const a0 = Math.atan2(q.pos.z - PQ.pos.z, q.pos.x - PQ.pos.x);
+            let pick = null;
+            for (const da of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]) {
+              const c = { x: PQ.pos.x + Math.cos(a0 + da) * 7, z: PQ.pos.z + Math.sin(a0 + da) * 7 };
+              if (!rt.army.wallBetween?.(q.pos, -1, c)) { pick = c; break; }
+            }
+            if (pick) { q._t11Side = pick; q._t11SideT = el + 4; q._t11Stk2 = null; q.target = null; q.atk = null; q.moveTo = pick; q.aiT = 0; continue; }
+          }
+        }
         // 12/23 23:35 UTC クラウド 八王子の持ち主（act bot --mobile 2315 の三本目 761秒 倒れ：中山の段で命二割の本人が退く間、中山と供の侍四人に囲まれ〔崩囲退〕
         //   一太刀六ずつを一秒に二、三重ねて命20→0 を五秒）：本人の命が二割五分を切ったら（三割五分まで戻れば解く）供は本人を離れて持ち場へ戻る。中山自身は一騎で打ち合う。?k1223t11x=0 で前
         if (q !== n && !/[?&]k1223t11x=0/.test(typeof location !== 'undefined' ? location.search : '')) {

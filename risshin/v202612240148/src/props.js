@@ -4833,6 +4833,9 @@ export function gateRoofFrame(w, o = {}) {
 // 扉は内（-z）へ開いたまま：縦の板に横桟と斜めの筋交い、鉄の乳金物と肘金。脇に外した閂を立て掛ける。o.roof = false で屋根なし
 // 12/19 F19（?f19tobira=1・?f17maru=1 の中・既定は切）：開いた門扉を門の形から分けて、印（camNearDoor）の付いた材質の形にする（player.js が門扉を丸ごと残すか丸ごと抜くかを選ぶ）。旗が無ければ前の通り一つの形
 const F19TOBIRA = typeof location !== 'undefined' && /[?&](f17maru|f19suke)=1/.test(location.search) && /[?&]f19tobira=1/.test(location.search);
+// 12/24 F17（?f17kabu=4・?f17maru=1 の中・既定は切）：門扉と小屋根を柱・冠木と別の印の材質にする（player.js の ?f17kabu=4 が、カメラの前 2m に入った門扉・小屋根の裏板だけを外す）
+const F17KABU4 = typeof location !== 'undefined' && /[?&]f17maru=1/.test(location.search) && /[?&]f17kabu=[45]/.test(location.search);
+const KROOF_MAT = lazy(() => { const b = MAT(), d = b.clone(); d.onBeforeCompile = b.onBeforeCompile; d.customProgramCacheKey = b.customProgramCacheKey; d.userData = { ...b.userData, camNearKabuRoof: true }; return d; });
 const DOOR_MAT = lazy(() => { const b = MAT(), d = b.clone(); d.onBeforeCompile = b.onBeforeCompile; d.customProgramCacheKey = b.customProgramCacheKey; d.userData = { ...b.userData, camNearDoor: true }; return d; });
 export function kabukimon(world, x, z, w = 6.4, rot = 0, o = {}) {
   const parts = [], backing = [], doorParts = [];
@@ -4878,7 +4881,7 @@ export function kabukimon(world, x, z, w = 6.4, rot = 0, o = {}) {
         }
         g.computeVertexNormals();
       }
-      (F19TOBIRA ? doorParts : parts).push(fl ? flat(g, hex) : openFlat ? paintWorn(g, hex, 0, H) : g); };
+      (F19TOBIRA || F17KABU4 ? doorParts : parts).push(fl ? flat(g, hex) : openFlat ? paintWorn(g, hex, 0, H) : g); };
     const np = 6;
     // 12/05 K168（クラウドか・稲葉山 collide_audit）：内へ開いた扉の板に当たりが無く、兵が扉を素通りした。
     //   扉の一枚を太さのある線分で当たりにする（門の口の真ん中は今まで通り通れる）。?apx の nopropsolid で前
@@ -4965,7 +4968,7 @@ export function kabukimon(world, x, z, w = 6.4, rot = 0, o = {}) {
     underside.castShadow = false; m.add(underside);
   }
   let roofM = null;
-  if (roofGeos.length) { roofM = merged(roofGeos); m.add(roofM); }
+  if (roofGeos.length) { roofM = merged(roofGeos, F17KABU4 ? KROOF_MAT() : MAT()); m.add(roofM); }   // ?f17kabu=4：小屋根の印
   if (o.roof !== false && true) m.add(gateRoofFrame(w, {
     eave: H + .32,
     half: o.yakui ? 2.35 : 1.45, rise: o.yakui ? 1.43 : .88,
@@ -5037,7 +5040,7 @@ export function swingLeaves(door, target, done, dur = 1.1) {
 export function tobiraLeaf(lw, h = 3.1, hinge = 1) {
   const key = `${lw.toFixed(2)}:${h}:${hinge}`;
   if (!_leafCache.has(key)) { const parts = []; leafParts(parts, lw, h, hinge); _leafCache.set(key, mergeGeometries(parts)); }
-  const m = new THREE.Mesh(_leafCache.get(key), F19TOBIRA ? DOOR_MAT() : MAT());   // ?f19tobira：門扉の印
+  const m = new THREE.Mesh(_leafCache.get(key), F19TOBIRA || F17KABU4 ? DOOR_MAT() : MAT());   // ?f19tobira：門扉の印
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }

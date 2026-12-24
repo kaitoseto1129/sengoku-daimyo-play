@@ -67,6 +67,7 @@ const HOUSES = [[-172, 10, 0.1], [-181, 22, -0.2], [-170, -6, 0.3], [-186, 2, 0]
 const LIMIT = [120, 0, 0, 88];
 const K1223M = !(typeof location !== 'undefined' && /[?&]k1223k13m=0\b/.test(location.search));   // 12/23 行軍の道と①の松倉の刃（下の marchIn・update）
 const K1223K = !(typeof location !== 'undefined' && /[?&]k1223k13k=0\b/.test(location.search));   // 12/23 ③の薄田兼相の手が野から流れたら戻す
+const K1223KB = !(typeof location !== 'undefined' && /[?&]k1223k13b=0\b/.test(location.search));   // 12/24 ③の兼相の手が野から百二十m 外へ流れたら歩いて戻す
 // 12/23 05:30 UTC クラウド k13_domyoji の持ち主：act bot 0505 の三本のうち二本で②の百秒ほど本人の二十五m 内に敵0・印も無し（段2 討0〜1）。
 //   ②の敵の組の名『後藤又兵衛の旗本』の「旗本」で、共通の居場所の伏せ（battle_intel の concealed：本陣・旗本・馬廻は敵の本陣を知るまで伏せる）に掛かり、
 //   赤い印が②の間ずっと消えていた（任務で名を挙げた又兵衛の組なのに）。組の名を『後藤又兵衛の手』に（?k1223k13n=0 で前）
@@ -343,7 +344,17 @@ function huntPlayer(rt, F) {
     const kg = rt.army.groups.find((g) => g.team === 1 && g.name === '薄田兼相の手' && g.count && !g.routed);
     if (kg) {
       const c = kg.center(F._kbC || (F._kbC = { x: 0, y: 0, z: 0 }));
-      if (Math.hypot(c.x - NOGAWA.x, c.z - NOGAWA.z) > 90 && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) > 60) {
+      const dN = Math.hypot(c.x - NOGAWA.x, c.z - NOGAWA.z);
+      // 12/24 00:40 UTC クラウド k13_domyoji の持ち主：act bot 1525 で兼相の手が野から二〜三百m 西（x −270〜−410）へ流れ三百秒留まった（持ち場を替えるだけでは
+      //   近い敵と斬り合ったまま戻らない）。野から八十m より離れたら斬り合いを解いて野へ歩かせ（0025 の bot で百m 余りに留まり百二十m では掛からなかった）、着けば attack へ戻す（数と強さは同じ・?k1223k13b=0 で前）
+      if (K1223KB && dN > 80 && kg.order !== 'move') {
+        kg.order = 'move'; kg.dest = { x: NOGAWA.x, z: NOGAWA.z }; kg.march = false; kg.path = null; kg.focus = null; kg.stay = false;
+        kg.anchor = { x: NOGAWA.x, z: NOGAWA.z }; kg.seekRange = 40;
+        kg.onArrive = (q) => { q.order = 'attack'; q.seekRange = 40; q.onArrive = null; };
+        for (const v of kg.units) if (v.alive && v.target && !v.target.isPlayer) { v.target = null; v.aiT = 0; }
+      } else if (K1223KB && kg.order === 'move' && dN < 45) {
+        kg.order = 'attack'; kg.seekRange = 40; kg.onArrive = null;
+      } else if (dN > 90 && kg.order !== 'move' && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) > 60) {
         kg.anchor = { x: NOGAWA.x, z: NOGAWA.z }; kg.seekRange = 40; kg.order = 'attack'; kg.stay = false;
         for (const v of kg.units) if (v.alive && v.target && !v.target.isPlayer && Math.hypot(v.pos.x - NOGAWA.x, v.pos.z - NOGAWA.z) > 90) { v.target = null; v.aiT = 0; }
       }
@@ -375,6 +386,15 @@ function huntPlayer(rt, F) {
       if (d > 7 && d < 60 && !v.atk && !v.swing) { v.target = null; v.watch = null; v.moveTo = { x: P.pos.x - (P.pos.x - v.pos.x) / d * 2, z: P.pos.z - (P.pos.z - v.pos.z) / d * 2 }; v.aiT = Math.max(v.aiT || 0, 0.6); }
       else if (d <= 7 && v.target !== P && !v.atk && !v.swing) { v.target = P; v.watch = null; v.moveTo = null; v.aiT = Math.max(v.aiT || 0, 0.6); }
     }
+    // 12/24 00:45 UTC クラウド k13_domyoji の持ち主：act bot 0025・0030 の二本とも兼相を本人の二十六〜二十八m で味方が討った（名 本人0）。0030 は手勢が本人へ寄せ
+    //   本人は手勢と斬り合ったが、死に物狂いになる前の兼相は本人の二十m 先で味方と斬り結んだまま。又兵衛（?k1223k13d）と同じく、本人が三十五m 内・命四割より多い間は
+    //   兼相が本人へ向かい、本人が四十五m 内の間は本人でない者の傷で命三割五分より下へ削らない（数と強さは同じ・?k1224k13f=0 で前）
+    if (v && !v.lastStand && !F.dp.cur?.kaneFoc && !/[?&]k1224k13f=0\b/.test(globalThis.location?.search || '')) {
+      const d = Math.hypot(P.pos.x - v.pos.x, P.pos.z - v.pos.z);
+      if (!v.fleeing && !v.downed && P.hp >= P.maxHp * 0.4 && d < 35 && v.target !== P && !v.atk && !v.swing) { v.target = P; v.watch = null; v.aiT = Math.max(v.aiT || 0, 0.6); }
+      if (v.hp < v.maxHp * 0.35 && d < 45) { if (v.takeNonPlayer !== 0) { v._k13tnp = v.takeNonPlayer; v.takeNonPlayer = 0; } }
+      else if (v.takeNonPlayer === 0 && v._k13tnp !== undefined) { v.takeNonPlayer = v._k13tnp; v._k13tnp = undefined; }
+    } else if (v && v.takeNonPlayer === 0 && v._k13tnp !== undefined) { v.takeNonPlayer = v._k13tnp; v._k13tnp = undefined; }
   }
   const on = P?.alive && D?.on && [0, 1, 3, 5, 6].includes(D.i) && P.hp >= P.maxHp * 0.6;
   const c = F._huntC || (F._huntC = { x: 0, y: 0, z: 0 });
@@ -1788,7 +1808,7 @@ const k13_domyoji = {
         // 12/23 08:55 同じ持ち主：act bot 0849＝本人が寄せ口から斜面へ歩く三十五秒の間に、二人ずつ出る鉄砲組が味方に片付き、本人が斜面の三十m 手前で①が締まり段1 討0。
         //   ①で本人が斜面の四十m 外の間は本人でない者の傷を五分に（着いたら三割に戻す・数・強さは同じ・?k1223k13w=0 で前）
         const tk = K1223W && D.i === 0 && k13Far(rt, 40) && rt.t < 75 ? 0.05 : 0.3;
-        for (const g of gs) for (const v of g.units) if (v.takeNonPlayer == null || v._k13tk) { v.takeNonPlayer = tk; if (!v._k13tk) { v._k13tk = true; (F.k13tk || (F.k13tk = [])).push(v); } }
+        for (const g of gs) for (const v of g.units) if (v.takeNonPlayer == null || v._k13tk) { v.takeNonPlayer = v === F._mataLow ? 0 : tk; if (!v._k13tk) { v._k13tk = true; (F.k13tk || (F.k13tk = [])).push(v); } }
       } else if (F.k13tk) { for (const v of F.k13tk) if (v._k13tk) { v.takeNonPlayer = null; v._k13tk = false; } F.k13tk = null; }
     }
     // 12/23 15:25 UTC クラウド k13_domyoji の持ち主：act bot 1515（POSLOG）で②の六十四〜百七十秒、又兵衛は本人の十三〜十六m に立ったまま
@@ -1799,6 +1819,13 @@ const k13_domyoji = {
       F.k13dT = 0.5;
       const v = F._mataU?.alive ? F._mataU : (F._mataU = rt.army.units.find((u) => u.alive && u.name === '後藤又兵衛') || null);
       if (v && !v.fleeing && !v.downed && P13.hp >= P13.maxHp * 0.4 && v.target !== P13 && Math.hypot(v.pos.x - P13.pos.x, v.pos.z - P13.pos.z) < 35) { v.target = P13; v.aiT = 0; }
+      // 12/24 00:35 UTC クラウド k13_domyoji の持ち主：act bot 0025 で又兵衛を本人の四十m で味方が討った（名 本人0／味方2）。旧大坂編の道明寺（?k1223dml2）と同じく、
+      //   本人が四十五m 内の間は本人でない者の傷で命三割五分より下へ削らない（離れていれば段の三割のまま・数と強さは同じ・?k1224k13f=0 で前）
+      if (v && !/[?&]k1224k13f=0\b/.test(globalThis.location?.search || '')) {
+        const lowNear = v.hp < v.maxHp * 0.35 && Math.hypot(v.pos.x - P13.pos.x, v.pos.z - P13.pos.z) < 45;
+        F._mataLow = lowNear ? v : null;   // 上の段の傷の割合（毎コマ）でも〇のまま
+        if (lowNear) v.takeNonPlayer = 0; else if (v.takeNonPlayer === 0) v.takeNonPlayer = 0.3;
+      }
     }
     const gi = D && D.on && !F.k652m ? [0, 1, 2, 2, 3, 3, 4][D.i] : null;
     if (gi != null && F.goalI !== gi) { F.goalI = gi; rt.obj('main', GOALS[gi], 'main'); }

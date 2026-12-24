@@ -66,7 +66,9 @@ function scene(rt) {
 //   →一秒ごとに五組を道の上の列の持ち場（本人の前に鉄砲衆・片倉・政宗の旗本、後ろに成実・後備）へ歩かせ、四十五m より離れたら持ち場へ置き直す。?e08gyo=0 で前
 const E08GYO = !(typeof location !== 'undefined' && /[?&]e08gyo=0\b/.test(location.search));
 const ROAD = [[125, 10], [HAMA.x, HAMA.z], [PASS.x, PASS.z], [-90, -6]].map(([x, z]) => [x * WK, z * WK]);
-const GYO = [-7, -16, 10, -26, 22];   // allies の順（政宗の旗本・片倉・成実・鉄砲衆・後備）の道の上の間合い（負＝本人の前＝西）
+const GYO = [-7, -16, 10, -26, 22];
+if (typeof location === 'undefined' || !/[?&]e08naga=0\b/.test(location.search)) GYO.push(-37, 34);   // 足した二組（馬廻＝鉄砲衆の前・旗指物＝後備の後ろ）
+const E08NAGA = E08GYO && GYO.length > 5;   // allies の順（政宗の旗本・片倉・成実・鉄砲衆・後備）の道の上の間合い（負＝本人の前＝西）
 function roadS(x, z) {   // 道の上の一番近い所の道のりと、そこの点
   let best = 1e18, bs = 0, acc = 0;
   for (let i = 0; i < ROAD.length - 1; i++) {
@@ -136,6 +138,8 @@ export const e08_korea = lightBattle(wideCfg(WK, {
     { name: '伊達成実の手', at: { x: SPAWN.x - 6, z: SPAWN.z + 14 }, list: [busho('伊達成実'), uS(2), uA(14)] },
     { name: '鉄砲衆', at: { x: SPAWN.x + 6, z: SPAWN.z + 24 }, list: [uS(1), uG(10)] },
     { name: '後備の列', at: { x: SPAWN.x + 30, z: SPAWN.z }, list: [uS(3), uA(18)] },
+    // 12/24 クラウドし（K718 見せ場「丘を越えた先に、色鮮やかな伊達隊全体が見える」）：列は五組 約九十人・五十m で、丘から見ても短い一団だった→馬廻と旗指物の列を前後に足して列を約八十m に（E08GYO の時だけ・?e08naga=0 で前）
+    ...(E08NAGA ? [{ name: '馬廻の列', at: { x: SPAWN.x - 14, z: SPAWN.z - 4 }, list: [uS(4), uA(12)] }, { name: '旗指物の列', at: { x: SPAWN.x + 40, z: SPAWN.z }, list: [uS(2), uA(14)] }] : []),
   ],
   steps: [
     // K718（11/26）：朝鮮出兵は戦わない行列の場面（伊達者の派手さを見せる）。具足を整え、馬を飾り、旗指物を揃え、隊列を組んで町を通り、丘を越えて名護屋の浜へ。敵はいない

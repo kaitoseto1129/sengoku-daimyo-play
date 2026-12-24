@@ -286,7 +286,9 @@ export function lightBattle(S) {
     // K711（kaito 11/26「布陣図ちゃんとできてるか全戦確認。川中島は敵が写ってない」）：軽い型の戦は敵が段ごとに湧くので、開戦の大きな地図に敵の駒が一つも無かった。
     //   まだ湧いていない段の敵の備（foes・waves・later の from）を、布陣の予定として大きな地図に薄い駒で出す（伏兵 ambush は出さない・終わった段は出さない・
     //   一度でも本物が戦場に出た名は出さない）。物は作らず、置き場を読むだけ（hud_map.js が描く）
-    ...(S.calm ? { calmStage: () => true } : {}),   // K711③：敵のいない「場面」の戦（伊達の小田原参陣・朝鮮出兵の行列など S.calm）は静かな段＝大きな地図に敵の駒が無くてよい
+    ...(S.calm ? { calmStage: () => true } : {}),
+    // 12/24 クラウドし（K718 伊達 e06 小田原・e08 朝鮮出兵＝戦わない場面）：締めの札が「合戦に勝利／敵を退けた」と出ていた（敵は一人も居ない）→場面の締めの見出しと手柄の言葉で出す。?k718calmv=0 で前
+    ...(S.calm && !(typeof location !== 'undefined' && /[?&]k718calmv=0\b/.test(location.search)) ? { victoryTitle: S.win?.banner, victoryCaption: S.win?.award } : {}),   // K711③：敵のいない「場面」の戦（伊達の小田原参陣・朝鮮出兵の行列など S.calm）は静かな段＝大きな地図に敵の駒が無くてよい
     mapPlan(rt) {
       const F = rt.flags, seen = F._mpSeen || (F._mpSeen = new Set()), out = [];
       for (const g of rt.army?.groups || []) if (g.team !== 0 && g.count && g.name) seen.add(g.name);

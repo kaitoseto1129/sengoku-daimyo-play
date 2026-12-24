@@ -5483,6 +5483,21 @@ function igaHold(o) {
         }
         if (recalled) rt.bark('林の後続が引き返した。追わずに陣の口を守れ');
       }
+      // 12/23 20:50 UTC クラウド伊賀の持ち主（act bot 1811：段2 は寄せの組が段の始めに着いて討たれ、十八秒・討1 で「守った」）：
+      //   段の始めから三十秒の内に寄せが全部尽きたら、段1で退いた組（向け直せる物）か林の小勢を一つずつ、二度まで足して寄せ直す（兵は足さず向け直すのが先・o.more）。
+      if (o.more && C.allOut && !C.waves.length && el < 30 && (C.moreN || 0) < (o.moreMax || 2) && C.groups.every(C.raidGone)) {
+        const g = o.more(rt);
+        if (!g) C.moreN = 9;
+        else {
+          C.moreN = (C.moreN || 0) + 1; C.groups.push(g); C.lastWaveT = el;
+          C.raidHealth.set(g, g.units.reduce((sum, u) => sum + (u.alive ? Math.max(0, u.hp) : 0), 0));
+          if (igaAdvance(g, C.at, true)) {
+            const arrive = g.onArrive;
+            g.onArrive = (q) => { arrive(q); if (rt.player.u.alive) { q.focus = rt.player.u; q.order = 'attack'; } };
+          }
+          rt.bark(['林からまた来るぞ！　槍をそろえよ', 'まだ来る！　陣の口を空けるな', '道の藪からも出たぞ！　組を離れるな'][Math.min(2, C.moreN - 1)]);
+        }
+      }
       const clear = !C.waves.length && C.groups.every(C.raidGone);
       // 最後の敵が退いたコマを時間切れで敗戦にしない。
       // 11/18 23:40 UTC 伊賀の持ち主（act bot 2319：445秒・145秒 印「陣の口」に着いて六秒なにも起きない）：寄せが全部退いて二十五m 内に敵が居なければ、
@@ -5916,7 +5931,51 @@ function igaA(rt) {
   //   討たれた組の代わりに、まだ林に潜む二人組（準備時に置いた兵）を陣口へ寄せる。兵は新しく作らない。
   const F = rt.flags, spare = (F.raidPatrols || []).filter((g) => g.ambush && !g.retreatOnly && g.units.some((u) => u.alive && !u.fleeing && !u.woundOut))
     .sort((a, b) => Math.hypot(a.anchor.x - CAMP.x, a.anchor.z - CAMP.z) - Math.hypot(b.anchor.x - CAMP.x, b.anchor.z - CAMP.z));
-  const wave = (i) => F.waveA[i] && !gone(F.waveA[i]) && !F.waveA[i].retreatOnly ? F.waveA[i] : spare.shift() || F.waveA[i];
+  // 12/23 17:55 UTC クラウド伊賀の持ち主（act bot --mobile 1743・1751：この段の討ち 0・0、段は 41秒・19秒＝三つの寄せの組も林の二人組も前の段で尽き、
+  //   寄せが無いまま四秒で「守った」になっていた）：組も控えも尽きた寄せだけ、元の林の口（東・西）の見えない所から伊賀衆の小勢（侍一・足軽五）を出す。
+  //   上限 igaRoom の内・一つの段で二組まで・見える所には出さない（?k1223igaA=0 で前）
+  const K1223IGAA = !(typeof window !== 'undefined' && /[?&]k1223igaA=0(&|$)/.test(globalThis.location?.search || ''));
+  let fresh = 0;
+  // 18:10 UTC（act bot 1802：上の小勢は上限 igaRoom に空きが無く出ず、段2 は 18秒・討0 のまま）：先に、段1で退いた寄せの組（retireRaid の組・三人以上が戦える）を
+  //   陣の口から百二十m の内なら、その場から陣の口へ向け直す（兵は足さない）。小勢を出すのは、向け直せる組も無い時だけ。
+  const backed = new Set();
+  const turnBack = () => {
+    if (!K1223IGAA) return null;
+    let best = null, bd = 200;   // 20:45 UTC（act bot 2034：段2 は十八秒のまま＝百二十m・三人の決まりで向け直せる組が無かった）：二百m・二人へ
+    for (const g of [...(F.raiders || []), ...(F.waveA || []), ...(F.raidPatrols || [])]) {
+      if (!g || backed.has(g) || !g.retreatOnly || g.team !== 1) continue;
+      // 20:52 UTC：退いた組は士気が落ちて逃げ（fleeing）になっている者が多い。逃げの者も数え、向け直す時に立て直す
+      const us = g.units.filter((u) => u.alive && !u.gone && !u.woundOut && !u.downed && !u.dropped && u.wpnKind !== 'none');
+      if (us.length < 2) continue;
+      let cx = 0, cz = 0; for (const u of us) { cx += u.pos.x; cz += u.pos.z; } cx /= us.length; cz /= us.length;
+      const d = Math.hypot(cx - CAMP.x, cz - CAMP.z);
+      if (d < bd) { bd = d; best = g; best._igaBackC = { x: cx, z: cz }; }
+    }
+    if (!best) return null;
+    backed.add(best);
+    for (const u of best.units) if (u.alive && u.fleeing && !u.woundOut) { u.fleeing = false; u.routIn = undefined; u.moraleFleeDir = null; }
+    best.morale = Math.max(best.morale || 0, 60); best._routAt = undefined;
+    best.retreatOnly = false; best.routed = false; best.noRout = true; best.igaHome = best._igaBackC; best.onArrive = null; best.igaRetreat = null;
+    return best;
+  };
+  const refill = (i) => {
+    const tb = turnBack(); if (tb) return tb;
+    const room = igaRoom(rt);
+    if (!K1223IGAA || i > 1 || fresh >= 2 || room < 3) return null;
+    const [x, z] = i === 0 ? [48, 25] : [-48, 50];
+    if (seenSpot(rt, x, z) || rt.world.walkable?.(x, z) === false) return null;
+    fresh++;
+    return igaEnemy(rt, x, z, Math.min(6, room), i === 0 ? '東の林の伊賀衆' : '西の林の伊賀衆');
+  };
+  const wave = (i) => F.waveA[i] && !gone(F.waveA[i]) && !F.waveA[i].retreatOnly ? F.waveA[i] : spare.shift() || (i <= 1 ? refill(i) : turnBack()) || F.waveA[i];
+  // 12/23 23:50 UTC クラウド伊賀の持ち主（描かずの数え・act bot --mobile 2330：段2 の始め 109秒 で場の兵 152／上限150＝igaRoom は −7 で小勢は出せず、
+  //   退いた組は一〜二人の逃げばかりで向け直せず、段2 は十四秒で尽きた。林の道にはまだ潜む二人組が四つ〔33〜50m・未出〕残っていた）：
+  //   寄せ直し（o.more）は、まず林に潜む残りの二人組を陣の口へ寄せる（兵は足さない・上限を食わない）。?k1223igaA=0 で前
+  const takeSpare = () => {
+    if (!K1223IGAA) return null;
+    while (spare.length) { const g = spare.shift(); if (g && !g.igaSent && !g.retreatOnly && g.units.some((u) => u.alive && !u.fleeing && !u.woundOut)) return g; }
+    return null;
+  };
   return [
     rest({ dur: 4, say: [['丹羽の組頭', '林へ追うな。陣の口で次の寄せに備えよ', 4]] }),
     igaHold({ at: CAMP, dur: 38, r: 16, title: '陣の口を守れ', sub: '山から下りた伊賀衆が、左右の林へ回る', label: '陣の口', obj: '麓の陣の口で、林から出る伊賀衆を防げ',
@@ -5928,7 +5987,7 @@ function igaA(rt) {
         // 11/19 04:57 UTC 伊賀の持ち主（act bot 0450 の140秒・中学生 0450 の179秒：印「陣の口」に着いて六秒なにも起きない）：二・三の寄せを 9・17→5・12秒へ
         { t: 5, group: wave(1), say: ['足軽', '左にもおる！　林へ追うな！'] },
         { t: 12, group: wave(2), say: ['丹羽の組頭', '後ろの道にも槍を向けよ。陣の口を空けるな'] },
-      ], reward: '陣の口で夜討ちを退けた', onEnd: (rt) => retireRaid(rt, rt.flags.dp.cur.groups) }),
+      ], more: () => takeSpare() || turnBack() || refill(0) || refill(1), moreMax: K1223IGAA ? 3 : 2, reward: '陣の口で夜討ちを退けた', onEnd: (rt) => retireRaid(rt, rt.flags.dp.cur.groups) }),
   ];
 }
 // 日暮れの暗転の間に、本人と自分の組・陣の味方を麓の陣の持ち場へ戻す（坂に残る味方を夜の場へ持ち越さない）。

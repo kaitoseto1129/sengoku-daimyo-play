@@ -6790,8 +6790,53 @@ tennoji.k780WaveTick = (rt, W, dt) => {
       if (!u.alive || u.target || u.fleeing || u.downed || u.isPlayer || u.type === 'gun' || u.type === 'bow') continue;
       const e = rt.army.nearestEnemy(u, 20, (o) => o.group === W.g); if (e) { u.target = e; u.aiT = 1.5; }
     }
+    // 12/24 00:30 UTC クラウド 天王寺砦の持ち主（23:25 の未の続き：新手でない敵＝前の波の残り・城戸口の殿 を前にした『hold』の二十秒の止まり 1〜4回）：
+    //   組の誰も槍を向けていない時だけ、手すきの兵は二十五m 内の逃げない・狙える敵の全部へ掛かる（?k1224ah=0 で前）
+    if (K1224AH_OFF || (rt.t || 0) < (g._ah24 || 0) || g.units.some((u) => u.alive && (u.target || u.atk))) continue;
+    g._ah24 = (rt.t || 0) + 0.5;   // 半秒おき（重さを増やさない）
+    for (const u of g.units) {
+      if (!u.alive || u.target || u.fleeing || u.downed || u.isPlayer || u.type === 'gun' || u.type === 'bow') continue;
+      const e = rt.army.nearestEnemy(u, 25, (o) => !o.fleeing && !o.noTarget); if (e) { u.target = e; u.aiT = 1.5; }
+    }
+    // 12/24 01:15 UTC クラウド 天王寺砦の持ち主（00:18 の未の続き：再攻撃の二段目 (32,-400) の遠くで考えを省かれた兵は、army_quality.js が
+    //   毎回 u.target を外すので上の掛かりが効かず、持ち場で待ったままだった。省かれた兵の斬り合いは組の囲みが五m 内に触れた時だけ起きる）：
+    //   組の全員が考えを省かれ、二十五m 内に逃げない敵が居る時は、持ち場（anchor）をその敵の三m 手前へ寄せる（元の持ち場から四十m まで・
+    //   敵が居なくなれば元へ戻す・省かれた兵同士の押し合いで討ち合う・数・強さは同じ・?k1224aq=0 で前）
+    if (K1224AQ_OFF || !g.anchor) continue;
+    const live = g.units.filter((u) => u.alive && !u.downed);
+    if (!live.length || !live.every((u) => u.qualityAbstract)) {
+      if (g._aqHome && !live.some((u) => u.target)) { g.anchor = g._aqHome; g._aqHome = null; }
+      continue;
+    }
+    const c = g.center ? g.center() : live[0].pos;
+    const e = rt.army.nearestEnemy(live[0], 25, (o) => !o.fleeing && !o.noTarget && o.team !== g.team);
+    const home = g._aqHome || g.anchor;   // 持ち場の入れ物は他と分け合う事があるので書き換えず、新しい入れ物に替える
+    if (e && Math.hypot(e.pos.x - home.x, e.pos.z - home.z) < 40) {
+      const dx = e.pos.x - c.x, dz = e.pos.z - c.z, d = Math.hypot(dx, dz) || 1;
+      g._aqHome = home; g.anchor = { x: e.pos.x - dx / d * 3, z: e.pos.z - dz / d * 3 };
+    } else if (g._aqHome) { g.anchor = home; g._aqHome = null; }
   }
 };
+const K1224AQ_OFF = typeof location !== 'undefined' && /[?&]k1224aq=0(&|$)/.test(location.search);
+// 12/24 00:45 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 0025-2 の 748秒 ★★「行き先があるのに20秒動かない兵」：前の波の『取って返す新手』の残り
+//   （頭を討たれず時切れで次の波へ移った組）が本人の二百m 南 (39,-162) で遠い兵の待ち〈遠止待〉のまま立っていた）：逆寄せの間、今の波でない新手の組で
+//   本人から百二十m より遠い物は崩れて退く（二秒おき・数・強さ・今の波は同じ・?k1224ow=0 で前）
+const K1224OW_OFF = typeof location !== 'undefined' && /[?&]k1224ow=0(&|$)/.test(location.search);
+{ const wt0 = tennoji.k780WaveTick;
+  tennoji.k780WaveTick = function (rt, W, dt) {
+    const r = wt0.call(this, rt, W, dt);
+    if (K1224OW_OFF || (rt.t || 0) < (W._ow24 || 0)) return r;
+    W._ow24 = (rt.t || 0) + 2;
+    const P = rt.player?.u?.pos; if (!P) return r;
+    for (const g of rt.army.groups) {
+      if (!g || g === W.g || g.routed || g.name !== '取って返す新手' || g.team === rt.player.u.team || !(g.count > 0) || !g.center) continue;
+      const c = g.center(); if (Math.hypot(c.x - P.x, c.z - P.z) <= 120) continue;
+      g.order = 'flee'; g.routed = true; g.focus = null; g.noRout = false; rt.army.routStep?.(g, 0);
+    }
+    return r;
+  };
+}
+const K1224AH_OFF = typeof location !== 'undefined' && /[?&]k1224ah=0(&|$)/.test(location.search);
 const K1223AH_OFF = typeof location !== 'undefined' && /[?&]k1223ah=0(&|$)/.test(location.search);
 const K1223HQ_OFF = typeof location !== 'undefined' && /[?&]k1223hq=0(&|$)/.test(location.search);
 const K1223SK_OFF = typeof location !== 'undefined' && /[?&]k1223sk=0(&|$)/.test(location.search);

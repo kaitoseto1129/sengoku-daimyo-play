@@ -5719,6 +5719,9 @@ arioka.k780WaveTick = (rt, W, dt) => {
   const p = rt.player?.u?.pos;
   if (p) W.g.anchor = { x: p.x, z: p.z };
 };
+// 12/24 00:40 UTC クラウド 有岡の持ち主（act bot --mobile 0032：五の波の六十四秒目、本人の命が二割二分を割って共通の『退』で 699秒に締まり、K804 の十二分（720秒）を割った）：
+//   天王寺砦と同じく、十二分までは逆寄せの間の命を二割六分で下支えし『退』で締めない（波の数・強さ・刃は同じ・十二分の後は前の通り）。?k1224hf=0 で前
+if (!/[?&]k1224hf=0(&|$)/.test(globalThis.location?.search || '')) arioka.k780HoldTick = (rt) => { if ((rt.t || 0) >= 720) return; const mu = rt.player?.u; if (mu?.alive && !rt.G?.lord && mu.maxHp && mu.hp < mu.maxHp * 0.26) mu.hp = mu.maxHp * 0.26; };
 arioka.reserveFrom = 60;   // 陣の厚み：城攻めの既定の90秒からでは90秒に30〜60m の敵が22人（11/13 クラウドH）
 // 討死の開始・間隔・上限は定義内の設定を保つ。真偽値で上書きすると共通の強い既定値へ戻る。
 arioka.fearKind = { kind: '町筋', note: '狭い町筋で、塀と町屋の陰から撃たれる', w: { iso: 1.4 }, line: '町屋の陰から撃たれるぞ！' };

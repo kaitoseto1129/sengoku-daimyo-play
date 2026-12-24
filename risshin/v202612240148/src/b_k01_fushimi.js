@@ -41,6 +41,7 @@ import { placePlayer, moveOrAsk, askThen } from './b_opening.js';
 import { marchOpen } from './march_open.js';   // K474 進軍から始める
 import { install as installYose, depthPlan as fushimiDepth } from './k01_fushimi/yose.js';   // 寄せ手の備の層・梯子・櫓の火・落城の締め（toku15 の 1）
 import { isEn, addEn } from './i18n.js';
+import { jikanHold } from './k780_jikan.js';
 import { FB, FB_HALF, FB_LIM } from './k01_fushimi/wide.js';   // 12/09 クラウドわ K834：城と大手の前は絵図のまま・その外の寄せ手の野だけ伸ばす（?k824=0 で前）
 // K516 英語版：英語の時だけ戦の字の英訳を読む（日本語の時は読まない・重さ0）
 if (isEn()) { try { addEn((await import('./i18n_k01_fushimi.js')).default); } catch (e) {} }
@@ -2096,6 +2097,16 @@ const k01_fushimi = {
   win(rt) {
     const F = rt.flags;
     if (F.ending) return;
+    // 12/23 23:40 UTC クラウド 伏見の一時間の持ち主（K804 の12〜18分：act bot 2301 で 622秒。退く段・裏口は筋で短く、持ちこたえる秒を延ばしても縮まなかった）：
+    //   裏口から城の外へ抜けた所で、十二分より前なら、本丸の裏から追って来る寄せ手の新手を共通の逆寄せ（k780・本人が討たないと進まない）で退けてから落城の締めへ。
+    //   締めの台詞・見出しは波の後（k780Resume で win を呼び直す）。真田丸の k11AwaitWave と同じ形。__apx.k01jikan=0 で前
+    if (F.k01AwaitWave) return;
+    if (globalThis.__apx?.k01jikan !== 0 && !F.k01Jikan && rt.player.u.alive) {
+      F.k01Jikan = true;
+      const m0 = rt.tracker.main; rt.tracker.main = true;
+      if (jikanHold(rt, {}, 24)) { F.k01AwaitWave = true; return; }
+      rt.tracker.main = m0;
+    }
     F.ending = true;
     this.burn(rt);
     this.lastStand(rt);
@@ -2836,3 +2847,5 @@ export { k01_fushimi };
 export default k01_fushimi;
 // 12/15 kaito「名所が分かる」：軍配の地図に名所の名
 addMeisho(k01_fushimi, [['本丸', HON], ['二の丸', NI], ['三の丸', SAN], ['松の丸', MATSU], ['大手', OTE]]);
+// 12/23 23:40 UTC クラウド 伏見の一時間の持ち主（K804）：裏口の外の逆寄せが済んだら、落城の締め（win）へ戻す。共通の finish は呼ばせない
+k01_fushimi.k780Resume = (rt) => { const F = rt.flags; if (!F.k01AwaitWave) return false; F.k01AwaitWave = false; (rt.def.win || k01_fushimi.win).call(rt.def.win ? rt.def : k01_fushimi, rt); return true; };

@@ -52,7 +52,7 @@ import { NAKA } from './naka.js';
 import { introMap } from './intro_map.js';
 import { replayMap } from './replay_map.js';
 import { replay3d } from './replay_3d.js';
-import { winFirstOn, winMapSnap, playWinMap, teardownNoReadback, WINMEM } from './k1223_winmem.js';
+import { winFirstOn, winMapSnap, playWinMap, teardownNoReadback, WINMEM, cancelWinMap } from './k1223_winmem.js';
 import { setRenderer, FLAG_MOON } from './world.js';
 import { installGrade } from './grade.js';
 import { installCompileDefer, resetCompileDefer } from './compile_defer.js';
@@ -3009,6 +3009,7 @@ const game = {
     this.trialReturn = '';
     // 題の画面では戦・人物の素材を読み始めない。
     closeJapan();
+    cancelWinMap();   // 12/23 F51（?f51leak=1 の時だけ）：勝ちの後の地図の待ちを止める（k1223_winmem.js）
     this.stopBattle();
     this.inTown = false;
     townMusic(false);

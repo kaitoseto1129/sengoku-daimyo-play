@@ -70,6 +70,7 @@ const K1223SW8 = !(typeof location !== 'undefined' && /[?&]k1223sw8=0/.test(loca
 const K1223SW9 = !(typeof location !== 'undefined' && /[?&]k1223sw9=0/.test(location.search));   // 12/23 14時：本曲輪の奥から取って返す新手は館・蔵の角を回る（館の北 (−21,−79) で二十秒止まり）
 const K1223SW10 = !(typeof location !== 'undefined' && /[?&]k1223sw10=0/.test(location.search));   // 12/23 17時：本曲輪の段に陣の前へ残った囲みの残り（数人）を本曲輪へ寄せる（酒井忠次の囲み 二@2,6 が八十秒 行き先無し）
 const K1223SW11 = !(typeof location !== 'undefined' && /[?&]k1223sw11=0/.test(location.search));   // 12/23 19時：出撃と門の段に本人の百m 内の味方が細ったら、百m より遠い斬り合わない敵を外して同じ数の後詰を本人の後ろへ（天王寺の関所 味22）
+const K1224SW1 = !(typeof location !== 'undefined' && /[?&]k1224sw1=0/.test(location.search));   // 12/24 00時：門の段の枡形に槍の城兵を据え、一の門が破れたら門の口で寄せ手と斬り合う（天王寺の関所 段3 斬り合い1）
 const K1223SW12 = !(typeof location !== 'undefined' && /[?&]k1223sw12=0/.test(location.search));   // 12/23 23時：一度目の搦手を門の段に入って一秒で（城の裏の後詰の群れから歩くので十四秒では門の段に間に合わない）
 const K1219SW8 = !(typeof location !== 'undefined' && /[?&]k1219sw8=0/.test(location.search));   // 12/19 13時：本曲輪の城兵を眠らせない（門の段に百m 内の敵が減る）   // 12/19 09時：枡形の隅から二の門の口の前へ先に寄る
 let swRT = null;   // 12/19 本人の足の案内（world.moveWay）が城の道すじ（route）を引くための今の戦
@@ -1028,6 +1029,14 @@ const suwahara = {
     //   後詰の群れの所から出て歩く共通の作り（spawn_hide.js・kaito 12/14「突然敵が生まれるのはやめて」）で城の裏 (−14,−176) から百五十m 歩き、
     //   門の段のうちに門へ届かなかった（描かずの探り 111〜124秒 本人から159→105m・斬り合い0）。歩く間の分だけ早く、門の段に入って一秒で組む。?k1223sw12=0 で前
     rt.after(K1223SW12 ? 1 : K1219SW3 ? 14 : 28, () => this.flankers(rt));
+    // 12/24 00時 クラウド suwahara の持ち主（天王寺の関所 段3 門の段 七十八秒の斬り合い 平均1）：門の段の敵は塀の内の射手と櫓だけで、刃を交える城兵がいなかった
+    //   （馬出の守りは出撃の段で尽き、搦手は城の裏から歩いて段の後半にしか来ない）。枡形の内（塀の向こう・見えないので spawn_hide は移さない）に槍の城兵を据え、
+    //   一の門が破れたら門の口へ押し出して門破りと寄せ手を食い止める。?k1224sw1=0 で前
+    if (K1224SW1 && !F.masuG) {
+      swFreeRoom(rt, 12);
+      F.masuG = enemyGroup(rt, { faction: 'takeda', name: '枡形の守り', anchor: { x: -2, z: -41 }, facing: 0, width: 5, aggro: 3, noRout: true, stay: true, interiorHold: true, order: 'hold', dmgMult: 0.5, fleeDir: { x: 0, z: -1 } },
+        [{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 11 }]);
+    }
   },
 
   // 搦手から城兵が堀沿いに回り込み、門破りを狙う（一度目は西、二度目は東）
@@ -1063,7 +1072,7 @@ const suwahara = {
     // 門が破れたら、馬出と塀の射手・搦手へ回った城兵は城の奥へ退く（崩れにすると陣の前まで逃げ回りながら射て、信長で出陣の本人が倒れた）
     // 12/05 クラウド suwahara の持ち主：隅櫓の射手も門が破れたら櫓を捨てて退く（門の段の七十秒の斉射より先に門が破れると、本曲輪の段の間ずっと枡形の両隅から射て、印も残った）
     if (!F.towersDone) { F.towersDone = true; for (const u of F.towerU) if (u.alive) rt.army.despawn(u); rt.unmark('tw0'); rt.unmark('tw1'); rt.objFail('towers'); }
-    for (const g of [F.umaG, F.wallG, ...(F.flanks || []), ...(F.sorties || [])]) if (g && g.count) for (const u of g.units) if (u.alive) rt.army.despawn(u);
+    for (const g of [F.umaG, F.wallG, F.masuG, ...(F.flanks || []), ...(F.sorties || [])]) if (g && g.count) for (const u of g.units) if (u.alive) rt.army.despawn(u);
     swK826Off(rt);   // 12/12：K826 の塀の裏の鉄砲衆も一緒に退く   // K358：本曲輪の城兵は門を破られ浮き足立つ（act bot が押し込んで十数秒で倒れた）
     // 11/19 01:50 クラウド：搦手の城兵の印は門破りの段の中でしか消さず、回り込みの最中に二の門が破れると、兵を退かせた後も本曲輪の段の終わりまで赤い印が残った（act bot「行けず 151秒 搦手の城兵 180秒」）
     rt.unmark('gate'); rt.unmark('ram'); rt.unmark('flank');
@@ -1648,6 +1657,8 @@ const suwahara = {
     rt.scene.add(stumps(rt.world, s.seg));
     sfx('wood', 1.2);
     if (s === F.gate2) { this.storm(rt); return; }
+    // 12/24 K1224SW1：枡形の守りは一の門の口へ押し出す（門の口の内 (0,−37) を持ち場に、寄せ手を十四m で探して斬りかかる）
+    if (F.masuG && F.masuG.count) { const g = F.masuG; g.anchor = { x: 0, z: HON.z1 - 3 }; g.aggro = 8; g.seekRange = 14; g.order = 'attack'; for (const u of g.units) u.aiT = 0; }
     rt.banner('一の門、破れる', '枡形へ押し込め');
     rt.obj('main', '枡形の奥の二の門を破れ', 'main');
     rt.say('足軽', '一の門が破れたぞ！', 2.5);

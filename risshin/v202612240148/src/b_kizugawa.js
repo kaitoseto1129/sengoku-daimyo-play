@@ -668,6 +668,7 @@ const K1223KZW = !/[?&]k1223kzw=0(&|$)/.test(globalThis.location?.search || '');
 const K1223KZH = !/[?&]k1223kzh=0(&|$)/.test(globalThis.location?.search || '');
 const K1223KZQ = !/[?&]k1223kzq=0(&|$)/.test(globalThis.location?.search || '');
 const K1223KZC = !/[?&]k1223kzc=0(&|$)/.test(globalThis.location?.search || '');
+const K1223KZD = !/[?&]k1223kzd=0(&|$)/.test(globalThis.location?.search || '');
 function cannonTarget(F, c) {
   let best = null, distance = F.step === 4 ? 60 : 95;
   for (const b of F.boats) {
@@ -3595,6 +3596,11 @@ const KZ_STAGE_TEXT = ['西の大筒で迫る小早を撃て', '水桶を取り�
 const kizugawa = {
   // 11/19 cloud-05（歴史好きの見回り）：毛利水軍の将の乃美宗勝（1592年まで）・村上元吉（1600年まで）は第二次木津川口を生き延びる。刃で倒れず手傷で退く（army_combat の def.survives）
   survives: ['乃美宗勝', '村上元吉'],
+  // 12/24 クラウド 木津川口の一時間の持ち主（天王寺の関所 T=300 描かず：③の乗り口の段で本人の百m 内の味方0〜1・点50。一人ずつの消え方の写しで、
+  //   全戦共通の後詰（battle.js updateReserves）が本人の三十二m 後ろ＝大船の外の海に十人を立て、五秒で溺れていた（海の上の後詰の足軽 x12,z−14 など）。
+  //   この戦の後詰は船倉の口から甲板へ上がる水夫にする（人数・間合い・回数は共通のまま。狭い甲板に収まるよう幅四・間〇・九）。?k1224kzr=0 で前
+  reserveSpot: (rt) => (/[?&]k1224kzr=0(&|$)/.test(globalThis.location?.search || '') ? null
+    : { x: -1, z: Math.abs(rt.player.u.pos.z - 3.6) < 4 ? -4 : 3.6, name: '船倉の水夫', bark: '船倉の水夫が槍を取って甲板へ上がってきた！', width: 4, spacing: 0.9 }),
   resumeSteps: [[1, 'cannons'], [2, 'fires'], [3, 'board'], [4, 'decisive'], [5, 'retreat'], [6, 'supplyResume'], [7, 'moreResume'], [8, 'yoinResume']],
   // 11/29 07:45 クラウド 木津川口の持ち主（K582・K313）：続きの二段（535〜636秒）と余韻（636〜666秒）で落ちると、兵糧船の段の始めへ戻り
   //   荷船をもう一度撃たせていた（_crash_resume kizugawa 580・630）。続きの二段＝7・余韻＝8 として記録し、その始めから続ける。
@@ -4447,6 +4453,11 @@ html body #hud.kizugawa-deck .bl #h-hp.hp:is(.blood-loss,.deep) em {
             Math.abs(u.pos.y - DECK.y) < 0.6 && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < (K1223KZQ ? 3.5 : 6) &&
             (!K1223KZQ || (u.target === P || u.swing?.target === P || u.atk?.target === P) && !u.playerQueue)) return a * 0.25;
         if (a > 0 && u.group && u.group === rt.flags.gunners && u.shipPost && Math.hypot(u.pos.x - u.shipPost.x, u.pos.z - u.shipPost.z) < 1.5) return a * 0.5;
+        // 12/23 23:40 クラウド 木津川口の一時間の持ち主（天王寺の関所 T=300 描かず：③の乗り口の段で本人の百m 内の味方0・敵46・点50。
+        //   写し（味方の一人ずつの消え方）で元は舟の上の毛利の弓・鉄砲＝②〜③の百秒で甲板の味方三十二人が五人になり、討たれた者の大半が舟の矢だった）：
+        //   九鬼の大船は高い船べりと楯板で囲う。甲板に立つ味方が舟に乗ったままの弓・鉄砲の矢玉を受けた時の傷を半分に（撃つ数・当たり・斬り合いの傷・本人の傷は同じ）。?k1223kzd=0 で前
+        if (K1223KZD && a > 0 && src && src.shipBoat && !src.shipTransit?.active && (src.type === 'gun' || src.type === 'bow') && u.team === 0 && !u.shipBoat &&
+            Math.abs(u.pos.y - DECK.y) < 0.6 && u.pos.x >= DECK.x0 && u.pos.x <= DECK.x1 && u.pos.z >= DECK.z0 && u.pos.z <= DECK.z1) return a * 0.5;
         return a;
       };
     }

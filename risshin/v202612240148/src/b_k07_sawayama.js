@@ -60,6 +60,7 @@ const K1249TE2 = K1249TE && !/[?&]k1249te2=0\b/.test(globalThis.location?.search
 const K1249TE3 = K1249TE2 && !/[?&]k1249te3=0\b/.test(globalThis.location?.search || '');   // 12/23 K1249 ④ の三つ目：三の丸の坂で本人より道の後ろに十六m 遅れた手勢の要を、本人の五m 後ろの道の上へ（?k1249te3=0 で前）
 const K1220NW = !/[?&]k1220nw=0\b/.test(globalThis.location?.search || '');
 const K1223NB = !/[?&]k1223nb=0\b/.test(globalThis.location?.search || '');   // 12/23 段2（三の丸）で二の丸の側へ逸れた本人を来た道で尾根の大手の道へ戻す（bot の舵）   // 12/20 本丸の段で西の丸の東の塀に当たった本人を西の口から入れる（bot の舵）
+const K1223GR = !/[?&]k1223gr=0\b/.test(globalThis.location?.search || '');   // 12/23 23 UTC 行軍の途中で段が休み・続きの段に替わった味方の組の move の印を外す（?k1223gr=0 で前）
 // 12/19 08 UTC クラウド 佐和山の一時間の持ち主（act bot --mobile 0746〔失〕538秒）：段5 の本丸で、本人が宇多の段の直後に一人で本丸の門 (-8,-18) を抜け、
 //   旗本十二と天守の前の組に一人で囲まれて二十秒で倒れた（命 100→58→19→0・共通の sideGuard は命四割五分を切ってからで間に合わない）。
 //   本丸の門の十四m 内か本丸の内で、本人の十m 内に敵が三人以上いれば、七十m 内の味方の組（近い三組）を本人の横へ上げる（敵は弱めない・兵は足さない・二十秒ごと）。?k1219hg=0 で前
@@ -1756,6 +1757,17 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
       for (const g of rt.army.groups) if (g._k07Mouth || g._k07W) {
         if (g._k07W) { g.width = g._k07W.w; g._k07W = null; }
         if (g._k07Mouth) { g._k07Mouth = null; if (g.count && !g.routed) g.order = 'attack'; }
+      }
+      // 12/23 23 UTC クラウド 佐和山の一時間の持ち主（22:35 の残り・act bot 759秒）：行軍の途中（_k07Go）で段が休み・続きの段（行き先の無い段）に替わると、
+      //   長谷川守知の手（12人）が order 'move' のまま行き先無しで (-12,-12) に十数秒立った。行軍の印を外し、元の歩み・陣形へ戻して、
+      //   休みの段はその場で控え、ほかは今の場所から寄せる（下の『着いた』時の戻しと同じ）。?k1223gr=0 で前
+      if (K1223GR) for (const g of rt.army.groups) if (g._k07Go && g.team === 0) {
+        g._k07Go = null; g.speed = g._k07Sp; g.fire = g._k07Fire;
+        g.formation = g._k07Form; g.colW = g._k07Cols;
+        if (!g.count || g.routed) continue;
+        const c = g.center();
+        g.order = C && C.s.kind === 'rest' ? 'hold' : 'attack'; g.seekRange = 12; g.dest = null;
+        g.anchor = { x: c.x, z: c.z };
       }
       return;
     }

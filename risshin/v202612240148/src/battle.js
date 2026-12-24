@@ -1,3 +1,5 @@
+import { F63UI as F63UI_B } from './mission_pin_target.js';   // 12/23 F63 ?f63ui の口（warmStep の写しの作り置き）
+import { k1345Prewarm } from './k1345_buhin.js';
 import { ARMY_STRENGTH } from './army_scale.js';   // 12/22 K1234 兵の多い戦の濃さ
 import { F66_STD, f66Std, f66StdFinal } from './f66_std.js';
 import { fillGateGaps } from './gate_fill.js';   // K665・K666 門の脇の隙間
@@ -270,6 +272,7 @@ import { stockSpent, addStock } from './stock_lines.js';   // おかしい所 �
 import { monoGroup, monoCount } from './k1212_mono.js';   // 12/12 物差し 問い1：細かい段の札を3〜6の任務にまとめる（def.missionGroups・?k1212mono=0 で前）
 import { BattleShape, fastProps } from './obj_shape.js';   // 12/16 クラウドわ：戦を V8 の速い形に
 import { addNatureSolids, natureRecheck } from './nature_solids.js';   // 12/18 野の岩と木の幹の当たり（?k1218solid=0 で前）
+import { F53INA, f53InaLean } from './f53_ina_lean.js';   // 12/24 F53（K727 稲葉山の持ち物・?f53ina=1）
 import { k705MoptWarm } from './k705_bushou.js';   // 12/13 クラウドか：武将の中の段の軽い形を読み込みの間に
 const F18LEAK = typeof location !== 'undefined' && /[?&]f18leak=1(&|$)/.test(location.search);   // 12/19 F18：戦の後に前の戦を掴むモジュールの変数を外す（F56 の手放しも一緒に）
 const F56LEAK = typeof location !== 'undefined' && /[?&]f56leak=1(&|$)/.test(location.search);   // 12/19 F56：戦を出た後に掴まれ続ける控えを片付けで空にする
@@ -2942,7 +2945,7 @@ export class Battle extends BattleShape {
     const flagU = this.army.units.find((u) => u.team === P.team && !u.isPlayer && u.look && u.look.flag && !String(u.look.flag).startsWith('sashi:'));
     const face = Math.atan2(-dx, -dz);
     const g = this.army.addGroup({ team: P.team, faction: (ref && ref.faction) || this.G.lordFaction || scenario().faction, name: spot?.name || '後詰の足軽', order: 'attack', formation: 'line',
-      anchor: { x, z }, facing: face, width: 8, aggro: 14, seekRange: 50, morale: 85, speed: 3.2 });
+      anchor: { x, z }, facing: face, width: spot?.width || 8, ...(spot?.spacing ? { spacing: spot.spacing } : {}), aggro: 14, seekRange: 50, morale: 85, speed: 3.2 });
     const o = flagU ? { flag: flagU.look.flag } : {};
     this.army.queueSpawn(g, [{ type: 'samurai', n: 1, o }, { type: 'ashigaru', n: 9, o }]);
     this.bark(spot?.bark || '後詰の足軽が駆けつけてきた！');
@@ -3042,6 +3045,8 @@ export class Battle extends BattleShape {
       //   初めての組みも、同じ時を進めない一歩をあと数度（四コマ目を越えるまで・400ms まで）回して札の裏で済ませる（戸次川 iPhone 真似の開戦 0.05秒 83〜135ms）。
       //   開戦前の段（beforeWar）の戦は数えが進まないので何もしない。立つ物・数・場所は一コマずつ回すのと同じ。?k1212w4=0 で前
       if (K1212W4) { const t1 = performance.now(); for (let k = 0; k < 4 && !this.flags.beforeWar && (this._warF || 0) <= 4 && !this.over && performance.now() - t1 < 400; k++) this.update(0, F03_IDLE_INPUT, 0); }
+      // 12/23 クラウド F63（?f63ui=1・既定は切）：馬に乗る将・侍の K697 の写し（k1345Geo）を札の裏で先に作る。乱数の並びは k1345_buhin.js の空引きで前と同じ
+      if (F63UI_B) { try { k1345Prewarm(); } catch (e) { /* 戦の中で作る */ } }
     } catch (e) { console.error(e); } finally { this.hud.introWaiting = iw; }
   }
   // 12/11 改修17 t45：部品ごとの時間（sub_prof.js・window.__subprof で入る）。本の update は _update
@@ -3140,6 +3145,7 @@ export class Battle extends BattleShape {
         this.ended = true; this.game.endBattle(this); return;
       }
       this.t += dt; this.pt += dt;
+      if (F53INA && !this._f53ina && this.t > 12) { this._f53ina = 1; try { f53InaLean(this); } catch (e) { console.warn('f53ina', e); } }   // 12/24 F53：景色の形の法線・uv・色を GPU へ送った後に手放す（?f53ina=1・既定は切）
       this.army.rain = this.world.rainLevel;
       for (let i = this.timers.length - 1; i >= 0; i--) {
         const tm = this.timers[i];
