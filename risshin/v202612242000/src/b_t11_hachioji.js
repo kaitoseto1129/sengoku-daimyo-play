@@ -1873,7 +1873,10 @@ const t11_hachioji = {
         P._t11KaneWin = true; const win = [];
         P.takeDamage = function (a, s) {
           const U = this.u;
-          if (!(a > 0 && U && F.dp?.on && F.dp.i >= IX.kaneko && U.hitKind !== 'gun' && U.hitKind !== 'arrow')) return td.call(this, a, s);
+          // 12/24 19:45 UTC 同（act bot --mobile 1917 の一本 632秒 倒れ：落城の後の続きの段 i3「松木曲輪の鉄砲組」で命100→0 を九秒・囲まれて足軽二十六・侍三十二が三秒に重なった）：
+          //   続きの段は段の番が 0 から数え直すので i>=金子丸 に入らず、窓が効いていなかった。落城を見た後（_t11Fell）の頂の段も同じ三秒の窓に。?k1224t11w=0 で前
+          const fell = F._t11Fell && !(typeof location !== 'undefined' && /[?&]k1224t11w=0/.test(location.search));
+          if (!(a > 0 && U && F.dp?.on && (F.dp.i >= IX.kaneko || fell) && U.hitKind !== 'gun' && U.hitKind !== 'arrow')) return td.call(this, a, s);
           while (win.length && win[0].t < rt.t - 3) win.shift();
           let sum = 0; for (const w of win) sum += w.l;
           const room = Math.max(0, (U.maxHp || 100) * 0.25 - sum);

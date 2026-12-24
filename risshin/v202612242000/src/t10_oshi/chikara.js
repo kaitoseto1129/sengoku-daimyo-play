@@ -47,6 +47,9 @@ function geom(C) {
 const K1212Q = !(typeof location !== 'undefined' && /[?&]k1212q=0\b/.test(location.search));
 const K1212AQ = !(typeof location !== 'undefined' && /[?&]k1212aq=0\b/.test(location.search));
 const K1212TW = !(typeof location !== 'undefined' && /[?&]k1212tw=0\b/.test(location.search));
+// 12/24 19 UTC クラウド 忍城の持ち主（天王寺の関所 ✕ 点11・本人の百m の敵 29／天王寺 138・斬り合う 0）：柵の口の城兵が先手と控えに比べて薄く、斬り合う相手が少なかった→
+//   柵の守りの足軽を十→十四、城から出た新手の足軽を九→十三に（本物の兵・強さは同じ）。?k1224fb=0 で前
+const K1224FB = !(typeof location !== 'undefined' && /[?&]k1224fb=0\b/.test(location.search));
 // 12/12 10:00 UTC クラウド 忍城の持ち主（act bot 4戦とも段1の本人の討 0〜1：守りが打って出るのは本人が柵の十二歩内の時だけで、土手の上の本人と刃を交えなかった）：
 //   柵へ寄せた本人が柵の三十二歩内なら、木戸の口の守りの足軽が三人まで打って出る。?k1212out=0 で前（十二歩）
 // 12/12 22時 UTC クラウド 忍城の持ち主（act bot --mobile 2152 の三戦で段1の本人の討 5・2・1：始めの寄せの道が七十秒、柵で斬り合える間が四十秒ほどで、新手の二十六秒で一斉射撃→退きになる）
@@ -100,7 +103,7 @@ export function start(rt, C) {
   const back = { x: saku.x + d.x * BK, z: saku.z + d.z * BK };
   K.foe = enemyGroup(rt, { faction: 'narita', name: '城の外の柵の守り', anchor: back, facing: Math.atan2(-d.x, -d.z), fleeDir: { x: d.x, z: d.z }, width: 6, noRout: true, formation: 'line', morale: 85,
     order: 'hold', aggro: 9, seekRange: 10, dmgMult: 0.14, queue: K1212Q ? (g) => { K.n0 = g.units.length; soften(g); loosen(g); npcHard(g); } : undefined },
-  C.dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: 10 }, { type: 'gun', n: 3 }, { type: 'bow', n: 2 }], C.HOJO));
+  C.dress([{ type: 'samurai', n: 1 }, { type: 'ashigaru', n: K1224FB ? 14 : 10 }, { type: 'gun', n: 3 }, { type: 'bow', n: 2 }], C.HOJO));
   // 12/12 クラウド 忍城の持ち主（重さ・perf_1211）：柵の段に入るコマで竹束と柵と兵三十余りを一度に作り一歩 94〜128ms の山（描かずの一歩の山の調べ）→
   //   柵の守りと塀の鉄砲は一コマ二人ずつ組む（queue・数と並びは同じ。城の口の外・本人から四十歩余り先）。そろうまで「半ば討った」の数えは起こさない（n0＝∞）。?k1212q=0 で前
   if (K1212Q) K.n0 = Infinity; else { K.n0 = K.foe.units.length; soften(K.foe); loosen(K.foe); }
@@ -361,7 +364,7 @@ export function tick(rt, dt, C) {
       const at = K1219A ? { x: C.GATE.x - K.d.x * 2, z: C.GATE.z - K.d.z * 2 } : { x: K.saku.x + K.d.x * 16, z: K.saku.z + K.d.z * 16 };
       K.foe2 = enemyGroup(rt, { faction: 'narita', name: '城から出た新手', anchor: at, facing: Math.atan2(-K.d.x, -K.d.z), fleeDir: { x: K.d.x, z: K.d.z }, width: 5, noRout: true, formation: 'line', morale: 90,
         order: 'move', dest: { x: K.saku.x + K.d.x * 2, z: K.saku.z + K.d.z * 2 }, speed: 3.4, aggro: 6, dmgMult: 0.14 },
-      C.dress([{ type: 'ashigaru', n: 9 }, { type: 'gun', n: 2 }], C.HOJO));
+      C.dress([{ type: 'ashigaru', n: K1224FB ? 13 : 9 }, { type: 'gun', n: 2 }], C.HOJO));
       soften(K.foe2); loosen(K.foe2); npcHard(K.foe2); if (K1219A) K.foe2.popOk = true;
       K.foe2.onArrive = (q) => { q.onArrive = null; q.order = 'attack'; q.seekRange = 12; q.aggro = 12; };
       rt.army.play('eshout', at, 1.2);

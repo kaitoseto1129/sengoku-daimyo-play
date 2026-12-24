@@ -29,7 +29,34 @@ const FOOT = { x: AT.slope.x + 8, z: AT.slope.z + 6 };      // 小松山の東�
 const NOGAWA = AT.nogawa;                                    // 道明寺の野（薄田兼相・K652②）
 const HONDA = { x: AT.honda.x + 14, z: AT.honda.z - 6 };     // 誉田の手前（真田・毛利が着いた所・K652②）
 const WIND = [0.3, 0.1];
-const umaTick = (rt, dt) => umaT(rt, dt, { wIn: WIND, wOut: WIND, cap0: 1 });
+// 12/24 クラウドし（K718 紙 date15_spec 15 ⑨「伊達勢が再布陣」・伊達隊の特徴「騎馬＋鉄砲＋足軽の連携」）：石川の渡しの段（段7）に入っても、
+//   伊達の四つの備は散ったまま（描かずの act bot 328秒：政宗の旗本は大和口に置いたまま本人の 318m 東・成実の手 66m・鉄砲衆 33m・片倉 13m）で、
+//   渡しで並び直す絵が無かった→渡しの段の間だけ、一秒ごとに渡しの東の岸へ横一列に並べ直す（前に鉄砲衆、その後ろに成実の足軽、北の脇に片倉の騎馬、
+//   後ろに政宗の旗本）。百二十m より離れた備は岸の四十m 後ろへ置き直して歩かせる（目の前では飛ばさない）。段が済むと旗本は大和口の陣へ戻る。?e10jin=0 で前
+const E10JIN = !/[?&]e10jin=0(&|$)/.test(globalThis.location?.search || '');
+const FORD = { x: AT.ishiX + 14, z: 4 };
+const JIN = [[22, 0], [8, -18], [10, 2], [3, 2]];   // allies の順（旗本・片倉・成実・鉄砲衆）の渡しからの東（x）と南北（z）
+function saifujin(rt, dt) {
+  const F = rt.flags; if ((F.e10jw = (F.e10jw || 0) - (dt || 0)) > 0) return; F.e10jw = 1;
+  const A = F.allies || [], st = F.step ?? 0, p = rt.player?.u?.pos;
+  if (st === 6 && p && !F.ending && !rt.over) {
+    F.e10jin = 1;
+    for (let i = 0; i < JIN.length; i++) {
+      const g = A[i]; if (!g || !g.units?.some((u) => u.alive)) continue;
+      const q = { x: FORD.x + JIN[i][0], z: FORD.z + JIN[i][1] }, c = g.center?.(); if (!c) continue;
+      const d = Math.hypot(c.x - q.x, c.z - q.z);
+      if (d > 120 && Math.hypot(c.x - p.x, c.z - p.z) > 60) { const o = { x: q.x + 40 - c.x, z: q.z - c.z }; for (const u of g.units) if (u.alive) { u.pos.x += o.x; u.pos.z += o.z; } }
+      if (g._e10fx === undefined) g._e10fx = !!g.fixed;
+      g.fixed = true; g.stay = false; g.formation = 'line'; g.anchor = { x: q.x, z: q.z };   // fixed＝馬印の付いて来る手（date_uma.js）に引かれない。動かすのは move の時だけ
+      if (d > 3) { g.order = 'move'; g.dest = { x: q.x, z: q.z }; } else { g.order = 'hold'; g.facing = -Math.PI / 2; }
+    }
+  } else if (st >= 7 && F.e10jin === 1) {
+    F.e10jin = 2;
+    for (const g of A) if (g && g._e10fx !== undefined) { g.fixed = g._e10fx; delete g._e10fx; }
+    const g = A[0]; if (g) { g.order = 'move'; g.dest = { x: SPAWN.x + 12, z: SPAWN.z - 10 }; g.anchor = { ...g.dest }; }
+  }
+}
+const umaTick = (rt, dt) => { umaT(rt, dt, { wIn: WIND, wOut: WIND, cap0: 1 }); rt.flags.e10ford = FORD; if (E10JIN) saifujin(rt, dt); };
 
 export const e10_domyoji = lightBattle({
   id: 'e10_domyoji',
