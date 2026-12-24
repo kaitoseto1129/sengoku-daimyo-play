@@ -1826,7 +1826,9 @@ const k14_yao_wakae = {
         //   味方の刃を命の一割五分で止めていた。救いを出した後は待たない（味方の本物の一撃で倒れる）
         // 12/24 16時 クラウド八尾の持ち主（act bot --mobile 九本のうち四本で、救いの後に本人が木村の七〜十六m で打ち合うのに味方が先に討った「味方9m待12」「味方7m待19」「味方8m待23」）：
         //   本人が四十五m 内（木村が打って出て本人へ向かう間合い・守りの四十五歩と同じ）で立っている間は、救いの後も三十秒は本人のとどめを待つ（二十m では 1605・1608 の「味方38m待4」「味方26m待6」が残った。離れていれば今まで通り待たない）。?k1224kw=0 で前
-        { const pd = P.alive ? dist(P.pos, F.kimuraU.pos) : 1e9; F.kimuraU.heroWaitS = !YW_KW_OFF && pd < 45 ? 30 : 0; }
+        // 12/24 22時 同じ持ち主（足跡 _k14_kwprobe act：救いの後 本人は木村の十三〜十五m まで寄ったが、六m 内の木村の家来三人と斬り合う間に三十秒が切れ、味方九人が先に討った）
+        //   → 本人が二十m 内で木村の家来と斬り合っている間は、待ちを七十五秒まで延ばす（兵の数・強さは同じ・離れれば今まで通り・?k1224kw2=0 で前）
+        { const pd = P.alive ? dist(P.pos, F.kimuraU.pos) : 1e9; F.kimuraU.heroWaitS = !YW_KW_OFF && pd < 45 ? (!YW_KW2_OFF && pd < 20 ? 75 : 30) : 0; }
         F.kimuraRescue = true; storyGuard(F.kimuraU, false);
         // 加勢が全滅しても、現地で戦った本人へ重成が向かい、一撃を交わせるようにする。
         F.kimuraG.stay = false; F.kimuraG.fixed = false;
@@ -2291,6 +2293,7 @@ k14_yao_wakae.botSteer = (b, inp) => {
   inp.leftPressed = d < reach && p.cd <= 0 && !p.pending && p.sta > p.maxSta * 0.35 && (p.weapon === 'sword' || !p.guard);
   if (inp.leftPressed) inp.guardHold = false;
 };
+const YW_KW2_OFF = typeof location !== 'undefined' && /[?&]k1224kw2=0\b/.test(location.search);
 const YW_MS_OFF = typeof location !== 'undefined' && /[?&]k1219ms=0\b/.test(location.search);
 if (!YW_MS_OFF) {
   const upM = k14_yao_wakae.update;

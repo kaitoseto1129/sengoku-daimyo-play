@@ -351,6 +351,7 @@ const KZ1224F = !/[?&]k1224kzf=0(&|$)/.test(globalThis.location?.search || '');
 // 12/24 20:40 UTC クラウド 木津川口の持ち主：act bot --mobile 描かず 2022 の 635秒に本人の組の三人が 155秒から routed のまま（士気250%・敵15m）。
 //   KZ1224R は二十五m 内に敵がいると脇差を抜かず、前線の本人の脇では四百八十秒戻らなかった → 崩れて二十五秒たてば敵が近くても抜く。?k1224kzx=0 で前
 const KZ1224X = !/[?&]k1224kzx=0(&|$)/.test(globalThis.location?.search || '');
+const KZ1224G = !/[?&]k1224kzg=0(&|$)/.test(globalThis.location?.search || '');
 function northOut(b, pos) {
   if (!KZ1224S || Math.abs(pos.z - WALL_N) > 1.2 || Math.abs(pos.x) > WALL_X) return pos.z < WALL_N;
   try { return !!b.army.wallBetween(pos, -1, { x: pos.x, z: WALL_N + 3 }); } catch (e) { return pos.z < WALL_N; }
@@ -1360,6 +1361,44 @@ const k08_osaka_kizu = {
           if (u.dropped || !u.wpn) { if (!u.hand) continue; try { rt.army.drawSidearm(u); } catch (e) { continue; } }
           u.fleeing = false; u.moraleFleeDir = null; u.fright = 0; u.backUntil = 0; u.squadRallyTo = null; u.squadRallySince = null; u.moveTo = null; u.target = null; u.atk = null; u.aiT = 0;
         }
+      }
+      // 12/24 22:50 UTC クラウド 木津川口（徳川編）の一時間の持ち主（act bot --mobile 2122 の 519秒「号令『突撃』…戦列を離れている」＝残る三人が逃1・後傷2）：
+      //   共通の組の立て直し（battle.js regroupSquad）は動ける者が一人以下の時に四十五m 内の味方の隊からしか回さず、⑤の砦の北の口では
+      //   味方の備が三十九〜六十m 離れている刻がある（2227 の POSLOG）→ 共通が三十秒の間に回せなかった時だけ、百m 内の味方の隊から名の無い兵を
+      //   本人の組へ回す（元の隊の数から移すだけ・新しく湧かさない・強さは同じ・九十秒に一度）。?k1224kzg=0 で前
+      if (KZ1224G && rt.squadGroups?.length && !rt.over && rt.player?.u?.alive && !(F._kzGT > rt.t) && !((rt.regroupT || 0) > rt.t + 3)) {
+        const P = rt.player.u, able = (u) => u.alive && !u.gone && !u.fleeing && !u.woundOut && !u.rearWound && !u.downed && !u.noTarget && !u.dropped && !u.dragging;
+        if ((rt.squad || []).filter(able).length <= 1) {
+          F._kzG0 = F._kzG0 ?? rt.t;
+          if (rt.t - F._kzG0 > 30) {
+            let best = null, bd = 100;
+            for (const g of rt.army.groups) {
+              if (g.team !== P.team || g.isPlayerSquad || g.routed || g.civ || g.honjin || g.fixed || g.stay || g.guard || g === F.ramG || g.count < 6 || rt.def.noRegroupFrom?.(rt, g)) continue;
+              const c = g.center(); const d = c ? Math.hypot(c.x - P.pos.x, c.z - P.pos.z) : 1e9;
+              if (d < bd && g.units.filter((u) => able(u) && !u.name && !u.invuln && u.type !== 'busho' && u !== g.leader && !u.mounted && !u.perch && !u.climb).length >= 4) { bd = d; best = g; }
+            }
+            const sq = rt.squadGroups.find((q) => q.count > 0 && !q.routed) || rt.squadGroups.find((q) => q.kind === 'spear' || !q.kind) || rt.squadGroups[0];
+            if (best && sq) {
+              const pool = best.units.filter((u) => able(u) && !u.name && !u.invuln && u.type !== 'busho' && u !== best.leader && !u.mounted && !u.perch && !u.climb);
+              const take = pool.slice(0, Math.min(4, Math.max(0, pool.length - 3)));
+              for (const u of take) {
+                best.units.splice(best.units.indexOf(u), 1);
+                u.group = sq; u.slot = sq.units.length; sq.units.push(u);
+                u.isSub = true; u.target = null; u.atk = null; u.aiT = 0;
+                rt.squad.push(u);
+              }
+              if (take.length) {
+                best.initial = Math.max(0, (best.initial || 0) - take.length);
+                for (let i = 0; i < best.units.length; i++) best.units[i].slot = i;
+                if (rt.tracker) rt.tracker.subsInit = (rt.tracker.subsInit || 0) + take.length;
+                sq.initial = Math.max(sq.initial || 0, sq.units.length);
+                sq.routed = false; sq.wavered = false; sq.morale = Math.max(sq.morale || 0, 70); sq._fitAt = 0; sq.focus = null;
+                if (sq.order === 'flee') sq.order = 'follow';
+                F._kzGT = rt.t + 90; F._kzG0 = null; F._kzGN = (F._kzGN || 0) + take.length;
+              } else F._kzGT = rt.t + 5;
+            } else F._kzGT = rt.t + 5;
+          }
+        } else F._kzG0 = null;
       }
     }
     // 11/28 20:55 UTC クラウド 木津川口（徳川編）の持ち主（K564）：mem_budget --mobile 480秒 描かずで本物の兵の山 315（上限250越え・記憶の多い携帯は予算が無く外しが回らなかった）→ 杭瀬川と同じく上限を渡す。始めの話の間（step 0）の山 313 も外せるよう、段の始まりを待たずに回す

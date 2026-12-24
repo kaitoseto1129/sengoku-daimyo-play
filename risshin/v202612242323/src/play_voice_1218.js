@@ -123,8 +123,13 @@ export function touchCoachTick(rt) {
 }
 
 // ② 行き先が任務の札の下に来たら札を薄くし、札を避けずに印を出す。毎コマ同じ四角で比べるだけ
+// 12/25 mi-d（司令塔「樫井の任務の札の字に、矢印と旗の印が被っている」）：札を薄くして旗の印を字の上に重ねるのをやめ、札はいつも読めるままにする（樫井 47秒：行軍の間ずっと任務の字が読めなかった）。
+//   行き先が札の下に来た時は、印を札のすぐ下へ出して上向きの矢印で「この先」と示す（goal_sign.js）。端のピンは札を避ける（mission_pin.js）。全戦共通・?k1225fuda=0 で前
+export const K1225FUDA = typeof location === 'undefined' || !/[?&]k1225fuda=0(&|$)/.test(location.search);
+export function cardUnder(rect, sx, sy) { return !!rect && sx > rect.left - 30 && sx < rect.right + 30 && sy > rect.top - 70 && sy < rect.bottom + 20; }
 export function cardThru(card, rect, sx, sy, on, sign = false) {
   if (!V1218 || !card) return false;
+  if (K1225FUDA) { if (card._v18) { card._v18 = false; card.classList.remove('v18-thru'); } return false; }
   // K1348：頭上の▼（goal_sign.js）が札の下に来て薄くしている間は、ピンの側の「戻す」で濃さを行き来させない
   if (!sign && card._gsThru && performance.now() - card._gsThru < 250) return true;
   const under = on && rect && sx > rect.left - 30 && sx < rect.right + 30 && sy > rect.top - 70 && sy < rect.bottom + 20;

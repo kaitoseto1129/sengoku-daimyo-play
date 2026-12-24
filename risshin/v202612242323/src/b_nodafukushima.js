@@ -4401,7 +4401,7 @@ const nodafukushima = {
     // 江口到着後の余韻にも追手は動く。討死・終戦後に予約された成功を通さない。
     if (F.ending || rt.over || !rt.player.u.alive) return;
     // K1453（kaito・CLAUDE.md「任務は本人がやらないと進まない」）：一人も討たずに撤退の勝ちへ流れない。本人が三人討つまで待つ。
-    if ((rt.stats?.kills || 0) < 3) {
+    if (!(globalThis.__k71off ? globalThis.__k71off('k1453') : true) && (rt.stats?.kills || 0) < 3) {   // 12/25：波の敵が尽きると詰むので ?try=1 の裏へ（直し案は枝 claude/k1453-noda-softlock）
       if (!F.k1453Said) { F.k1453Said = true; rt.say('前田利家', `${nm(rt)}、まだ手柄が無いぞ！　寄る敵を討ってから退け`, 4); }
       rt.after(4, () => this.winEnd(rt)); return;
     }
@@ -5080,7 +5080,7 @@ const nodafukushima = {
       // 堤を失っても退き口へ向かわせ、安全に味方へ合流できた時だけ成功にする。
       // 手当てや敵の押し込みで堤を離れていても、全軍の退き太鼓を止めない。
       // 堤を守った手柄は別に数え、撤退の成功は合流先で判定する。
-      if (rt.t >= 240 && rt.t - F.stepT > (F.holdMerit ? 168 : 185) && F.kyotoNews && ((rt.player.u.kills || 0) >= 2)) this.midB(rt);   // K1453：本人が二人以上討たないと退き口の段へ進まない（時間だけで★5にならない）
+      if (rt.t >= 240 && rt.t - F.stepT > (F.holdMerit ? 168 : 185) && F.kyotoNews && ((globalThis.__k71off ? globalThis.__k71off('k1453') : true) || (rt.player.u.kills || 0) >= 2)) this.midB(rt);   // K1453：本人が二人以上討たないと退き口の段へ進まない（時間だけで★5にならない）
     }
   },
 

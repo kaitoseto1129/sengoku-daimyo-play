@@ -59,7 +59,8 @@ const K1224OG = !/[?&]k1224og=0\b/.test(globalThis.location?.search || '');   //
 const K1224OG2 = !/[?&]k1224og2=0\b/.test(globalThis.location?.search || '');   // 12/24 05:50 小川の手の構えの持ち場を太鼓丸の塀から三十m 東の平らへ（?k1224og2=0 で前）
 const K1224NI = !/[?&]k1224ni=0\b/.test(globalThis.location?.search || '');   // 12/24 段3（二の丸の下の段）も本人が曲輪に入るまで味方の刃を四割のさらに四割に
 const K1224WV = !/[?&]k1224wv=0\b/.test(globalThis.location?.search || '');   // 12/24 印の崩れかけの組に本人が着いたら残兵を返させる
-const K1224CR = !/[?&]k1224cr=0\b/.test(globalThis.location?.search || '');   // 12/24 20:50 本人の二十五m 内に味方が二十五人を越え敵が四人以下なら、そばの味方の刃をさらに四割に（act bot 1505・1506 の三の丸の上で味方 40〜50・敵 2〜3＝★斬り合う相手が少ない）
+const K1224CR = !/[?&]k1224cr=0\b/.test(globalThis.location?.search || '');
+const K1224NT = !/[?&]k1224nt=0\b/.test(globalThis.location?.search || '');   // 12/24 22:30 本人の二十五m 内の敵の組は、本人でない兵の刃を三割五分に（共通の npcTakeMult）   // 12/24 20:50 本人の二十五m 内に味方が二十五人を越え敵が四人以下なら、そばの味方の刃をさらに四割に（act bot 1505・1506 の三の丸の上で味方 40〜50・敵 2〜3＝★斬り合う相手が少ない）
 const K1224FT = !/[?&]k1224ft=0\b/.test(globalThis.location?.search || '');
 const K1224FTO = /[?&]k1224fto=1\b/.test(globalThis.location?.search || '');   // 12/24 11:15 UTC 佐和山の持ち主：gate 三本（+19%・+14%）✕＝大手（段1）で四秒の場取りが効くと段2 の重い場が測りの四十秒の窓に入る。大手は前の十五秒のまま（?k1224fto=1 で大手にも掛ける）。★★ は本丸の段の物   // 12/24 守りが皆崩れた後は曲輪に入って四秒で場を取ったと数える（前は十五秒）
 const K1224OG3 = /[?&]k1224og3=1\b/.test(globalThis.location?.search || '');   // 12/24 09:10 gate（同じ箱で一本だけ）で描く回数 新 90〜100／旧 84〜88・三角 +10% ✕ のため既定は外し ?k1224og3=1 で入れる。元 12/24 07:40 小川の手の持ち場をさらに八m 東 (30,40) へ（act bot 0717：(16,39) で塀の裏の鉄砲衆の二十五m 内に持ち場で待つ九回・?k1224og3=0 で前）
@@ -2415,6 +2416,16 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
           for (const u of g.units) if (u.alive && Math.abs(u.pos.x - P.x) < 25 && Math.abs(u.pos.z - P.z) < 25 && (u.pos.x - P.x) ** 2 + (u.pos.z - P.z) ** 2 < 625) { if (g.team === 0) an++; else if (!u.fleeing) en++; }
         }
         if (an > 25 && en <= 4) { crowd = 0.4; F._swCrN = (F._swCrN || 0) + 1; }
+      }
+      // 12/24 22:30 UTC 佐和山の一時間の持ち主（cr を入れた main で act bot --mobile 2217・2220 の二本とも★「斬り合う相手が少ない」：段ごとの本人の討ち 6・2・1・2・1 と 0・1・0・5・3、
+      //   味方の討ち取り79。味方の刃を何度下げても、本人のそばの敵を味方が先に討つ）：本人の二十五m 内に真ん中がある敵の組（段の組）は、本人でない兵の刃を三割五分に
+      //   （army_combat の共通の npcTakeMult・鳥取と同じ口）。本人が離れると元に戻す＝本人のいない所の段は今まで通り進む。敵の数・強さ・本人の刃・描く物は同じ。?k1224nt=0 で前
+      if (K1224NT) for (const g of rt.army.groups) {
+        if (g.team !== 1 || !g.count) continue;
+        const gc = g.center(c);
+        const on = !g.routed && Math.abs(gc.x - P.x) < 25 && Math.abs(gc.z - P.z) < 25 && (gc.x - P.x) ** 2 + (gc.z - P.z) ** 2 < 625;
+        if (on) { if (g._k07Nt !== true) { g._k07Nt = true; g._k07NtPrev = g.npcTakeMult; } g.npcTakeMult = 0.35; F._swNtN = (F._swNtN || 0) + 1; }
+        else if (g._k07Nt) { g._k07Nt = false; g.npcTakeMult = g._k07NtPrev; }
       }
       for (const g of rt.army.groups) {
         if (g.team !== 0 || !g.count || g.routed || g === F.south || g === F.tanaka) continue;

@@ -4626,7 +4626,10 @@ function ariStage(o, defending) {
       } else if (o.passOnLimit && present && C.presentAt == null) C.presentAt = el;
       // 11/28 21:25 UTC クラウド有岡（K582 一戦の長さ）：act bot 3本で③が96・139・83秒。着いてからの上限を五十→三十五秒に（残兵を退かせた後の十二秒の確保は残す）
       // 12/05 18:45 UTC クラウド 有岡の持ち主（K582 4〜7分）：act bot --mobile 4本で③が58・76・78・95秒（戦 397〜472秒）→着いてからの上限を三十五→二十五秒に（退いた後の十二秒の確保は残す）
-      if (o.passOnLimit && C.presentAt != null) limit = Math.min(limit, C.presentAt + 25);
+      // 12/24 18:30 UTC クラウド 有岡の持ち主（act bot --mobile 1821：段1〜4 の四百秒で本人の討5・命は百十のまま）：段の相手は六十〜百三十m 先に立ち、
+      //   歩いて来る間に『着いて二十五秒』の退きが働き、本人の二十m 内に一人も来ないうちに皆背を向けていた（惣構えの通り・焼け跡・奥の木戸の三つとも）。
+      //   相手がまだ本人の二十m 内に来ていない間は、その退きを最大四十五秒まで待ち、来たら来てから十五秒は斬り合わせる（?k1224ct=0 で前）
+      if (o.passOnLimit && C.presentAt != null) limit = Math.min(limit, C.presentAt + 25 + (ARI_CT_ON ? ariContactWait(rt, C, p, el) : 0));
       // 寄せ返しが四分続いても辻を奪えなければ、本丸へ引き揚げる。
       // 本人と組が辻に残り、局地で敵を上回る時だけ。退いた後の十二秒の確保も必要。
       if (defending && el >= Math.max(o.dur, 240) && !C.orders.length
@@ -5823,6 +5826,20 @@ arioka.botSteer = wallSteer;
 //   共通の囲みの退き（playbot survive・POSLOG の『避』）で下がり続け、一波の本人の討0〜2のまま味方が波を削り切った＝「斬り合う相手が少ない」★）：
 //   逆寄せの波の間は命が五割より多ければ退かずに受けて立つ（信貴山 shigisan.botDuel と同じ口・遊び手の側だけ・波の数と強さと刃は同じ）。?k1223bd=0 で前
 const ARI_BD_ON = !/[?&]k1223bd=0(&|$)/.test(globalThis.location?.search || '');
+const ARI_CT_ON = !/[?&]k1224ct=0(&|$)/.test(globalThis.location?.search || '');
+// 段の相手（C.groups）の生きた者が本人の二十m 内に初めて来た時を覚え、『着いて二十五秒』の退きに足す秒を返す
+function ariContactWait(rt, C, p, el) {
+  if (C.contactAt == null && rt.t >= (C.contactScanAt || 0)) {
+    C.contactScanAt = rt.t + 0.5;   // 半秒に一度だけ見る（毎コマ兵を回さない）
+    for (const g of C.groups || []) {
+      if (g.routed || ariSpent(g)) continue;
+      for (const u of g.units) if (u.alive && !u.fleeing && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) <= 20) { C.contactAt = el; break; }
+      if (C.contactAt != null) break;
+    }
+  }
+  if (C.contactAt == null) return 45;
+  return Math.min(45, Math.max(0, C.contactAt + 15 - (C.presentAt + 25)));
+}
 //   同じ日 1831 の641秒：波を追って本丸寄り (-289,-102) で『荒木の城兵 侍町の北寄り 一』十九人にも囲まれ、受けて立ったまま五秒で命が八割→三割五分→『退』。
 //   波でない敵の刃の兵が十二m 内に三人より多い時は、前の通り囲みの退きに任せる
 //   12/23 23:20 UTC：一人の組・歩み寄せの間の『荒木の侍大将』が本人の十m 内に居る時も、命が三割五分より多ければ退かずに受けて立つ（2201 で半ばを割ると『避』に入り侍大将を逃した）。?k1223keep=0 で前

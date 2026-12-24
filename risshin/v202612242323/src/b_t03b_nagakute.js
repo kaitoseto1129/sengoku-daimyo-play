@@ -164,6 +164,8 @@ const TRY1 = /[?&]try=1(&|$)/.test(globalThis.location?.search || '');
 const K1224MO = !/[?&]k1224mo=0(&|$)/.test(globalThis.location?.search || '');
 const K1223RN = !/[?&]k1223rn=0(&|$)/.test(globalThis.location?.search || '');   // 12/23 22:55 ③の走る段でも、深手の間は布陣の備が本人に群がらない（下の K1219S1C）
 const K1224S2E = !/[?&]k1224s2e=0(&|$)/.test(globalThis.location?.search || '');   // 12/24 17時 ③の走る段の入り十五秒は、命八割五分を切っていれば布陣の備が本人に群がらない（下の K1219S1C）
+const K1224IK = !/[?&]k1224ik=0(&|$)/.test(globalThis.location?.search || '');   // 12/24 21時 ⑤を出たら井伊の物頭は本人を追い回さず刃 0.35・5.5 と⑥も深手の床 0.25（下の K1224IK）
+const K1224S2D = !/[?&]k1224s2d=0(&|$)/.test(globalThis.location?.search || '');   // 12/24 21時 ③の走る段で命三割五分を切った間は『の手・の旗本』の本人への刃を六割に（下の K1224S2D）
 const K1219KW = !/[?&]k1219kw=0(&|$)/.test(globalThis.location?.search || '');
 const K1212MONO = !/[?&]k1212ban=0(&|$)/.test(globalThis.location?.search || '');
 const STAGE_TEXT = ['',
@@ -298,7 +300,7 @@ const t03b_nagakute = {
   //   12/12 17:55 UTC：act bot 1742 の186・197秒の倒れ（①白山林で大須賀康高の手の侍の一太刀が命の半分を切っても床の18〜21）→①〜④で命が半分を切った間は床の下限を共通の最小 0.25 に（?k1212lw=0 で前）
   //   12/12 17:45 UTC：act bot --mobile 1734 の二遊びとも①番所で倒れた（95・135秒。番所の加勢・守りの侍12・足軽10・騎馬28 が四十秒続いた。守り十六・加勢十六は本人でない兵の刃に固い＝先手が減らさず本人へ寄る）→①の段は床を0.3に（守りと加勢の本人への刃も 0.3・march.js）。?k1212bn5=0 で前
   //   12/12 16:50 UTC：①（番所への道・白山林）と④の深手の間の和らげ（下の K1212S4）も床で止めない（和らげていない間は前の 0.45 のまま）
-  floorGmMin: (rt) => (K1212LW && rt.player?.u && rt.player.u.hp < rt.player.u.maxHp * 0.5 && ([0.5, 1, 2, 3, 4].includes(rt.flags?.stage) || (K1224MO && rt.flags?.k652m === 'on'))) ? 0.25 : (rt.flags?.stage === 3 || (K1212BN5 && rt.flags?.stage === 0.5) || (K1212S2 && rt.flags?.stage === 2) || (K1212S4 && rt.player?.u && rt.player.u.hp < rt.player.u.maxHp * 0.7 && [0.5, 1, 4].includes(rt.flags?.stage)) ? 0.3 : 0.45),
+  floorGmMin: (rt) => (K1212LW && rt.player?.u && rt.player.u.hp < rt.player.u.maxHp * 0.5 && ([0.5, 1, 2, 3, 4].includes(rt.flags?.stage) || (K1224IK && (rt.flags?.stage === 5.5 || rt.flags?.stage === 6)) || (K1224MO && rt.flags?.k652m === 'on'))) ? 0.25 : (rt.flags?.stage === 3 || (K1212BN5 && rt.flags?.stage === 0.5) || (K1212S2 && rt.flags?.stage === 2) || (K1212S4 && rt.player?.u && rt.player.u.hp < rt.player.u.maxHp * 0.7 && [0.5, 1, 4].includes(rt.flags?.stage)) ? 0.3 : 0.45),
   playerRegen: 0.015,   // 11/17 無傷で済む（難しさの並び 36）→ 手当ての戻りを遅く
   botDefendsFort: true,
   closeCombatAssist: true,
@@ -1805,6 +1807,30 @@ html:root body #hud:has(#h-prog[data-battle="t03b_nagakute"]) #center-call .cc {
         if (g.focus === PU) g.focus = null;
         for (const u of g.units) if (u.target === PU && dist(u.pos, PU.pos) > 6) u.target = null;
       }
+    }
+    // 12/24 21時 クラウド 長久手の持ち主（act bot 1832 の四遊び目 257秒の倒れ：③の走る段 (145,−22)→(164,−20) で大須賀康高の旗本・大須賀康高の手・北東の備 二に押し戻され、
+    //   命32 から一太刀10 が続いた。段の寄せの『の手・の旗本』は K1219S1C の外で、命三割を切っても 0.3/0.4 のまま）
+    //   →走る段で命が三割五分を切った間だけ、『の手・の旗本』の本人への刃をさらに六割に（打つ数・寄せ・隊どうしの刃は同じ。命六割へ戻るか段が替われば元に）。?k1224s2d=0 で前
+    if (K1224S2D && (F.s2dT = (F.s2dT || 0) - dt) <= 0) {
+      F.s2dT = 0.5;
+      const PU = rt.player?.u, deep = F.stage === 2 && PU?.alive && PU.hp < PU.maxHp * 0.35, up = F.stage !== 2 || !PU?.alive || PU.hp > PU.maxHp * 0.6;
+      for (const g of rt.army.groups) {
+        if (!g || g.team !== 1) continue;
+        if (g._k1224d) { if (up) { if (g.dmgMultPlayer === g._k1224d.v) g.dmgMultPlayer = g._k1224d.o; delete g._k1224d; } continue; }
+        if (!deep || g.general || !/の手$|の旗本$/.test(g.name || '')) continue;
+        const o = g.dmgMultPlayer, v = (o ?? (g.dmgMult ?? 1)) * 0.6;
+        g._k1224d = { o, v }; g.dmgMultPlayer = v;
+      }
+    }
+    // 12/24 21時 クラウド 長久手の持ち主（act bot 2056 の一遊び目 464秒の倒れ：⑤の後の勝入様への走り〔5.5〕に入っても、名乗った井伊の物頭〔本人への刃 0.55・崩れず本人を的に〕が
+    //   (48,135) で付きまとい、命72 から九秒で 0。5.5・⑥は深手の床が 0.45 のままだった）
+    //   →⑤を出たら物頭は本人を追い回さず（六歩内の相手とだけ斬り合う）、本人への刃を 0.35 に。5.5・⑥も命が半分を切った間は床 0.25（上の floorGmMin）。数は同じ。?k1224ik=0 で前
+    if (K1224IK && F.stage !== 5 && F.akaMono && !F._ikMono && live(F.akaMono)) {
+      F._ikMono = true;
+      const g = F.akaMono, PU = rt.player.u;
+      g.dmgMultPlayer = Math.min(g.dmgMultPlayer ?? 0.55, 0.35); g.aggro = Math.min(g.aggro ?? 6, 6); g.seekRange = Math.min(g.seekRange ?? 8, 8);
+      if (g.focus === PU) g.focus = null;
+      for (const u of g.units) if (u.target === PU && dist(u.pos, PU.pos) > 6) u.target = null;
     }
     if (F.stage === 0.5) { March.tick(rt, this.ctx(rt), dt); return; }
     if (F.stage === 5.5) { Ikeda.tick(rt, this.ctx(rt)); return; }

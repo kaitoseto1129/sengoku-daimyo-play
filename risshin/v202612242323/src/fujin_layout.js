@@ -3965,7 +3965,9 @@ if (typeof location === 'undefined' || !/[?&]k781if06=0(&|$)/.test(location.sear
     // 12/24 08 UTC クラウドせ（if06 の直した形 ?k1224if06st=1 の act bot --mobile：この待つ備〔(-76,119)〕は内塀の口 (-80,79) から四十m で、本人が口へ寄ると起きて
     //   寺の内 (-48,80) まで押し入り、本人が追い回されて寺の東の外 (-4,60) へ流れ内塀の口の段（上限70秒）が時切れで負けた）→待つ備は道から八十m の決まりどおり南へ四十m 退ける。
     //   直した形の時だけ・?k1224tako=0 で前
-    blk('h6A4', '明智の後備え 蛸薬師の東', 1, -76, (typeof location !== 'undefined' && /[?&]k1224if06st=1\b/.test(location.search) && !/[?&]k1224tako=0\b/.test(location.search)) ? 160 : 119, 1, N, 'akechi', '明智 蛸薬師', { far: true, tLazy: true }),
+    // 12/24 22 UTC クラウドせ（既定の形の act bot --mobile 212秒★★3回：この備が段で起こされ、裏門 (−152,77) の本人へ寺の南の築地 z104 越しに向かい、弓が (−57,103) の塀ぎわで20秒止まった）
+    //   →持ち場で待たせる（noEngage を書いて _neHold＝fujin_wake に起こさせない。寄った者とは打ち合う）。直した後 708秒 達成・蛸薬師の止まり 0。?k1224h6=0 で前
+    blk('h6A4', '明智の後備え 蛸薬師の東', 1, -76, (typeof location !== 'undefined' && /[?&]k1224if06st=1\b/.test(location.search) && !/[?&]k1224tako=0\b/.test(location.search)) ? 160 : 119, 1, N, 'akechi', '明智 蛸薬師', { far: true, tLazy: true, ...(typeof location !== 'undefined' && /[?&]k1224h6=0(&|$)/.test(location.search) ? {} : { noEngage: true }) }),
     blk('h6A5', '明智光秀の本隊の残り', 1, -205, -110, 2, S, 'akechi', '明智 西の奥', { far: true, tLazy: true }),
     blk('h6A6', '明智の後詰', 1, 180, 70, 2, N, 'akechi', '明智 東の奥', { far: true, tLazy: true }),
     // 12/16 Kaito（kaito「信忠・摂津の衆が駆けつけて 3000 対 1万3000」「目の前にスポーンは良くない」）：駆けつける織田方は、開戦の時から京の外れの端に居る

@@ -1915,13 +1915,28 @@ html:root body #hud#hud#hud.shigino-goals #h-prog#h-prog.goal-mode .pg-goals h3 
             g.onArrive = null; g.path = null; g.focus = null; g.keepMoveOrder = false; g.marching = false; g._wait = null;
             g.order = 'move'; g.dest = { x: P.pos.x - 4, z: Math.max(-6, Math.min(6, P.pos.z)) }; g.seekRange = 40; g.aggro = 16;
             g.onArrive = (q) => { if (q.order === 'move') { q.order = 'attack'; q.dest = null; } };
-            drew = true;
+            drew = true; g._k10run = true;
           }
           if (drew && rt.t - (F._s5dSayT ?? -100) >= 20) {
             F._s5dSayT = rt.t; F._s5dK = ((F._s5dK ?? -1) + 1) % 2;
             rt.say(...(F._s5dK ? ['安田能元', '竹田の手が堤を駆けて来るぞ！　槍を揃えて待て！'] : ['竹田永翁', '二の柵の跡の武者を討て！　者ども、駆けよ！']), 3);
           }
         }
+      }
+      // 12/24 22:50 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 1852 の280秒 ★★「印に着いても6秒なにも起きない」・足跡 _shig_s5head）：
+      //   s5d で寄せた竹田永翁の組は堤を二・五m／秒で歩き、本人は印で二十秒あまり待つだけ。寄せた組の兵が本人の三十m より遠い間だけ駆けさせる
+      //   （共通の u._catchRun＝6・小谷と同じ。二十六m 内に入るか南岸の救援で元へ。数と強さは同じ）。19:40 の枝 1224h の「兵の足だけ」の版（1908 討20・問題0）。?k10s5run=old で前
+      if (!/[?&]k10s5run=old\b/.test(globalThis.location?.search || '')) for (const g of [F.take, F.takeB]) if (g?._k10run) {
+        const off = F.riverAid || !live(g) || g.routed || g.retreatOnly || g.order === 'retreat' || g.order === 'flee';
+        let any = false;
+        for (const u of g.units) {
+          if (!u.alive) continue;
+          const d = dist(u.pos, P.pos);
+          if (!off && fighting(u) && d > 30) { u._catchRun = 6; any = true; }
+          else if (u._catchRun && (off || d < 26)) u._catchRun = 0;
+          else if (u._catchRun) any = true;
+        }
+        if (!any) g._k10run = false;
       }
       // 11/18 20:28 UTC クラウド持ち主：act bot 336秒 堀尾忠晴の手二十人が東の堤 (171,-3) で本陣の兵に詰まり、move のまま重なって止まった。
       //   十五秒で二歩も進まなければ、その場で西向きに控える（着いた時と同じ hold。行き先は変えない）

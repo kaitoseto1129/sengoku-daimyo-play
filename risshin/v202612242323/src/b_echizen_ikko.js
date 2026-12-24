@@ -5211,6 +5211,8 @@ const echizen_ikko = {
         zones: F.SZ,
         posts: [{ id: 'valley', butai: F.ikkoAmbush, at: { x: 28, z: -66 }, cover: '谷筋・霧の中', revealRange: 20 * nmul, routeZoneId: 'gezan', concentrateShare: 0.35, side: 'flank' }],
       });
+      const ikGezanHold = /[?&]k1224ikgh=0(&|$)/.test(typeof location !== 'undefined' ? location.search : '') ? null
+        : () => F.mode !== 'defend' && !F.ending && (!F.step || F.step === 1 && F.gezanLateT == null && (F.somonOpenT == null || rt.t - F.somonOpenT < 30));
       F.MD = makeMountainDefense(rt, {
         // 共通の退路処理は全隊を奥山へ送る。この戦は次の堂で列を立て直す。
         zones: { retreatFate: (b) => {
@@ -5224,8 +5226,12 @@ const echizen_ikko = {
           else F.SZ.retreatFate(b);
         } },
         posts: [
-          { id: 'gezan_s', butai: F.ikkoGezanSpear, at: gezanC, next: 'hondo_s', fireZoneId: 'gezan' },
-          { id: 'gezan_b', butai: F.ikkoGezanBow, at: gezanC, next: 'hondo_s', fireZoneId: 'gezan' },
+          // 12/24 23:00 UTC クラウド 越前一向の一時間の持ち主（act bot --mobile 描かず 2241・2250 の一秒半刻みの記録：段3 外堂の本人の討0・0）：
+          //   外堂の守り（薙刀・弓）は惣門が破れる前（134秒・薙刀の本物五人）に兵の減り・士気で持ち場を退き、谷道の口から本堂 (0,18) へ歩き去っていた。
+          //   本人が外堂へ着いた時には区域の敵0 で、段3 は三十秒余りで「押さえた」になり斬り合いが無かった。
+          //   外堂の守りは惣門の段の間と、門が破れてから三十秒は持ち場を退かない（刻限の崩れ ikkoGezanLateBreak・火は前のまま）。?k1224ikgh=0 で前
+          { id: 'gezan_s', butai: F.ikkoGezanSpear, at: gezanC, next: 'hondo_s', fireZoneId: 'gezan', holdWhile: ikGezanHold },
+          { id: 'gezan_b', butai: F.ikkoGezanBow, at: gezanC, next: 'hondo_s', fireZoneId: 'gezan', holdWhile: ikGezanHold },
           { id: 'hondo_s', butai: F.ikkoHondoMain, at: hondoC, next: 'oku_s', fireZoneId: 'hondo' },
           { id: 'hondo_b', butai: F.ikkoHondoBow, at: hondoC, next: 'oku_s', fireZoneId: 'hondo' },
           // 11/19 07:40 UTC 持ち主（act bot 0714・0714-3：227・265秒 山門の石段の脇 (3,-17) に奥の院の衆徒が20秒止まる★）：描かずの記録で、

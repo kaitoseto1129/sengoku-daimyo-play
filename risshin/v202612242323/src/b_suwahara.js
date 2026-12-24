@@ -86,6 +86,7 @@ const K1224SW13 = !(typeof location !== 'undefined' && /[?&]k1224sw13=0/.test(lo
 const K1223SW11 = !(typeof location !== 'undefined' && /[?&]k1223sw11=0/.test(location.search));   // 12/23 19時：出撃と門の段に本人の百m 内の味方が細ったら、百m より遠い斬り合わない敵を外して同じ数の後詰を本人の後ろへ（天王寺の関所 味22）
 const K1224SW = !(typeof location !== 'undefined' && /[?&]k1224sw=0/.test(location.search));   // 12/24 02時：搦手の城兵は城の脇の堀の外に立てる（見えない所の選びで城の北二百m に立ち、門の段に届かなかった）
 const K1224SW1 = !(typeof location !== 'undefined' && /[?&]k1224sw1=0/.test(location.search));   // 12/24 00時：門の段の枡形に槍の城兵を据え、一の門が破れたら門の口で寄せ手と斬り合う（天王寺の関所 段3 斬り合い1）
+const K1224SW19 = !(typeof location !== 'undefined' && /[?&]k1224sw19=0/.test(location.search));   // 12/24 21時：二の門の外の目当てに着いた城兵は六秒だけ枡形の内へ向かい続ける（二・二m の輪で行きつ戻りつ重なって止まった）
 const K1224SW2 = !(typeof location !== 'undefined' && /[?&]k1224sw2=0/.test(location.search));   // 12/24 04時：遊び手の bot は本曲輪の段に枡形の内から塀の向こう（本曲輪の内）の敵を狙わない（枡形の北の塀 (5,−45) で八秒押し付き「進めない」★★）
 const K1223SW12 = !(typeof location !== 'undefined' && /[?&]k1223sw12=0/.test(location.search));   // 12/23 23時：一度目の搦手を門の段に入って一秒で（城の裏の後詰の群れから歩くので十四秒では門の段に間に合わない）
 const K1219SW8 = !(typeof location !== 'undefined' && /[?&]k1219sw8=0/.test(location.search));   // 12/19 13時：本曲輪の城兵を眠らせない（門の段に百m 内の敵が減る）   // 12/19 09時：枡形の隅から二の門の口の前へ先に寄る
@@ -456,7 +457,12 @@ function honWay0(rt, u) {
     const px = u.pos.x, pz = u.pos.z, cz = MASU.zN - 3.5;
     if (px < MASU.hw + 2 && pz > MASU.zN - 2.5) return { x: px < 0 ? -(MASU.hw + 3.5) : MASU.hw + 3.5, z: cz };
     if (px < MASU.hw + 2 && pz > cz - 4) return { x: MASU.hw + 3.5, z: cz };
-    return Math.hypot(u.pos.x - o.x, u.pos.z - o.z) > 2.2 ? o : { x: GATE2.x - 3, z: oz };
+    // 12/24 21時 クラウド suwahara の持ち主（act bot --mobile 2044 足軽 storm 451秒★★「本曲輪の奥の城兵 十四人・重なり十組・(15,−37)」）：門の外の目当てに着くと
+    //   枡形の内 (5,oz) へ向かうが、二・二m を出た途端にまた門の外の目当てへ戻り、輪の上で行きつ戻りつ重なって止まった。着いたら六秒は内へ向かい続ける。?k1224sw19=0 で前
+    if (K1224SW19 && u._g2In && rt.t - u._g2In < 6) return { x: GATE2.x - 3, z: oz };
+    if (Math.hypot(u.pos.x - o.x, u.pos.z - o.z) > 2.2) return o;
+    if (K1224SW19) u._g2In = rt.t;
+    return { x: GATE2.x - 3, z: oz };
   }
   return d;
 }

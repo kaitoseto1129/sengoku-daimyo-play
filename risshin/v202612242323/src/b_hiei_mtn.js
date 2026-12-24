@@ -4808,6 +4808,16 @@ const hiei_mtn = {
     SAITO.tick(rt);
     if (!F.ending && F.step === 0 && rt.phase === 'brief' && rt.player.u.alive && !SAKA.active(rt)
       && rt.player.u.pos.x < P.spawn.x - 2) this.p1(rt);
+    // K1451：勝った後の続きの段（k652m）の間は、本編の段の下知・印・道案内・退きの判定を止める
+    //   （「横川中堂の前で先手と合流」の印が残り、本人を引き戻して続きの段の敵へ行けなかった）。?try=1 の裏・?k1451=0 で前
+    if (F.k652m === 'on' && !K1451_OFF) {
+      if (!F.k1451Clean) {
+        F.k1451Clean = true; F._gHold = false; if (F.guideReturn) F.guideReturn.active = false;
+        for (const id of ['hiei-exit', 'hiyoshi', 'trail', 'stairs', 'monju', 'court', 'kodo', 'chudoG', 'west', 'jodoin', 'shakado', 'yokawa', 'valley', 'mudoji', 'retreat']) rt.unmark(id);
+        rt.objRemove('danger'); rt.objRemove('hiei-wound'); F.woundTask = false; rt.objDone('main');
+      }
+      return;
+    }
     if (F.ending || F.step < 1 || !rt.player.u.alive) { rt.unmark('hiei-exit'); return; }
     // 本人の命中を待つ守り手は、味方から受けた傷の出血でも失わない。
     // 直接の傷は heroFinishCap で半分までに抑えるが、失血は別に進む。
@@ -5550,6 +5560,7 @@ function hieiAddLater(rt, name, road) {
 
 // K674（11/26 Sanae）：勝った後の史実の続きの段。oda_more3.js（ODA_LINE の比叡山は hiei_mtn を写して使う）
 import { odaMore2 } from './oda_more3.js';
+const K1451_OFF = !/[?&]try=1(&|$)/.test(globalThis.location?.search || '') || /[?&]k1451=0(&|$)/.test(globalThis.location?.search || '');   // ?try=1 の裏
 const k582hiei = !/[?&]k582hiei=0/.test(globalThis.location?.search || '');   // 12/03 クラウドわ K582（釈迦堂の段の打ち切り）
 odaMore2(hiei_mtn, 'hieizan');
 

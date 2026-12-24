@@ -352,10 +352,28 @@ function eastWay(p, want, r) {
   }
   return null;
 }
+// 12/24 23時 クラウド t07（描かずの当て prototype/tools/_gan_s8probe.mjs：段8 の入り、本人（act bot の脳）が本丸の内の西 (-14,-1) で矢倉の下の印 (-22,27) へ
+//   まっすぐ向かい、本丸の板塀（十五m の輪）に六十秒押し当たった＝honWay は内（十四m半）にいる時、外の行き先をそのまま返していた）：
+//   内から外へ出る時、まっすぐの筋が口（南西の大手・北東の搦手、口の幅は角で±十五度）を通らなければ、行き先に近い口の内の点 → 口の外の点を回す（?k1224gan55=0 で前）
+const K1224GAN55_OFF = typeof location !== 'undefined' && /[?&]k1224gan55=0\b/.test(location.search);
+function honOut(p, want, r, out) {
+  if (K1224GAN55_OFF || r >= 14.5 || Math.hypot(want.x, want.z) < 15.5) return null;
+  const wa = Math.atan2(want.z, want.x), dA = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const ma = dA(wa, 3 * Math.PI / 4) <= dA(wa, -Math.PI / 4) ? 3 * Math.PI / 4 : -Math.PI / 4;
+  // まっすぐの筋が十五m の輪を跨ぐ所の角
+  const dx = want.x - p.x, dz = want.z - p.z, A = dx * dx + dz * dz || 1, B = p.x * dx + p.z * dz, C = r * r - 225;
+  const t = (-B + Math.sqrt(Math.max(0, B * B - A * C))) / A;
+  if (dA(Math.atan2(p.z + dz * t, p.x + dx * t), ma) < 0.2) return null;
+  const k = dA(Math.atan2(p.z, p.x), ma) < 0.35 && r > 6.5 ? 19 : 8;
+  out.x = Math.cos(ma) * k; out.z = Math.sin(ma) * k;
+  return out;
+}
 function honWay(p, want, out) {
   const r = Math.hypot(p.x, p.z);
   const ew = eastWay(p, want, r);
   if (ew) return ew;
+  const ow = honOut(p, want, r, out);
+  if (ow) return ow;
   if (r < 14.5 || r > 42 || p.x > p.z || Math.hypot(want.x, want.z) >= 14.5) return want;
   const entry = HON_ENTRY;
   const a = Math.atan2(p.z, p.x), end = Math.atan2(entry.z, entry.x);
@@ -421,7 +439,12 @@ const t07_ganjaku = {
       const pin = rt.flags.honPin || (rt.flags.honPin = { label: '本丸の門', r: 1.5, hideDistance: 0 });
       return honWay(rt.player.u.pos, HON_PIN, pin);
     }
-    if (rt.flags.stage >= 8) return rt.flags.yaPin || (rt.flags.yaPin = { x: -22, z: 27, label: '岩の上の矢倉', r: 8, hideDistance: 0 });   // ⑧ 矢倉の下の大手道（岩の上は寄れない・act bot で二百秒届かず）
+    if (rt.flags.stage >= 8) {
+      const ya = rt.flags.yaPin || (rt.flags.yaPin = { x: -22, z: 27, label: '岩の上の矢倉', r: 8, hideDistance: 0 });
+      // K1224GAN55：本丸の内にいる間は、印も大手の口を通して示す（塀に向かって歩かせない）
+      const w = honOut(rt.player.u.pos, ya, Math.hypot(rt.player.u.pos.x, rt.player.u.pos.z), rt.flags.yaOut || (rt.flags.yaOut = { label: '岩の上の矢倉', r: 1.5, hideDistance: 0 }));
+      return w || ya;
+    }   // ⑧ 矢倉の下の大手道（岩の上は寄れない・act bot で二百秒届かず）
     if (rt.flags.stage >= 7) {
       const hm = rt.flags.honMouthPin || (rt.flags.honMouthPin = { ...HONF, label: '本丸の口', r: 6, hideDistance: 0 });
       // 12/19 クラウド t07：東の外の袋からは岩の外 → 搦手の口を回る（?k1219gan9=0 で前）

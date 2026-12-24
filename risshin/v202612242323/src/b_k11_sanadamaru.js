@@ -113,9 +113,10 @@ const K11HIRA = !/[?&]k11hira=0/.test(globalThis.location?.search || '');   // 1
 const K11KUZURE = !/[?&]k11kuzure=0/.test(globalThis.location?.search || '');   // 12/06 クラウドわ 真田丸の手本㉕
 const K11MURA = !/[?&]k11mura=0/.test(globalThis.location?.search || ''), K11DIRT = new THREE.Color(0x9a8566);   // 12/05 クラウドわ：空堀の暗い土の帯にむら
 const K752_ON = !/[?&]k752=0/.test(globalThis.location?.search || '');   // K752：塀の際・空堀の底を死角にしない
-const K752_ALLY = K752_ON && /[?&]k752ally=1/.test(globalThis.location?.search || '');   // K752：堀の中の味方の寄せ手への横矢（試し中・既定は切）
+const K752_ALLY = K752_ON && !/[?&]k752ally=0/.test(globalThis.location?.search || '');   // K752：堀の中の味方の寄せ手も死角にしない（12/24 既定で入・?k752ally=0 で前）
 // K752：塀の際・堀の底の的へは、塀の折れと櫓から堀に沿って掛ける横矢で撃ち下ろす（真っ直ぐの筋は笠木・段の柵・切岸の土に止まる死角だった）。
 //   今撃った弾を、撃ち手の側の堀に沿った二・五m 手前の上から的の胸へ向け直す（散り〇・二五m）。人や竹束には今まで通り止まる
+const K752N = { all: 0, pit: 0 };   // botStat：塀の煙の一人（K484）の数と、そのうち堀の中の者
 function k752Yokoya(rt, u, T) {
   const ball = rt.army.bullets.find((o) => o.live && o.u === u && o.distance === 0 && o.t === T);
   if (!ball) return;
@@ -1170,7 +1171,7 @@ const k11_sanadamaru = {
   *setup(rt) {
     timeslipField(rt);   // 身の回りの踏み荒らした地面・倒れた槍と旗・季節の草（def.timeslip）
     const W = rt.world, F = rt.flags;
-    for (const k in NEAR) delete NEAR[k];
+    for (const k in NEAR) delete NEAR[k]; K752N.all = K752N.pit = 0;
     F.step = 0; F.ek = 0; F.ak = 0; F.ending = false; F.returned = false; F.begun = false; F.shot = 0;
     // 共通の「横槍が入ったぞ！敵が崩れる！」は言わせない：この日、崩れたのは寄せ手の方（11/6 遊んだら五秒おきに三度出た）
     const say0 = rt.say;
@@ -3613,7 +3614,7 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
   },
 
   // bot の報告に段ごとの刃の寄りを出す（段:秒・四歩内の敵の刃・本人を狙う敵）
-  botStat() { const s = NEAR; return '刃の行方 ' + JSON.stringify(s.res || {}) + '・寄った訳 ' + JSON.stringify(s.why || {}) + '・刃の寄り ' + Object.keys(s).filter((k) => k !== 'res' && k !== 'why').map((k) => `段${k}:${s[k][0]}秒/内${s[k][1]}/狙${s[k][2]}`).join(' '); },
+  botStat() { const s = NEAR; return '塀の煙の一人 ' + K752N.all + '（うち堀の中 ' + K752N.pit + '）・刃の行方 ' + JSON.stringify(s.res || {}) + '・寄った訳 ' + JSON.stringify(s.why || {}) + '・刃の寄り ' + Object.keys(s).filter((k) => k !== 'res' && k !== 'why').map((k) => `段${k}:${s[k][0]}秒/内${s[k][1]}/狙${s[k][2]}`).join(' '); },
 
   lose(rt, why) {
     const F = rt.flags;
@@ -4207,23 +4208,9 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
     }
     // K752 の続き：堀の中の味方の寄せ手も同じ死角（鉄砲の狙いは土と塀の陰の的を取らない＝army_think）で、描かずの流しで十八人が百五十秒堀の底に居て撃たれたのは〇〜一発だった。
     //   ③〜⑤の間、塀の衆が二〜三秒に一発、堀の中の寄せ手（柵を破る組と名のある者は外す）へ同じ横矢を掛ける（史実：冬の陣の前田・井伊・松平の兵は堀で大きく討たれた）
-    F.pitAllyT = (F.pitAllyT ?? 3) - dt;
-    //   12/05 06:57 act bot 3回：達成だが三回とも「斬り合う相手が少ない」・討ち取り2〜5（入れる前は問題0・9〜14）＝既定は切る。?k752ally=1 で入る（次の回で釣り合いを直す）
-    if (K752_ALLY && F.fireOn && F.step >= 3 && F.step <= 5 && !F.ending && F.pitAllyT <= 0) {
-      F.pitAllyT = 2 + Math.random();
-      const rams = new Set((F.rams || []).flatMap((g) => g?.units || []));
-      let tgt = null, n = 0;
-      for (const o of rt.army.units) {
-        if (!o.alive || o.gone || o.team !== 0 || o.isPlayer || o.name || o.isTaisho || o.invuln || o.noTarget || o.downed || o.dying || rams.has(o)) continue;
-        const r = rOf(o.pos.x, o.pos.z); if (r < WALL_R + 0.5 || r > STEP2.r1 + 1.5 || Math.abs(angOf(o.pos.x, o.pos.z)) > SPAN + 0.1) continue;
-        if (Math.random() * ++n < 1) tgt = o;
-      }
-      if (tgt) {
-        let gu = null, bd = 1e9;
-        for (const g of F.fireGroups) if (g) for (const u of g.units) if (canShoot(u) && u.cd <= 0 && !u.reload && !u.atk) { const d = (u.pos.x - tgt.pos.x) ** 2 + (u.pos.z - tgt.pos.z) ** 2 + Math.random() * 200; if (d < bd) { bd = d; gu = u; } }
-        if (gu && bd < 75 * 75) { gu.heading = Math.atan2(tgt.pos.x - gu.pos.x, tgt.pos.z - gu.pos.z); if (rt.army.fireGun(gu, tgt)) k752Yokoya(rt, gu, tgt); rt.army.startReload(gu); }
-      }
-    }
+    //   12/05 06:57 別に二〜三秒に一発を足す形は act bot 3回とも「斬り合う相手が少ない」・本人の討ち取り2〜5（入れる前 9〜14）で切のまま二十日置かれた。
+    //   12/24 描かずの act bot で比べ直し：足した分だけ寄せ手が減り、後詰が入れ替わって敵を先に討つ（味方の討ち取り 95→153・本人 12→4）＝倒す数を足すのが元。
+    //   → 足さない。下の K484（煙の向きの前の寄せ手を三割で一人）の一人を、③〜⑤の間は堀の中に居る者から先に選ぶ（倒す数は同じ・?k752ally=0 で前）
     // 塀の内の鉄砲・弓は玉薬と矢を運び込まれて、撃ち止まない（BV「鉄砲・弓が止まず」）
     F.ammoT = (F.ammoT || 0) - dt;
     if (F.ammoT <= 0) {
@@ -4248,12 +4235,19 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
           const sh = F.wallG.units.find(canShoot) || F.towerU.find(canShoot);
           if (sh && Math.random() < 0.3) {
             const units = rt.army.units, n = units.length, s0 = Math.floor(Math.random() * n);
+            const pitOn = K752_ALLY && F.step >= 3 && F.step <= 5 && !F.ending, rams = pitOn ? new Set((F.rams || []).flatMap((g) => g?.units || [])) : null;
+            let first = null;
             for (let i = 0; i < n; i++) {
               const v = units[(s0 + i) % n];
               if (!v.alive || v.gone || v.dying || v.downed || v.woundOut || v.evacuatedWound || v.noTarget || v.isStruct || v.team !== 0 || v.isPlayer || v.invuln) continue;
               const rv = rOf(v.pos.x, v.pos.z);
-              if (rv > WALL_R + 2 && rv < FENCE_R + 18 && Math.abs(angOf(v.pos.x, v.pos.z) - a) < 0.45) { rt.army.damage(v, v.maxHp * 0.9, sh, { kind: 'gun', pierce: true }); break; }
+              if (rv > WALL_R + 2 && rv < FENCE_R + 18 && Math.abs(angOf(v.pos.x, v.pos.z) - a) < 0.45) {
+                if (!pitOn) { rt.army.damage(v, v.maxHp * 0.9, sh, { kind: 'gun', pierce: true }); K752N.all++; break; }
+                if (!first) first = v;
+                if (rv < STEP2.r1 + 1.5 && !v.name && !v.isTaisho && !rams.has(v)) { first = v; K752N.pit++; break; }
+              }
             }
+            if (first) { rt.army.damage(first, first.maxHp * 0.9, sh, { kind: 'gun', pierce: true }); K752N.all++; }
           }
           const p = rt.player.u, rp = rOf(p.pos.x, p.pos.z);
           if (sh && p.alive && !p.invuln && p.hp > p.maxHp * 0.3 && rp > WALL_R + 2 && rp < FENCE_R + 16 && Math.abs(angOf(p.pos.x, p.pos.z) - a) < 0.45 && Math.random() < 0.15 &&

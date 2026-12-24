@@ -10,7 +10,7 @@ function onBack() {
   if (ov) { ov.click(); return; }
   const tb = [...document.querySelectorAll('.topback')].filter(vis).pop();
   if (tb) { tb.click(); return; }
-  const pause = [...document.querySelectorAll('button[aria-label="止める"]')].find(vis);
+  const pause = [...document.querySelectorAll('#side-pause, button[aria-label="止める"], button[aria-label="一時停止"]')].find(vis);   // 12/25：止める釦の印は「一時停止」（#side-pause）で、前の探し方では見つからず戻るで戦が止まらなかった
   if (pause) pause.click();
 }
 export function installBackGuard() {

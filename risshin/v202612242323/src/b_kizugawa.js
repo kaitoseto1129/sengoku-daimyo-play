@@ -139,6 +139,36 @@ function mastCameraFraction(from, to) {
   return y >= 0 && y <= 13.2 ? hit : null;
 }
 
+// 12/24 K1224KZC（第二次木津川口 12/24 19:18 の【未】②「620秒 白い布が画面の左半分をふさぐ」）：
+//   総矢倉の脇・舳先寄りの最後の構図（本人の三m 後ろ・頭の上）は、狭い甲板で視点の一m 内や視点→本人の頭の線の上に
+//   味方の兵が立つと、その背の指物（白い布）が目の前一m で画面の半分を塞いだ。旗は消さず細くもせず（K1222FLAG）、
+//   視点の方を兵の居ない所へ半歩ずらす。候補は五つだけ・甲板の兵だけを数える（毎コマ物を作らない）。?k1224kzc=0 で前。
+const K1224KZC = !/[?&]k1224kzc=0(&|$)/.test(globalThis.location?.search || '');
+const KZC_TRY = [[0, 0], [0, 0.8], [-0.55, 0], [0.55, 0.6], [0, -0.8], [-0.55, 0.9]];
+function kzCamCrowded(rt, cx, cy, cz, eye) {
+  const me = rt.player.u, vx = eye.x - cx, vy = eye.y - cy, vz = eye.z - cz, l2 = vx * vx + vy * vy + vz * vz || 1;
+  for (const o of rt.army.units) {
+    if (o === me || !o.alive || o.gone || o.shipBoat || Math.abs(o.pos.y - DECK.y) > 0.6) continue;
+    const dx = o.pos.x - cx, dz = o.pos.z - cz;
+    if (dx * dx + dz * dz > 25) continue;
+    if (dx * dx + dz * dz < 1.3 * 1.3) return true;
+    // 指物の高さ（足元から二〜三・五m）で視点→頭の線に〇・六m より寄る兵
+    const t = (dx * vx + (o.pos.y + 2.6 - cy) * vy + dz * vz) / l2;
+    if (t <= 0 || t >= 0.85) continue;
+    const ex = o.pos.x - (cx + vx * t), ez = o.pos.z - (cz + vz * t);
+    if (ex * ex + ez * ez < 0.36) return true;
+  }
+  return false;
+}
+function kzCamAvoidCrowd(rt, p, eye, sd) {
+  const x0 = p.x, z0 = p.z;
+  for (const [ox, oz] of KZC_TRY) {
+    const x = x0 + sd * ox, z = z0 + oz;
+    if (z < DECK.z0 + 0.4 || z > DECK.z1 - 0.4) continue;
+    if (!kzCamCrowded(rt, x, p.y, z, eye)) { p.x = x; p.z = z; if (ox || oz) kizugawa.clampCamera(rt, p); return; }
+  }
+}
+
 // 舷と屋形に挟まれたら、頭上ではなく通路の空いた側へ視点を引く。
 // 八方向を二つの距離で調べる。検査用の入れ物は準備時に作って使い回す。
 function deckShoulderCamera(rt, pos, eye, probe) {
@@ -4447,6 +4477,7 @@ html body #hud.kizugawa-deck .bl #h-hp.hp:is(.blood-loss,.deep) em {
           p.set(sd * 2.75, u.pos.y + 2.6, u.pos.z - 3);
           // 最後に置く構図も軒の外へ戻す。先に済ませた壁よけを上書きしない。
           kizugawa.clampCamera(rt, p);
+          if (K1224KZC) kzCamAvoidCrowd(rt, p, cameraEye, sd);
           cameraLook.set(u.pos.x + sd * 2.5, u.pos.y + 0.9, u.pos.z + 5);   // 本人は画面の下の真ん中寄り、外の沖が右（西は左）に入る
           camera.lookAt(cameraLook);
         }

@@ -6,7 +6,7 @@ import { groundAt } from './floors.js';
 import { goalTarget, goalNoun } from './goals5.js';
 import { missionFollowTarget } from './mission_guide.js';
 import { missionTarget, markedEnemy, progBox } from './mission_pin.js';
-import { cardThru } from './play_voice_1218.js';
+import { cardThru, cardUnder, K1225FUDA } from './play_voice_1218.js';
 import { K1348 } from './mission_icons.js';
 import { cameraWallBlocked } from './battle_sight.js';
 import { weatherSees, weatherSight } from './weather_gameplay.js';
@@ -112,6 +112,9 @@ function gsRects(hud, root) {
   const o = root.getBoundingClientRect(), dx = o.left || 0, dy = o.top || 0;
   gsRectSrc = src; gsRectRoot = root;
   gsRectOut = !dx && !dy ? src : src.map((r) => ({ left: r.left - dx, right: r.right - dx, top: r.top - dy, bottom: r.bottom - dy, width: r.width, height: r.height }));
+  // 12/25 mi-d：真ん中の上の丸い矢印（k1268_arrow.js）も避ける（札の左へ寄せた矢印に旗の印が乗った・樫井 47秒）。測るのは hudRects を測り直した時だけ
+  if (K1225FUDA) { const a = document.getElementById('k1268-arrow'), q = a && !a.hidden ? a.getBoundingClientRect() : null;
+    if (q && q.width > 0) { if (gsRectOut === src) gsRectOut = src.slice(); gsRectOut.push({ left: q.left - dx, right: q.right - dx, top: q.top - dy, bottom: q.bottom - dy, width: q.width, height: q.height }); } }
   return gsRectOut;
 }
 // #hud の左上が画面のどこにあるか（測り直すのは hudRects と同じ時だけ・gsRects の控えを使う）
@@ -248,6 +251,8 @@ export function goalSignTick(rt, root) {
     // 行き先が画面の上の縁に少し掛かるだけの時（v.y≦60 で上向きの矢印に替わる）も、札の下なら矢印へ替えず同じ所を指す
     const top0 = edge && ang === 0 && seen && v.y <= 60 && v.y > -30 && x === v.x;
     const thru = !!B && (!edge || top0) && cardThru(B.el, r, x + o.dx, y + o.dy, true, true);
+    // 12/25 mi-d：札は薄くしない。行き先が札の下の時は、札のすぐ下に上向きの矢印で出す（下の「縁の印は札を避ける」が札の下へ送る）
+    if (K1225FUDA && !!B && (!edge || top0) && cardUnder(r, x + o.dx, y + o.dy)) { edge = true; ang = 0; }
     if (thru) {
       B.el._gsThru = performance.now(); edge = false;
       hudAll = hudAll.filter((q) => !(q.right + o.dx > r.left && q.left + o.dx < r.right && q.bottom + o.dy > r.top && q.top + o.dy < r.bottom));

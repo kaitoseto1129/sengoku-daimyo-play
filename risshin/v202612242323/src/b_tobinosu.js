@@ -3104,3 +3104,26 @@ function tobiEdge(rt) {
     if (g) for (const k of ['dest', 'anchor']) { const p = g[k]; if (p && (Math.abs(p.x) > gl || Math.abs(p.z) > gl)) g[k] = { x: Math.max(-gl, Math.min(gl, p.x)), z: Math.max(-gl, Math.min(gl, p.z)) }; }
   }
 }
+// 12/24 21:00 UTC クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 描かず 2048 足軽 764秒 達成・★★「隊が一点に重なって動かない」743秒 relief：
+//   『取って返す新手』五人が (4,-42) で重なり六組・qualityAbstract4＝前の波の残り（次の波が出た後も退かずに遠くで間引かれた組）が一点に詰んで立っていた）：
+//   逆寄せの間、今の波でない新手の組で本人から六十m より遠い物は崩れて退く（二秒おき・今の波・数・強さは同じ・天王寺砦の K1224OW と同じ形・?k1224ow=0 で前）
+const K1224WS_OFF = typeof location !== 'undefined' && /[?&]k1224ws=0(&|$)/.test(location.search);
+const K1224OW_OFF = typeof location !== 'undefined' && /[?&]k1224ow=0(&|$)/.test(location.search);
+{ const wt0 = tobinosu.k780WaveTick;
+  tobinosu.k780WaveTick = function (rt, W, dt) {
+    const r = wt0.call(this, rt, W, dt);
+    // 12/24 22:35 UTC クラウド 鳶ヶ巣の持ち主（act bot --mobile 2224 足軽 865秒 relief ★★：今の波『取って返す新手』13人が本人の四十六m 先 (15,-34) で
+    //   考えの間引き〔qualityAbstract〕のまま一点に重なり七十八組＝OW は今の波を外すので残った）：今の波の軽い兵も共通の重なり解き（army_move.js farSeparate・0.7秒に一度 0.25m）を通す。
+    //   数・行き先・強さは同じ。?k1224ws=0 で前
+    if (!K1224WS_OFF && W.g?.units && rt.army?.farSeparate) for (const v of W.g.units) if (v && v.alive && v.qualityAbstract && !v.mounted && !v.downed && !v.climb && !v.perch && !v.fleeing && !v.atk) rt.army.farSeparate(v, false);
+    if (K1224OW_OFF || (rt.t || 0) < (W._ow24 || 0)) return r;
+    W._ow24 = (rt.t || 0) + 2;
+    const P = rt.player?.u?.pos; if (!P || !rt.army?.groups) return r;
+    for (const g of rt.army.groups) {
+      if (!g || g === W.g || g.routed || g.name !== '取って返す新手' || g.team === rt.player.u.team || !(g.count > 0) || !g.center) continue;
+      const c = g.center(); if (Math.hypot(c.x - P.x, c.z - P.z) <= 60) continue;
+      g.order = 'flee'; g.routed = true; g.focus = null; g.noRout = false; rt.army.routStep?.(g, 0);
+    }
+    return r;
+  };
+}

@@ -5561,7 +5561,9 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       }
       F.entryThreat = threat;
       if (RELIEF(rt) && !rt.G.lord && !F.ringBOut && F.releaseRingB && !/[?&]k1219tb=0/.test(globalThis.location?.search || '')) {
-        F.quietT = rt.army.nearestEnemy(rt.player.u, 25) ? 0 : (F.quietT || 0) + span;
+        // 12/24 22:55 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 2242 の 55〜61秒 ★★「行き先の印に着いても6秒」段 break：門前に詰めた門徒が崩れた後、
+        //   逃げる四人が本人の二十五m 内に十五秒残り、その間『敵が居る』と数えて西の新手が懸からなかった）：逃げる・手負いで退いた敵は数えない（?k1224qf=0 で前）
+        F.quietT = rt.army.nearestEnemy(rt.player.u, 25, K1224QF_OFF ? undefined : (o) => !o.fleeing && !o.woundOut) ? 0 : (F.quietT || 0) + span;
         if (F.quietT >= 5 && [F.ringA, F.gateMob].every((g) => !g || spent(g))) F.releaseRingB();
       }
       let reliefNear = 0, available = 0;
@@ -6888,6 +6890,7 @@ const K1224AQ_OFF = typeof location !== 'undefined' && /[?&]k1224aq=0(&|$)/.test
 // 12/24 00:45 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 0025-2 の 748秒 ★★「行き先があるのに20秒動かない兵」：前の波の『取って返す新手』の残り
 //   （頭を討たれず時切れで次の波へ移った組）が本人の二百m 南 (39,-162) で遠い兵の待ち〈遠止待〉のまま立っていた）：逆寄せの間、今の波でない新手の組で
 //   本人から百二十m より遠い物は崩れて退く（二秒おき・数・強さ・今の波は同じ・?k1224ow=0 で前）
+const K1224QF_OFF = typeof location !== 'undefined' && /[?&]k1224qf=0(&|$)/.test(location.search);
 const K1224OW_OFF = typeof location !== 'undefined' && /[?&]k1224ow=0(&|$)/.test(location.search);
 { const wt0 = tennoji.k780WaveTick;
   tennoji.k780WaveTick = function (rt, W, dt) {

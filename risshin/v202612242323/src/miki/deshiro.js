@@ -21,6 +21,10 @@ const K1220DS = !(typeof location !== 'undefined' && /[?&]k1220ds=0(&|$)/.test(l
 //   （①②と同じ手・兵の数と強さは同じ・段の百五十秒で元へ）。「敵無し」で退かせるのは段の百二十秒から。?k1223dk=0 で前
 const K1223DK = !(typeof location !== 'undefined' && /[?&]k1223dk=0(&|$)/.test(location.search));
 const K1224DR = !(typeof location !== 'undefined' && /[?&]k1224dr=0(&|$)/.test(location.search));
+// 12/24 22:45 UTC クラウド 三木の一時間の持ち主（act bot --mobile 描かず 2226・2231：この段が百二十秒・本人の討0。位置の記録 2231 で一の寄せは二十人の書きが
+//   生きて二人・二の手・三の手（後備え）は零人＝本物の兵の上限（K1270・150）で名の無い兵が削られ、寄せが来ないまま「木戸の辺りに敵無し」の百二十秒で済んでいた）：
+//   寄せ手の組は書いた人数まで上限の外で出し、歩く間に眠らせない（共通の capKeep・_noShed）。後備えが上限か眠らせで六人に届かなければ、城から同じ規模の手を出す（数・強さは同じ・?k1224ws=0 で前）
+const K1224WS = !(typeof location !== 'undefined' && /[?&]k1224ws=0(&|$)/.test(location.search));
 
 export const DESHIRO_LEN = 180;   // 長引いた時に木戸を守れているか確かめる秒
 
@@ -114,6 +118,7 @@ function sendBack(rt, ctx, n) {
   const S = rt.flags.mkSally, g = S.back && S.back.shift();
   // 足場が無く控えを置けなかった時だけ、城から同じ規模の手を出す。
   if (!g) return wave(rt, ctx, n, 2);
+  if (K1224WS && (g.units.filter((u) => u.alive && !u.fleeing).length < 6 || g._rfBank?.n)) { if (!ctx.gone(g)) ctx.flee(g); return wave(rt, ctx, n, 2); }
   S.waves.push(g);
   if (ctx.gone(g)) return g;
   // 木戸の八歩手前で整列を終えず、守り手のいる木戸まで攻め寄せる。
@@ -139,6 +144,10 @@ function wave(rt, ctx, n, bows) {
   const g = enemyGroup(rt, { fixed: true, ...K1212Q, faction: 'bessho', name: '城から出た別所勢', anchor: { x: at.x, z: at.z }, facing: -Math.PI / 2,
     formation: 'column', colW: 3, spacing: 1.1, roadColumn: true, arriveCount: 2, arriveRadius: 4, aggro: 12, fleeDir: { x: 1, z: 0.4 } },
   dress(list, ctx.bessho));
+  if (K1224WS) {
+    g.capKeep = list.reduce((a, e) => a + (e.type === 'samurai' || e.type === 'bow' ? 0 : e.n), 0);   // 一コマ二人ずつの足軽の分（侍と弓はその場で立つ）
+    g._noShed = true; g._rfNoSleep = true; g.noSleepFar = true;   // 城から歩く間（本人から遠い・画の外）に real_focus が三人まで眠らせていた（位置の記録 2248：十三人立って三人に）
+  }
   g.order = 'path'; g.path = [[at.x, at.z], ...ctx.sallyPath.map((p) => p.slice())]; g.pathIdx = 0; g.march = false;
   // 浅瀬までの道順は保ち、最後だけ木戸の守備位置へ詰める。
   g.path[g.path.length - 1] = [ctx.gate.x, ctx.gate.z];

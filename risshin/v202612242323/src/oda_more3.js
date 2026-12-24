@@ -1,6 +1,7 @@
 // K674（11/26 Sanae・一戦10任務）：織田家編の前半の戦に、勝った後の「史実の続き」の段を足す（oda_more.js と同じ作り）。字とボタンは足さない。
 //   win が勝った時だけ呼ばれる戦（箕作・比叡山・三方ヶ原・刀根坂・長島）はそのまま、endBattle(rt, true) で終わる戦（森部・姉川）は odaMoreEnd で包む。
 import { moreSteps, S, A, G, B, C } from './tokugawa_more.js';
+import { seenSpot } from './spawn_sight.js';
 import { MORE as M0 } from './tokugawa_more.js';
 const F = (title, sub, obj, who, said, foes, t2, said2, foes2) => ({ fight: { title, sub, obj, say: [[who, said]], foes, limit: 75,
   later: t2 ? [{ t: t2, say: said2, foes: foes2 || [] }] : [] } });
@@ -191,6 +192,25 @@ const K1211_15 = !/[?&]k1211_15=0(&|$)/.test(globalThis.location?.search || '');
 const k582short = [];
 if (!K1211_15 && !/[?&]k582tone=0/.test(globalThis.location?.search || '')) k582short.push('tonezaka');
 if (!K1211_15 && !/[?&]k582hiei=0/.test(globalThis.location?.search || '')) k582short.push('hieizan');
+// K1451（テスターB 12/24・act bot 2回とも敗北）：続きの段の谷の僧兵が本人から二百五十m（127,-91）に立ち、七十五秒の上限で着かず『持ち場の務めを果たせず』。
+//   → 比叡山の続きの段の寄せは、本人の三十〜六十五m の山道の上・画面の外に組む（数・強さ・波の数は同じ）。?try=1 の裏・?k1451=0 で前
+const K1451 = /[?&]try=1(&|$)/.test(globalThis.location?.search || '') && !/[?&]k1451=0(&|$)/.test(globalThis.location?.search || '');   // ?try=1 の裏
+const hieiBorn = (rt, from) => {
+  const P = rt.player?.u?.pos, W = rt.world;
+  if (!P || !W) return null;
+  const d = Math.atan2(from.x - P.x, from.z - P.z);
+  let seen = null;
+  for (const r of [45, 38, 55, 65, 30]) for (const da of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, Math.PI]) {
+    const q = { x: P.x + Math.sin(d + da) * r, z: P.z + Math.cos(d + da) * r };
+    if (W.walkable?.(q.x, q.z) === false || W.onRoad && !W.onRoad(q.x, q.z)) continue;
+    if (Math.abs(W.heightAt(q.x, q.z) - W.heightAt(P.x, P.z)) > 8 || rt.army.wallBetween?.(P, -1, q)) continue;
+    if (rt.camera && seenSpot(rt, q.x, q.z)) { seen ||= q; continue; }
+    return q;
+  }
+  return seen;
+};
+// 流し直しの三本目は、四つ目の段で敵が目の前に居ても七十五秒で締まった（討0）→ 比叡山の続きの段の上限は百二十秒
+if (K1451) { MORE.hieizan.foeBorn = hieiBorn; for (const r of MORE.hieizan.rows) if (r.fight) r.fight.limit = 120; }
 // 12/11：上限と出所は戻すが、初めの組は本人を探して寄せる（見えない所に立てた組が着かず、本人が斬れないまま七十五秒で負けた・比叡山 act 763秒）
 // 12/12 物差し①（任務は一戦に3〜6つ・同じ任務が二度出ない・mini JPjoy t64）：森部は本筋の五つ（渡れ・押し返せ・槍をそろえよ・旗本を討て・殿を討ち破り追え）の後に続きが三つ付き八つ。
 //   『川端の殿を討て』は本筋の『殿を討ち破り、退く斎藤勢を追え』と同じ物を指し、落人は四分目の上乗せ（bot 973秒でまだ新手の段）→続きは『稲葉山の新手』の一つだけに（六つ）。?k1212mo=0 で前

@@ -7,7 +7,8 @@ import { umaTick as umaT } from './date_uma.js';
 import { withCastle } from './light_castle.js';
 import { palisade, kabukimon, village, nobori } from './props.js';
 import { wideOf, wideCfg } from './field_wide.js';
-import { deepDef } from './house_deep_rt.js';   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
+import { deepDef } from './house_deep_rt.js';
+import { matsukawaMap } from './k718_date_map.js';   // K718 見せ場「もう好きなようには国境を動かせない」（締めの段で地図）   // 12/14 四家の編を濃く（本陣・名のある備の脇の掛け合い）
 
 // 12/08 K834 クラウドた：共通の倍（field_wide.js）。段・味方・敵は wideCfg、川・丘・道・林・城・城下の飾りはここで通す。?k824=0 で前
 const WK = wideOf('e09_matsukawa');
@@ -82,6 +83,18 @@ function toride(rt) {
   for (const sg of segs) rt.scene.add(palisade(W, sg.map((v) => v * k), { solid: false, h: 2.2 }));
   rt.scene.add(kabukimon(W, (X + h) * k, Z * k, 4.6, Math.PI / 2, { doors: false }));
   rt.flags.e09tori = true;
+}
+// K718 12/24 クラウドし（見せ場「摺上原では勝って広げた領土。ここでは同じ奥州で、もう好きなようには国境を動かせない」）：締めの段
+//   （北目城への道）が台詞だけで、国境が動かない事が絵に無かった→その段の初めに須賀川と同じ地図の箱で、摺上原の後の広い領（薄い縁）・
+//   今の伊達の領・上杉の旧領を並べ、北目から福島へ伸びた青い矢が境で止まり押し戻される（k718_date_map.js matsukawaMap・?k718map=0 で前）
+let LASTN = 0;
+function mapTick(rt) {
+  const F = rt.flags;
+  if (F._e09map) return;
+  if (!LASTN) LASTN = (e09_matsukawa.lightSteps || []).filter((s) => s.kind !== 'rest').length;
+  if (!LASTN || (F.step ?? 0) !== LASTN - 1) return;
+  F._e09map = true;
+  rt.after(2.5, () => matsukawaMap(rt, 16), true);
 }
 function torideTick(rt) {
   const F = rt.flags;
@@ -192,7 +205,7 @@ export const e09_matsukawa = withCastle(lightBattle(wideCfg(WK, {
   ],
   // 11/27 クラウドし（K582）：どの段も上限まで延びて、合わせて十八分の打ち切り（battle_pacing.js の 1080 秒）に掛かり任務失敗になっていた
   //   （act bot 1080秒・段10/10 で失敗）。段の上限を詰め、全部が上限まで延びても十四分ほどで終わるようにした
-  update: (rt, dt) => { umaTick(rt, dt); hikiTick(rt, dt); torideTick(rt); },
+  update: (rt, dt) => { umaTick(rt, dt); hikiTick(rt, dt); torideTick(rt); mapTick(rt); },
   win: {
     banner: '松川、旧領は戻らず', sub: '隊を立て直して退いた。政宗は旧領奪還を諦め、もう戦国ではないと知った', award: '松川で馬印の勢いを抑えて戦った',
     say: [['片倉景綱', '無理に出ず、よう持ちこたえました', 3.2],

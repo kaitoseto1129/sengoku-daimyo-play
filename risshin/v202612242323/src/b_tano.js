@@ -3289,11 +3289,20 @@ const tano = {
               const m = TN_NU.get(u);
               if (!m || Math.hypot(u.pos.x - m.x, u.pos.z - m.z) > 2) { TN_NU.set(u, { x: u.pos.x, z: u.pos.z, t: rt.t }); continue; }
               const dl = Math.hypot(ld.x - u.pos.x, ld.z - u.pos.z);
-              if (rt.t - m.t >= 12 && dl > 3) {
+              if (rt.t - m.t >= 12 && (dl > 3 || !K1224NW_OFF)) {
                 TN_NU.delete(u);
-                const k = Math.min(1, 6 / dl), w = TN_NUW.get(u) || (TN_NUW.set(u, { x: 0, z: 0 }), TN_NUW.get(u));
-                w.x = u.pos.x + (ld.x - u.pos.x) * k; w.z = u.pos.z + (ld.z - u.pos.z) * k;
-                u._fbWant = w; u._fbFace = Math.atan2(ld.x - u.pos.x, ld.z - u.pos.z); u._fbFar = at + 2.5;
+                const w = TN_NUW.get(u) || (TN_NUW.set(u, { x: 0, z: 0 }), TN_NUW.get(u)), Wd = rt.world;
+                // 12/24 20:30・22:40 UTC：組頭の向きが斜面（歩けない所）や塀の向こう、または組頭が三m 内（組頭も同じ所で止まる・act bot 2040 の323秒『12 一』(-97,27)）なら、
+                //   組の行き先・組の真ん中の向きを順に試し、歩ける所で塀の手前の点だけを使う（act bot 2020-2 の460秒『10 二』(-168,30) 南の斜面・?k1224nw=0 で前）
+                let ok = false;
+                for (const q of [ld, g.dest, c]) {
+                  if (!q || !(q.x === q.x)) continue;
+                  const dq = Math.hypot(q.x - u.pos.x, q.z - u.pos.z); if (dq <= 3) continue;
+                  const k = Math.min(1, 6 / dq), x = u.pos.x + (q.x - u.pos.x) * k, z = u.pos.z + (q.z - u.pos.z) * k;
+                  if (K1224NW_OFF || ((!Wd || !Wd.walkable || Wd.walkable(x, z) !== false) && !(rt.army.wallBetween && rt.army.wallBetween(u.pos, -1, { x, z })))) { w.x = x; w.z = z; ok = true; break; }
+                  if (K1224NW_OFF) break;
+                }
+                if (ok) { u._fbWant = w; u._fbFace = Math.atan2(w.x - u.pos.x, w.z - u.pos.z); u._fbFar = at + 2.5; }
               }
             }
           }
@@ -3754,6 +3763,7 @@ const K1224AN_OFF = /[?&]k1224an=0(&|$)/.test(globalThis.location?.search || '')
 const K1224AO_OFF = /[?&]k1224ao=0(&|$)/.test(globalThis.location?.search || '');
 const K1224NU_OFF = /[?&]k1224nu=0(&|$)/.test(globalThis.location?.search || '');
 const K1224AM_OFF = /[?&]k1224am=0(&|$)/.test(globalThis.location?.search || '');
+const K1224NW_OFF = /[?&]k1224nw=0(&|$)/.test(globalThis.location?.search || '');
 const K1224OH_OFF = /[?&]k1224oh=0(&|$)/.test(globalThis.location?.search || '');
 const TN_NU = new WeakMap();   // 兵ごとの止まりの数え（上の k1224nu・六十m 内）
 const TN_NUW = new WeakMap();  // その寄せ先の点（兵の字は増やさない）

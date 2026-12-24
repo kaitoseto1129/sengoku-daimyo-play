@@ -391,6 +391,23 @@ function kinomeHonBreak(rt) {
 //   → 主郭の段で、副郭の中で逃げたまま十二秒たった者は去らせる（逃げ切った扱い・数はもう郭の残りに入らない）
 const K1224KLS_OFF = typeof location !== 'undefined' && /[?&]k1224kls=0(&|$)/.test(location.search);
 const K1224KFE_OFF = typeof location !== 'undefined' && /[?&]k1224kfe=0(&|$)/.test(location.search);
+const K1224KFP_OFF = typeof location !== 'undefined' && /[?&]k1224kfp=0(&|$)/.test(location.search);
+const K1224KMK_OFF = typeof location !== 'undefined' && /[?&]k1224kmk=0(&|$)/.test(location.search);
+function kinomeSouMark(rt) {
+  const F = rt.flags, gp = F.d.kinomeSou.pos, K = F.C?.kuruwa?.kinome_sou;
+  if (K1224KMK_OFF || !K || K.test(gp.x, gp.z)) return gp;
+  if (F.souMarkP && rt.t < (F.souMarkAt || 0)) return F.souMarkP;
+  F.souMarkAt = rt.t + 0.5;
+  const p = rt.player.u.pos;
+  let best = null, bd = Infinity;
+  for (const u of rt.army.units) {
+    if (u.team !== 1 || !u.alive || u.gone || u.isStruct || u.downed || !K.test(u.pos.x, u.pos.z)) continue;
+    const d = (u.pos.x - p.x) ** 2 + (u.pos.z - p.z) ** 2;
+    if (d < bd) { bd = d; best = u.pos; }
+  }
+  F.souMarkP = best || K.centroid;
+  return F.souMarkP;
+}
 function kinomeFukuLeft(rt) {
   const F = rt.flags, z = F.SZ?.byId?.kinome_fuku;
   // 12/19 04:50 UTC クラウド kinome 持ち主（act bot --mobile 0442：副郭の段 369〜1080秒、弓衆の最後の一人が逃げ回り、物見櫓の守り二人・西光寺丸の物見一人と
@@ -1973,7 +1990,9 @@ const kinome = {
       const taba = F.TA?.items.find((it) => it.g === F.ake);
       if (taba) { taba.st = 'ready'; for (const tb of taba.tabas) { tb.van = taba; tb.fixed = true; } }
       setRoute(F.ake, ROAD_TO_KINOME);
-      rt.marker('kinome', () => F.d.kinomeSou.pos, '木の芽峠城の守り', { red: true });
+      // 12/24 22:40 UTC クラウド kinome 持ち主（act bot 2121-2：木戸内の段 227秒、一揆勢の組が path で北へ退き、印が組の真ん中を追って (1,-9) まで動き、本人は (0,-89) で敵0 のまま十秒余り立った）
+      //   → 組の真ん中が木戸内の郭の外へ出たら、印は郭の中に残る一番近い敵へ（居なければ郭の真ん中）。〇・五秒ごとに選び直す（?k1224kmk=0 で前）
+      rt.marker('kinome', () => kinomeSouMark(rt), '木の芽峠城の守り', { red: true });
       if (F.strategy === 'saikoji_first') this.releaseEast(rt);
       else if (F.strategy === 'hachibuse_first') this.releaseWest(rt);
       // 軍議で選んだ先手に、後備えを足す（kinome_first は本隊＝明智の手の後詰のまま）
@@ -2342,13 +2361,16 @@ const kinome = {
       const kan = F.SZ?.byId?.kannon;
       const hon = F.step >= 1 && !F.kannonFell && kan && !F.gateKannon?.struct?.alive ? kan
         : rt.def.key === 'kinome' && F.kannonFell && !F.souFell && sou && !F.gateKinome?.struct?.alive ? sou
+        // 12/24 22:50 UTC クラウド kinome 持ち主（act bot 2121-2：副郭の弓衆が崩れた後、副郭の中の味方が一人で押さえの人数に足りず、押さえまで二十秒余り本人が待った）
+        //   → 副郭の段で副郭の敵が0になったら、副郭にも近くの味方を入れる（待ちは六秒・?k1224kfp=0 で前）
+        : !K1224KFP_OFF && rt.def.key === 'kinome' && F.souFell && rt.phase === 'fuku' && fuku && fuku.owner !== ZONE_STATE.FRIEND && fuku.enemies === 0 ? fuku
         : F.souFell && fuku?.owner === ZONE_STATE.FRIEND ? hon0 : null;
       const cap = hon === sou || hon === kan ? 40 : 10;
       // 二度目の通し：主郭に守兵が六人残り、味方0のまま四百秒（本人は印を探して峠道を下った）。守兵が少し残る時も、本人が遠くても入れる
       if (hon && hon.owner !== ZONE_STATE.FRIEND && hon.enemies <= cap && hon.friends < hon.need &&
           (hon.enemies > 0 || Math.hypot(p.x - hon.pos.x, p.z - hon.pos.z) < 30 || rt.def.key === 'kinome' && hon !== hon0)) {
         F.honWaitT ??= rt.t;
-        if (rt.t - F.honWaitT > 20 && rt.t >= (F.honPullT || 0)) {
+        if (rt.t - F.honWaitT > (hon === fuku ? 6 : 20) && rt.t >= (F.honPullT || 0)) {
           F.honPullT = rt.t + 25;
           const own = new Set((F.attackers || []).map((b) => b?.real).filter(Boolean));   // 先手・後備え・別手の本物は筋書きの道で動くので触らない
           const near = rt.army.groups.filter((g) => g.team === 0 && g.count && !g.routed && !g.isPlayerSquad && !g.isTomo && g.order !== 'path' && !own.has(g))
@@ -2366,11 +2388,11 @@ const kinome = {
           //   誰も入らず、後備えは木戸の五十m 手前で hold、先手の残り三人は副郭まで追って斬り合い、九百秒を越えて段が進まなかった。
           //   他に入れる隊が無ければ、後備え（崩れていれば先手）を一度だけその郭へ入れる
           if (!near.length && rt.def.key === 'kinome') {
-            const key = hon === kan ? 'kannon' : hon === sou ? 'sou' : 'hon';
+            const key = hon === kan ? 'kannon' : hon === sou ? 'sou' : hon === fuku ? 'fuku' : 'hon';
             const b = [F.reserve, F.ake].find((o) => active(o) && o.real?.order !== 'path' && !(F.ownPull ||= {})[key + o.name]);
             if (b) {
               F.ownPull[key + b.name] = true; b.assault = null;
-              setRoute(b, key === 'kannon' ? F.intoKannon : key === 'sou' ? F.intoSou : ROAD_TO_HON);
+              setRoute(b, key === 'kannon' ? F.intoKannon : key === 'sou' ? F.intoSou : key === 'fuku' ? ROAD_TO_FUKU : ROAD_TO_HON);
               // 着いた後に共通の「道の終わり＝攻めかかれ」へ戻すと、郭を出て坂下の小勢を追った（act bot 697秒）。郭の中で構えて待つ
               const g = b.real;
               if (g?.path === b._route) {

@@ -41,6 +41,7 @@ const K1212IGARG_OFF = /[?&]k1212igarg=0(&|$)/.test(globalThis.location?.search 
 const K1212IGA_OFF = /[?&]k1212iga=0(&|$)/.test(globalThis.location?.search || '');
 const K1219IGAMV_OFF = /[?&]k1219igamv=0(&|$)/.test(globalThis.location?.search || '');
 const K1219IGAMD_OFF = /[?&]k1219igamd=0(&|$)/.test(globalThis.location?.search || '');
+const K1224IGAAT_OFF = /[?&]k1224igaat=0(&|$)/.test(globalThis.location?.search || '');
 // 12/19 17:40 UTC クラウド伊賀の持ち主（act bot 1719-2 の709秒 (8,-172) で★★『前へ進もうとしても進めない』3回）：門の口を通す寄せを、波が三十六m 内でも効かせる
 const K1219IGAAR_OFF = /[?&]k1219igaar=0(&|$)/.test(globalThis.location?.search || '');
 const K1219IGAGT_OFF = /[?&]k1219igagt=0(&|$)/.test(globalThis.location?.search || '');
@@ -2175,7 +2176,12 @@ const igaMoveNoDest = (rt) => {
     //   六秒で四m 内なら今の真ん中を持ち場に構えさせる（兵は足さない・?k1219igamd=0 で前）
     const farMd = !K1219IGAMD_OFF && g.order === 'move' && g.dest && !g.path && g.units?.length &&
       g.units.filter((u) => u.alive && (u.qualityAbstract || u.farSim)).length >= g.units.filter((u) => u.alive).length * 0.8;
-    if (g.order !== 'move' || g.dest && !farMd || g.path || g._k712Walk || g.isPlayerSquad || g === rt.player.group || g.routed || !g.units?.length) { if (g._igaMvC) g._igaMvC = null; continue; }
+    // 12/24 21:00 UTC クラウド伊賀の持ち主（act bot --mobile 2049 の471秒 inside (31,-80)『織田の備 2 二』20人が attack・行き先45m のまま九十一組重なり止まる★★
+    //   ＝二十人中十七人が考えを省いた遠くの兵で、attack は上の見回りから外れていた）：味方の attack も、八割が遠くの兵で道を持たなければ
+    //   move と同じく六秒で四m 内・斬り合い無しなら今の真ん中を持ち場に構えさせる（兵は足さない・?k1224igaat=0 で前）
+    const farAt = !K1224IGAAT_OFF && g.order === 'attack' && g.team === 0 && !g.path && g.units?.length &&
+      g.units.filter((u) => u.alive && (u.qualityAbstract || u.farSim)).length >= g.units.filter((u) => u.alive).length * 0.8;
+    if ((g.order !== 'move' || g.dest && !farMd) && !farAt || g.path || g._k712Walk || g.isPlayerSquad || g === rt.player.group || g.routed || !g.units?.length) { if (g._igaMvC) g._igaMvC = null; continue; }
     const us = g.units.filter((u) => u.alive && !u.gone && !u.dying && !u.perch && !u.climb);
     if (us.length < 3) continue;
     let cx = 0, cz = 0; for (const u of us) { cx += u.pos.x; cz += u.pos.z; } cx /= us.length; cz /= us.length;
@@ -2190,7 +2196,7 @@ const igaMoveNoDest = (rt) => {
       if (!k || Math.hypot(cx - k.x, cz - k.z) >= 1 || us.some(igaInMelee)) continue;
     }
     g._igaMvC = null; g.order = 'hold'; g.anchor = { x: cx, z: cz }; g.focus = null; g._fitAt = 0;
-    if (farMd) { g.dest = null; g.onArrive = null; }
+    if (farMd || farAt) { g.dest = null; g.onArrive = null; }
     for (const u of us) { u.target = null; u.moveTo = null; }
   }
 };
