@@ -2590,9 +2590,9 @@ async function campaignTown(game, c, aud, spec) {
     let nb = null;
     // 11/29 K728：桶狭間・稲生・山崎は結果の札の前に戦の後の頁（『次の場面へ進む』『戦功の評定へ進む』）がある。人と同じく押して進める（押さずに「次の戦へが出ない」と数えていた）
     for (let k = 0; k < 120 && !nb; k++) {
-      nb = [...document.querySelectorAll('#screen button, #screen .btn')].filter(vis).find((x) => /^次の戦へ/.test(x.textContent.trim()));
+      nb = [...document.querySelectorAll('#screen button, #screen .btn')].filter(vis).find((x) => /^(次の戦へ|Next battle|March to the next battle)/.test(x.textContent.trim()));
       if (nb) break;
-      const pg = [...document.querySelectorAll('button')].filter(vis).find((x) => /^(戦功の評定へ進む|次の場面へ進む)/.test(x.textContent.trim()));
+      const pg = [...document.querySelectorAll('button')].filter(vis).find((x) => /^(戦功の評定へ進む|次の場面へ進む|Go to the merit review|Next scene)/.test(x.textContent.trim()));
       if (pg) { pad.cache.clear(); pad.tap(pg, `戦の後：${pg.textContent.trim().slice(0, 8)}`); }
       await wait(1000);
     }
@@ -2606,7 +2606,7 @@ async function campaignTown(game, c, aud, spec) {
       for (let k = 0; k < 90; k++) {
         await wait(1000);
         const bn = document.getElementById('b-next');
-        if (bn && vis(bn) && /この支度で出陣/.test(bn.textContent)) { pad.cache.clear(); pad.tap(bn, '支度で出陣'); continue; }
+        if (bn && vis(bn) && /この支度で出陣|March with this preparation/.test(bn.textContent)) { pad.cache.clear(); pad.tap(bn, '支度で出陣'); continue; }
         if ((bn && vis(bn)) || document.querySelector('#screen [data-tab]') || (game.battle && !document.getElementById('loading').hidden)) break;
       }
       const at = BATTLES[G().battle]?.id, ex = BATTLES[c.campExpect ?? spec.i];
