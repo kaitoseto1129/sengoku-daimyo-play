@@ -22,6 +22,7 @@ import { idleWatch } from './bot_idle.js';
 import { popStats } from './pop_watch.js';
 
 const Q = new URLSearchParams(location.search);
+const F76HETSUGI = /[?&]f76hetsugi=1(?:&|$)/.test(location.search);   // 12/25 F76：負けた後の結果の札から次の戦へ進む（既定切）
 const ONLY = Q.get('only') ? new Set(Q.get('only').split(',')) : null;
 // 1000人の遊び手の変わり目（tools/players1000.mjs の表から。無ければ今までの五人の遊び方のまま）
 //   sens 見回しの感度（0.6・1・1.6）／ pausy=1 途中で一時停止を開く人 ／ habit ren|kamae|hashiri|mayoi|yomu ／ mode tooshi|one|lord ／ spd 1〜3 ／ prog 0〜3 ／ buy uma|teppo|tomo|buki|nashi ／ view tp|fp ／ pick 種 ／ pc=1 パソコン ／ maxshots
@@ -2615,6 +2616,33 @@ async function campaignTown(game, c, aud, spec) {
       if (at !== ex?.id) c.add('camp-nextwrong', '「次の戦へ」で筋書きの次の戦が始まらない', `始まった戦：${BATTLES[G().battle]?.name || '無し'}（次は${ex?.name}）`, 3, { cat: '進めない', shot: true, fix: 'K728：openIndex が勝った印を見る' });
       await shot(game, `次の戦へ→${BATTLES[G().battle]?.name || '?'}`);
       if (!document.querySelector('#screen [data-tab]')) { campAlign(game, c, spec, true); return true; }   // 陣中・城下を挟む戦は下の城下の道へ
+    }
+  }
+  // 12/25 F76（?f76hetsugi=1・既定切）：豊臣編の戸次川などで負けた後に次の戦が始まらず止まった元＝K1339 の結果の札は、負けた時に城下の札（[data-tab]）を出さず
+  //   「次の戦へ」（PASS_ON・主でない）と「もう一度挑む」（主）だけになった。下の城下の道は城下の札を待つだけで、日本語では主の「もう一度挑む」を押して確かめの「やり直す」で止まり、
+  //   英語では Next battle を押して次の戦の支度へ飛ぶが城下の札を待ち続け、どちらも「城下へ進めなかった」で通しを打ち切っていた。遊ぶ人と同じに「次の戦へ」→無ければ「もう一度挑む」→「やり直す」を押す
+  if (F76HETSUGI && c.lastWin === false) {
+    let went = '';
+    for (let k = 0; k < 120 && !went; k++) {
+      const bs = [...document.querySelectorAll('#screen button, #screen .btn')].filter(vis), T = (x) => x.textContent.trim();
+      const nb = bs.find((x) => /^(次の戦へ|Next battle)/.test(T(x)));
+      const cf = [...document.querySelectorAll('button')].filter(vis).find((x) => /^(やり直す|Start over)$/.test(T(x)));
+      const ag = bs.find((x) => /^(もう一度挑む|Try again from the start)/.test(T(x)));
+      const pg = [...document.querySelectorAll('button')].filter(vis).find((x) => /^(戦功の評定へ進む|次の場面へ進む|Go to the merit review|Next scene)/.test(T(x)));
+      const hit = nb || (!nb && cf) || (!nb && !cf && ag) || pg;
+      if (hit) { pad.cache.clear(); pad.tap(hit, `負けの後：${T(hit).slice(0, 8)}`); if (hit === nb) went = 'next'; else if (hit === cf) went = 'again'; }
+      await wait(1000);
+    }
+    if (went) {
+      c.lossGo = (c.lossGo || []).concat(went);
+      for (let k = 0; k < 90; k++) {
+        await wait(1000);
+        const bn = document.getElementById('b-next');
+        if (bn && vis(bn) && /この支度で出陣|March with this preparation/.test(bn.textContent)) { pad.cache.clear(); pad.tap(bn, '支度で出陣'); continue; }
+        if ((bn && vis(bn)) || document.querySelector('#screen [data-tab]') || (game.battle && !document.getElementById('loading').hidden)) break;
+      }
+      console.log(`[F76] 負けの後：${went}→${BATTLES[G().battle]?.id}`);
+      if (!document.querySelector('#screen [data-tab]')) { campAlign(game, c, spec, true); return true; }
     }
   }
   for (let k = 0; k < 30; k++) {
