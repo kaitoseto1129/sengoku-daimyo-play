@@ -108,6 +108,7 @@ const igaReady = (u) => u.alive && !u.gone && !u.fleeing && !u.downed && !u.woun
 const gone = (g) => groupGone(g) || !g.units.some(igaReady);
 // 12/24 19:40 UTC クラウド伊賀の持ち主：土橋へ登る段の藪の小勢が上限で出せない時、近くの伊賀衆の槍の組を本人へ寄せる（兵は足さない）。
 const K1224IGAYB_OFF = /[?&]k1224igayb=0(&|$)/.test(globalThis.location?.search || '');
+const K1225IGAWB60_OFF = /[?&]k1225igawb60=0(&|$)/.test(globalThis.location?.search || '');
 const K1224IGAKW_OFF = /[?&]k1224igakw=0(&|$)/.test(globalThis.location?.search || '');
 function igaPullNear(rt, k) {
   const F = rt.flags, me = rt.player.u, P = me.pos, used = F._igaPulled || (F._igaPulled = new Set());
@@ -2733,6 +2734,19 @@ const iga = {
             if (!o.alive || o.gone || o.isPlayer) continue;
             const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
             if (d < bd && Math.abs(o.pos.y - u.pos.y) < 3 && !rt.army.wallBetween(u.pos, -1, o.pos)) { bd = d; best = o; }
+          }
+        }
+        // 12/25 00:15 UTC クラウド伊賀の持ち主（act bot --mobile 2357-2 の782秒★：取って返す新手の侍が本人のそばで塀に遮られ六秒〔attack・塀1〕＝塀の無い織田の兵が二十五m に居なかった）：
+        //   二十五m に居なければ六十m まで探す（兵の数・刃・強さは同じ・?k1225igawb60=0 で前）
+        if (!best && !K1225IGAWB60_OFF) {
+          bd = 60;
+          for (const q of rt.army.groups) {
+            if (q.team !== 0) continue;
+            for (const o of q.units) {
+              if (!o.alive || o.gone || o.isPlayer) continue;
+              const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
+              if (d < bd && Math.abs(o.pos.y - u.pos.y) < 6 && !rt.army.wallBetween(u.pos, -1, o.pos)) { bd = d; best = o; }
+            }
           }
         }
         u._igaWb = { x: u.pos.x, z: u.pos.z, t: rt.t };

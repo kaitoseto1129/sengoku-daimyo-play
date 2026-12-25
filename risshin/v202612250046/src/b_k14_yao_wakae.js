@@ -2276,8 +2276,22 @@ const YW_BD_OFF = typeof location !== 'undefined' && /[?&]k1224bd=0\b/.test(loca
 function ywKwDuel(b) {
   const F = b.flags, P = b.player?.u, K = F?.kimuraU;
   if (YW_BD_OFF || !P?.alive || F.step !== 4 || !F.kimuraRescue || F.kimuraDone || !K || !standing(K) || K.noTarget) return false;
-  return Math.hypot(K.pos.x - P.pos.x, K.pos.z - P.pos.z) < 45 && Math.abs(K.pos.y - P.pos.y) < 3 && P.hp > P.maxHp * 0.4;
+  if (!(Math.hypot(K.pos.x - P.pos.x, K.pos.z - P.pos.z) < 45 && Math.abs(K.pos.y - P.pos.y) < 3 && P.hp > P.maxHp * 0.4)) return false;
+  // 12/25 00時 クラウド八尾の持ち主（act bot --mobile 3本の一本目 416秒で倒れた：救いの間に木村へ歩み寄る間、「内藤長秋の後ろの備 二」の侍に囲まれ
+  //   命 90→29 を三秒で失い、四割を切ってから退いても間に合わなかった）→ 本人の四m 内に木村の外の敵が三人より多い間は掛からず、共通の退き（survive）に任せる
+  //   （遊び手の側だけ。敵の数・強さ・刃は同じ。待ちは二十m 内なら七十五秒あるので一度退いても間に合う）。?k1225bs=0 で前
+  if (YW_BS_OFF || !b.army) return true;
+  if (F._k14BsT === b.t) return F._k14BsV;
+  let n = 0;
+  for (const o of b.army.units) {
+    if (o === K || o.team === P.team || !o.alive || o.fleeing || o.downed || o.isStruct || o.noTarget) continue;
+    const dx = o.pos.x - P.pos.x, dz = o.pos.z - P.pos.z;
+    if (dx * dx + dz * dz < 16 && ++n >= 3) break;
+  }
+  F._k14BsT = b.t; F._k14BsV = n < 3;
+  return F._k14BsV;
 }
+const YW_BS_OFF = typeof location !== 'undefined' && /[?&]k1225bs=0\b/.test(location.search);
 k14_yao_wakae.botDuel = (b) => (ywKwDuel(b) ? true : null);
 // 同じ足跡（botDuel を入れた後）：退きは止んだが、共通の頭の手前（人垣からの戻り・首取り）が本人を木村の三十一m から五十m へ歩かせ、待ちが切れて味方が討った
 //   → 救いの間は最後に木村へ向き直って歩み寄り、届けば突く（道明寺の botSteer と同じ口・遊び手の側だけ）

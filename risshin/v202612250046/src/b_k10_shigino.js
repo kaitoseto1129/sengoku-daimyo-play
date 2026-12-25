@@ -1841,7 +1841,28 @@ html:root body #hud#hud#hud.shigino-goals #h-prog#h-prog.goal-mode .pg-goals h3 
           rt.say(g === F.wata ? '渡辺糺' : '木村宗明', '引くな！　返せ、返せ！', 2.6);
         }
       }
-      const reliefGone = rt.t - F.stepT >= 25 && ![F.wata, F.kimu].some((g) => g && g.units.some((u) => fighting(u) || s4g && u.fleeing && u.alive && !u.gone && dist(u.pos, P.pos) < 30));
+      const reliefGone0 = rt.t - F.stepT >= 25 && ![F.wata, F.kimu].some((g) => g && g.units.some((u) => fighting(u) || s4g && u.fleeing && u.alive && !u.gone && dist(u.pos, P.pos) < 30));
+      // 12/25 00:15 UTC クラウド 鴫野の一時間の持ち主（足跡 _shig_s4kill：段④ 215→250秒で本人の討2のまま締まった＝来援十九人のうち水原と手勢の鉄砲が六人、後詰の槍が二人を討ち、
+      //   残る七人は崩れて本人の三十m より外へ逃げ、reliefGone が二十五秒で立った）：本人が三人討つまで（百十秒まで）は、本人の百六十m 内に逃げる来援が三人以上残れば締めず、
+      //   組ごとに一度だけ将が呼び戻して本人へ取って返させる（数と強さは同じ・新手は足さない。刻限は今まで通り）。?k10s4rg=old で前
+      let reliefGone = reliefGone0;
+      if (reliefGone0 && !/[?&]k10s4rg=old\b/.test(globalThis.location?.search || '') && mineNow4 < 3 && rt.t - F.stepT < (/[?&]k10s4w=old\b/.test(globalThis.location?.search || "") ? 70 : 110)) {
+        let left = 0;
+        for (const g of [F.wata, F.kimu]) {
+          if (!g) continue;
+          const keep = g.units.filter((u) => u.alive && !u.gone && !u.surrender && !u.captured && !u.woundOut && !u.rearWound && !u.dying && !u.downed && dist(u.pos, P.pos) < 160);
+          left += keep.length;
+          if (g._s4rg || keep.length < 2) continue;
+          g._s4rg = true;
+          g.routed = false; g.rallied = true; g.morale = 42; g.wavered = false; g.noRally = true;
+          for (const u of keep) { u.fleeing = false; u.routIn = undefined; u.target = null; u.atk = null; u.confused = 0; u.aiT = 0.2 + Math.random() * 0.8; }
+          g.onArrive = null; g.path = null; g.focus = null; g.keepMoveOrder = false; g.marching = false;
+          g.order = 'move'; g.dest = { x: P.pos.x - 4, z: Math.max(-6, Math.min(6, P.pos.z)) }; g.seekRange = 40; g.aggro = 16;
+          g.onArrive = (q) => { if (q.order === 'move') { q.order = 'attack'; q.dest = null; } };
+          rt.say(g === F.wata ? '渡辺糺' : '木村宗明', '踏みとどまれ！　まだ堤は渡さぬ！', 2.8);
+        }
+        if (left >= 3 && [F.wata, F.kimu].some((g) => g?._s4rg && g.units.some((u) => fighting(u)))) reliefGone = false;
+      }
       // 来援の残兵が持ち場の近くで詰まっても、参戦して三分間二の柵を守れば押し返す。
       const atHold4 = dist(P.pos, HOLD) < 22 || P.pos.x > HOLD.x - 32 && P.pos.x < HOLD.x && Math.abs(P.pos.z) < 14;
       // 12/23 04:05 UTC クラウド 鴫野の一時間の持ち主（足跡 _shig_s4act 0350：段③で来援が三人まで減り、段④の頭からその三人が西へ下がり、本人が追って西の端 (−384,±200) まで出て

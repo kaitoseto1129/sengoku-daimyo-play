@@ -557,18 +557,36 @@ export function hubScreen(G, game, o) {
   // K1345（12/23 kaito「古い体は二度と見たくない」）：本物の体（K697・K697S・K705）が読めるまでは、古い骨の人（胴丸のスキャン）も部品の体も見せずに隠して待つ。?k1345home=0 で前
   const K1345HOME = !/[?&]k1345home=0(&|$)/.test(location.search);
   // 今の姿は骨の入った本物の人（実写の顔・胴丸・陣笠）で。素材がまだなら読んでから描き直す（読むまでは簡単な形）
+  // K1449（12/24 あいみ「ホームに本人の姿が無い」）：体・胴丸・兜・武将の具足まで全部（約50MB）読み終えるまで絵を隠したので、遅い回線では一分ほど真ん中が空のままだった。
+  //   その間は、同じ体・同じ向き・同じカメラで前もって描いた一枚（assets/home/k1449_me*.webp・縦 720）を同じ所に敷き、3D が出たら外す。読めなかった時も空にせず敷いたまま。?k1449=0 で前
+  const still = cv && !o.noPreview && !(globalThis.__k71off ? globalThis.__k71off('k1449') : true) ? k1449Still(G, cv) : null;
   if (cv && !o.noPreview) import('./preview.js').then(async ({ Preview }) => {
     if (!cv.isConnected) return; freePv(); pv = new Preview(cv); if (!pv.renderer) { pv = null; return; }
     // 指で左右になぞって回して見る（kaito 11/3 AC）
     // K685：雑兵・足軽は身分どおりの姿（rankDress）。骨の人が読めるまでは箱の人形を見せない（kaito の最初の一人が平たい顔・桃色の箱の腕だった）
-    const p = pv, rd = { rankDress: true }; p.grab(); p.setLook(G, rd); if ((!K1345HOME || p.bestReady()) && p.faceFront()) { if (!p.bestReady()) p.loadGeneral().then(() => { if (p === pv && cv.isConnected) { p.setLook(G, rd); p.faceFront(); } }).catch(() => {}); return; }   // 12/15 本物の体がまだなら読んでから描き直す
+    const p = pv, rd = { rankDress: true }; p.grab(); p.setLook(G, rd); if ((!K1345HOME || p.bestReady()) && p.faceFront()) { still?.remove(); if (!p.bestReady()) p.loadGeneral().then(() => { if (p === pv && cv.isConnected) { p.setLook(G, rd); p.faceFront(); } }).catch(() => {}); return; }   // 12/15 本物の体がまだなら読んでから描き直す
     cv.style.visibility = 'hidden';
-    await p.loadGeneral().catch(() => {}); if (p !== pv || !cv.isConnected) return; p.setLook(G, rd); p.faceFront();
-    cv.style.visibility = '';
+    await p.loadGeneral().catch(() => {}); if (p !== pv || !cv.isConnected) return; p.setLook(G, rd); const ok = p.faceFront();
+    if (still) { if (!ok) return; p.renderer.render(p.scene, p.camera); }   // K1449：本物の体が出せない時は敷いた絵のまま（部品の人形は出さない）
+    cv.style.visibility = ''; still?.remove();
   }).catch(() => {});
   if (!('ontouchstart' in window)) $q('#hub-go').focus({ preventScroll: true });
 }
 const $q = (sel) => document.querySelector('#screen ' + sel);
+// K1449：位の段（player.js の gearStep と同じ）の絵。具足の形を直した時は絵も撮り直す。絵の字は無く、読み上げにも出さない
+const K1449_IMG = ['k1449_me0', 'k1449_me0', 'k1449_me2', 'k1449_me3', 'k1449_me4', 'k1449_me5'];
+function k1449Still(G, cv) {
+  const n = K1449_IMG[G?.trialStep ?? tegaraStep(tegaraSeed(G || {}))];
+  if (!n) return null;
+  const im = document.createElement('img');
+  im.className = 'k1449'; im.alt = ''; im.decoding = 'async'; im.setAttribute('aria-hidden', 'true');
+  // 3D の画と同じ箱（縦の画角が同じなので、縦をそろえて真ん中に置けば重なる）
+  im.style.cssText = `position:absolute;left:50%;transform:translateX(-50%);top:${cv.offsetTop}px;width:auto;height:${cv.offsetHeight}px;max-width:none;pointer-events:none`;
+  im.onerror = () => im.remove();
+  im.src = new URL(`../assets/home/${n}.webp`, import.meta.url).href;
+  cv.before(im);
+  return im;
+}
 // K595・K598：上の 銭・小判 と、武将登用の「無料×N」。銭は問屋（tonya.js の zeniOf）が持ち主、まだ無い時は今の手元の銭（文）。
 //   小判と無料の数はオンラインの箱（online/house.js・toyo_rules.js）から後で読む（ホームを開く速さを落とさない）
 const FREE_SHOW = 5;

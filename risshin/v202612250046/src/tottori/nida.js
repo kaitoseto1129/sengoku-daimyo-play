@@ -78,6 +78,7 @@ function nearBank(rt, at, r) {
 const K1211TT = !/[?&]k1211tt=0(&|$)/.test(globalThis.location?.search || '');
 const K1219POP = !/[?&]k1219pop=0(&|$)/.test(globalThis.location?.search || '');
 const K1223ND = !/[?&]k1223bank=0(&|$)/.test(globalThis.location?.search || '');
+const K1225ND = !/[?&]k1225nd=0(&|$)/.test(globalThis.location?.search || '');
 function bankAt(rt) {
   // 11/18 クラウド持ち主（act bot「142秒 俵の列（歩けない地面）」）：ピンを立てる所が歩けない地面だった。
   //   (-50,-56) から一番近い、歩けて緩い岸の点へ寄せる（荷揚げ場の岸道の内に限る）。
@@ -138,7 +139,9 @@ function start(rt, K, done) {
     if (preOK) for (const g of [porters, escort]) { g.aggro = g._ndAggro ?? g.aggro; g.noAI = false; for (const u of g.units) u.noTarget = false; }
     F.nidaGroups = [porters, escort, F.hide];
     // 12/23 クラウド 鳥取の持ち主（act bot --mobile 0132：この段が三秒で済み本人の討ち取り0＝本人の組が護衛を先に討った）：護衛と崖の助けの兵は本人でない兵の刃を三割五分に（共通の npcTakeMult・?k1223bank=0 で前）
-    if (K1223ND) escort.npcTakeMult = 0.35;
+    // 12/25 00 UTC クラウド 鳥取の持ち主（act bot --mobile 0003 の二秒の跡：本人が岸の印に着いた 164秒には護衛十のうち六が味方の組に討たれ、
+    //   七秒で残り四が崩れて段が済み本人の討ち1）：岩村の荷の護りと同じく、本人が着くまでは本人でない兵の刃を一割二分に、着いた後に三割五分へ（?k1225nd=0 で前）
+    if (K1223ND) escort.npcTakeMult = K1225ND ? 0.12 : 0.35;
     rt.marker('k15foe', centerOf(escort), '荷の護衛', { red: true, group: escort });
     const N0 = k15Live(escort);
     rt.banner('川上に俵の列', '揚げた米を、城へ担ぎ上げようとしている');
@@ -148,6 +151,7 @@ function start(rt, K, done) {
     const runT0 = rt.t;
     // 12/11 クラウド（act bot：岸の二十五〜三十五m 手前を回り続け、着く輪の十m に入らず八百秒この段のまま）：着く輪を二十六m に（来れば護衛が本人へ寄せる・?k1211tt=0 で前）
     k15Go(rt, 'nd-run', at, /[?&]k1211tt=0(&|$)/.test(globalThis.location?.search || '') ? 10 : 26, '川上で、俵を運ぶ人足と護衛を止めよ', '俵の列', () => {
+      if (K1223ND) escort.npcTakeMult = 0.35;
       k15Charge(rt, escort, at);
       rt.objProgress('main', `護衛 ${k15Live(escort)}／${N0}`);
       const t0 = rt.t;

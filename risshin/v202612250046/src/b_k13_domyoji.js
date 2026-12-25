@@ -1001,6 +1001,14 @@ function matabeiShot(rt) {
   // 11/18 04:10 クラウド kaito2（持ち主）：射線の通る射手を待つ間に頂の段が百秒近く延びた（act bot：t78 の後も又兵衛が 255秒まで生き、本人は頂の二十歩内）。
   //   待ち始めて十二秒を過ぎたら、丘の遮りを問わず九十歩内の伊達の鉄砲で撃つ（射撃と硝煙は実弾のまま）。
   if (F.shotWaitFrom == null) F.shotWaitFrom = rt.t;
+  // 12/25 00:20 UTC クラウド k13_domyoji の持ち主：act bot 2325 で又兵衛は命一割五分の床で十一秒、本人の二十二m 先に居たのに片倉の一斉射撃で果てた（名 味方1）。
+  //   弱った又兵衛の三十m 内に命三割より多い本人が居る間は、射撃を三十秒まで待つ（その間に上の②の寄せで又兵衛が本人へ馬を寄せ、本人が自ら討てる。
+  //   段の上限二百秒と締めは前のまま・数と強さは同じ・?k1225k13sw=0 で前）
+  if (v?.alive && !/[?&]k1225k13sw=0\b/.test(globalThis.location?.search || '') && rt.player.u.alive && rt.player.u.hp > rt.player.u.maxHp * 0.3 &&
+      v.hp < v.maxHp * 0.35 && Math.hypot(p.x - v.pos.x, p.z - v.pos.z) < 30) {
+    if (F.k13swFrom == null) F.k13swFrom = rt.t;
+    if (rt.t - F.k13swFrom < 30) { F.shotWaitFrom += 1; rt.after(1, () => matabeiShot(rt)); return; }
+  }
   const relaxed = rt.t - F.shotWaitFrom >= 12;
   const ready = () => {
     if (!v?.alive || !rt.player.u.alive || Math.hypot(p.x - TOP.x, p.z - TOP.z) >= 32 ||

@@ -15,7 +15,7 @@ import { mount3D, faceURL } from './japan3d.js';
 import * as N from './naisei.js';
 import { flatMap, K1429 } from './k1429_map.js';   // K1429（kaito 12/24「右の人のクオリティーあげて。地図もチープ」）：実の地形の地図と肖像の札（?try=1 の端末だけ・?k1429=0 で前）
 import { faceSrc, loadFaces } from './k1429_face.js';
-import { CSS1429 } from './k1429_css.js';
+import { CSS1429, CSS1428 } from './k1429_css.js';
 import { ODA_LINE, BATTLES } from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -902,7 +902,7 @@ body.rm .jp-threat, body.rm .jp-result { animation: none; }
 .jp-promo .jp-rc { max-height: calc(100% - 16px); overflow-y: auto; }
 @media (max-height: 520px) { .jp-promo .jp-rc { padding: 14px 18px; } .jp-promo .jp-rc h3 { margin: 4px 0; } .jp-promo .jp-open { margin: 6px 0; padding: 6px 10px; } }
 `;
-  if (K1429) st.textContent += CSS1429;
+  if (K1429) st.textContent += CSS1429 + (window.__k71off('k1428') ? '' : CSS1428);
   document.head.appendChild(st);
 }
 let active = null;

@@ -48,3 +48,12 @@ export const CSS1429 = `
 .k29 .jp-face.big { width: 72px; height: 72px; } .k29 .jp-hyo-head { grid-template-columns: 72px 1fr; }
 @media (max-height: 500px) { .k29l .ph, .k29l .ph::after { height: 190px; } .k29l .nm { top: 122px; } .k29l .nm b { font-size: 26px; } }
 `;
+// K1428（kaito 12/24「武将たちの顔が真っ暗なのが良くない」）：内政の地図の肖像の顔を明るく。621 枚の顔の明るさ（0〜255）は中央 106。
+//   特に暗い三枚（相馬義胤 35・宇喜多直家 50・堀秀村 68）はさらに上げる。絵は変えない。?k1428=0 で前
+const FACE = (id, v) => `.k29 .k29l .ph[style*="/${id}.webp"], .k29 .jp-face.k29f[style*="/${id}.webp"], .k29 img[src*="portrait/${id}.webp"] { filter: brightness(${v}); }`;
+export const CSS1428 = `
+.k29 .k29l .ph, .k29 .jp-face.k29f, .k29 img[src*="portrait/"] { filter: brightness(1.38) contrast(.95); }
+${FACE('soma_yoshitane', 2.6)}
+${FACE('naoie_ukita', 2.1)}
+${FACE('hori_hidemura', 1.8)}
+`;
