@@ -604,7 +604,10 @@ const domyoji = {
     if (!F.sanaH && rt.army.units.reduce((n, u) => n + (u.alive && !u.isStruct ? 1 : 0), 0) < 200) {
       F.sanaH = enemyGroup(rt, { faction: 'toyotomi', name: '真田信繁の備', anchor: { x: HONDA.x + 22, z: HONDA.z - 30 }, facing: Math.PI / 2, order: 'hold', aggro: 0, width: 16, morale: 100, noRout: true, formation: 'line', fleeDir: { x: -1, z: 0 },
         // 12/12 04:55 クラウド domyoji の持ち主（重さ・描かずの引っかかり測り：この備の十九人を一コマで組み 316秒のコマ 96ms）：信繁だけ今のコマ、残りは一コマ二人ずつ（数・並び・立つ所は同じ。?k1212dm=0 で前）
-        ...(DM_Q() ? { queue: 'rest', onFull: (gg) => { for (const u of gg.units) u.invuln = true; } } : {}) },
+        ...(DM_Q() ? { queue: 'rest', onFull: (gg) => { for (const u of gg.units) u.invuln = true; } } : {}),
+        // 12/25 00:20 UTC クラウド domyoji の持ち主（台帳 14909 の③：12/21 の本物の兵の上限百五十〔K1270〕で、誉田の見せ場の『真田信繁の備』は信繁と名の無い兵二人だけの筈＝赤備えの騎馬の並びが立たない）：
+        //   書いた人数まで本物で出す（共通の capKeep・一度きり。queue 'rest' は信繁だけを先に立てる呼びがあるので capKeepWait を付ける。渡らず・討てず・数と並びは前のまま・?k1225dms=0 で前）
+        ...(/[?&]k1225dms=0/.test(globalThis.location?.search || '') ? {} : { capKeep: 22, capKeepWait: true }) },
         dress([{ type: 'busho', n: 1, o: { name: '真田信繁', horse: true, invuln: true, hat: 'kabuto', haori: 0x8e1f16, flagScale: 1.3 } }, { type: 'cavalry', n: 6 }, { type: 'samurai', n: 2 }, { type: 'ashigaru', n: 14 }], SANADA));
       for (const u of F.sanaH.units) u.invuln = true;
       F.sanaH.stay = true; F.sanaH._home = { ...F.sanaH.anchor };

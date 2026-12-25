@@ -182,6 +182,7 @@ function roomFar(rt, extra) {
     const L = [], left = new Map();
     for (const u of rt.army.units) {
       if (!u.alive || u.gone || u.isPlayer || u.name || u.type === 'busho' || u.isStruct || u.civ || u.atk || u.target || u.group?.isPlayerSquad || u.type === 'gun' || u.type === 'bow') continue;
+      if (K11S2GN && u.group && u.group === rt.flags.s2G && (rt.flags.step || 0) <= 2) continue;   // 12/25：②の東の口の番の槍は柵を引く時まで外さない（下の K11S2GN）
       const dd = Math.hypot(u.pos.x - me.pos.x, u.pos.z - me.pos.z);
       if (dd > 60) L.push([dd, u]);
     }
@@ -205,6 +206,11 @@ const K11FQ = new WeakMap();   // 12/23 逃げる行き先を端の内に留め�
 //   もう一つ：残った四人は鉄砲二・弓二だった（共通の飛び道具の混ぜが槍の足軽を替えた）ので、口から二十五m で立ち止まって撃ち、本人へ寄らなかった。
 //   「槍が出てきた」の筋どおり、この組の足軽は替えない（o.keep・数は同じ）。?k11s2kp=0 で前
 const K11S2KP = !(typeof location !== 'undefined' && /[?&]k11s2kp=0\b/.test(location.search));
+// 12/25 00:30 UTC クラウド 真田丸の一時間の持ち主（14854 の残り「_spawnN 9 なのに立つのは四人」・新しい _k11_s2gone.mjs で despawn の呼び元を書いた）：
+//   置いたその半秒に、roomFar の終いの外し（本人から六十m より遠い名無しを遠い順・一組四人まで残す）が九人のうち五人を外し、
+//   続いて共通の遠い組の眠らせ（real_focus の sleepFarFor・fujin_place の freeRoom から）がもう一人を眠らせ、柵を引く前に三〜四人しか残らなかった。
+//   sallyHome と同じく②が済むまでこの組は外さない・眠らせない（noSleepFar）。置く時に丸の内の予備から同じ数を外し済み＝上限の内のまま。?k11s2gn=0 で前
+const K11S2GN = !(typeof location !== 'undefined' && /[?&]k11s2gn=0\b/.test(location.search));
 const SALLY_RE = /^(真田大助の隊|伊木遠雄の隊|真田の槍の二番手|東の口の真田の兵|東の口の番の槍)$/;
 function sallyHome(rt) {
   const me = rt.player?.u;
@@ -2274,7 +2280,7 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         if (Math.hypot(q.x - me.x, q.z - me.z) < 125) { rt.after(1, place); return; }
         if (isTouch) sallyFromReserve(rt, 8, 8);
         F.s2G = enemyGroup(rt, { faction: 'toyotomi', name: '東の口の番の槍', anchor: { x: q.x - 3, z: q.z + 3 }, fixed: true, popOk: true, capKeep: 9, order: 'hold', facing: GATE, width: 5, spacing: 1.3, aggro: 6, morale: 90, formation: 'yari' }, dress([uS(1), K11S2KP ? { ...uA(8), o: { keep: true } } : uA(8)], SANADA));   // keep：共通の飛び道具の混ぜ（mixList・yari_mae の rangedList）で槍を鉄砲・弓に替えない（下の K11S2KP）
-        if (F.s2G) F.s2G.stay = true;
+        if (F.s2G) { F.s2G.stay = true; if (K11S2GN) F.s2G.noSleepFar = true; }
       };
       rt.after(3, place);
     }
@@ -4486,12 +4492,24 @@ k11_sanadamaru.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
 // 12/24 10:10 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 0958 の 713秒 ★★ 惣構の備 1 二・十五人・attack・行き先無・(-8,-6)・散らし四秒前）：
 //   逆寄せの間は戦の update が止まり（jikanFrozen）、丸の内の惣構の備を持ち場に戻す見張りも散らしも回らない。始めの k780Hold の後に attack にされた組が一点に重なった
 //   → 逆寄せの間だけ毎コマ回る口（k780HoldTick）で、二秒おきに k780Hold と同じく丸の内の斬り合っていない attack の組を持ち場（hold）に戻す（数・強さは同じ・?k11wvh=0 で前）
+// 12/25 00:45 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 0034・708秒 ★★ 惣構の備 1 二・九人・attack・行き先0m・(3,-19)・qualityAbstract8・重なり5組）：
+//   上の見張りは的（g.focus）の有る組を外していたので、逆寄せの間に的へ向かう軽い兵の行き先で一点に重なったまま残った（12/24 11:30 の ?k11sf と同じ根の逆寄せの側）
+//   → 的が有っても、斬り合っていず半分より多くが〇・五m 内に重なった組は的を外してその場を持ち場に（数・強さは同じ・?k11wvs=0 で前）
+const K11WVS = !/[?&]k11wvs=0/.test(globalThis.location?.search || '');
+function k11WvStack(g) {
+  if (!K11WVS) return false;
+  const us = g.units.filter((u) => u.alive && !u.gone);
+  if (us.length < 5) return false;
+  let close = 0;
+  for (let i = 0; i < us.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(us[i].pos.x - us[j].pos.x, us[i].pos.z - us[j].pos.z) < 0.5) close++;
+  return close * 2 >= us.length;
+}
 if (!/[?&]k11wvh=0/.test(globalThis.location?.search || '')) k11_sanadamaru.k780HoldTick = (rt) => {
   const F = rt.flags, t = rt.army?.time || 0; if (t < (F._k11WvhT || 0)) return; F._k11WvhT = t + 2;
   for (const g of rt.army.groups) {
-    if (!g || g.team !== 1 || gone(g) || g.home || !g.count || g.order !== 'attack' || g.dest || g.focus || g.units.some((u) => u.alive && u.atk)) continue;
+    if (!g || g.team !== 1 || gone(g) || g.home || !g.count || g.order !== 'attack' || g.dest || (g.focus && !k11WvStack(g)) || g.units.some((u) => u.alive && u.atk)) continue;
     const c = g.center(); if (rOf(c.x, c.z) > FENCE_R + 6) continue;
-    g.order = 'hold'; g.fixed = true; g.assault = null; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z };
+    g.order = 'hold'; g.fixed = true; g.assault = null; g.keepMoveOrder = false; g.anchor = { x: c.x, z: c.z }; g.focus = null;
     for (const u of g.units) { u.moveTo = null; u.aiT = 0; }
   }
 };
