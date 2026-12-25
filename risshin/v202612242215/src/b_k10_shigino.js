@@ -254,6 +254,14 @@ const K10NH_OLD = typeof location !== 'undefined' && /[?&]k10nh=old/.test(locati
 //   撃ち続けて残りを討ち、本人の討ちは一。二度目の一斉射の後は槍の突き入れ（安田「煙の晴れぬうちに槍を揃えて突き入れ」）＝本人が三人討つか七十秒まで、
 //   味方の鉄砲の組は撃ち止め（本人の手勢は除く）、来援は本人でない刃に二倍固い（defMultNpc・本人の刃と数は同じ）。?k10s4q=old で前
 const K10S4Q_OLD = typeof location !== 'undefined' && /[?&]k10s4q=old/.test(location.search);
+const K10S4MZ_OLD = typeof location !== 'undefined' && /[?&]k10s4mz=old\b/.test(location.search);
+// 段④で本人が三人討つか百十秒まで、水原の撃ち放題を控える間か（来援が尽きた後は控えない）
+function s4mzHold(rt, F) {
+  if (K10S4MZ_OLD || F.step !== 4 || F.back4) return false;
+  const h = (rt.stats?.kills || 0) - (F.k4 ?? (rt.stats?.kills || 0)) < 3 && rt.t - F.stepT <= 110 && [F.wata, F.kimu].some(live);
+  if (h) F._s4mzH = true;
+  return h;
+}
 function s4quiet(rt, F, q) {
   if (K10S4Q_OLD || q === !!F._s4q) return;
   F._s4q = q;
@@ -1733,7 +1741,10 @@ html:root body #hud#hud#hud.shigino-goals #h-prog#h-prog.goal-mode .pg-goals h3 
           F.volleyTry = rt.t;
           this.volley(rt);
           // 射列が未到着・射程外・全筒不発の間は「撃つな」を守る。
-          if (F.shot > 0) for (const g of [F.mzN, F.mzS]) g.fire = true;
+          // 12/25 01:15 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 0050・0101：段④の本人の討1〜2。足跡〔POSLOG の段④・死に際に一番近かった者〕＝来援十八人のうち
+          //   水原の鉄砲が一度目の一斉射の後の撃ち放題で十七〜三十一秒に四人・都合八人を討ち、本人の前に残る数が減っていた）：本人が三人討つか百十秒までは、一斉射（下知の二度）の外の
+          //   水原の撃ち放題を控えさせ、その後に撃ち放題へ戻す（一斉射の数・煙・音・来援の固さは同じ）。?k10s4mz=old で前
+          if (F.shot > 0) for (const g of [F.mzN, F.mzS]) g.fire = !s4mzHold(rt, F);
           if (F.shot === 1 && !F.counterOrdered) {
             F.counterOrdered = true;
             const stepT = F.stepT, player = rt.player.u;
@@ -1877,6 +1888,7 @@ html:root body #hud#hud#hud.shigino-goals #h-prog#h-prog.goal-mode .pg-goals h3 
       const w4 = /[?&]k10s4w=old\b/.test(globalThis.location?.search || '') ? 70 : 110;
       const mineOk4 = mine4 >= 3 || rt.t - F.stepT > w4 || pushedPast || reliefGone;
       s4quiet(rt, F, F.shot >= 2 && mine4 < 3 && rt.t - F.stepT <= w4 && !reliefGone);
+      if (F.shot > 0 && F._s4mzH && !s4mzHold(rt, F) && !F._s4q) { F._s4mzH = false; for (const g of [F.mzN, F.mzS]) if (g && g.fire === false) g.fire = true; }
       s4tough(F, mine4 < 3 && rt.t - F.stepT <= w4, rt);
       // 12/23 23:55 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 2329・2338 の足跡〔段④の頭の来援と本人の x〕：段④の頭で来援十三〜二十一人は二の柵の跡 (x≈3〜19) で
       //   須田・安田の手と斬り合い、本人は水原の鉄砲の後ろ (x≈105) から八十m あまりを歩く間に、三十九秒で来援が尽き（reliefGone）本人の討2・もう一本は百十秒の刻限で討1）：
@@ -1885,7 +1897,11 @@ html:root body #hud#hud#hud.shigino-goals #h-prog#h-prog.goal-mode .pg-goals h3 
       if (!/[?&]k10s4far=old\b/.test(globalThis.location?.search || '') && F._s4t) {
         let dm = 1e9; for (const g of [F.wata, F.kimu]) if (g) for (const u of g.units) if (fighting(u)) dm = Math.min(dm, dist(u.pos, P.pos));
         const far = dm > 30;
-        if (far !== !!F._s4far) { F._s4far = far; for (const g of [F.wata, F.kimu]) if (g && g._s4gg !== undefined) { g.npcTakeMult = far ? 0.02 : 0.2; g.gunGuard = far ? 40 : 8; } }
+        // 12/25 01:25 UTC クラウド 鴫野の一時間の持ち主（水原の撃ち放題を控えた後の act bot 0104 二本：段④は百十秒の刻限まで続き本人の討2・2。来援は本人の五〜十一m に居るのに、
+        //   榊原の後詰・行軍の列・丹羽の後詰・手勢の刃が来援を十人あまり討った＝〇・二倍でも刃の数で削られる）：本人が近い時も段④の間は本人でない刃を〇・〇七倍に（本人の刃・数・動きは同じ）。?k10s4nt=old で前
+        const nearM = /[?&]k10s4nt=old\b/.test(globalThis.location?.search || '') ? 0.2 : 0.07;
+        F._s4far = far;
+        for (const g of [F.wata, F.kimu]) if (g && g._s4gg !== undefined) { g.npcTakeMult = far ? 0.02 : nearM; g.gunGuard = far ? 40 : 8; }
       } else F._s4far = false;
       if (!F.back4 && (k >= Math.round(F.w4N * 0.6) || pushedPast || reliefGone || reliefStuck) && repelled && mineOk4 && (F.playerFight4 || pushedPast || reliefGone || rt.t - F.stepT >= 90) && atHold4f) {
         s4quiet(rt, F, false); s4tough(F, false, rt);

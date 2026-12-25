@@ -66,6 +66,8 @@ const K1212CW = !(typeof location !== 'undefined' && /[?&]k1212cw=0\b/.test(loca
 //   ただし柵の守りと新手は本人でない者の刃に六倍・矢玉に三倍固く（共通の defMultNpc・missileCover）、先手だけで柵を崩さない（kaito_play_1211 の16・17 は保つ）。?k1219a=0 で前
 const K1225SN = !(typeof location !== 'undefined' && /[?&]k1225sn=0\b/.test(location.search));   // 柵の段：丸墓山の脇から遅れて歩く先手を竹束の陰へ
 const K1219A = !(typeof location !== 'undefined' && /[?&]k1219a=0\b/.test(location.search));
+// 12/25 クラウド 忍城の持ち主 K1225OI：退く段に柵の口から深田へ追い討つ城兵（本物の十人）。?k1225oi=0 で前
+const K1225OI = !(typeof location !== 'undefined' && /[?&]k1225oi=0\b/.test(location.search));
 const npcHard = (g) => { if (K1219A && g) { g.defMultNpc = 6; g.missileCover = 3; } return g; };
 export function start(rt, C) {
   const F = rt.flags, W = rt.world;
@@ -219,6 +221,17 @@ export function retreat(rt, C) {
     if (K.toki) { K.toki.stay = true; K.toki.directOrders = true; }
     rt.after(1.5, () => { if (F.step === 2) rt.army.play('eshout', at, 1.2); });
   }
+  // 12/25 01 UTC クラウド 忍城の持ち主 K1225OI（天王寺の関所 段2〔退き〕敵 100m 0・少ない77%：柵の内の鬨の十四人は狙えない飾りで、退く背に城方が一人も来ない）：
+  //   史実でも寄せ手は深田に足を取られて押し返された。柵の口から城兵十人（侍二・足軽八）が深田へ追い討ちに出て、退く列の尻と本人へ掛かる。
+  //   足は深田で遅く（2.6）、刃は浅い（一割二分・命は三割で止まる段のまま）。柵から五十m か四十五秒で柵へ引き返す。退く道を塞ぐ数には入れない。
+  if (K1225OI && !K.oi) {
+    const at = { x: K.saku.x + K.d.x * 3, z: K.saku.z + K.d.z * 3 };
+    K.oi = enemyGroup(rt, { faction: 'narita', name: '深田へ追い討つ城兵', anchor: at, facing: Math.atan2(-K.d.x, -K.d.z), width: 5, noRout: true, formation: 'line', morale: 90,
+      order: 'move', dest: { x: K.saku.x - K.d.x * 8, z: K.saku.z - K.d.z * 8 }, speed: 2.6, aggro: 8, seekRange: 8, dmgMult: 0.12, fire: false },
+    C.dress([{ type: 'samurai', n: 2 }, { type: 'ashigaru', n: 8 }], C.HOJO));
+    if (K.oi) { loosen(K.oi); npcHard(K.oi); K.oi.popOk = true; K.oi.stay = true; K.oi.directOrders = true; K.oiT = rt.t; K.oiNext = 0;
+      rt.after(2.2, () => { if (F.step === 2) { rt.army.play('eshout', at, 1.3); rt.say('石田勢の足軽', '城兵が柵から出たぞ！　深田まで追うて来る！', 3); } }); }
+  }
   rt.say('使番', '前衛を引け！　三成様の御下知じゃ。力攻めはならぬ、丸墓山の本陣へ戻れ！', 3.6);
   rt.after(4.2, () => rt.say(nm(rt), '土手一本では、寄せても寄せても上から撃たれる……', 3.2));
   rt.after(16, () => { if (F.step === 2) rt.say('石田勢の足軽', '深田に足を取られて、半分も戻れぬわ', 3); });
@@ -261,7 +274,7 @@ function startNight(rt, C) {
   const F = rt.flags, K = F.chi;
   if (F.step !== 2 || !K.nightReady) return;
   K.nightReady = false;
-  for (const g of [K.foe, K.foe2, K.toki, ...(K.shot || []), K.ally]) if (g) for (const u of g.units) if (u.alive && !u.gone) rt.army.despawn(u);
+  for (const g of [K.foe, K.foe2, K.toki, K.oi, ...(K.shot || []), K.ally]) if (g) for (const u of g.units) if (u.alive && !u.gone) rt.army.despawn(u);
   if (K.clash?.mesh) K.clash.mesh.visible = false;
   rt.banner('その夜　石田堤の普請', '浅瀬の口で、堤を築く者たちを守れ');
   C.def.night(rt);
@@ -434,6 +447,21 @@ export function tick(rt, dt, C) {
       }
       for (const o of foes) if (o.alive && !o.gone && o.target && o.target !== P) { o.target = null; o.atk = null; o.swing = null; o.bind = null; }
     }
+    // K1225OI：追い討つ城兵は、一秒ごとに退く側の一番柵寄りの者（本人か組・列の尻）へ行き先を置き直す。柵から五十m か四十五秒で柵へ引き返す
+    if (K.oi && C.live(K.oi) && !K.oiBack && rt.t >= (K.oiNext || 0)) {
+      K.oiNext = rt.t + 1; const g = K.oi;
+      let best = null, bd = 1e9;
+      const cand = [P, ...(K.ally?.units || [])];
+      for (const sg of rt.squadGroups || []) for (const s of sg.units) cand.push(s);
+      for (const o of cand) { if (!o || !o.alive || o.gone || !o.pos) continue; const d = Math.hypot(o.pos.x - K.saku.x, o.pos.z - K.saku.z); if (d < bd) { bd = d; best = o; } }
+      const far = g.units.some((u) => u.alive && !u.gone && Math.hypot(u.pos.x - K.saku.x, u.pos.z - K.saku.z) > 50);
+      if (!best || far || rt.t - K.oiT > 45) {
+        K.oiBack = true; g.order = 'move'; g.dest = { x: K.saku.x + K.d.x * 4, z: K.saku.z + K.d.z * 4 }; g.aggro = 0; g.seekRange = 0;
+        g.onArrive = (q) => { q.onArrive = null; q.order = 'hold'; };
+        for (const u of g.units) if (u.alive && !u.gone) { u.target = null; u.atk = null; u.swing = null; u.bind = null; u.charging = false; u.moveTo = null; u.aiT = 0; }
+        rt.say('石田勢の侍', '城兵が引いてゆく。深田より先へは来ぬ', 2.8);
+      } else { g.order = 'move'; g.dest = { x: best.pos.x, z: best.pos.z }; }
+    }
     // 11/18 見回り（act bot：退く段が181秒＝八段で一番長い。浅瀬を抜けた後、堤の上を百十 m 歩くだけの間が続いた）：
     //   本人が浅瀬を抜けて石田堤の付け根（DIKE2 の初めの点）に着き、三十歩の内に敵がいなければ、暗転の間に丸墓山の下へ（軍議はそこで始まる）
     // 11/18 夜50-42（描かずの通し 1066秒の回：退く段が161秒。浅瀬の中で迷った）：段から九十秒、柵から二十歩離れ十五歩内に敵がいなければ、居所を問わず同じ暗転で丸墓山の下へ
@@ -441,7 +469,7 @@ export function tick(rt, dt, C) {
     if (!K.council && !K.skipDike && P.alive && (C.near(P.pos, { x: C.DIKE2[0][0], z: C.DIKE2[0][1] }, 8) || rt.t - F.stepT > 90 && !C.near(P.pos, K.saku, 20))) {
       const radius = C.near(P.pos, { x: C.DIKE2[0][0], z: C.DIKE2[0][1] }, 8) ? 30 : 15;
       let blocked = false;
-      for (const o of rt.army.units) if (o.team !== P.team && o.alive && !o.gone && !o.fleeing && !o.noTarget && !o.downed && !(K.retreatFoes.has(o) && !C.near(P.pos, K.saku, 20)) && Math.abs(o.pos.y - P.pos.y) < 3 && C.near(o.pos, P.pos, radius)) { blocked = true; break; }
+      for (const o of rt.army.units) if (o.team !== P.team && o.alive && !o.gone && !o.fleeing && !o.noTarget && !o.downed && !(K.retreatFoes.has(o) && !C.near(P.pos, K.saku, 20)) && !(K.oi && o.group === K.oi) && Math.abs(o.pos.y - P.pos.y) < 3 && C.near(o.pos, P.pos, radius)) { blocked = true; break; }
       if (!blocked) {
       K.skipDike = true;
       C.warp(rt, C.MARU.x - 10, C.MARU.z - 9, Math.atan2(10, 9), '丸墓山へ移る', () => {

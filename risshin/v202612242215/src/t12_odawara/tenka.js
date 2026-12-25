@@ -107,8 +107,10 @@ function japanMap(rt, dur = 16) {
   rt.after(dur, () => { wrap.style.opacity = '0'; rt.after(1.3, () => { closed = true; cancelAnimationFrame(raf); wrap.remove(); }, true); }, true);
   const close = () => { closed = true; cancelAnimationFrame(raf); wrap.remove(); };
   // 12/24 直し6（K582 二戦目の時切れ）：地図の途中で戦が片付くと上の rt.after が止まり、画面いっぱいの面が残った。次の戦は「画面が塞がれている」
-  //   （veil_pause.js）と読まれ、本人も軍も止まったまま時切れになった。戦の片付けで外す。?try=1 の端末で効き、?k1224tk=0 で前
-  if (!(globalThis.__k71off ? globalThis.__k71off('k1224tk') : /[?&]k1224tk=0/.test(globalThis.location?.search || ''))) { const dispose = rt.dispose.bind(rt); rt.dispose = (...args) => { close(); return dispose(...args); }; }
+  //   （veil_pause.js）と読まれ、本人も軍も止まったまま時切れになった。戦の片付けで外す。?k1224tk=0 で前
+  //   12/25 01:40 UTC：?try=1 の裏のままでは既定の端末で効かず、act bot --n=2 の二戦目が千二百六十秒ずっと覆い（#0d1720 の面）の下で止まった（POSLOG の veiled=1）。
+  //   片付けの時に一度だけ走る直しで重さは増えないので、既定で効かせる
+  if (!/[?&]k1224tk=0/.test(globalThis.location?.search || '')) { const dispose = rt.dispose.bind(rt); rt.dispose = (...args) => { close(); return dispose(...args); }; }
   return close;
 }
 

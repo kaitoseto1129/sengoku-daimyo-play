@@ -186,6 +186,7 @@ const K1219TF_OFF = /[?&]k1219tf=0/.test(globalThis.location?.search || '');
 const K1219RG_OFF = /[?&]k1219rg=0/.test(globalThis.location?.search || '');
 // 12/19 09:40 UTC 天王寺砦の持ち主：後詰の段で門前が空き「門前を守る あと8秒」の数え中も、毎コマ「！信長の列が危うい。信長の傍へ寄り、敵を払え」で上書きされ、
 //   払う敵が居ないのに警めの札が出て数えが見えなかった（描かずの跡 82〜90秒）。数えの間は警めを出さない。?k1219sc=0 で前
+const K1225PJ_OFF = typeof location !== 'undefined' && /[?&]k1225pj=0(&|$)/.test(location.search);   // 12/25 列を揃える段の六十m 内の待ちを前の六十秒に戻す旗
 const K1219SC_OFF = typeof location !== 'undefined' && /[?&]k1219sc=0(&|$)/.test(location.search);   // 12/19 番所の裏に着いた時の二組目の門徒を前に戻す旗
 const K1223_NB_OFF = typeof location !== 'undefined' && /[?&]k1223nb=0(&|$)/.test(location.search);   // 12/23 救援の段の信長の手を寄せ手にだけ固くするのを前に戻す旗
 const K1219RC_OFF = typeof location !== 'undefined' && /[?&]k1219rc=0(&|$)/.test(location.search);   // 12/19 道の見通しで柵を先に見る直し（答えは同じ）を前に戻す旗
@@ -5724,7 +5725,9 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       const playerIn2 = playerIn || F.step === 2.75 && elapsed >= 30 && d < 22 && inPoly(SOTO_POLY, p.x, p.z) && !/[?&]k1223pi=0/.test(globalThis.location?.search || '');
       // 12/23 10:35 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 1010：上の直しの後も、列を揃える段で印の二十二m の外か門の内の外に居て
       //   段が百十〜千秒進まず時切れ〔失〕・五本に一本）：この段で六十秒待った後は、印の六十m 内（砦の南の門の前後）に居れば並んだとみなして打って出る（?k1223pj=0 で前）
-      const playerIn3 = playerIn2 || F.step === 2.75 && elapsed >= 60 && d < 60 && !/[?&]k1223pj=0/.test(globalThis.location?.search || '');
+      // 12/25 02:00 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 0137＝169秒〔失〕「信長の隊が退き、救援が崩れた」：列を揃える段で本人が門の外の十二m 南 (6,-31)・
+      //   印の二十六m に四十秒立ち、六十秒の待ちが明ける一秒前に、門の外で待つ信長の手が寄せ手に削られて負けた）：待ちを三十秒に詰める（?k1225pj=0 で前の六十秒）
+      const playerIn3 = playerIn2 || F.step === 2.75 && elapsed >= (K1225PJ_OFF ? 60 : 30) && d < 60 && !/[?&]k1223pj=0/.test(globalThis.location?.search || '');
       const joined = (F.step === 2.75 ? playerIn2 : playerIn) && !u.gone && !u.dying && !u.woundOut && !u.fleeing && nobuIn && inside >= 6;
       // 自分が門から一歩離れても、救援の入城待ちを数え直さない。
       F.joinWait = !nobuIn || inside < 6 ? (F.joinWait || 0) + span : 0;

@@ -56,7 +56,7 @@ import { realCapOf, REALCAP_Q } from './device_tier.js';
 import { pruneFar } from './depth_reserve.js';
 // 11/28 18:20 クラウド 有岡の持ち主（K564 記憶・iPhone 4GB 見なし ?mem=4＝本物の兵の予算205）：開幕295人・後詰の足し手も228まで足していた。
 //   予算のある携帯だけ、後から足す上限（228）と開幕の滝川の控え・旗本を予算へ寄せる。予算なし（250）は今まで通り228・控え・旗本25。
-const K1455 = !(globalThis.__k71off ? globalThis.__k71off('k1455') : true);   // 辻に居て敵がいなければ段を進める（下の quietNear・b_depth.js）
+const K1455 = !/[?&]k1455=0(&|$)/.test(globalThis.location?.search || '');   // 12/25 00時 クラウド 有岡の持ち主：?try=1 の裏から既定へ（既定の道で③の止まりが 2315・0031 と続けて出た＝十六分の時切れ）   // 辻に居て敵がいなければ段を進める（下の quietNear・b_depth.js）
 const ariAddCap = (rt) => Math.min(228, realCapOf(rt.def) - 22);
 import { dirtTex, stoneTex } from './nature.js';
 import { RANKS } from './state.js';
@@ -4989,6 +4989,7 @@ function ariAllyBlade(rt, dt) {
 //   三人に絞る手（19:20）は3本とも倒れて効かず）。③④の辻の段の間だけ、この三つの備は持ち場の二十五m より先へ追わない（持ち場の前で構え、
 //   来た相手とはそこで戦う。本人が持ち場の二十m 内へ踏み込めば前の通り）。辻で向き合うのは筋書きの組（辻を固める・久左衛門の手）。数・刃は同じ。?k1212lsh=0 で前
 const ARI_LSH_ON = !/[?&]k1212lsh=0(&|$)/.test(globalThis.location?.search || '');
+const ARI_RW_ON = !/[?&]k1225rw=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_LSH_ROW = /^荒木の城兵 (侍町の南|侍町の南寄り|辻の奥 南)/;
 const ARI_LSH_HOME = [{ x: -310, z: -30 }, { x: -310, z: 10 }, { x: -260, z: -20 }];   // fujin_layout.js ar13・ar14・ar16
 function ariRowLeash(rt) {
@@ -5000,7 +5001,10 @@ function ariRowLeash(rt) {
     if (!g || g.team !== 1 || !ARI_LSH_ROW.test(g.name || '')) continue;
     // 持ち場は布陣の表の元の所（_fjR は前へ出す時に書き換わる＝中学生 bot 273秒：辻の奥 南が辻の南 (-351,-57) まで来て倒した）
     const h = ARI_LSH_HOME[/侍町の南寄り/.test(g.name) ? 0 : /侍町の南/.test(g.name) ? 1 : 2];
-    const near = Math.hypot(me.pos.x - h.x, me.pos.z - h.z) < 20;
+    // 12/25 00時 クラウド 有岡の持ち主（act bot --mobile 2322：焼け跡で『侍町の南寄り 一』十一人が本人の七〜十二m に居るのに hold のまま寄らず、四十八秒で本人の討1）：
+    //   本人が組の真ん中の十四m 内まで来たら綱を外し、目の前の相手とは斬り合う（遠くから寄せて重ねる所は今のまま綱で止める）。?k1225rw=0 で前
+    const c = ARI_RW_ON && g.center?.();
+    const near = Math.hypot(me.pos.x - h.x, me.pos.z - h.z) < 20 || c && Math.hypot(me.pos.x - c.x, me.pos.z - c.z) < 14;
     if (!on || near || g.routed) {
       if (g._ariLsh) { const L = g._ariLsh; g._ariLsh = null; g.order = L.order; g.seekRange = L.seek; g.anchor = L.anchor; }
       continue;

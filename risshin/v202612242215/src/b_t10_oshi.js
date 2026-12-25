@@ -739,7 +739,7 @@ const t10_oshi = {
     [2, (rt) => chikara.retreat(rt, C)],
     [3, function (rt) {
       const K = rt.flags.chi;
-      for (const g of [K?.foe, K?.foe2, ...(K?.shot || []), K?.ally]) if (g) for (const u of g.units) if (u.alive && !u.gone) rt.army.despawn(u);
+      for (const g of [K?.foe, K?.foe2, K?.oi, ...(K?.shot || []), K?.ally]) if (g) for (const u of g.units) if (u.alive && !u.gone) rt.army.despawn(u);
       if (K?.clash?.mesh) K.clash.mesh.visible = false;
       this.night(rt);
     }],
@@ -1471,7 +1471,11 @@ const t10_oshi = {
     //   本人に掛かる筋書きの寄せの組だけ、書いた人数まで出す（共通の capKeep・道明寺と同じ）。?k1223ck=0 で前
     if (K1223CK && !rt.flags._ckOshi && rt.army?.spawnSteps) {
       rt.flags._ckOshi = true;
-      const A = rt.army, orig = A.spawnSteps, KEEP = { '城の夜討ち': 10, '堰へ寄せる城兵': 10, '堤の上の城兵': 8, '切れ口へ寄せる城兵': 9, '舟で寄せた城兵': 9, '城から出た新手': 10 };
+      const A = rt.army, orig = A.spawnSteps, KEEP = { '城の夜討ち': 10, '堰へ寄せる城兵': 10, '堤の上の城兵': 8, '切れ口へ寄せる城兵': 9, '舟で寄せた城兵': 9, '城から出た新手': 10, '深田へ追い討つ城兵': 10 };
+      // 12/25 01 UTC クラウド 忍城の持ち主 K1225FK（act bot 0046 の二戦目〔失〕1280秒：続きの段「舟の鉄砲を討て」で本人が佐間口 (-57,-69) に四百秒立ち、
+      //   二十五m 内に舟の鉄砲組が一人も来ず K780 の負け。傍には開城で城を出る成田の者二十余と槍を伏せた城兵九が並び、上限 150 で舟の組が削られていた）：
+      //   続きの段の二組も書いた人数（S2A9＝十一・S2A4G3＝九）まで出す。数と強さは前の作りどおり。?k1225fk=0 で前
+      if (!(typeof location !== 'undefined' && /[?&]k1225fk=0\b/.test(location.search))) { KEEP['舟の鉄砲組'] = 9; KEEP['開城を肯ぜぬ城兵'] = 11; }
       // 12/24 20 UTC クラウド 忍城の持ち主 K1224SK（天王寺の関所 ✕ 点24・柵の段の本人の百m の味方 9・斬り合い0）：柵の口で本人と並んで斬り合う「石田勢の先手」十七人も
       //   上限 150（布陣の味方の大軍で埋まる）で二人に削られ、柵の段は本人の傍の味方が一人二人だった。この組も書いた人数まで出す（味方・数と強さは前の作りどおり）。?k1224sk=0 で前
       const KEEP0 = K1224SK ? { '石田勢の先手': 17 } : {};

@@ -3312,7 +3312,10 @@ const tano = {
         //   兵の半分より多い組が〇・六m 内に重なったまま六秒三m も動かなければ、その場で構えさせて保つ（?k1219as=0 で前）
         if (g && !g._tanoParkAt && !K1219AS_OFF && g.team === 0 && (g.order === 'attack' || g.order === 'move') && !g.routed && g.count && typeof g.name === 'string' && g.name.includes('後備え') && !g.isPlayerSquad) {
           const c = g.center();
-          if (Math.hypot(c.x - P0.x, c.z - P0.z) > 60 && !g.units.some((u) => u.alive && u.atk)) {
+          // 12/25 02:00 UTC クラウド 田野の持ち主（act bot --mobile 2329-3 の362秒 ★★『滝川の後備え 12 一』十三人 attack・行き先10m・重なり22組・(-102,34)・省いた考え10・散らし四秒前）：
+          //   本人から四十五〜六十m の重なった後備えは、構えさせ（六十m から）にも上の hold 直し（三秒ごとの散らしで真ん中が揺れ数えがやり直し）にも掛からなかった
+          //   → 重なりを見て構えさせるのは四十五m から（近づいて外すのと同じ物差し・?k1225as=0 で前）
+          if (Math.hypot(c.x - P0.x, c.z - P0.z) > (K1225AS_OFF ? 60 : 46) && !g.units.some((u) => u.alive && u.atk)) {
             const al = []; for (const u of g.units) if (u.alive && !u.gone && !u.downed && !u.mounted) al.push(u);
             let pr = 0; for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) { const dx = al[i].pos.x - al[j].pos.x, dz = al[i].pos.z - al[j].pos.z; if (dx * dx + dz * dz < 0.36) pr++; }
             const s = g._tanoAsSt;
@@ -3761,6 +3764,7 @@ const K1224MV_OFF = /[?&]k1224mv=0(&|$)/.test(globalThis.location?.search || '')
 const K1224UM_OFF = /[?&]k1224um=0(&|$)/.test(globalThis.location?.search || '');
 const K1224AN_OFF = /[?&]k1224an=0(&|$)/.test(globalThis.location?.search || '');
 const K1224AO_OFF = /[?&]k1224ao=0(&|$)/.test(globalThis.location?.search || '');
+const K1225AS_OFF = /[?&]k1225as=0(&|$)/.test(globalThis.location?.search || '');
 const K1224NU_OFF = /[?&]k1224nu=0(&|$)/.test(globalThis.location?.search || '');
 const K1224AM_OFF = /[?&]k1224am=0(&|$)/.test(globalThis.location?.search || '');
 const K1224NW_OFF = /[?&]k1224nw=0(&|$)/.test(globalThis.location?.search || '');
