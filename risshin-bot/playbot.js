@@ -22,7 +22,7 @@ import { idleWatch } from './bot_idle.js';
 import { popStats } from './pop_watch.js';
 
 const Q = new URLSearchParams(location.search);
-const F76HETSUGI = /[?&]f76hetsugi=1(?:&|$)/.test(location.search);   // 12/25 F76：負けた後の結果の札から次の戦へ進む（既定切）
+const F76HETSUGI = !/[?&]f76hetsugi=0(?:&|$)/.test(location.search);   // 12/25 F76：負けた後の結果の札から次の戦へ進む（既定で入。?f76hetsugi=0 で前）
 const ONLY = Q.get('only') ? new Set(Q.get('only').split(',')) : null;
 // 1000人の遊び手の変わり目（tools/players1000.mjs の表から。無ければ今までの五人の遊び方のまま）
 //   sens 見回しの感度（0.6・1・1.6）／ pausy=1 途中で一時停止を開く人 ／ habit ren|kamae|hashiri|mayoi|yomu ／ mode tooshi|one|lord ／ spd 1〜3 ／ prog 0〜3 ／ buy uma|teppo|tomo|buki|nashi ／ view tp|fp ／ pick 種 ／ pc=1 パソコン ／ maxshots
@@ -649,7 +649,8 @@ export function brain(b, inp) {
     }
   }
   // 首取り（K071）続き：倒し終えた亡骸が 12m 内にあり、6m 内に敵がいない時は、倒れ終わった所へ歩いて戻る
-  if (b.index !== 0 && !p.mounted && !p.catching && (b.meritBagCount || 0) < 2 && b.meritKills && !b.def.noHead && !b.def.uchisute &&
+  // 12/25 19:10 UTC クラウド（持ち主 k02・act bot --mobile 1838〔失〕）：戦ごとに首へ歩くのを止める口 botNoHeadWalk（段の行き先へ移る間など・書かない戦は同じ）
+  if (b.index !== 0 && !p.mounted && !p.catching && (b.meritBagCount || 0) < 2 && b.meritKills && !b.def.noHead && !b.def.uchisute && !b.def.botNoHeadWalk?.(b) &&
       !b.army.nearestEnemy(u, 6, (o) => !o.fleeing && !o.noTarget && !o.isStruct)) {
     let best = null, bd = 144;
     for (const r of b.meritKills) {
@@ -658,6 +659,8 @@ export function brain(b, inp) {
       if (f.mounted ? f.deadT < 4 : f.death ? f.death.t < DEATH_END : !(f.deadT >= 1)) continue;
       const q = f.mesh.position, d = (q.x - u.pos.x) ** 2 + (q.z - u.pos.z) ** 2;
       if (Math.abs(q.y - u.pos.y) > 1.6) continue;   // 切岸の下・塀の向こうの亡骸へは歩かない
+      // 12/25 19:10 UTC クラウド（持ち主 k02）：柵の向こうの亡骸へ歩き、砦の柵の角の外で一つ十秒ずつ立って終いの段が刻切れ（act bot 1838）→ 歩く道を柵が塞ぐ亡骸は選ばない（?k1225hw=0 で前）
+      if (!K1225HW_OFF && b.army.wallBetween(u.pos, -1, q, false)) continue;
       if (d < bd && d > 4) { bd = d; best = r; }
     }
     // 11/13 クラウドす：届かない亡骸へ歩き続け、小谷の act bot が小丸の口 (2,-87) で八百秒立った。一つの亡骸へは十秒で諦める。
@@ -915,6 +918,7 @@ function shitaraBrain(b, inp) {
 
 // 鉄砲の狙いと飛んでくる矢を見て横へ逃げる。矢玉は構えでは防げない。
 const CV_CAP = !/[?&]k1223cv=0(&|$)/.test(globalThis.location?.search || '');
+const K1225HW_OFF = /[?&]k1225hw=0(&|$)/.test(globalThis.location?.search || "");   // 12/25 クラウド k02：?k1225hw=0 で柵越しの亡骸へも首を取りに歩く（前）
 function cover(b, inp) {
   const p = b.player, u = p.u;
   if (!u.alive) return false;
@@ -2587,7 +2591,7 @@ async function campaignTown(game, c, aud, spec) {
   // 戦の終わりの引いていく場面は、混んだ機械では長くかかる。画面（#screen）が出るまでは数えずに待つ（2分まで）
   const tEnd = performance.now() + 120000;
   // K728（11/29 iMac）：?nextbtn=1 は、勝った後の結果の札の「次の戦へ」を遊ぶ人と同じに押し、始まる戦が筋書きの次（spec）かを照らす
-  if (Q.get('nextbtn') && c.lastWin) {
+  if ((Q.get('nextbtn') ?? '1') !== '0' && c.lastWin) {
     let nb = null;
     // 11/29 K728：桶狭間・稲生・山崎は結果の札の前に戦の後の頁（『次の場面へ進む』『戦功の評定へ進む』）がある。人と同じく押して進める（押さずに「次の戦へが出ない」と数えていた）
     for (let k = 0; k < 120 && !nb; k++) {

@@ -164,7 +164,8 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
       '--hide-scrollbars', '--mute-audio', 'about:blank',
     ], { stdio: process.env.CHROME_LOG ? ['ignore', openSync(process.env.CHROME_LOG, 'a'), openSync(process.env.CHROME_LOG, 'a')] : 'ignore' });   // CHROME_LOG=<ファイル>：Chrome の出力（--js-flags の --trace-deopt など）を残す（測り用）
     // node が止められた時に Chrome だけが置き去りにならないように（置き去りが十数個たまって機械が重くなった。10/6）
-    const reap = () => { try { chrome.kill('SIGKILL'); } catch (e) { /* noop */ } };
+    // 12/25 F88：close() は Chrome の置き場（prof）を 800ms 後に消すが、多くの道具は close の 300ms 後に process.exit するので消えずに残り、一日で /tmp に 1,427 個（約 48GB）溜まって箱の空きが 0 になった。終わりの時にも消す
+    const reap = () => { try { chrome.kill('SIGKILL'); } catch (e) { /* noop */ } try { rmSync(prof, { recursive: true, force: true, maxRetries: 2 }); } catch (e) { /* 消しきれない一時ファイルは残してよい */ } };
     process.once('exit', reap);
     // SIGALRM：perl -e 'alarm N; exec node …' の時間切れで node が死に、Chrome が置き去りになっていた（11/2）
     for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGALRM']) process.once(s, () => { reap(); process.exit(1); });

@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<!-- GitHub Pages 版（tools/mkpages.mjs が v202612250529 として写した） -->
+<!-- GitHub Pages 版（tools/mkpages.mjs が v202612260158 として写した） -->
 <title>戦国立身3D　足軽から天下へ、戦国の合戦アクション</title>
 <meta name="description" content="足軽から天下を目指す、戦国の三人称アクション。桶狭間から本能寺まで、織田信長の三十の合戦を、手に汗握る軍勢の中で戦い抜く。スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/">
@@ -69,7 +69,7 @@
 })();
 </script>
 <!-- /Meta Pixel -->
-<link rel="icon" type="image/png" sizes="32x32" href="./v202612250529/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612250529/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612250529/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612250529/assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./v202612260158/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202612260158/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202612260158/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202612260158/assets/icon/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root {
@@ -308,6 +308,8 @@ summary.note.k91::-webkit-details-marker { display:none; }
 summary.note.k91::before { content:'✎'; font-size:20px; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--sumi); }
 #loading[hidden] { display: none !important; }
+body.k94map #v18-coach { visibility: hidden; }
+#loading.k94[hidden] { display: grid !important; pointer-events: none; }   /* K1494：戦の絵が描けるまで見た目だけ残す */
 #loading { z-index: 70; overflow-y: auto; box-sizing: border-box; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 #ld-stage .ld-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
@@ -1857,6 +1859,29 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 @media (orientation: portrait) {
   html body dialog.battle-retry[open] { width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important; max-height: 32dvh !important; }
 }
+/* K1522：負傷の知らせ。縁の赤と暗さ（絵）・真ん中の大きな一語・大きな二つの釦。戦場は真ん中の列だけ使う。 */
+.k1522-hurt { position:fixed; inset:0; z-index:49; pointer-events:none; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:radial-gradient(ellipse at center, rgba(10,0,0,.2) 35%, rgba(90,0,0,.32) 65%, rgba(150,8,4,.78) 100%); box-shadow:inset 0 0 70px 16px rgba(170,0,0,.65); }
+.k1522-word, html body dialog.battle-retry.k1522[open] h2 { font-size:clamp(64px, 19vh, 120px) !important; line-height:1.1; font-weight:900; margin:0 !important; text-align:center; white-space:nowrap;
+  color:#fff1ea; letter-spacing:.08em; text-indent:.08em; text-shadow:0 0 3px #4a0000, 0 3px 3px #4a0000, 0 0 24px #d01000, 0 0 48px #8a0000; }
+.k1522-space { height:136px; flex-shrink:0; }
+.k1522-hurt.open .k1522-word { visibility:hidden; }
+html body dialog.battle-retry.k1522[open] {
+  inset:0 !important; margin:auto !important; width:min(360px, calc(100vw - 32px)) !important; height:fit-content !important; padding:0 !important;
+  max-height:calc(100dvh - 16px) !important; background:transparent !important; border:0 !important; box-shadow:none !important; display:flex; flex-direction:column; align-items:stretch;
+}
+html body dialog.battle-retry.k1522[open] [data-hint], html body dialog.battle-retry.k1522[open] .retry-reading { display:none !important; }
+html body dialog.battle-retry.k1522[open] .retry-actions { gap:12px !important; margin-top:12px; }
+html body dialog.battle-retry.k1522[open] .btn { min-height:56px !important; font-size:max(18px, calc(18px * var(--text-scale, 1))); font-weight:700; box-shadow:0 3px 14px rgba(0,0,0,.6); }
+html body dialog.battle-retry.k1522[open] .btn:not(.primary) { background:rgba(20,18,15,.94); }
+html body dialog.battle-retry.k1522[open] [data-pay]:not([hidden]) { background:#14120f; border-radius:8px; padding:8px; }
+html body dialog.battle-retry.k1522[open] [data-hiei-wound] { justify-content:center; text-shadow:0 1px 3px #000; margin:8px 0 0 !important; }
+@media (max-height: 500px) { html body dialog.battle-retry.k1522[open] { width:min(320px, calc(100vw - 32px)) !important; } }
+@media (min-height: 700px) { html body dialog.battle-retry.k1522[open] { width:min(440px, calc(100vw - 32px)) !important; } html body dialog.battle-retry.k1522[open] .btn { min-height:68px !important; font-size:max(22px, calc(22px * var(--text-scale, 1))); } .k1522-space { height:160px; } }
+@keyframes k1522shake { 0%,100% { translate:0 0; } 15% { translate:-14px 6px; } 30% { translate:12px -5px; } 45% { translate:-9px -4px; } 60% { translate:7px 3px; } 80% { translate:-3px 0; } }
+body.k1522-shake canvas#view { animation:k1522shake .55s ease-out 1; scale:1.04; }
+body.rm.k1522-shake canvas#view { animation:none; scale:none; }
+@media (prefers-reduced-motion: reduce) { body.k1522-shake canvas#view { animation:none; scale:none; } }
 /* 出陣待ちは操作の丸を隠し、下知を読む高さと出陣の釦を確保する。 */
 @media (orientation: landscape) and (max-height: 500px) {
   html.touch #hud #intro > .card { align-self: start; width: min(480px, calc(100vw - 352px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-height: calc(68dvh - 16px - env(safe-area-inset-top, 0px)) !important; padding: 8px 16px; }
@@ -1867,8 +1892,8 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 #hud #cheat { box-sizing:border-box; pointer-events:auto; max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
 #hud #cheat-close { position:sticky; top:0; background:var(--sumi-2); }
 </style>
-<link rel="stylesheet" href="./v202612250529/screens.css">
-<script>/* K1371（kaito 12/23「チュートリアルを実際に体験できるように送って」）：12/23 の新しい直し（チュートリアル・陣触れ・問屋・登用の灯り）は、?try=1 で開いた端末だけで出す（実機で確かめるまで皆には出さない K576）。?try=0 で戻す。一度 ?try=1 で開けば、この端末では覚える */(function(){try{var q=location.search;if(/[?&]try=1(&|$)/.test(q))localStorage.setItem('risshin_try','1');if(/[?&]try=0(&|$)/.test(q))localStorage.removeItem('risshin_try');var on=localStorage.getItem('risshin_try')==='1';window.__k71off=function(k){return !on||new RegExp('[?&]'+k+'=0(&|$)').test(location.search);};}catch(e){window.__k71off=function(){return true;};}})();</script>
+<link rel="stylesheet" href="./v202612260158/screens.css">
+<script>/* K1371（kaito 12/23「チュートリアルを実際に体験できるように送って」）：12/23 の新しい直し（チュートリアル・陣触れ・問屋・登用の灯り）は、?try=1 で開いた端末だけで出す（実機で確かめるまで皆には出さない K576）。?try=0 で戻す。一度 ?try=1 で開けば、この端末では覚える。12/25 list-15：DEF の旗（任務の止まりの直し・描かずの通しで確かめた物）は ?try=1 が無くても既定で入れる（?<旗>=0 で前） */(function(){try{var q=location.search;if(/[?&]try=1(&|$)/.test(q))localStorage.setItem('risshin_try','1');if(/[?&]try=0(&|$)/.test(q))localStorage.removeItem('risshin_try');var on=localStorage.getItem('risshin_try')==='1';var DEF=['k1454','k1459','k1460','k313pro','k368nb','k453','k1393','k1397'];window.__k71off=function(k){var off=new RegExp('[?&]'+k+'=0(&|$)').test(location.search);if(DEF.indexOf(k)>=0)return off;return !on||off;};}catch(e){window.__k71off=function(){return true;};}})();</script>
 <script>/* K1370（kaito 12/23「全戦の重さ・全速全開で大きい物を」）：前の係が「画も答えも同じ」と確かめ、既定は切のままだった共通の軽い道（兵の印の並び・足場と高さの控え・影の下見・行列・骨・札）を、?try=1 の端末で一つに束ねて入れる。?k1370b=0 で前。一つだけ切るのは ?<旗>=0。頁の旗は読み込みの頭で読むので、src より前に頁の番地へ足す */(function(){try{if(window.__k71off('k1370b'))return;var q=location.search,add='';'f73step f73wk f73clr f15lc f51hcache f18split f18steer f72shw f72rows f56shw f58mm f58dc f41bone f63gc f63has f63ui f24d14cb f24ramp f10ne f56q f55coach f10gs f18ib f20csg f24far f41gc f56k06grid f53relief f55cmd f41water f56gpu f19bmcp'.split(' ').forEach(function(k){if(!new RegExp('[?&]'+k+'=').test(q))add+='&'+k+'=1';});if(add)history.replaceState(history.state,'',location.pathname+(q?q+add:'?'+add.slice(1))+location.hash);}catch(e){}})();</script>
 <script>/* 12/24 F41（K727・K564 稲葉山を出ても前の戦が山に残る）：頁の写しの根からの道は二本＝触る案内の T.attackGuideBattle（touch.js・?f44leak の中で手放す）と、ピンの pinFix.rt（mission_pin_target.js・?f56leak の中で手放す）。F22 の ?f51leak&f73leak&f84leak の組にはこの二つが入っていなかった。?f41leak=1 で、今ある手放しの旗の全部（f18 f44 f56 f57 f63 f72 f51 f73 f84 f24〔F24 の humanSelection の相手・枝 claude/k365-fable-24〕）を一つに束ねて入れる（既定は切）。一つだけ切るのは ?<旗>=0 */(function(){try{var q=location.search;if(!/[?&]f41leak=1(&|$)/.test(q))return;var add='';'f18leak f44leak f56leak f57leak f63leak f72leak f51leak f73leak f84leak f24leak'.split(' ').forEach(function(k){if(!new RegExp('[?&]'+k+'=').test(q))add+='&'+k+'=1';});if(add)history.replaceState(history.state,'',location.pathname+q+add+location.hash);}catch(e){}})();</script>
 <script>/* 12/19 和風の額の枠（?wafu=1 の時だけ） */if(/[?&]wafu=1(&|$)/.test(location.search)){document.documentElement.classList.add('wafu');document.write('<link rel="stylesheet" href="wafu.css">');}</script>
@@ -1942,10 +1967,12 @@ dialog.battle-retry .btn { box-sizing: border-box; width: 100%; min-width: 0; mi
 <div id="glfail" hidden role="alert"><div class="wrap"><h2>立体の表示を始められませんでした</h2><p class="lead">立体の表示が使えないようです。閲覧画面を最新版に更新し、設定で描画の高速化を有効にしてからお試しください。保存の記録は消えません。</p><button type="button" class="btn" onclick="this.disabled=true;this.textContent='読み直しています';location.reload()">もう一度読み込む</button></div></div>
 
 <div id="boot" role="region" aria-label="始める支度"><div><div class="bt">戦国立身</div><div class="ldbar"><i></i></div><div id="boot-st" role="status" aria-live="polite">絵の道具を読み込んでいます</div><div id="boot-left" aria-live="off"></div><p id="boot-help" style="font-size:max(15px, calc(15px * var(--text-scale, 1)));line-height:1.6">そのままお待ちください。支度が済むと始める画面が出ます。</p></div></div>
-<script src="./v202612250529/src/ios_oto.js"></script>
+<script src="./v202612260158/src/ios_oto.js"></script>
 <script>
 // 束05 12/18：戦の外の画面の釦・札を共通の型に揃える印（見た目は screens.css の html.ui18 の一か所）。?ui1218=0 で前
 if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.add('ui18');
+// 12/25 英語の画面の直し（?engamen=0 で前）の印。題を通らずに戦へ入る道（招き・再開・?sen=）でも付くように、ここで付ける
+if (!/[?&]engamen=0(&|$)/.test(location.search)) document.documentElement.classList.add('engamen');
 </script>
 <script>
 // 題の画面までの読み込み（10/2）：いま読んでいる物の名前と、進みの棒・あと何秒。見込みは前に掛かった時間を覚えて使う。
@@ -2037,5 +2064,5 @@ if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.
 </script>
 <script type="module">/* 12/19 和風の額の枠の絵（importmap の後で読む） */if (document.documentElement.classList.contains('wafu')) import('./src/wafu.js');</script>
 <script type="module">
-import('./v202612250529/src/main.js').catch((error) => window.__bootFail(error));
+import('./v202612260158/src/main.js').catch((error) => window.__bootFail(error));
 </script>
