@@ -627,6 +627,17 @@ export function brain(b, inp) {
     return;
   }
   if (!u.alive) return;
+  // K1489：逆寄せの波・本人が討つまで筋書きを止める関（k1489_gate.js）の間は、戦の頭が前の段の行き先を見て立ち尽くす（稲生：波の前で92秒）→その敵へ寄って突く
+  const g89 = globalThis.__k71off?.('k1489') === false && !b.def.botDuringEnding?.(b) && (b._k780j?.wave && !b._k780j.done ? [b._k780j.wave.g] : b._g89?.on ? b._g89.gs : b._own89 && !b._own89.ok && b._own89.was?.size ? [...b._own89.was.keys()] : b.flags.dp?.on && b.flags.dp.cur?.k89?.soft ? b.flags.dp.cur.groups : null);
+  if (g89) {
+    let e = null, bd = 1e9;
+    for (const g of g89) for (const v of g?.units || []) if (v.alive && !v.gone && !v.fleeing && !v.noTarget && !v.invuln) { const d = Math.hypot(v.pos.x - u.pos.x, v.pos.z - u.pos.z); if (d < bd) { bd = d; e = v; } }
+    const n = b.army.nearestEnemy(u, 4, (o) => !o.fleeing && !o.noTarget && !o.isStruct && !o.invuln);
+    if (n) { e = n; bd = Math.hypot(n.pos.x - u.pos.x, n.pos.z - u.pos.z); }
+    if (e && b._own89 && !b._own89.ok && !b._g89?.on && !b._k780j?.wave && bd > 30) e = null;
+    if (e && b.flags.dp?.on && bd > 40) e = null;   // 段の印へ向かう途中は戦の頭に任せる
+    if (e) { if (p.sta < p.maxSta * 0.3) p._g89br = true; else if (p.sta > p.maxSta * 0.6) p._g89br = false; inp.runHeld = !p._g89br && bd > 8; p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z); if (bd > 2.2) goTo(p, inp, e.pos.x, e.pos.z, 2.2); else inp.k.delete('KeyW'); patientStrike(p, inp, e, bd, true); return; }
+  }
   // 首取り（K071）：倒した敵の首が足元にあり、4m 内に敵がいない時は、立ち止まって長押しで袋に納める（桶狭間は取らない）
   if (b.index !== 0 && !p.mounted && !p.catching) {
     const hi = b.nearestInteract();

@@ -1,0 +1,85 @@
+// K1489・K1497（kaito 12/25「自分が関与してクリアしてないのに、急にクリアしたみたいになる」「走っただけでミッションクリアされる…全部治して」）
+//   段の部品（b_depth.js）を使わない戦の全部に一度に効く関。筋書きの時計や味方の働きで段が替わった時、その段の間に本人が一人も討っていなければ、
+//   筋書き（def.update と rt.after の刻）をそこで止め、近い敵を本人が二人討つまで次へ進ませない。兵と本人は動いたまま（逆寄せの jikanFrozen と同じ止め方）。
+//   近くに敵が居ない段（行軍・語り）では止めず、貸しとして次の段替わりへ持ち越す。右上に数と残りの刻（k1489_task.js）。刻が尽きたら負け。
+//   ?try=1 の裏・?k1489=0 か ?k89gate=0 で前
+import { K1489, ownTask, ownStop, tried, idle } from './k1489_task.js';
+import { cpStep } from './battle_checkpoint.js';
+import { stageNow } from './stages.js';
+import { jikanOn } from './k780_jikan.js';
+
+const ON = K1489 && !(typeof location !== 'undefined' && /[?&]k89gate=0\b/.test(location.search));
+export const GATE_SEC = 240;
+const NEAR = 90;
+
+const keyOf = (rt) => { let a = null, b = null; try { a = cpStep(rt); } catch (e) { /* 段が読めない戦 */ } try { b = stageNow(rt)?.i ?? null; } catch (e) { /* 同じ */ } return a + '|' + b; };
+const real = (u) => u.alive && !u.gone && !u.fleeing && !u.noTarget && !u.invuln && !u.isStruct && u.type !== 'dummy';
+function foes(rt) {
+  const P = rt.player.u, out = [];
+  for (const g of rt.army.groups) {
+    if (!g || g.team === P.team || g.team > 1 || g.civ || g.people || g.routed || g.hidden || g.fleeSet || !g.count) continue;
+    if (g.units.some((u) => real(u) && Math.abs(u.pos.y - P.pos.y) < 4 && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < NEAR && !rt.army.wallBetween(u.pos, u.team, P.pos))) out.push(g);
+  }
+  return out;
+}
+export const gateFrozen = (rt) => !!rt._g89?.on;
+
+export function gateTick(rt, dt, held) {
+  if (!ON || rt.def?.town || rt.def?.dojo || rt.def?.tutorial || rt.def?.k780off || rt.G?.lord || !rt.player?.u?.alive) return;
+  const G = rt._g89 || (rt._g89 = { key: null, k: 0, t: 0, n: 0, scan: 0, on: false, left: 0, face: 0, wait: 0, timers: null, log: [] });
+  const k = rt.stats?.kills || 0;
+  if (G.on) {
+    G.held = (G.held || 0) + dt;
+    if (rt.over || rt.flags.ending || rt.tracker?.main != null || jikanOn(rt)) return open(rt, G, '締');
+    if (!held && !rt.choice && !rt.player.cine) G.left -= dt;
+    // 関が筋書きの時を止めている間に、終わりの刻を待つ見せ場・選ぶ札が掛かると、互いに待って永久に止まった（小牧 五条川：六百五十秒）。八秒で開き、貸しは残す
+    G.blk = held || rt.choice || rt.player.cine ? (G.blk || 0) + dt : 0;
+    if (G.blk > 8 || G.held - (G.held0 || 0) > 300) { open(rt, G, '塞'); G.debt = true; G.wait = rt.t + 20; return; }
+    if (rt.t >= G.scan) { G.scan = rt.t + 1; G.gs = foes(rt); if (mark(rt, G) < 15) G.face++; }
+    tried(rt, G, G.gs);
+    if (ownTask(rt, 'g89-' + G.n, 2, G.gs)) { const did = k > G.k || rt._own89?.have > 0; open(rt, G, did ? '討' : '居ない'); if (!did) { G.debt = true; G.wait = rt.t + 15; } return; }   // 味方が討ち尽くして開いた時は貸しを残す（桶狭間を歩くだけで松井の先手を抜けた）
+    // 塀の上・堀の向こうなど、本人の十五m 内へ来られない敵しか居ない時は負けにせず開く（箕作：四人が届かず四分待って負けた）。貸しは残す。この戦で一人でも討った本人も、関の時切れでは負けにしない（天王寺）
+    if (G.face < 5 && (G.sec || GATE_SEC) - G.left > Math.min(90, (G.sec || GATE_SEC) * 0.6) || G.left <= 0 && (k > 0 || !idle(rt, G))) { open(rt, G, '届かず'); G.miss = G.missKey === G.key ? G.miss + 1 : 1; G.missKey = G.key; G.debt = !(G.miss >= 2 && k > 0); G.wait = rt.t + 60; return; }   // 同じ段で二度届かなければ、この戦で討っている本人の貸しは消す（墨俣：三度閉じて千五百秒）
+    if (G.left <= 0) { open(rt, G, '負'); lose(rt); }
+    return;
+  }
+  if (rt.t < G.scan) return;
+  G.scan = rt.t + 0.25;
+  const D = rt.flags.dp, K = D?.on ? D.cur?.s?.kind : null;
+  if (rt.over || rt.flags.ending || D?.on && (!D.cur || D.cur.k89 || K !== 'fight' && K !== 'hold')) { G.key = null; return; }   // 段の部品の段は taskStep が見る（田野の本編のように自分で回す段はここで見る）
+  const key = keyOf(rt);
+  if (G.key === null) { G.key = key; G.k = k; G.t = rt.t; return; }
+  if (k > G.k) { G.k = k; G.t = rt.t; G.debt = false; G.key = key; return; }   // 一人討てば貸しは無い
+  if (key !== G.key) { G.key = key; if (rt.t >= 40 && rt.t - G.t >= 20 && !G.debt) { G.debt = true; G.log.push(`${rt.t | 0}:貸 ${key}`); } }
+  if (!G.debt || rt.t < G.wait || rt.def.k89Skip?.(rt)) return;   // k89Skip：関を閉じず、貸しを次の段へ持ち越す段（戦の側が書く）   // 討たずに段が替わった貸しがある間は、敵が近くに来た所で止める（替わった瞬間に敵が居ないと、その後も取り立てずに十二段まで進んだ）
+  if ( rt.tracker?.main != null || jikanOn(rt) || rt.choice || rt.player.cine || held || (rt.prelude && rt.prelude !== 'done') || rt.phase === 'brief') return;
+  const gs = foes(rt); let n = 0;
+  for (const g of gs) for (const u of g.units) if (real(u)) n++;
+  if (n < 3) return;
+  G.debt = false; G.blk = 0; G.held0 = G.held || 0; G.face = 0; G.near6 = G.tries = 0; G.on = true; G.n++; G.sec = k > 0 ? 75 : GATE_SEC; G.left = G.sec;   // この戦で討っている本人は七十五秒まで（千石堀：二百四十秒を三度 閉じて十八分を使い切った）
+  G.gs = gs; G.timers = rt.timers.splice(0);
+  G.log.push(`${rt.t | 0}:止 ${key} 敵${n}`);
+  mark(rt, G);
+}
+function mark(rt, G) {
+  const P = rt.player.u.pos; let b = null, bd = 1e9;
+  for (const g of G.gs) for (const u of g.units) if (real(u) && Math.abs(u.pos.y - rt.player.u.pos.y) < 4) { const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (d < bd) { bd = d; b = u; } }
+  if (b) rt.marker('g89', { x: b.pos.x, z: b.pos.z }, '敵', { red: true, guidePriority: 300 }); else rt.unmark('g89');
+  return bd;
+}
+function open(rt, G, why) {
+  rt.pacingBonus = (rt.pacingBonus || 0) + Math.min(240, Math.max(0, (G.held || 0) - (G.held0 || 0)));   // 関で止めた分は、戦の打ち切り（十八分）も同じだけ延ばす
+  ownStop(rt, 'g89-' + G.n);
+  G.on = false; G.k = rt.stats?.kills || 0; G.t = rt.t; G.key = keyOf(rt);
+  if (G.timers) rt.timers.push(...G.timers);
+  G.timers = null; G.gs = null; rt.unmark('g89');
+  G.log.push(`${rt.t | 0}:開 ${why}`);
+}
+function lose(rt) {
+  if (rt.over || rt.flags.ending) return;
+  const text = '持ち場で一人も討たず、味方の備が崩れた';
+  rt.flags.k780Lost = Math.round(rt.t);
+  try { rt.objFail('main'); } catch (e) { /* 札が無ければそのまま */ }
+  rt.banner(text, ''); rt.tracker.main = false;
+  rt.finish({ failureReason: text, timeUp: true, scriptedEnd: true }, 4);
+}
