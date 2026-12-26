@@ -1,0 +1,59 @@
+// K1510（kaito 12/25「ミッションの矢印をこの形の矢印にしてほしい、歩く先の下に」・手本 docs/kaito_refs_all/k1510_yajirushi_1〜3）：
+//   地面の金の丸の矢印（k1268_arrow.js・K1475 で一つにまとめた物）の形を、足元から行き先へ土の上に寝る＞＞＞に替える。
+//   手前が薄く先が濃く、先へ流れる。帯を細かい升に分けて一つずつ土の高さに合わせるので、坂・段差でも埋まらず浮かない。
+//   描く物は一つ（形・材質・絵は一戦に一つを使い回し、毎コマは高さを書くだけ）。字は無し。?try=1 の裏・?k1510=0 で前（金の丸）
+import * as THREE from 'three';
+import { groundAt } from './floors.js';
+export const K1510 = typeof location !== 'undefined' && !(globalThis.__k71off ? globalThis.__k71off('k1510') : /[?&]k1510=0/.test(location.search));
+const KIN = '#c98412', AWA = '#eeb040', SUMI = '#14120f';   // K1495 の色の元の金と墨。空の光で白く飛ぶ分だけ濃く塗り、画面で iro.css の金（#e8c77a・#c2a25a）に見えるように
+const W = 2.7, STEP = 2.6, N = 3, LEN = STEP * N, NEAR = 0.8, ROWS = 26, COLS = 6, UP = 0.07;   // 幅は、真後ろから見て体の両脇に＞の羽が出る広さ
+// 土の高さの控え：0.3m の升ごとに覚え、歩いて新しく入った升と一秒より古い升だけ読み直す（橋・石段の多い伏見で一回 0.23ms→ほぼ 0）
+const CELL = 0.3, GN = 32, gk = new Float64Array(GN * GN), gy = new Float32Array(GN * GN), gt = new Float32Array(GN * GN);
+let gNow = 0;
+function cell(w, ix, iz, y) {
+  const i = (ix & GN - 1) * GN + (iz & GN - 1), k = ix * 65536 + iz + 0.5;
+  if (gk[i] !== k || gNow - gt[i] > 1) { gk[i] = k; gt[i] = gNow + (i % 7) * 0.05; gy[i] = groundAt(w, ix * CELL, iz * CELL, y); }
+  return gy[i];
+}
+function high(w, x, z, y) {
+  const fx = x / CELL, fz = z / CELL, ix = Math.floor(fx), iz = Math.floor(fz), a = cell(w, ix, iz, y), b = cell(w, ix + 1, iz, y), c = cell(w, ix, iz + 1, y), d = cell(w, ix + 1, iz + 1, y);
+  const u = fx - ix, v = fz - iz, m = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v, top = Math.max(a, b, c, d);
+  return top - Math.min(a, b, c, d) > 0.25 ? (m + top) / 2 : m;   // 石段・縁は上の段へ寄せる（埋まらない）
+}
+const S = { m: null, scene: null, t: 0, ux: 0, uz: 0, key: null };
+function make(scene) {
+  if (S.m && S.scene === scene) return S.m;
+  yajiriDrop();
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  c.beginPath(); c.moveTo(128, 14); c.lineTo(242, 146); c.lineTo(242, 236); c.lineTo(128, 104); c.lineTo(14, 236); c.lineTo(14, 146); c.closePath();
+  const g = c.createLinearGradient(0, 14, 0, 236); g.addColorStop(0, AWA); g.addColorStop(1, KIN);
+  c.lineJoin = 'round'; c.lineWidth = 14; c.strokeStyle = SUMI; c.stroke(); c.fillStyle = g; c.fill();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
+  const geo = new THREE.BufferGeometry(), n = (ROWS + 1) * (COLS + 1), uv = new Float32Array(n * 2), col = new Float32Array(n * 4).fill(1), idx = [];
+  for (let r = 0, i = 0; r <= ROWS; r++) for (let q = 0; q <= COLS; q++, i++) {
+    const k = r / ROWS; uv[i * 2] = q / COLS; uv[i * 2 + 1] = k * N;
+    col[i * 4 + 3] = k < 0.84 ? Math.min(1, k * 1.25) : Math.max(0, (1 - k) / 0.16);   // 足元で消え入り、先ほど濃く、先の端で消える
+    if (r < ROWS && q < COLS) { const a = i, b = i + 1, d = i + COLS + 1, e = d + 1; idx.push(a, d, b, b, d, e); }
+  }
+  const pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3); pos.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', pos); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4)); geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  m.name = 'k1510'; m.renderOrder = 2; m.visible = false; m.frustumCulled = false; scene.add(m);
+  S.m = m; S.scene = scene; S.key = null; return m;
+}
+export function yajiriDrop() { const m = S.m; if (m) { m.parent?.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } S.m = null; S.scene = null; S.key = null; gk.fill(0); }
+export function yajiriHide() { if (S.m) S.m.visible = false; S.key = null; }
+// ux・uz＝本人から行き先への向き（長さ 1）、d＝離れ
+export function yajiriTick(rt, dt, want, ux, uz, d) {
+  const m = make(rt.scene), me = rt.player.u.pos, h = dt || 0.016;
+  if (S.key === null) { S.ux = ux; S.uz = uz; S.key = 1; }   // 出た時はすぐ正しい向き。道の角で行き先が替わった時は素早く回る
+  else { const a = Math.atan2(S.ux * uz - S.uz * ux, S.ux * ux + S.uz * uz) * Math.min(1, h * 12), cs = Math.cos(a), sn = Math.sin(a), x = S.ux * cs - S.uz * sn; S.uz = S.ux * sn + S.uz * cs; S.ux = x; const l = Math.hypot(S.ux, S.uz) || 1; S.ux /= l; S.uz /= l; }
+  // 行き先が近ければ帯を縮めず手前へ寄せる（行き先を通り越して指さない）
+  const from = Math.min(NEAR, d - 0.6 - LEN), P = m.geometry.attributes.position, A = P.array, w = rt.world, fx = S.ux, fz = S.uz;
+  gNow += h; if (gNow > 1e4) { gNow = 0; gk.fill(0); }
+  for (let r = 0, i = 0; r <= ROWS; r++) { const f = from + LEN * r / ROWS;
+    for (let q = 0; q <= COLS; q++, i += 3) { const s = (q / COLS - 0.5) * W, x = f * fx - s * fz, z = f * fz + s * fx; A[i] = x; A[i + 1] = high(w, me.x + x, me.z + z, me.y) - me.y + UP; A[i + 2] = z; } }
+  P.needsUpdate = true; m.position.set(me.x, me.y, me.z);
+  if (!document.body.classList.contains('rm')) S.t = (S.t + h * 0.75) % 1;   // 「動きを減らす」では止める
+  m.material.map.offset.y = -S.t; m.visible = true;
+}
