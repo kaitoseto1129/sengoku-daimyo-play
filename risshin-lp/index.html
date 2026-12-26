@@ -97,5 +97,6 @@ h2{font-size:clamp(24px,5vw,32px);letter-spacing:.1em;margin:0 0 14px;text-align
   <p>© 戦国立身3D　史実の話には、伝わる話と遊びの補いを含みます。</p>
 </footer>
 <script>document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href*="apps.apple.com"]'); if (a && typeof window.fbq === 'function') window.fbq('trackCustom', 'LPClick', { destination: 'app_store', app: 'risshin' }); });</script>
+<script>/* 作る人ごとの紹介（12/26）：?ref=名 で来た人は、App Store の数と遊んだ数をその名で数える */(function(){var q=new URLSearchParams(location.search);var r=(q.get('ref')||q.get('utm_campaign')||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40);if(!r||!q.get('ref'))return;try{localStorage.setItem('risshin_ref',r);}catch(_){}document.querySelectorAll('a[href*="apps.apple.com"]').forEach(function(a){a.href='https://apps.apple.com/jp/app/id6816750198?pt=127917008&ct=cr_'+r+'&mt=8';});if(typeof window.gtag==='function')gtag('event','creator_visit',{creator:r});var b=document.querySelector('a.badge');if(b){var w=document.createElement('a');w.href='../risshin/?ref='+r;w.textContent='ブラウザですぐ遊ぶ';w.style.cssText='display:inline-block;margin:12px 0 0 12px;padding:12px 20px;min-height:44px;border:1px solid currentColor;border-radius:10px;color:inherit;text-decoration:none;font-size:16px';b.insertAdjacentElement('afterend',w);}})();</script>
 </body>
 </html>
