@@ -478,6 +478,8 @@ export class Auditor {
         if (p.hidden || cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.display === 'none' || +cs.opacity <= 0.05) return false;
       }
       const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+      // 12/26 クラウド 高遠の持ち主（act bot の残り一件「字が枠から切れている：タイトル」）：k1446_title.js が読み上げ用に残した 1px の隠し字（clip:rect(0 0 0 0)）は目に見えないので調べない
+      if (r.width <= 1 && r.height <= 1 || /^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(cs.clip)) return false;
       return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.visibility !== 'collapse' && +cs.opacity > 0.05 && cs.display !== 'none';
     };
     const name = (el) => (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ').filter(Boolean).slice(0, 2).join('.') : '') || el.tagName.toLowerCase();
