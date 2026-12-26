@@ -2274,7 +2274,9 @@ function watchStep(b, dt, c) {
     //   振り切りの段の 673〜679秒、持ち場の内で行き先を隠した間に、浅瀬を渡る「新手の上杉の先手」の札を「歩けない地面のピン」と数えていた
     // 11/28 クラウド 木津川口（徳川編）の持ち主：空馬の頭上の印（horse-loose・手綱を取れる三m半内に来た時だけ立つ）は行き先でない（道しるべも外す・mission_guide.js）。
     //   木津川口の act bot 6本に2本、③④の間に討った将の空馬の印を行き先と取り違え「着いて6秒何も起きない」★★と数えていた
-    const mk = gmk || (mpin && Number.isFinite(mpin.x) ? { id: 'pin', label: '行き先', pos: { x: mpin.x, z: mpin.z } } : null) || b.markers.find((m) => !m.red && m.id !== 'horse-loose') || (b.def.guideMarker ? null : b.markers.find((m) => m.id !== 'horse-loose'));
+    // 12/26 11時 クラウド 長久手の持ち主（act bot 1105 の★★「591秒 印『榊原の手・崩れかけ』着いて6秒何も起きない」）：自前のピン（missionPin）を持つ戦で、着いてピンを消した間に
+    //   敵の頭上の札（赤）を行き先と取り違えていた。missionPin を持つ戦では赤い札へ落ちない
+    const mk = gmk || (mpin && Number.isFinite(mpin.x) ? { id: 'pin', label: '行き先', pos: { x: mpin.x, z: mpin.z } } : null) || b.markers.find((m) => !m.red && m.id !== 'horse-loose') || (b.def.guideMarker || b.def.missionPin ? null : b.markers.find((m) => m.id !== 'horse-loose'));
     const mp = mk ? (typeof mk.pos === 'function' ? mk.pos() : mk.pos) : null;
     const mkLab = mk ? String((typeof mk.label === 'function' ? mk.label() : mk.label) || mk.id || '印') : '';
     const mkKey = mk ? `${mk.id || mkLab}:${mp ? `${Math.round(mp.x / 5)},${Math.round(mp.z / 5)}` : ''}` : '';
