@@ -741,7 +741,10 @@ export function brain(b, inp) {
   //   戦の定義の botWallGunNear（m）を立てた戦だけ、その内で同じ高さの撃ち手は斬る（人も斬る）
   // 12/11 クラウド（台帳 361〜450・佐和山 act bot --mobile 二戦：二の丸の下の段で「塀の裏の城方の鉄砲衆」〔K826・塀越しで斬れない〕を追って三の丸の東の口 (20,-105) に六百秒張り付き、日暮れ負け）：
   //   戦の定義が botSkipWallGuns の戦だけ、塀の裏に据えた撃ち手（g.k826）は追わずに印へ向かう（長谷堂 e15 は同じ型を noAutoWallGuns で外した。こちらは撃ち手を残す）
-  const e = b.army.nearestEnemy(u, b.index === 0 && b.phase !== 'assault' ? 0 : 40, (o) => o.type !== 'dummy' && !o.noTarget && !((o.fleeing || o.group?.routed) && !o.name) && !(ign.get(o) > b.t) && !(b.def.botSkipWallGuns && o.group?.k826 && !(b.def.botWallGunNear && Math.abs(o.pos.y - u.pos.y) < 2 && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < b.def.botWallGunNear)));
+  // 12/26 01:40 UTC クラウド 杭瀬川の持ち主（せっかち bot --mobile 描かず 0127 二本：②の55〜90秒、深手で倒れかけた蒲生備中の兵〔woundOut・dying〕を三〜十九m に見て
+  //   追う的にし、突けない〔canStrike は woundOut を外す〕まま三十秒立ち、印へ歩かなかった）：深手で戦えない兵・息絶える兵は追う敵に数えない。?k1226wo=0 で前
+  const K1226WO = !/[?&]k1226wo=0\b/.test(globalThis.location?.search || '');
+  const e = b.army.nearestEnemy(u, b.index === 0 && b.phase !== 'assault' ? 0 : 40, (o) => o.type !== 'dummy' && !o.noTarget && !(K1226WO && (o.woundOut || o.dying)) && !((o.fleeing || o.group?.routed) && !o.name) && !(ign.get(o) > b.t) && !(b.def.botSkipWallGuns && o.group?.k826 && !(b.def.botWallGunNear && Math.abs(o.pos.y - u.pos.y) < 2 && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < b.def.botWallGunNear)));
   inp.k.delete('KeyW');
   if (e) {
     const d = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
