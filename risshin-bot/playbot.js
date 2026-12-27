@@ -2906,7 +2906,7 @@ async function playPersona(game, spec, aud, c) {
     const wasAlive = !!(t && t.alive && !t.gone);
     const wasFlee = !!(t && (t.fleeing || t.group?.routed));   // 12/05 クラウド 田野：逃げる者の討ち取りを歯ごたえの数から分ける
     // K189：名のある敵の将の討ち取りが、本人の手柄か味方に取られたかを数える（味方なら本人との間合いと待った秒も）
-    const nm = t && t.alive && t.name && t.team !== P.team && (t.type === 'busho' || t.isOfficer || t.isTaisho || t.namedFoe);   // 12/12 戸次川の持ち主：名乗って一騎打ちに出る侍頭（type samurai・namedFoe）も名のある将に数える
+    const nm = t && t.alive && t.name && t.team !== P.team && (t.type === 'busho' || t.isOfficer || t.isTaisho || t.namedFoe || (t.type === 'samurai' && t.name));   // 12/27 クラウド k02：手柄の数え（merit.js の名のある侍）と同じく名の付いた侍も数える（河田の飯沼長資が数えられず 名0 の訳が見えなかった）   // 12/12 戸次川の持ち主：名乗って一騎打ちに出る侍頭（type samurai・namedFoe）も名のある将に数える
     const r = kill0(t, src);
     if (wasAlive && !t.alive) { if (src === P) { rep.kills++; if (wasFlee) rep.fleeKills = (rep.fleeKills || 0) + 1; } else if (src && src.team === P.team && t.team !== P.team) rep.allyKills = (rep.allyKills || 0) + 1; }
     else if (t && (src === P || (src && src.team === P.team))) { const M = rep.k708Miss ||= { n: 0, by: {} }; M.n++; if (M.n % 25 === 1) { const ls = (new Error().stack || '').split('\n'); const cs = []; for (let i = 2; i < ls.length && cs.length < 3; i++) { const m = /\/src\/([\w/.-]+\.js):(\d+)/.exec(ls[i]); if (m && !/playbot|k708_real_death/.test(m[1])) cs.push(m[1].replace(/\.js$/, '') + ':' + m[2]); } const c = cs.join('<') || '?'; M.by[c] = (M.by[c] || 0) + 1; } }
