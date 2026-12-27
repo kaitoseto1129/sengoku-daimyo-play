@@ -539,6 +539,8 @@ const K1226NF_OFF = typeof location !== 'undefined' && /[?&]k1226nf=0(&|$)/.test
 const K1226NN_OFF = typeof location !== 'undefined' && /[?&]k1226nn=0(&|$)/.test(location.search);
 const K1226TP_OFF = typeof location !== 'undefined' && /[?&]k1226tp=0(&|$)/.test(location.search);   // 12/26 13:40 逆寄せの波の兵は本人の八m 内なら本人を先に狙う
 const K1226OT_OFF = typeof location !== 'undefined' && /[?&]k1226ot=0(&|$)/.test(location.search);   // 12/26 16:55 命三割未満で本人から外す波の兵は待たせず本人のそばの城兵へ（docs/specs/nagashinojo_nbcap_1226.md）
+const K1227ST_OFF = typeof location !== 'undefined' && /[?&]k1227st=0(&|$)/.test(location.search);   // 12/27 01:56 本人の八m 内で行き先に塞がれ三秒動けない波の兵も k1226cl の向け先へ（docs/specs/nagashinojo_st_1227.md）
+const NAGA_ST = new WeakMap();   // 波の兵ごとの前の位置と止まり回数（u._ の字を増やさない）
 const K1226CL_OFF = typeof location !== 'undefined' && /[?&]k1226cl=0(&|$)/.test(location.search);   // 12/26 18:10 本人の八m 内で狙いも行き先も無い波の兵を、上限を越えてもそばの城兵か本人へ向ける（立たせない）（docs/specs/nagashinojo_crowdlim_1226.md）
 const K1226SG_OFF = typeof location !== 'undefined' && /[?&]k1226sg=0(&|$)/.test(location.search);   // 12/26 20:40 下限が傷を呑んだら本人がよろめく（docs/specs/nagashinojo_sg_1226.md）
 const K1226JV_OFF = typeof location !== 'undefined' && /[?&]k1226jv=0(&|$)/.test(location.search);   // 12/26 21:40 城の中の本人に塀越しの新手のピンを塀の内の越えて来る所へ
@@ -1169,6 +1171,8 @@ export const nagashinojo = {
           const dx = v.pos.x - P.x, dz = v.pos.z - P.z, d2 = dx * dx + dz * dz;
           if (d2 > 64 || Math.abs(v.pos.y - P.y) > 1.8) continue;
           cand.push([d2, v]);
+          //   12/27 01:56：行き先はあるのに押されて三秒（見回り三回）0.4m も動けない兵に印（0148 534秒★ 矢0・脇差の弓が本人の3.1m で行15m・押1 のまま六秒・?k1227st=0 で前）
+          if (!K1227ST_OFF) { let q = NAGA_ST.get(v); if (!q) NAGA_ST.set(v, q = { x: v.pos.x, z: v.pos.z, n: 0 }); else if (v.moveTo && !v.target && (v.pos.x - q.x) ** 2 + (v.pos.z - q.z) ** 2 < 0.16) q.n++; else { q.n = 0; q.x = v.pos.x; q.z = v.pos.z; } }
         }
         if (low && m > cap) {
           const sq = (v) => (v.pos.x - P.x) ** 2 + (v.pos.z - P.z) ** 2;
@@ -1191,12 +1195,13 @@ export const nagashinojo = {
         if (!K1226CL_OFF && m >= cap && cand.length) {
           let fr2 = null;
           for (const [, v] of cand) {
-            if (v.target || v.moveTo || v.watch) continue;
+            if (v.target || v.watch || v.moveTo && !(!K1227ST_OFF && NAGA_ST.get(v)?.n >= 3)) continue;
             if (!fr2) { fr2 = []; for (const g of A.groups) if (g && !g.routed && g.team === PU.team && g.units) for (const u of g.units) if (u !== PU && u.alive && !u.gone && !u.downed && Math.abs(u.pos.x - P.x) < 14 && Math.abs(u.pos.z - P.z) < 14) fr2.push(u); }
             let bu = null, bd = 100;
             for (const u of fr2) { const d2 = (u.pos.x - v.pos.x) ** 2 + (u.pos.z - v.pos.z) ** 2; if (d2 < bd && !A.wallBetween?.(v.pos, v.team, u.pos)) { bd = d2; bu = u; } }
             if (!bu && A.wallBetween?.(v.pos, v.team, P)) continue;
             v.target = bu || PU; v.watch = null; v.keepTgtUntil = A.time + 2; v.aiT = Math.max(v.aiT || 0, 1);
+            const sq3 = NAGA_ST.get(v); if (sq3?.n >= 3) { v.moveTo = null; sq3.n = 0; }
           }
         }
         if (m < cap && cand.length) {

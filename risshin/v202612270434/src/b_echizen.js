@@ -3558,6 +3558,10 @@ echizen.update = function (rt, dt) {
           zone.ecGatherT ??= rt.t;
           if (rt.t - zone.ecGatherT > 4) { zone.ecNeed0 ??= zone.need; zone.need = zone.friends; }
         } else zone.ecGatherT = null;   // 要る味方の数を0に＝敵0が守りの秒だけ続けば共通の手順（知らせ・士気・退き）で押さえる
+        // 12/27 02:20 UTC クラウド 越前の一時間の持ち主（act bot --mobile 描かず 0201：310秒『奥の本陣を守れ。あと10秒』のまま三十八秒〔348秒で済〕・322秒★★ 本陣の印に着いて六秒なにも起きない＝郭の内 敵0・味方1・要る0）：
+        //   郭の数え（b_kinome_field.js 112行）は z.need でなく z.initialNeed を見るので、上の三つ（三十五秒の待ち・空いた副郭・四秒の集め）で z.need を下げても秒読みが毎回0に戻っていた
+        //   （木ノ芽 b_kinome.js 2856行が need と initialNeed を両方下げるのと同じに）。下げた時だけ initialNeed も合わせる。兵の数・強さ・描く物は同じ・?k1227ein=0 で前
+        if (zone.need < zone.initialNeed && !/[?&]k1227ein=0(&|$)/.test(globalThis.location?.search || '')) zone.initialNeed = zone.need;
         // 11/17 21:45 クラウド02（長さ合わせ・act bot 887〜992秒の半分が副郭と主郭）：取りに掛かって150秒、本人が郭の30m内にいれば、残る守兵は崩れて退く（殿の組は除く）
         // 残りが二人以下で二十秒たてば、その二人も崩れて退く（主郭で最後の一人を九十秒追い回した。act bot 662秒）
         if (zone.enemies > 0 && zone.enemies <= 2) zone.ecFewT ??= rt.t; else zone.ecFewT = null;

@@ -187,11 +187,11 @@ export function kaoWrap(mesh, vi = 0, expr = true) {
       // 12/26 F85（?f85kao=1・既定切）：名の付いた兵（k697 の体：本能寺の侍・小荷駄）と武将の頭（k705・B3）の包みにも、名の無い兵と同じ面の向きの明暗。
       //   この包みは ?f78ashi の焼いた高さを通らないので、日の届かない顔（直の光が間接の光の三割五分より弱い）だけ・肌の升（顔・首・耳）だけ。兜・具足・髪は触らない
       if (uF85K > 0.5 && vMapUv.x < 0.5 && vMapUv.y < 0.5) {
-        float s85 = 1.0 - smoothstep(0.05, 0.35, dot(reflectedLight.directDiffuse, vec3(0.3333)) / max(dot(reflectedLight.indirectDiffuse, vec3(0.3333)), 1e-4));
+        float s85 = uF85K > 1.5 ? 1.0 : 1.0 - smoothstep(0.05, 0.35, dot(reflectedLight.directDiffuse, vec3(0.3333)) / max(dot(reflectedLight.indirectDiffuse, vec3(0.3333)), 1e-4));
         vec3 u85 = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
         vec3 l85 = normalize(vec3(0.0, 0.0, 0.8) + u85 * 0.5);   // 12/26：日の側へ寄せると、日へ顔を向けた人（有岡の弓・関ヶ原 if13）で見えている広い頬が全部沈んで平たくなった＝見る側の正面の上から（顔の向きによらず、顔の縁と顎の下が沈み、真ん中が起きる）
         float w85 = smoothstep(0.05, 0.9, dot(normal, l85));   // 沈む側は赤茶へ（青へ寄せると桃色の肌が灰に見え、平たく見えた・有岡）
-        outgoingLight *= mix(1.0, mix(0.68, 1.26, w85), s85) * mix(vec3(1.0), vec3(1.0, 0.95, 0.9), (1.0 - w85) * s85);
+        outgoingLight *= mix(1.0, (uF85K > 1.5 ? mix(0.5, 1.3, w85 * w85 * (3.0 - 2.0 * w85)) : mix(0.68, 1.26, w85)), s85) * mix(vec3(1.0), vec3(1.0, 0.95, 0.9), (1.0 - w85) * s85);
       }
       #include <opaque_fragment>`);
       // ③ 口を結ぶ（武将も）：MakeHuman の肌の絵は口が開いて歯が見える（升の u 0.367〜0.41・v 0.241〜0.268）。

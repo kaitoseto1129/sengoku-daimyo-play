@@ -473,13 +473,17 @@ function iinumaTick(rt, C) {
   const P = rt.player.u, far = !P || !P.alive || Math.hypot(P.pos.x - iu.pos.x, P.pos.z - iu.pos.z) > 40;
   if (!far) F._k02IiNear = rt.t; else if (F._k02IiNear == null) F._k02IiNear = rt.t;
   if (rt.t - (F._k02IiT ?? rt.t) > 90 || rt.t - F._k02IiNear > 20) {
-    F._k02IiFree = true; iu.invuln = false; iu.onWound = null;
+    F._k02IiFree = true; iu.invuln = false; iu.onWound = null; iu._k780cap = null;
     return;
   }
   // 11/21 18:55 UTC クラウド kaito2（持ち主 k02）：invuln だけだと敵探し（nearestEnemy）から外れ、本人の狙いにも bot の「敵が寄った」にも入らず、
   //   act bot で毎回「飯沼長資の印に着いても6秒なにも起きない」（描かずの足跡：191〜231秒、飯沼が二〜七歩先にいても敵無し）。狙える札 allyOk を付ける（刃は onWound で本人の物だけ通す）
   // 一騎打ちの間は同じ処理を使い回し、毎コマ関数を作らない。
   iu.invuln = true; iu.allyOk = true; iu.onWound = F._k02IiFall || (F._k02IiFall = iinumaFall(rt));
+  // 12/27 クラウド（持ち主 k02・紙 docs/specs/k02_iinuma_ally_1227.md）：allyOk で味方の刃も通り（mayWound）、onWound は命の下限でしか呼ばれないので、
+  //   味方の足軽が飯沼を命一まで削り、飯沼は甲冑のまま一人で逃げて本人の百八十m 先で消えた（act bot --mobile 0312-2：手柄 名0・飯沼の heroDmg 0）。
+  //   札のある間は本人でない刃・矢玉を通さない（共通の傷の上限の口 heroFinishCap の _k780cap を借りる・札が外れたら外す・?k1227ia=0 で前）
+  if (!K1227IA_OFF) iu._k780cap = F._k02IiCap || (F._k02IiCap = (a, s2) => (s2 && s2.isPlayer ? a : 0));
   // 飯沼は本人へ馬を寄せて名乗り、斬り掛かる（間合いの外で立ち尽くさない）
   // 11/19 08:05 UTC クラウド kaito2（持ち主 k02）：act bot 6本に2本、本人が飯沼の手に一太刀三十余りずつ斬られ倒れて任務失敗（215・243秒）。
   //   刃を弱めても huntPlayer の付け替えと食い違って効かなかったので、本人の命が四割を切ったら飯沼の手は四秒だけ七歩引いて構え直す
@@ -1822,6 +1826,7 @@ k02_kawada.k780WavePlace = (rt, P) => {
 //   五十m に着かないので的が本人にならず、六十秒そのまま本人の六十五〜七十六m 先に立って次の波へ（波の本人の討3）。
 //   → 出て二十五秒たっても五十m に着かない波も、着いた波と同じく寄せる的を本人に（数・強さ・出所は同じ・?k1224fa=0 で前）
 const K1224FA_OFF = typeof location !== 'undefined' && /[?&]k1224fa=0\b/.test(location.search);
+const K1227IA_OFF = typeof location !== 'undefined' && /[?&]k1227ia=0\b/.test(location.search);   // 12/27 札のある間の飯沼は本人の刃だけ通す
 const K1224IM_OFF = typeof location !== 'undefined' && /[?&]k1224im=0\b/.test(location.search);   // 12/24 一騎打ちの後の飯沼は間合いの外なら本人の所へ寄る
 k02_kawada.k780FocusMe = (rt, W) => {
   if (/[?&]k1219ff=0\b/.test(typeof location !== 'undefined' ? location.search : '') || (W.arr == null && (K1224FA_OFF || rt.t - W.t0 < 25)) || (rt.stats?.kills || 0) - W.k0 >= Math.max(3, Math.ceil(W.n * 0.25))) return false;
@@ -2452,6 +2457,26 @@ k02_kawada.botKeepStrike = (b) => {
   const u = b.player?.u, J = b._k780j;
   return !!(u?.alive && u.hp > u.maxHp * 0.5 && J && !J.done && J.wave?.g);
 };
+// 12/27 01:50 UTC クラウド（持ち主 k02・K1497「易しい段を続けない」・act bot --mobile 描かず 0124 の続きの段六つが 20・28・23・33・29・47秒ごとに替わり、
+//   『ちょっと簡単すぎるかも』）：六つを三つに束ねる（閻魔堂の殿＋岐阜の後詰・渡し場＋町口・竹藪＋旗奉行）。後の段の組は先の段の組が皆崩れた時か四十秒目に
+//   二の寄せで来て、その後の寄せは四十秒ずらす（t07 岩石城・佐和山の束ねと同じ型）。敵の名・数・強さ・寄せ方は同じ、刻限は二つ分（上限百八十秒）。
+//   紙 docs/specs/k02_join_1227.md・?k1227mj=0 で前
+if (!/[?&]k1227mj=0\b/.test(globalThis.location?.search || '')) {
+  const M = MORE.k02_kawada, R = M.rows, fi = R.map((r, i) => (r.fight ? i : -1)).filter((i) => i >= 0);
+  if (fi.length === 6) {
+    const T = 40;
+    const join = (a, b, obj, objEn) => {
+      const f = R[fi[a]].fight, g = R[fi[b]].fight;
+      f.later = [...(f.later || []), { t: T, whenClear: true, say: g.say?.[0], foes: g.foes }, ...(g.later || []).map((w) => ({ ...w, t: T + w.t, whenClear: false }))];
+      const L = Math.min(180, (f.limit || M.limit || 45) + (g.limit || M.limit || 45));
+      f.limit = f.max = L; f.obj = obj; M.en.push([obj, objEn]);
+    };
+    join(0, 1, '閻魔堂の殿を払い、岐阜の城から出た新手を押し返せ', 'Drive off the Enmado rearguard and push back the fresh troops from Gifu Castle');
+    join(2, 3, '渡し場の槍組を払い、川手の町口の鉄砲組を討て', 'Drive off the ferry spearmen and defeat the Kawate town-gate gunners');
+    join(4, 5, '竹藪の伏兵を払い、岐阜への辻で秀信の旗奉行の備を討て', "Clear the bamboo ambush and defeat Hidenobu's banner officer at the crossroads to Gifu");
+    for (const i of [fi[5], fi[3], fi[1]]) R.splice(i - 1, 2);   // 束ねた段とその前の休みを外す（後ろから）
+  }
+}
 // 12/25 09:35 UTC クラウド（持ち主 k02・08:15 の【未・次の手】＝続きの段〔渡し場・町口〕が十秒余りで明ける）：act bot --mobile 描かず 0917・0923 の足跡で、
 //   0917 は渡し場の槍組 10・鉄砲組 5、町口 10・8 の書いた人数で出たが、0923 は本物の兵の上限（units.js 150）で渡し場 3・1、町口 2・2、岐阜の後詰 0 に削られ、
 //   段が四人ほどを崩すだけで十秒余りで明けていた（崩れでも本人の討ちの不足でもない）→ 続きの段の寄せは書いた人数まで上限の外で出す（共通の capKeep・一度きり。

@@ -2517,3 +2517,17 @@ if (!(typeof location !== 'undefined' && /[?&]k1226qw=0\b/.test(location.search)
 //   逆寄せの一波目で命が二割を切り『退』で締まり 631・684・681 秒）：賤ヶ岳・道明寺・鳶ヶ巣・木津・雑賀・稲生と同じ共通の口 k780Stay＝十二分までは『退』で締めない
 //   （命の下限二割で倒れない・兵の数・強さ・刻は同じ）。?k1226st=0 で前
 if (!(typeof location !== 'undefined' && /[?&]k1226st=0\b/.test(location.search))) k10_shigino.k780Stay = true;
+// 12/27 02:15 UTC クラウド 鴫野の一時間の持ち主（act bot --mobile 0157：段⑤に入って十二秒、共通の関〔k1489_gate〕が段④の後の「討たずに段替わり」の貸しで閉じ、
+//   赤い「敵」の印〔guidePriority 300〕を一番近い敵＝堤の西 (−25,−6)・田の (−14,−42) に立てた。本人は印どおり二の柵の跡〔x 70〕から西へ七十m 余り一人で出て、
+//   竹田永翁の隊と新手の十九人に囲まれ 355秒で倒れた〔武将 78・足軽 57〕。この戦の印は段④⑤とも二の柵の跡の西三十歩〔味方の受けの線〕より先へは出さない決まり）：
+//   段④⑤（南岸の救援の前）で、一番近い敵が線〔二の柵の跡の西三十歩〕より西に居る間は関を閉じず貸しを次へ持ち越す（上田 K1226K05CS と同じ口。
+//   寄せは段の s4d・s5d が本人の前へ連れて来る・兵の数と強さは同じ）。?k1227g89=0 で前。紙 docs/specs/shigino_g89_1227.md
+const K1227G89 = !(typeof location !== 'undefined' && /[?&]k1227g89=0\b/.test(location.search || ''));
+k10_shigino.k89Skip = (rt) => {
+  const F = rt.flags;
+  if (!K1227G89 || !(F?.step === 4 || F?.step === 5 && !F.riverAid)) return false;
+  const P = rt.player?.u?.pos; if (!P) return false;
+  let b = null, bd = 90;
+  for (const g of rt.army.groups) { if (!g || g.team !== 1 || g.routed || g.hidden || !g.count) continue; for (const u of g.units) { if (!u.alive || u.gone || u.fleeing || u.isStruct) continue; const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (d < bd) { bd = d; b = u; } } }
+  return !!b && b.pos.x < HOLD.x - 30;
+};

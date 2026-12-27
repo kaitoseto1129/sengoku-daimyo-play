@@ -94,6 +94,7 @@ const K1225SW24 = !(typeof location !== 'undefined' && /[?&]k1225sw24=0/.test(lo
 const K1225SW26 = !(typeof location !== 'undefined' && /[?&]k1225sw26=0/.test(location.search));   // 12/25 10時：目当てが枡形の内なら、枡形の内の者はそのまま目当てへ・本曲輪の側の者は破れた二の門をくぐらせる
 const K1225SW25 = !(typeof location !== 'undefined' && /[?&]k1225sw25=0/.test(location.search));   // 12/25 09時：空堀と本曲輪の塀の間の犬走り（門の幅の外）から塀の内へ向かう兵は、先に犬走りを門の前へ回す
 const K1226SW20 = !(typeof location !== 'undefined' && /[?&]k1226sw20=0/.test(location.search));   // 12/26 16時：犬走り・土橋（空堀の北）から空堀より南の行き先へ向かう兵は、犬走りを土橋へ回し土橋から馬出の内へ渡す
+const K1227SW2 = !(typeof location !== 'undefined' && /[?&]k1227sw2=0/.test(location.search));   // 12/27 02時半：馬出の前の者は三日月堀の底の中継ぎ点でなく、堀の内の縁を弧に沿って堀の端の外まで回す
 const K1227SW1 = !(typeof location !== 'undefined' && /[?&]k1227sw1=0/.test(location.search));   // 12/27 00時：犬走りを土橋へ回る騎馬は、塀の当たり（半径〇・七m）の際の筋 z −33.28 を行き先にする
 const K1226SW21 = !(typeof location !== 'undefined' && /[?&]k1226sw21=0/.test(location.search));   // 12/26 19時：馬出の守りが馬出の内に三人より少なければ尽きたと見て、大久保組と左右の先手は馬出に着いて待たず門へ
 const K1225SW29 = !(typeof location !== 'undefined' && /[?&]k1225sw29=0/.test(location.search));   // 12/25 11時：締めの新手の打って出る道の散らした点が土橋の帯の内に落ちて止まる → 着いたら点そのものへ
@@ -391,6 +392,13 @@ function route(rt, x, z, final) {
     }
   }
   // 馬出の前に張り付いていたら、弧に沿って脇へ回る
+  // 12/27 02時半 クラウド suwahara の持ち主（act bot --mobile 0220 と描かずの探り _sw_okubo_probe 123〜208秒：大久保組の一人が三日月堀の西の端 (−4〜−12,−9〜−14) で
+  //   八十五秒うろついた）：馬出の前の中継ぎ点 (±14,−12) は三日月堀の底（馬出から十五・六m・弧の内）にあり、内の土手から底へ下りては次の点 (±17,−23) へ急な法面を上がれず戻った。
+  //   馬出の前（十三・五m 内）にいる時は、堀の内の縁（馬出から十二m・逆茂木の並び〔十一m〕の外で法面の際）を弧に沿って堀の端の外まで回す（一歩〇・六の角ずつ）。?k1227sw2=0 で前
+  if (K1227SW2) {
+    const dr = Math.hypot(x - UMA.x, z - UMA.z), aa = Math.abs(Math.atan2(x - UMA.x, z - UMA.z));
+    if (dr < 13.5 && aa < MIKA.span + 0.3) { const a2 = Math.min(MIKA.span + 0.4, aa + 0.6); return { x: UMA.x + s * Math.sin(a2) * 12, z: UMA.z + Math.cos(a2) * 12 }; }
+  }
   if (Math.hypot(x - UMA.x, z - UMA.z) < 13.5) return { x: s * 14, z: -12 };
   return { x: s * 17, z: -23 };
 }

@@ -75,6 +75,8 @@ let _f20n = 0;
 const _f20 = (q) => { if (q.alive && !q.isStruct && !q.civ && !q.noTarget && !q.fleeing && !q.downed) _f20n++; return _f20n >= 2; };   // 二人目で探しを止める
 const foes20 = (army, P) => { _f20n = 0; army.nearestEnemy(P, 20, _f20); return _f20n; };
 const K1226MB_OFF = /[?&]k1226mb=0\b/.test(globalThis.location?.search || '');
+const K1227M4_OFF = /[?&]k1227m4=0\b/.test(globalThis.location?.search || '');   // 12/27 ④でも二つの組に囲まれた時は打ち込む数を三人に（=0 で前）
+const K1227GL_OFF = /[?&]k1227gl=0\b/.test(globalThis.location?.search || '');   // 12/27 近くに敵の無い攻めの旗本は構えで隊列を保つ（=0 で前）
 const K1226RL_OFF = /[?&]k1226rl=0\b/.test(globalThis.location?.search || "");   // 12/26 ③の小休みで包みを閉じない（前）
 const KQ_Q = !/[?&]k1212kq=0\b/.test(globalThis.location?.search || '') ? 'rest' : undefined;
 // 12/12 13時 UTC クラウド 杭瀬川の持ち主（重さ）：②へ移る時の「退く島左近の兵」十五人と、④の「明石の後の手」十二人を一コマで組んでいた（描かずの数え 153秒 十六人 A.spawn 19ms）
@@ -1305,6 +1307,19 @@ const k04_kuisegawa = {
         if (arima.order === 'attack') { if (arima._seek0 == null) arima._seek0 = arima.seekRange; arima.seekRange = Math.max(arima._seek0, 30); }
         else if (arima._seek0 != null) { arima.seekRange = arima._seek0; arima._seek0 = null; }
       }
+      // 12/27 02:55 UTC クラウド 杭瀬川の持ち主（描かずの隊列の数え formation_audit_run 600秒：隊列の崩れ 1270 の頭「有馬豊氏の旗本」120・「中村一栄の旗本」108＝
+      //   attack・横陣・要の運び（gl）のまま、三十八m 内に敵が無いのに要だけが一・六m/秒で進み、兵は同じ一・六m/秒で十五m 後ろを歩き続けて追い付かなかった
+      //   （425〜485秒）。山中城 k1223iy と同じ手）→有馬・中村の旗本・頼母の組は、近くに敵の無い攻めの下知の間は兵の真ん中で構え（hold）、
+      //   要の運びを外す。三十八m 内に敵が戻れば攻めの下知へ戻す（〇・六秒に一度・?k1227gl=0 で前）
+      if (!K1227GL_OFF) {   // 〇・六秒ごとの見回り（F.mineT）の中
+        for (const gg of [arima, F.kazu, F.noi]) {
+          if (!live(gg) || gg.routed) continue;
+          if (gg.order === 'attack' && !gg._foeNear && !gg.dest && !gg.focus && !rt.army.foeNear(gg, 38)) {
+            const c = gg.center(); gg.order = 'hold'; gg._glideTo = null; gg.anchor = { x: c.x, z: c.z }; gg._ax = c.x; gg._az = c.z; gg._k1227gl = true;
+          } else if (gg._k1227gl && gg.order === 'hold' && rt.army.foeNear(gg, 38)) { gg.order = 'attack'; gg._k1227gl = false; }
+          else if (gg._k1227gl && gg.order !== 'hold') gg._k1227gl = false;
+        }
+      }
       const g = F.mine;
       if (live(g)) {
         // 11/10 クラウド：退く段で追手に背を討たれ、十六人の手勢が西の岸へ着く前に全滅して負けた（act 326秒）。退きの間は手勢の傷を半ばに
@@ -1721,11 +1736,14 @@ const k04_kuisegawa = {
       // 12/26 21:55 UTC クラウド 杭瀬川の持ち主（せっかち bot --mobile 2148 の③109秒「倒れて任務失敗」：旗へ着いて三秒、本人の所へ駆けさせた島左近の備と
       //   ①から残る刈田の殿の二つの組に同時に囲まれ、命99→0 を六秒。前の回の 2032 も③115秒に島左近の備に囲まれ倒れた）：③で八m 内に別々の敵の組が
       //   二つ以上いる間だけ、同時に本人へ打ち込む数を④と同じ三人に（数・足・刃・伏兵の寄せは同じ）。?k1226mb=0 で前
-      if (F.step === 3 && !K1226MB_OFF && (F._mbT = (F._mbT || 0) - dt) <= 0) {   // 四分の一秒ごとに数える（毎コマ探さない）
+      // 12/27 03:15 UTC クラウド 杭瀬川の持ち主（歴史好き bot --mobile 描かず 0301 の★「265秒 倒れて戦が終わった」：④の渡りで島左近の旗本・名無しの石田の四人・
+      //   石田の備 南一・島左近の備の四つの組に囲まれ、命62→0 を三十八秒（侍56・鉄砲38））：④でも八m 内に別々の敵の組が二つ以上いる間は同じく三人に（?k1227m4=0 で前）
+      const mbOn = F.step === 3 || F.step === 4 && !K1227M4_OFF;
+      if (mbOn && !K1226MB_OFF && (F._mbT = (F._mbT || 0) - dt) <= 0) {   // 四分の一秒ごとに数える（毎コマ探さない）
         F._mbT = 0.25; let g0 = null, two = false;
         rt.army.forNear(pp.x, pp.z, 8, (o) => { if (two || !o.alive || o.team !== 1 || o.fleeing || o.downed || o.isStruct || !o.group) return; if (!g0) g0 = o.group; else if (o.group !== g0) two = true; });
         F._mb3 = two;
-      } else if (F.step !== 3) F._mb3 = false;
+      } else if (!mbOn) F._mb3 = false;
       if (F._mb3) close = true;
       if (close) rt.world.def.playerAtkMax = 3; else if (rt.world.def.playerAtkMax === 3) rt.world.def.playerAtkMax = 4;
     }
@@ -2233,3 +2251,7 @@ import { enemyGroupK, allyGroupK } from './bhelp.js';
 jibunGate(k04_kuisegawa);
 // 12/15 kaito「名所が分かる」：軍配の地図に名所の名
 addMeisho(k04_kuisegawa, [['杭瀬川', FORD], ['岡山（家康の本陣）', IEYASU], ['葦の原', REED]]);
+// 12/27 02:30 UTC クラウド 杭瀬川の持ち主（せっかち bot --mobile 描かず 0217＝263秒 倒れ）：④の「杭瀬川を西へ渡り赤坂へ退く」段で、共通の関（k1489_gate）が
+//   ③の終わり六十六秒討たずの貸しで閉じ、赤い「敵」の印を逃げる島左近の旗本へ掛けた。印は退く先（西の岸 30,-26）と逆の北東へ八十m 動き（133,145）、
+//   追った本人が宇喜多の本隊の中で囲まれて倒れた。退きの段で敵陣の奥へ呼ぶ印は筋書きと逆：④の間は関を閉じず、貸しを⑤（有馬の陣で追手を受ける段）へ持ち越す。?k1227gs=0 で前
+if (!(typeof location !== 'undefined' && /[?&]k1227gs=0\b/.test(location.search))) k04_kuisegawa.k89Skip = (rt) => rt.flags.step === 4;

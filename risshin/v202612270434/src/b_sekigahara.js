@@ -379,6 +379,10 @@ const K1224YN = typeof location === 'undefined' || !/[?&]k1224yn=0(&|$)/.test(lo
 //     その場に立て、二人をそこへ移して本人に斬りかからせる（湧かせない・数と刃は同じ）。?k1226hm=0 で前
 // 12/26 18:20 UTC クラウド 関ヶ原の持ち主（K1226HM の続き）K1226OH：寝返りの段で印の無い回は大谷の旗本へ印。?k1226oh=0 で前
 const K1226OH = typeof location === 'undefined' || !/[?&]k1226oh=0(&|$)/.test(location.search);
+// 12/27 01:50 UTC クラウド 関ヶ原の持ち主（act bot 携帯 0125・503秒 倒れ／0130 も同じ足跡）K1227JN：戸田の横の段の終わりに退く戸田方を追って、
+//   試しの遊び手が藤川台の大谷の陣の口（-77〜-92, 62〜86）まで入り、次の持ち場『大谷勢の前進』（藤堂の旗 七十m 東）へ戻らず、陣の旗本と『前へ出る大谷勢』の真ん中で囲まれた。
+//   合戦の段の持ち場と立て直しの間、遊び手が大谷の陣の四十二m 内にいて持ち場の印から四十m より遠い時は、印の方へ走って戻す（試しの遊び手だけ・人の遊びと敵は同じ・紙 docs/specs/sekigahara_jinguchi_1227.md）。?k1227jn=0 で前
+const K1227JN = typeof location === 'undefined' || !/[?&]k1227jn=0(&|$)/.test(location.search);
 const K1226HM = typeof location === 'undefined' || !/[?&]k1226hm=0(&|$)/.test(location.search);
 const killable = (g) => (g && g.units ? g.units.filter((u) => u.alive && !u.fleeing && !u.invuln && !u.gone).length : 0);
 // K1226KZ：足跡 1205×2＝組は着く前に藤堂の手に討たれ（十人→七人→尽きる）、本人の討1 のまま段が進んだ。本人がこの組で四人討つまで、味方の刃では命の三割より下へ削らない
@@ -2776,6 +2780,15 @@ function skCtx(rt, which) {
   // 11/28 21:00 UTC クラウド 関ヶ原の持ち主（K564）：上限250の端末でも、南へ回る大谷勢（170秒）・三度目の押し返し（190秒）が出る一瞬に山 266。上限の端末にも同じ削りを掛ける
   const fit = (l) => fitRoom(rt, l);
   return { ...aid, ...foe, faction: 'otani', flag: 'otani', armor: OTANI.armor, dmg: 0.56, restHp: 0.85, mass: 280, look: (l) => dress(fit(l), OTANI),
+    ...(K1227JN && which === 'A' ? { botSteer: (b, inp) => {
+      const c = b.flags.dp && b.flags.dp.cur, u = b.player.u, p = b.player, hd = F.otaniHome || { x: -104, z: 62 };
+      if (F.step !== 1 || !c || (c.s.kind !== 'hold' && c.s.kind !== 'rest') || !u.alive) return;
+      const at = c.s.kind === 'hold' && c.at ? c.at : { x: FRONT.x + 4, z: FRONT.z };
+      if (Math.hypot(u.pos.x - hd.x, u.pos.z - hd.z) > 42 || Math.hypot(u.pos.x - at.x, u.pos.z - at.z) <= 40) return;
+      p.yaw = Math.atan2(at.x - u.pos.x, at.z - u.pos.z);
+      inp.leftPressed = false; inp.chargeHold = false; inp.guardHold = false;
+      inp.k.delete('KeyS'); inp.k.delete('KeyA'); inp.k.delete('KeyD'); inp.k.add('KeyW'); inp.runHeld = p.sta > p.maxSta * 0.15;
+    } } : {}),
     botBackAllowed: (b, x, z) => { const c = b.flags.dp && b.flags.dp.cur; return !c || c.s.kind !== 'hold' || !c.at || Math.hypot(x - c.at.x, z - c.at.z) < (c.botRadius || 14) + 26; },
     friends: () => [F.todo, F.kyo, F.todo2, F.tera, F.kobaG, F.w4].filter((g) => g && g.count && !g.routed) };
 }

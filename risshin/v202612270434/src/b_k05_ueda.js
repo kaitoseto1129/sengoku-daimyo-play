@@ -2702,3 +2702,6 @@ k05_ueda.k89Skip = (rt) => {
   for (const g of rt.army.groups) { if (!g || g.team !== 1 || g.routed || g.hidden || !g.count) continue; for (const u of g.units) { if (!u.alive || u.gone || u.fleeing || u.isStruct) continue; const d = Math.hypot(u.pos.x - P.x, u.pos.z - P.z); if (d < bd) { bd = d; b = u; } } }
   return !!b && insideCastle(b.pos);
 };
+// 12/27 01:15 UTC クラウド 上田の持ち主（K1497・act --mobile 描かず 0104：締めの逆寄せ八波のうち、十三人の波を本人が四人〔二割五分〕討つと九〜十五秒で「了本」＝次の波、を五度くり返した＝一段の骨が軽い）：
+//   一波を終える本人の討ちを波の四割〔六人〕に（諏訪原・有岡・越前・長篠・木津と同じ共通の def.k780DoneRate 0.4。波は時刻で十三分まで重ねるので一戦の長さは同じ・人数・強さ・寄せ方も同じ・?k1227k05dr=0 で前）
+if (!/[?&]k1227k05dr=0(&|$)/.test(globalThis.location?.search || '')) k05_ueda.k780DoneRate = 0.4;

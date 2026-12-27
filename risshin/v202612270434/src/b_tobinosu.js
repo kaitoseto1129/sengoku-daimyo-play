@@ -62,6 +62,7 @@ const K1212TK = !(typeof location !== 'undefined' && /[?&]k1212tk=0/.test(locati
 // 12/12 21:55 クラウド 鳶ヶ巣の一時間の持ち主（act bot --mobile 足軽 1916・2010 の二本とも、鳶ヶ巣山の虎口の内 (-92,-32) で守兵の武将・侍・足軽に横と背から囲まれて倒れた・
 //   受けた傷の171が「鳶ヶ巣山の守兵」・最後は足軽の一太刀二十五を三度）。信実の旗本の刃（F.hq）は足軽の版でも本人に六割なのに、同じ曲輪の守兵は十割のままだった。
 //   足軽の版も鳶ヶ巣山の守兵の刃だけ本人に六割（味方との斬り合い・弓鉄砲・手前の四つの砦は変えない・?k1212tq=0 で前）
+const K1227TA = !(typeof location !== 'undefined' && /[?&]k1227ta=0/.test(location.search));
 const K1219TL = !(typeof location !== 'undefined' && /[?&]k1219tl=0/.test(location.search));
 //   12/19 10:40 UTC クラウド 鳶ヶ巣の持ち主：殿の版の砦攻めの段の討ち取り 2・?・1（砦は三十五秒で落ち、殿が守兵の十二歩に入る間が短い）→ 二十歩に（?k1219tl2=0 で十二歩）
 const K1219TL2 = !(typeof location !== 'undefined' && /[?&]k1219tl2=0/.test(location.search));
@@ -1038,6 +1039,19 @@ function tobiPlayerFoes(rt, dt) {
   if ((F._pfT = (F._pfT || 0) - dt) > 0) return;
   F._pfT = 0.5;
   const P = rt.player.u;
+  // K1227TA（12/27 03:15 UTC クラウド 鳶ヶ巣の一時間の持ち主・K1497「簡単すぎる」・act bot --mobile 描かず 0304：
+  //   足軽の版の砦攻めの段 262秒で本人の討ち取り5・殿の版 298秒で6・味方の討ち取り112〜165）：本人が前の砦から歩く間に、
+  //   横の槍組と鉄砲衆が次の砦の守兵を刈り終え、本人は着いて落ちるのを見るだけだった。いまの砦（鳶ヶ巣山の外）の守兵は、
+  //   本人が砦の二十五m 内に来るまで味方の兵の刃に三倍固く（defMultNpc・本人の刃と矢玉は変えない・着いたら元へ・?k1227ta=0 で前）
+  if (K1227TA && F.forts) {
+    const cf = rt.phase === 'assault' && F.fi >= 0 ? F.forts[F.fi] : null;
+    const away = !!cf && cf.key !== 'tobi' && !cf.fallen && P.alive && Math.hypot(P.pos.x - cf.x, P.pos.z - cf.z) > 25;
+    for (const o of F.forts) for (const g of o.def) {
+      const want = away && o === cf && g.count > 0;
+      if (want && !g._tobiFW) { g._tobiFW = 1; g.defMultNpc = (g.defMultNpc || 1) * 3; }
+      else if (!want && g._tobiFW) { g._tobiFW = 0; g.defMultNpc = (g.defMultNpc || 3) / 3; }
+    }
+  }
   // 12/05 クラウド 鳶ヶ巣の一時間の持ち主（act bot 0531・0536・0540 の殿の版 五戦とも合流の段の討ち取り0）：殿が谷の陣の七〜十歩に着いても、
   //   城兵と槍組が十五秒で留守の兵十八人を刈り終えていた。殿の版は谷の陣の留守の兵だけ、殿の十二歩内にいる間は味方の打ち込みを半分に（殿の刃は変えない）
   if (rt.G.lord) {
@@ -3341,6 +3355,34 @@ const K1226BS_OFF = typeof location !== 'undefined' && /[?&]k1226bs=0(&|$)/.test
 //   三波目の途中で本人の命が二割二分を切り、組頭の「退」で締まって逆寄せの討2）：足軽の版では、今の波の刃が本人に当たる時だけ六割にする
 //   （殿の版の守兵・留守の兵と同じ口 dmgMultPlayer・刃だけ。波の数・強さ・味方への刃は同じ）。?k1225wd=0 で前
 const K1225WD_OFF = typeof location !== 'undefined' && /[?&]k1225wd=0(&|$)/.test(location.search);
+const K1227FB = !(typeof location !== 'undefined' && /[?&]k1227fb=0(&|$)/.test(location.search));
+function tobiFloorBack(rt, W, dt) {
+  const pu = rt.player.u, g = W.g, F = rt.flags;
+  if (W._fbT > 0) {
+    W._fbT -= dt; if (W.arr != null) W.arr += dt; W.t0 += dt;
+    if (W._fbT <= 0) { for (const q of W._fbGs || [g]) if (q.count > 0 && !q.routed) { q.order = 'attack'; q.noEngage = false; q.dest = null; } W._fbGs = null; W._fbStuck = 0; }
+    return;
+  }
+  const floor = pu.hpFloor > 0 ? pu.maxHp * pu.hpFloor : 0;
+  W._fbStuck = floor && pu.alive && pu.hp <= floor * 1.05 ? (W._fbStuck || 0) + dt : 0;
+  if (W._fbStuck < 20 || (W._fbN || 0) >= 3 || !(g.count > 0) || !g.center) return;
+  // 12/27 02:30：act bot 0209 で退いたのは今の波の二十五人だけで、前の波の残りの新手（三十六人）が本人の二十五m 内に残り、床から出られなかった＝
+  //   本人の三十m 内の退いていない『取って返す新手』の組も同じく退かせる
+  const P = pu.pos, lim = (rt.world?.def?.moveLim || 176) - 3, gs = [];
+  for (const q of rt.army?.groups || []) {
+    if (!q || q.routed || !(q.count > 0) || !q.center || q.team === pu.team) continue;
+    if (q !== g && (q.name !== '取って返す新手' || Math.hypot(q.center().x - P.x, q.center().z - P.z) > 30)) continue;
+    const c = q.center(); let dx = c.x - P.x, dz = c.z - P.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    q.order = 'move'; q.noEngage = true; q.focus = null; q.assault = null; q.onArrive = null;
+    q.dest = { x: Math.max(-lim, Math.min(lim, P.x + dx * 15)), z: Math.max(-lim, Math.min(lim, P.z + dz * 15)) };
+    gs.push(q);
+  }
+  // 12/27 02:40：act bot 0213 で退かせても本人は命の床（二割）のまま避け続け（bot も人も二割では打って出ない）三波 討0＝退く間に命を四割まで戻す（傷の手当て・床の上だけ）
+  if (pu.hp < pu.maxHp * 0.4) pu.hp = pu.maxHp * 0.4;
+  W._fbGs = gs; W._fbT = 8; W._fbN = (W._fbN || 0) + 1;
+  const L = F.fbLog || (F.fbLog = []); if (L.length < 12) L.push(`${rt.t | 0}:退${W._fbN}/${gs.length}組${gs.reduce((a, q) => a + q.count, 0)}`);
+  rt.say?.('組頭', '敵が引いたぞ。今のうちに息を整えよ', 4);
+}
 { const wt0 = tobinosu.k780WaveTick;
   tobinosu.k780WaveTick = function (rt, W, dt) {
     const r = wt0.call(this, rt, W, dt);
@@ -3364,6 +3406,9 @@ const K1225WD_OFF = typeof location !== 'undefined' && /[?&]k1225wd=0(&|$)/.test
       //   崩れの印の付いた『取って返す新手』の組も、止まって逃げていない兵だけ同じ重なり解きに通す（数・行き先・強さは同じ・?k1226rt=0 で前）
       if (!K1226TW_OFF && rt.army.groups) for (const g of rt.army.groups) if (g && g !== W.g && (!g.routed || K1226RT) && g.units && g.name === '取って返す新手' && g.count > 0) sepG(g);
     }
+    // 12/27 02:05 UTC クラウド 鳶ヶ巣の一時間の持ち主（台帳 12/27 00:25 の未・K1227FB・docs/specs/tobinosu_fb_1227.md）：本人が命の床（hpFloor）に二十秒貼り付いたら、
+    //   今の波を本人から十五m 先へ八秒退かせて息を戻させ（波の時切れ W.arr・W.t0 もその分延ばし流さない）、八秒たったらもう一度寄せる（一波三度まで・数・強さは同じ・?k1227fb=0 で前）
+    if (K1227FB && W.g && !W.g.routed && rt.player?.u) tobiFloorBack(rt, W, dt);
     if (K1224OW_OFF || (rt.t || 0) < (W._ow24 || 0)) return r;
     W._ow24 = (rt.t || 0) + 2;
     const P = rt.player?.u?.pos; if (!P || !rt.army?.groups) return r;

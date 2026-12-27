@@ -65,7 +65,9 @@ const K1225N2 = !/[?&]k1225k07n2=0\b/.test(globalThis.location?.search || '');  
 //   「居た秒」を達成に数えない。段の敵が残り四人以下になったら、その組は味方の兵の刃をほぼ受けず（defMult 十倍・本人の刃は同じ）崩れない（味方に討ち切らせず本人に残す）。
 //   段の組が皆崩れた時は、生きた者を立ち直らせて本人へ返す（新しく湧かせない・数と強さは同じ）。生きた者が一人もいない・二十秒立ち直らない時は前の通り（負けの罠にしない）。?try=1 の K1489 の時は使わない・?k1226k07nk=0 で前
 const K1226NK = !/[?&]k1226k07nk=0\b/.test(globalThis.location?.search || '');
+const K1227SI = !/[?&]k1227k07si=0\b/.test(globalThis.location?.search || '');   // 12/27 段2 で本人が三の丸の内へ入ったら、門の外で斬り合う味方の三組も門の内へ押し込む（K781・?k1227k07si=0 で前）
 const K1226SH2 = !/[?&]k1226k07sh2=0\b/.test(globalThis.location?.search || '');   // 12/26 段2 で遠く退いた本人を三の丸の守りが尾根の下まで追わない
+const K1227SI2 = K1227SI && !/[?&]k1227k07si2=0\b/.test(globalThis.location?.search || '');   // 12/27 K781 段2 で本人が三の丸の内に入れば、門の外で止まった手勢・先手・長谷川の手も曲輪の内へ
 const K1226LSH = !/[?&]k1226k07lsh=0\b/.test(globalThis.location?.search || '');   // 12/26 二の丸の下の段で傷を負って退いた本人を守りが曲輪の外まで追わない
 function k07NearKill(steps) {
   if (!K1226NK || DP_K1489) return steps;
@@ -2144,6 +2146,14 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
       const foe = rt.army.units.some((o) => o.alive && o.team === 1 && !o.isStruct && !o.fleeing && !o.noTarget && !o.invuln && !o.perch &&
         !o.downed && !o.dying && !o.woundOut && !o.gone &&
         (o.pos.x - c.x) ** 2 + (o.pos.z - c.z) ** 2 < (guns ? 900 : 36) && Math.abs(o.pos.y - from.y) < 3 && !rt.army.wallBetween(from, g.team, o.pos, false));
+      // 12/27 02:40 UTC クラウド 佐和山の一時間の持ち主（K781・act bot 0123 の足跡：段2 で本人が三の丸の内 (13,-100) に入ると、手勢・脇坂の先手・長谷川の手は
+      //   東の門の外で打って出た守りと斬り合ったまま要が門の外に残り、本人の近くの味方は三人・敵二十六に八秒で囲まれた＝大軍対大軍が崩れる）。
+      //   段2 で本人が三の丸の内にいて、斬り合い中の味方の組が門の東の外（十二m より遠く）なら、要を門の内 (12,-106) へ置き、斬りながら門をくぐらせる（敵の数と強さは同じ）
+      if (K1227SI && foe && !guns && F.dp.i === 3 && pu && (g === F.mine || g === F.saki || g === F.hasegawa) &&
+        pu.pos.x > -12 && pu.pos.x < 18 && pu.pos.z > -118 && pu.pos.z < -96 && c.x > 17 && c.z > -122 && c.z < -88 &&
+        Math.hypot(c.x - pu.pos.x, c.z - pu.pos.z) > 12) {
+        g.order = 'attack'; g.seekRange = Math.max(g.seekRange || 0, 14); g.anchor.x = 12; g.anchor.z = -106; g.dest = null;
+      }
       if (g._k07Go && g._k07Go !== C.at) {
         g._k07Go = null; g.speed = g._k07Sp; g.fire = g._k07Fire;
         g.formation = g._k07Form; g.colW = g._k07Cols;
@@ -2256,6 +2266,15 @@ html body #hud.enemy-action-guide:has(#h-prog[data-battle="k07_sawayama"]) #goal
         g.order = C.s.kind === 'move' ? 'hold' : 'attack'; g.seekRange = 12;
         // 接敵で止まる時は今の場所から戦う。曲輪の中心へ要を飛ばさない。
         g.anchor.x = c.x; g.anchor.z = c.z;
+      }
+      // 12/27 K781 クラウド 佐和山の持ち主（act bot 0123 段2 で倒れた：本人が三の丸の内 (13,-100) で味方三人・敵二十六人に囲まれ八秒で命73→19。
+      //   手勢・先手・長谷川の手は東の門の外で接敵して止まったまま＝曲輪の内は本人一人）。段2 で本人が三の丸の塀の内にいて、隊が塀の外の門の四十m 内に
+      //   止まっていれば、門の前 (22,-106) を経て本人の三m 東の曲輪の内へ要を置き、一緒に戦わせる（上の 02:40 の K1227SI は斬り合い中の組だけ。こちらは接敵せず止まった組も。敵の数・強さは変えない K1497。?k1227k07si2=0 で前）
+      if (K1227SI2 && F.dp.i === 3 && pu && (g === F.mine || g === F.saki || g === F.hasegawa) && pu.pos.x > -12 && pu.pos.x < 18 && pu.pos.z > -118 && pu.pos.z < -96 &&
+        !(c.x > -12 && c.x < 17 && c.z > -118 && c.z < -96) && Math.hypot(c.x - 18, c.z + 106) < 40) {
+        g.order = 'attack'; g.seekRange = Math.max(g.seekRange || 0, 12); F._k1227si = (F._k1227si || 0) + 1;
+        if (c.x > 20 && Math.abs(c.z + 106) > 2.5) { g.anchor.x = 22; g.anchor.z = -106; }
+        else { g.anchor.x = Math.max(-9, Math.min(14, pu.pos.x + 3)); g.anchor.z = Math.max(-115, Math.min(-99, pu.pos.z)); }
       }
       if (guns && (arrived || foe)) {
         g.fire = true; g.order = 'hold';

@@ -5858,8 +5858,13 @@ body:has(#hud.tennoji-tasks) #tc .tb[data-b=guard] .name {
       if (K1225SK_OFF) { if (F.step === 3 && left(F.saku) <= .25 && left(F.taki) <= .25) return this.fail(rt, '打って出た二隊が崩れた'); }
       else if (F.step === 3) {
         const liveN = (g) => g.routed ? 0 : g.units.reduce((n, u) => n + (u.alive && !u.woundOut ? 1 : 0), 0);
-        if (!F.sortieBase) F.sortieBase = { saku: liveN(F.saku), taki: liveN(F.taki) };
-        const gs = [[F.saku, F.sortieBase.saku], [F.taki, F.sortieBase.taki]].filter(([, n0]) => n0 >= 4);
+        if (!F.sortieBase) F.sortieBase = { saku: liveN(F.saku), taki: liveN(F.taki), i0: { saku: F.saku.initial, taki: F.taki.initial } };
+        // 12/27 03:05 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 0301＝228秒〔失〕「打って出た二隊が崩れた」・本人は討4 で東の堀 (40,-40)）：
+        //   兵の上限の間引き（units.js despawn・k153Leave の無傷の戻し）は g.units から抜き g.initial を一つ減らす。段の頭で凍らせた基の数はそのままなので、
+        //   討たれていない間引きの分まで「崩れた」の二割五分へ数えていた（信長の手の K1226SH と同じ根）。隊の初めの数が減った分だけ基の数を下げる
+        //   （足し兵で上げない・兵の出し入れ・数・強さは触らない・?k1227sb=0 で前）
+        const sb = F.sortieBase, adj = (k, g) => K1227SB_OFF || !sb.i0 ? sb[k] : sb[k] - Math.max(0, Math.min(sb[k], sb.i0[k] - (g.initial || 0)));
+        const gs = [[F.saku, adj('saku', F.saku)], [F.taki, adj('taki', F.taki)]].filter(([, n0]) => n0 >= 4);
         if (gs.length && gs.every(([g, n0]) => liveN(g) / n0 <= .25)) return this.fail(rt, '打って出た二隊が崩れた');
       }
     }
@@ -7469,6 +7474,7 @@ tennoji.k780HoldTick = (rt) => { if (K1223IK_OFF || (rt.t || 0) >= 720) return; 
 // 12/24 15:45 UTC クラウド 天王寺砦の持ち主（act bot 1441-4・1508 の ★「勝ちの札の後、本人のそばで『取って返す新手』の足軽・弓が六秒なにもしない」：
 //   逆寄せの締め（finishHold）は「新手も崩れた」と言うが、残った新手の組は持ち場に立ったまま、締めの札の後に本人のそばで止まっていた）：
 //   締めの時に、まだ崩れていない新手の組を皆崩して退かせる（台詞の通り・数・強さ・締めの刻は同じ・?k1224ew=0 で前）
+const K1227SB_OFF = /[?&]k1227sb=0(&|$)/.test(globalThis.location?.search || '');
 const K1224EW_OFF = typeof location !== 'undefined' && /[?&]k1224ew=0(&|$)/.test(location.search);
 // 12/26 09:30 UTC クラウド 天王寺砦の持ち主（act bot --mobile 描かず 0925：逆寄せの四波が本人の 107〜143m 先から出て、着くまで四十五〜九十秒＝544〜634秒の九十秒は本人の周りに敵0）：
 //   出所（本人の z ±55m の一点）が見える所だと共通の隠し（spawn_hide.js の端の陣）へ移され、百m 余り先から歩いていた。

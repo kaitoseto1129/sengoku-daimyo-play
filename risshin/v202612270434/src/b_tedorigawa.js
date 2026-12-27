@@ -5010,7 +5010,7 @@ function tedoRefill(g) {
   const want = spec.reduce((a, q) => a + (q.n ?? 1), 0);
   let have = 0; for (const u of g.units) if (u.alive && !u.gone) have++;
   let need = want - have;
-  if (need < 2) return;
+  if (need < 2) { g._tdRefilled = true; return; }
   const base = spec.filter((q) => !q.o?.name && q.type !== 'busho').sort((a, b) => (b.n ?? 1) - (a.n ?? 1))[0];
   if (!base) return;
   let live = 0; for (const u of A.units) if (u.alive && !u.gone && u.type !== 'porter') live++;
@@ -5031,12 +5031,31 @@ function tedoRefill(g) {
   if (add < 2) return;
   A.queueSpawn(g, dress([{ ...base, n: add }], UESUGI));
   rt.flags.tdRefillN = (rt.flags.tdRefillN || 0) + add;
+  g._tdRefilled = true;
+}
+// 12/27 02:20 UTC クラウド 手取川の一時間の持ち主（台帳 12/26 23:45 の【未】①：北岸の篝火の一つ目の持ち場で九十秒から八百秒余り本人の二十五m に敵0）：
+//   POSLOG_X（0202-2）で照らすと、一つ目の段の追手は出番の時に生きた兵が上限いっぱいで tedoRefill の空きが二人に足りず足し直されず、
+//   一組は 0人・もう一組は 1人（北の (8,-83) で動けず）のまま 141〜451秒続いた＝寄せる兵が居ないので本人の働きで段が閉じなかった。
+//   出番の一度きりで諦めず、足し直せるまで四秒ごとに（最長四十秒）試し直す。足すのは一度だけ（討たれた兵の補いはしない）・
+//   外すのは今まで通り本人から百m・カメラから九十m より遠い映っていない休む兵だけ（?k1227tdrr=0 で前）
+const TD_REFILL_RETRY = !(typeof location !== 'undefined' && /[?&]k1227tdrr=0\b/.test(location.search));
+function tedoRefillRetry(g) {
+  const rt = PURSUIT_RT;
+  if (!TD_REFILL_RETRY || !rt || g._tdRefilled || g._tdRetry) return;
+  g._tdRetry = true;
+  let n = 0;
+  const again = () => {
+    if (g._tdRefilled || !g.tedoActive || g.routed || rt !== PURSUIT_RT || rt.over || rt.flags.ending || ++n > 10) return;
+    tedoRefill(g);
+    if (!g._tdRefilled) rt.after(4, again);
+  };
+  rt.after(4, again);
 }
 function advancePursuit(g, at, push) {
   if (g.tedoActive || g.routed || !g.count) return;
   g.tedoActive = true; g.fixed = false; g.fire = true; g.aggro = 8; g.seekRange = 28;
   if (TD_HOLDSOUTH && g.tedoBank === 1) g.histStay = false;
-  tedoRefill(g);
+  tedoRefill(g); tedoRefillRetry(g);
   for (const v of g.units) v.noTarget = false;
   // 控えは待機を保ち、出発した追手だけは前線の隙へ寄せる。
   g.frontlineMobilize = true;

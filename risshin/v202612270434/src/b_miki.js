@@ -2748,7 +2748,9 @@ const miki = {
       if (K1224JP && target === F.jint && source === rt.player.u && mikiFourLeft(F)) amount = Math.max(0, Math.min(amount, target.hp - target.maxHp * .6));
       // 12/24 11:30 UTC クラウド 三木の一時間の持ち主（act bot --mobile 0938-2：④が済んだ二秒で本人が命六割の甚太夫を討ち、⑤「甚太夫を自分で討つ」が二秒で済んだ）：
       //   ⑤に入って十二秒は、本人の刃でも甚太夫の命を六割から刻に応じて下げる分までしか削らない（一騎打ちを十二秒より短くしない・強さ・数は同じ・?k1224du=0 で前）
-      if (K1224DU && target === F.jint && source === rt.player.u && !mikiFourLeft(F)) { const el = rt.t - (F.mk5At ?? rt.t); if (el < 12) amount = Math.max(0, Math.min(amount, target.hp - target.maxHp * .6 * (1 - el / 12))); }
+      // 12/27 02 UTC クラウド 三木の一時間の持ち主（act bot --mobile 2210・2223・2343・2347・2354・0211 の六本とも段5「甚太夫を自分で討つ」が 12〜14秒＝十二秒の床で必ず止まり、
+      //   bot の感想は六本とも「簡単すぎる・もっと強い奴と斬り合いたい」・K1497）：名のある将の一騎打ちの床を十二→二十秒に（甚太夫の強さ・兵の数・本人の刃は同じ・?k1227du=0 で前）
+      if (K1224DU && target === F.jint && source === rt.player.u && !mikiFourLeft(F)) { const el = rt.t - (F.mk5At ?? rt.t), DU = K1227DU ? 20 : 12; if (el < DU) amount = Math.max(0, Math.min(amount, target.hp - target.maxHp * .6 * (1 - el / DU))); }
       if (target === F.jint && source === rt.player.u) F.jintByMe = (F.jintByMe || 0) + Math.max(0, Math.min(amount, target.hp));
       // 12/19 21 UTC クラウド 三木の一時間の持ち主（act bot --mobile 2046 の位置の記録：坂の上で待つ三太夫が③の 161〜176秒に味方の手で討たれ、④「三太夫の隊を討つ」が大将の居ないまま始まった）：
       //   懸かれの前は、味方の刀槍・弾で三太夫の命を六割より下げない（本人の刃・三太夫の強さ・兵の数は同じ・?k1219ao=0 で前）
@@ -5354,6 +5356,7 @@ function mikiReserveFill(rt, key = 'mkResFill') {
   fill(F.sakite, [['samurai', 1], ['ashigaru', 5]], () => { if (!F.omuraGo) for (const u of F.sakite.units) u.noTarget = true; });
 }
 const K1224DU = !/[?&]k1224du=0(&|$)/.test(globalThis.location?.search || '');
+const K1227DU = !/[?&]k1227du=0(&|$)/.test(globalThis.location?.search || '');   // 12/27 ⑤の一騎打ちの床を二十秒に
 const K1224ME = !/[?&]k1224me=0(&|$)/.test(globalThis.location?.search || '');
 const K1224LN = !/[?&]k1224ln=0(&|$)/.test(globalThis.location?.search || '');
 const K1224FF = !/[?&]k1224ff=0(&|$)/.test(globalThis.location?.search || '');
@@ -5367,6 +5370,7 @@ const K1226WS = !/[?&]k1226ws=0(&|$)/.test(globalThis.location?.search || '');  
 const K1226SL = !/[?&]k1226sl=0(&|$)/.test(globalThis.location?.search || '');   // 12/26 ③で居残る城から出た別所勢を退かせる
 const K1226RU = !/[?&]k1226ru=0(&|$)/.test(globalThis.location?.search || '');   // 12/26 ③の道の印へ向かう bot の当たり抜け
 const K1226SB = !/[?&]k1226sb=0(&|$)/.test(globalThis.location?.search || '');   // 12/26 木戸の段の息切れは木戸で立って息を戻す（bot だけ）
+const K1227ST = !/[?&]k1227st=0(&|$)/.test(globalThis.location?.search || '');   // 12/27 命が満ちた息切れだけの休みは、刃が届く時だけ構える（bot だけ）
 const K1226SM = !/[?&]k1226sm=0(&|$)/.test(globalThis.location?.search || '');   // 12/26 ③の物見に赤い印
 function mikiScoutPin(rt) {
   const F = rt.flags;
@@ -5526,7 +5530,12 @@ miki.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
     return;
   }
   if (b.botRest) {
-    inp.guardHold = !!danger;
+    // 12/27 04:10 UTC クラウド 三木の一時間の持ち主（act bot --mobile 0211・0358 の位置の記録：段4 の 232〜283秒・段7 の 629〜673秒・772〜806秒、
+    //   本人は命が満ちたまま息 6〜21 で「避」のまま百秒近く走り続け討0。休みの手が六m 内に敵がいるだけで構え続け、構えは息を毎秒四減らし
+    //   歩きの戻り（毎秒十）を食って息が戻らなかった）：手当て・合流でない息切れだけの休みで命が六割より上なら、構えるのは打ち掛かる刃か
+    //   三m 内の敵がいる時だけ（兵の数・強さ・本人の刃は同じ・bot だけ・?k1227st=0 で前）
+    const tiredOnly = K1227ST && !needsTreat && u.hp > u.maxHp * .6 && !(regroup && Math.hypot(u.pos.x - regroupAt.x, u.pos.z - regroupAt.z) > 10);
+    inp.guardHold = tiredOnly ? !!(attacker || danger && Math.hypot(danger.pos.x - u.pos.x, danger.pos.z - u.pos.z) < 3) : !!danger;
     inp.leftPressed = false; inp.chargeHold = false; inp.runHeld = false;
     // 狙いで向きを引き戻されると、手当てする場所へ歩けない。
     if (!danger && p.lock) inp.e.add('KeyQ');
@@ -5547,7 +5556,10 @@ miki.botBrain = (b, inp, { goTo, patientStrike, strikeTarget }) => {
         const pursuing = attacker || face.target === u && !face.playerQueue &&
           Math.hypot(face.pos.x - u.pos.x, face.pos.z - u.pos.z) < (face.reach || 2.8) + 1.4;
         // 木戸の一太刀の後は足が遅い。隙間があっても次の刃へ受けを残す。
-        if (walking || pursuing) inp.guardHold = !retreatRunFromBlade(b, inp, mikiGuidePointAllowed, walking ? retreatYaw : null) || !retreatLeavesBlades(b, inp);
+        if (walking || pursuing) {
+          const g = !retreatRunFromBlade(b, inp, mikiGuidePointAllowed, walking ? retreatYaw : null) || !retreatLeavesBlades(b, inp);
+          inp.guardHold = tiredOnly && !pursuing ? inp.guardHold : g;   // 12/27 K1227ST：追手の刃が無い息切れの歩きは構えず息を戻す
+        }
       }
     }
     return;

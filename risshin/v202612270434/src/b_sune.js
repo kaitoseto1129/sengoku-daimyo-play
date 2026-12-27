@@ -36,6 +36,7 @@ const RW_MAX = 7;
 const riverW = (z) => Math.max(3.5, Math.min(RW_MAX, 5.2 + 1.7 * Math.sin(z * 0.09 + 0.5) + 0.5 * Math.sin(z * 0.23 + 1.1)));
 // 12/12 クラウド sune 持ち主（⑥ 20秒 1600×900：鳴子の縄の上手が両岸の揃った真っ直ぐの帯＝掘った堀に見えた）：
 //   片幅は z だけで決まり両岸が鏡の写しだった→岸ごとに別の揺れ（十五〜二十五m の出入り・一m ほど）を足す。縄（NET_Z）と岸へ上がる所の前後は今のまま。?k1212sb=0 で前
+const K1227_WB = !(typeof location !== 'undefined' && /[?&]k1227wb=0(&|$)/.test(location.search));   // 逆寄せの波の寄せる先が川の中なら本人の側の岸へ（下の k780WaveTick）
 const K1227_AS = !(typeof location !== 'undefined' && /[?&]k1227as=0(&|$)/.test(location.search));   // 城兵・勝頼の本陣・供を共通の全力の寄せに使わない（下の allOutSkip）
 const K1212_SB = !(typeof location !== 'undefined' && /[?&]k1212sb=0(&|$)/.test(location.search));
 // 12/26 10:45 UTC クラウド sune 持ち主（act bot --mobile 1000 の一本：131秒の川の段で見つかり、本人が強右衛門のそばで番兵と斬り合う間に強右衛門が囲まれて討たれ負け）：
@@ -1700,7 +1701,11 @@ if (K1212_SB) sune.k780WaveTick = (rt, W, dt) => {
   //   本人の三十一〜四十五m で頂の物見の列と斬り合ったまま討0〜1 で時切れ＝波の芯が列（本人の二十五m 内）に留まり本人の前まで来ない・K1497）：
   //   波が本人の五十m 内に着いた後（W.arr）は、列でなく本人の辺りへ寄せる（着くまでは今のまま列へ。数・強さ・重さは同じ）。?k1226ap=0 で前
   const p = cc && !(K1226_AP && W.arr != null) && (!K1212_SW || !PU || Math.hypot(cc.x - PU.x, cc.z - PU.z) < 25) ? cc : PU;
-  if (p) W.g.anchor = { x: p.x, z: p.z };
+  // 12/27 03:50 UTC クラウド sune 持ち主（act bot --mobile 0332・0337 の POSLOG：逆寄せの記録の四〜五割で本人が豊川の流れの中＝足の深さ0.4〜1.1・速さ1.4 頭打ちで斬り合う）：
+  //   寄せる先が本人の辺りのままだと、波も流れの中へ入って斬り合いが水の中になる。寄せる先が川の中なら、本人のいる側の岸（片幅＋三m）へずらす
+  //   （斬り合いが岸に上がる。両岸とも歩ける・_sune_stuck_probe BANK=1）。数・強さ・重さは同じ。?k1227wb=0 で前
+  if (p && K1227_WB && inRiver(p.x, p.z)) { const rx = riverX(p.z), sd = p.x >= rx ? 1 : -1; W.g.anchor = { x: rx + sd * (bankW(sd, p.z) + 3), z: p.z }; }
+  else if (p) W.g.anchor = { x: p.x, z: p.z };
   // 12/23 クラウド sune 持ち主（act bot --mobile 1033 の止まり：『徳川の物見の徒』の残り二人が (-60,-14)＝頂から百三十m 下で、693〜774秒の間 attack のまま立ち尽くした）：
   //   崩れた敵を追って坂を下り、残りが三人を切ると上の列寄せ（count > 2）から外れて戻る先が無かった→本人から四十m より遠い物見の組は本人の脇へ戻す。?k1223kr=0 で前
   if (K1223_KR && PU) for (const g of [F.kachi, F.kachi2]) {

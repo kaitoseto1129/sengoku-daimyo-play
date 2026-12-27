@@ -383,6 +383,7 @@ const YW_C2M_OFF = typeof location !== 'undefined' && /[?&]k1224c2m=0\b/.test(lo
 const YW_S3E_OFF = typeof location !== 'undefined' && /[?&]k1223s3=0\b/.test(location.search);
 // 12/27 00時 クラウド八尾の持ち主（K1497・kaito 12/06「任務は本人がやらないと進まない」・act bot 七本で段2・段3 の本人の討 0〜1 が五本）：段2・段3 は本人がその段で二人討つか、
 //   目標の隊の兵の六m 内で六秒を過ごすか、隊の立つ兵が尽きるまで、味方の削り・時の上限・空きでは締めない（k15 の K1219OWN と同じ形・紙 docs/specs/k14_own_1227.md）。?k1227own=0 で前
+const YW_SW_OFF = typeof location !== 'undefined' && /[?&]k1227sw=0\b/.test(location.search);   // 12/27 段2・段3 の六m 内の秒は本人が三秒内に振った間だけ（紙 docs/specs/k14_sw_1227.md）
 const YW_TK_OFF = typeof location !== 'undefined' && /[?&]k1227tk=0\b/.test(location.search);   // 12/27 段2・段3 の本人の討は目標の隊の兵だけ（紙 docs/specs/k14_tk_1227.md）
 const YW_OWN_OFF = typeof location !== 'undefined' && /[?&]k1227own=0\b/.test(location.search);   // 12/23 昼 若江の段2・段3 は持ち場の外で目標の隊を崩しても締める
 const YW_C2P_OFF = typeof location !== 'undefined' && /[?&]k1220c2p=0\b/.test(location.search);
@@ -1921,7 +1922,10 @@ const k14_yao_wakae = {
         const u = g.units[i]; if (!standing(u) || u.fleeing) continue; any = true;
         if ((u.pos.x - P.pos.x) ** 2 + (u.pos.z - P.pos.z) ** 2 < 36) { near = true; break; }
       }
-      if (near) F._ywOwnNear += Math.min(0.5, rt.t - F._ywOwnLt);
+      // 12/27 02時 クラウド八尾の持ち主（足跡 _k14_natrace.mjs act SPEED=4：段2 は本人の討 0・本人の六m 内の二十秒〔304〜324秒〕で締まり、
+      //   内藤の隊の九人は手勢と井伊の先手が討っていた＝立っているだけで進む・K1497）→ 近さの秒は本人が三秒内に振った間だけ数える（?k1227sw=0 で前）
+      if (!YW_SW_OFF && (rt.player.pending || rt.player.cd > 0.05 || P.swing)) F._ywOwnSw = rt.t;
+      if (near && (YW_SW_OFF || rt.t - (F._ywOwnSw ?? -99) < 3)) F._ywOwnNear += Math.min(0.5, rt.t - F._ywOwnLt);
       F._ywOwnLt = rt.t;
       // 12/27 01時 クラウド八尾の持ち主（足跡 _k14_owntrace.mjs act SPEED=4：段2 の「二人討つ」の一人は目標の隊の二百八十m 先の別の敵、
       //   段3 は本人の討 1 のまま六m 内の六秒〔近くを通っただけ〕で締まった＝K1497 易しすぎ）→ 討は目標の隊の兵だけを数え、
@@ -2017,7 +2021,9 @@ const k14_yao_wakae = {
       patientStrike(p, inp, e, d, true);
       // 12/25 14時 同じ持ち主：波の十人に狙われると共通の patientStrike の safe が立たず突かない（天王寺 12/23 と同じ根）。波の間に三秒突いていなければ届く敵を突く
       const reach = p.weapon === 'sword' ? 1.9 : 2.8;
-      if (ywWaveFight(b) && p.cd < -3 && d < reach && !inp.leftPressed && !p.pending && p.sta > p.maxSta * 0.35 && (p.weapon === 'sword' || p.weapon === 'spear')) {
+      // 12/27 02時半 同じ持ち主（足跡 _k14_owntrace・_k14_natrace act SPEED=4：段2 で内藤の隊の二〜四人が本人の六m 内に二十秒いても本人は振らず〔player.cd が尽きたまま〕、
+      //   隊は手勢と井伊の先手に討たれた）→ 段2・段3 で目標の隊と組み合う間（ywGoalFight）も波と同じく三秒振っていなければ届く敵を突く（bot の頭だけ・?k1227gs=0 で前）
+      if ((ywWaveFight(b) || (!YW_GS_OFF && e.group === F.stepG && ywGoalFight(b))) && p.cd < -3 && d < reach && !inp.leftPressed && !p.pending && p.sta > p.maxSta * 0.35 && (p.weapon === 'sword' || p.weapon === 'spear')) {
         inp.guardHold = false;
         inp.leftPressed = p.weapon === 'sword' || !p.guard && p.time - (p.guardOffT ?? -9) > 0.45;
       }
@@ -2367,6 +2373,26 @@ setStages('k14_yao_wakae', [[STEP_TEXT[1]], [STEP_TEXT[2], 2], [STEP_TEXT[3], 3]
 // ======================================================================
 // K651（kaito 11/25「立場を入れ替えるだけでできる戦は全部の家でそうする」）：八尾・若江の戦場を建てる所だけを出す。
 //   長宗我部編 c15 は yaoField(rt) を呼び、遊ぶ側・備・行き先・勝ち負けだけ入れ替える（docs/k651_howto.md）。徳川の setup の順は変えない
+// 12/27 03時 クラウド八尾の持ち主（K1497 kaito 12/25「チェックマークが頻繁に現れると簡単すぎる」・act bot --mobile 0237/0239/0242：
+//   木村の討死の後の続きの五段〔木村の家来・長宗我部の殿・堤の鉄砲組・木村主計の殿・増田盛次〕が六〜五十五秒ごとに〔済〕＝一戦に〔済〕九つ）：
+//   続きの五段を一つの任務『若江と八尾に残る豊臣の手を追い崩す』にまとめ（共通の missionGroups）、中の段が済んでも〔済〕にせず
+//   最後の段で一度だけ〔済〕（山崎 k1225ymo と同じ monoKeepOpen）。〔済〕は一戦に五つ。段・敵の数・強さ・刻限は同じ。紙 docs/specs/k14_mono_1227.md・?k1227mo=0 で前
+if (typeof location === 'undefined' || !/[?&]k1227mo=0(&|$)/.test(location.search)) {
+  k14_yao_wakae.missionGroups = [[/^(堤に残った木村の家来を追い払え|八尾から退く長宗我部の殿を崩せ|堤から撃つ長宗我部の組を追い落とせ|大坂へ退く木村主計の殿を押し崩せ|斬り込んで来る増田盛次の組を討て)/, '若江と八尾に残る豊臣の手を追い崩す']];
+  const keep = { rt: null, includes(id) {
+    const rt = this.rt;
+    if (id !== 'mono0' || !rt || rt.def !== k14_yao_wakae) return false;
+    if (rt.objectives?.find((x) => x.id === 'mono0')?.state === 'done') return true;   // 最後の段で〔済〕になった行は締めの片付けで消さず残す
+    const dp = rt.flags?.dp;
+    if (!dp?.steps) return false;
+    for (let j = (dp.i ?? -1) + 1; j < dp.steps.length; j++) if (dp.steps[j]?.kind === 'fight' && !dp.steps[j].skip) return true;
+    return false;
+  } };
+  k14_yao_wakae.monoKeepOpen = keep;
+  const up0 = k14_yao_wakae.update;
+  k14_yao_wakae.update = function (rt, ...a) { keep.rt = rt; return up0.call(this, rt, ...a); };
+}
+
 export const YAO_WORLD = k14_yao_wakae.world;
 export const YAO_TIMESLIP = k14_yao_wakae.timeslip;
 export function* yaoField(rt) { timeslipField(rt); yield* yaoScenery(rt); }
@@ -2410,6 +2436,7 @@ const YW_BS_OFF = typeof location !== 'undefined' && /[?&]k1225bs=0\b/.test(loca
 const YW_WD_OFF = typeof location !== 'undefined' && /[?&]k1225wd=0\b/.test(location.search);
 const YW_LK_OFF = typeof location !== 'undefined' && /[?&]k1225lk=0\b/.test(location.search);
 const YW_LR_OFF = typeof location !== 'undefined' && /[?&]k1226lr=0\b/.test(location.search);
+const YW_GS_OFF = typeof location !== 'undefined' && /[?&]k1227gs=0\b/.test(location.search);
 const YW_GO_OFF = typeof location !== 'undefined' && /[?&]k1226go=0\b/.test(location.search);
 const ywWaveFight = (b) => !YW_WD_OFF && !!b._k780j?.wave && !b._k780j.done && !b._k780j.wave.g?.routed && b.player?.u?.hp > b.player.u.maxHp * 0.5;
 // 12/26 21時半 同じ持ち主（足跡 _k14_ymtrace2 段3 416〜456秒：山口の隊が本人へ打って出て四〜十六m に来ると、共通の survive〔囲み・孤立〕で本人は北へ二十m 退き、

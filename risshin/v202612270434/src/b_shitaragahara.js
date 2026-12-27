@@ -1114,7 +1114,7 @@ function shTlTick(rt, N) {
   if ((N.step === 5 && !N.babaDead || N.step === 4) && rt.t - (SH_TRAIL.lastB ?? -99) >= (N.step === 4 ? 10 : 20)) {
     SH_TRAIL.lastB = rt.t; const pp = rt.player.u.pos, bb = shBaba(rt);
     const q4 = N.step === 4 && nfPinPoint(rt), pin4 = q4 ? `▼(${Math.round(q4.x)},${Math.round(q4.z)})区${shZone(pp.x, shGateI(pp.z), pp.z)}${N.crossWest ? 'W' : ''}${N.crossFordWest ? 'F' : ''}` : '';
-    (SH_TRAIL.b || (SH_TRAIL.b = [])).push(`${Math.round(rt.t)}s(${Math.round(pp.x)},${Math.round(pp.z)})${Math.round(Math.hypot(pp.x - NF_REAR.x, pp.z - NF_REAR.z))}m${rt.player.mounted ? '馬' : ''}${rt.army.duel ? '騎' : ''}${rt.player.u.atk || rt.player.u.swing ? '斬' : ''}${SH_TRAIL.why || ''}${pin4}${bb ? `馬場(${Math.round(bb.pos.x)},${Math.round(bb.pos.z)})${bb.alive ? '' : '死'}${(() => { const tg = bb.atk?.target || bb.swing?.target || bb.target; return tg?.pos ? `的(${Math.round(tg.pos.x)},${Math.round(tg.pos.z)})${tg.isPlayer ? '本' : ''}` : ''; })()}${bb.group ? (bb.group.order || '').slice(0, 2) + (bb.group === F.rear ? '' : '他' + (bb.group.name || '').slice(0, 3)) : ''}${bb.moveTo ? `行(${Math.round(bb.moveTo.x)},${Math.round(bb.moveTo.z)})` : ''}${(() => { const tg = bb.atk?.target || bb.swing?.target || bb.target; return tg?.group ? (tg.group.name || '').slice(0, 3) : ''; })()}` : ''}${(() => { const e = rt.army.nearestEnemy(rt.player.u, 10); return e ? `敵${(e.group?.name || '').slice(0, 2)}${e.group?.routed ? 'R' : ''}${e.type}${Math.round(Math.hypot(e.pos.x - pp.x, e.pos.z - pp.z))}${e.noTarget ? 'N' : ''}${e.invuln ? 'I' : ''}${e.fleeing ? 'F' : ''}${e.rearWound || e.woundOut ? 'W' : ''}` : '敵無'; })()}討${rt.stats?.kills ?? 0}${N.step === 4 ? (() => { const e4 = rt.army.nearestEnemy(rt.player.u, 40, (o) => !o.fleeing && !o.noTarget); return e4 ? `遠${(e4.group?.name || '').slice(0, 2)}${e4.type}${Math.round(Math.hypot(e4.pos.x - pp.x, e4.pos.z - pp.z))}@${Math.round(e4.pos.x)},${Math.round(e4.pos.z)}${rt.army.wallBetween?.(pp, -1, e4.pos, false) ? '壁' : ''}` : ''; })() : ''}${(() => { const g = rt.flags.fordGuard; if (!g) return ''; const c = g.center(); return `甘(${Math.round(c.x)},${Math.round(c.z)})${g.count}${g.order[0]}`; })()}`);
+    (SH_TRAIL.b || (SH_TRAIL.b = [])).push(`${Math.round(rt.t)}s(${Math.round(pp.x)},${Math.round(pp.z)})${Math.round(Math.hypot(pp.x - NF_REAR.x, pp.z - NF_REAR.z))}m${rt.player.mounted ? '馬' : ''}${rt.army.duel ? '騎' : ''}${rt.player.u.atk || rt.player.u.swing ? '斬' : ''}${SH_TRAIL.why || ''}${pin4}${bb ? `馬場(${Math.round(bb.pos.x)},${Math.round(bb.pos.z)})${bb.alive ? '' : '死'}${(() => { const tg = bb.atk?.target || bb.swing?.target || bb.target; return tg?.pos ? `的(${Math.round(tg.pos.x)},${Math.round(tg.pos.z)})${tg.isPlayer ? '本' : ''}` : ''; })()}${bb.group ? (bb.group.order || '').slice(0, 2) + (bb.group === F.rear ? '' : '他' + (bb.group.name || '').slice(0, 3)) : ''}${bb.moveTo ? `行(${Math.round(bb.moveTo.x)},${Math.round(bb.moveTo.z)})` : ''}${(() => { const tg = bb.atk?.target || bb.swing?.target || bb.target; return tg?.group ? (tg.group.name || '').slice(0, 3) : ''; })()}` : ''}${(() => { const e = rt.army.nearestEnemy(rt.player.u, 10); return e ? `敵${(e.group?.name || '').slice(0, 2)}${e.group?.routed ? 'R' : ''}${e.type}${Math.round(Math.hypot(e.pos.x - pp.x, e.pos.z - pp.z))}${e.noTarget ? 'N' : ''}${e.invuln ? 'I' : ''}${e.fleeing ? 'F' : ''}${e.rearWound || e.woundOut ? 'W' : ''}` : '敵無'; })()}討${rt.stats?.kills ?? 0}${N.step === 4 ? (() => { const e4 = rt.army.nearestEnemy(rt.player.u, 40, (o) => !o.fleeing && !o.noTarget); return e4 ? `遠${(e4.group?.name || '').slice(0, 2)}${e4.type}${Math.round(Math.hypot(e4.pos.x - pp.x, e4.pos.z - pp.z))}@${Math.round(e4.pos.x)},${Math.round(e4.pos.z)}${rt.army.wallBetween?.(pp, -1, e4.pos, false) ? '壁' : ''}` : ''; })() : ''}${(() => { const g = rt.flags.fordGuard; if (!g) return ''; const c = g.center(); return `甘(${Math.round(c.x)},${Math.round(c.z)})${g.count}${g.order[0]}`; })()}${(() => { const q = F.chaseAid; if (!q) return ''; let n = 0; for (const u of q.units) if (u.alive && Math.hypot(u.pos.x - pp.x, u.pos.z - pp.z) < 15) n++; return `ot${q.count}/${n}`; })()}`);
   }
   tl('寄', N.step >= 1); tl('破柵', B?.at1 != null, B?.at1); tl('破居', B?.there); tl('破了', B?.done); tl('破済', N.breachDone);
   tl('原送', N.sent); tl('原着', H?.arrive != null, H?.arrive); tl('柳', N.step >= 3); tl('内送', N.naitoSent); tl('内着', g1?.nfArrive != null, g1?.nfArrive);
@@ -3528,6 +3528,18 @@ function nfChaseAidTick(rt) {
   if (K1227NG) { q.noGlide = true; q._glideTo = null; q.stayFirm = true; q.directOrders = true; q.dispatch = null; }
 }
 const K1227NG = !/[?&]k1227ng=0\b/.test(globalThis.location?.search || '');
+// 12/27 02:10 UTC クラウド 設楽原の持ち主（台帳 12/27 00:22 の追記の次の手：act bot 0011 で槍組七人は本人の後ろ二十二m の浅瀬の西 (-3,62) に湧き、
+//   本人へ百m 駆ける途中で武田の残りに討たれて三十五秒で0人＝本人の十五m 内は0人のまま）：湧く所を本人の脇（退き口へ向かう向きの左右）の東岸の陸、
+//   十四〜三十四m で霧の奥か画面の外（shVis でない所）にする。浅瀬・水・柵の西は選ばない。脇に見えない所が無ければ前の通り後ろ二十二m。数・強さは同じ。?k1227sd=0 で前
+const K1227SD = !/[?&]k1227sd=0\b/.test(globalThis.location?.search || '');
+function nfChaseAidSpot(rt, p, ux, uz) {
+  const W = rt.world, ok = (x, z) => x > SB.x0 + 6 && W?.walkable?.(x, z) !== false && !(W?.waterDepthAt?.(x, z) > 0.25);
+  for (const r of [14, 20, 26, 34]) for (const [sx, back] of [[1, 0], [-1, 0], [1, 0.5], [-1, 0.5]]) {
+    const lx = -uz * sx, lz = ux * sx, x = p.x + (lx + ux * back) * r, z = p.z + (lz + uz * back) * r;
+    if (ok(x, z) && !shVis(rt, { x, z }) && !rt.army.wallBetween?.(p, 0, { x, y: W?.heightAt?.(x, z) ?? 0, z }, false)) return { x, z };
+  }
+  return null;
+}
 function nfChaseAid(rt) {
   const F = rt.flags, me = shMe(rt);
   if (SH.flip || !me?.alive || F.chaseAid) return;
@@ -3541,11 +3553,12 @@ function nfChaseAid(rt) {
     if (live + need > cap) return;
   }
   const p = me.pos, dx = p.x - NF_REAR.x, dz = p.z - NF_REAR.z, dl = Math.hypot(dx, dz) || 1;
-  const at = { x: p.x + dx / dl * 22, z: p.z + dz / dl * 22 };
+  let at = { x: p.x + dx / dl * 22, z: p.z + dz / dl * 22 };
+  if (K1227SD) at = nfChaseAidSpot(rt, p, dx / dl, dz / dl) || at;
   const q = allyGroup(rt, { faction: 'oda', name: '追い討ちの槍組', noRetinue: true, fullStrength: true, noGuard: true, anchor: at, facing: Math.atan2(-dx, -dz), width: 8, aggro: 14, formation: 'yari', order: 'attack' },
     [{ type: 'samurai', n: nS }, { type: 'ashigaru', n: nA }]);
   if (!q) return;
-  F.chaseAid = q;
+  F.chaseAid = q; SH_TL['槍湧'] = `${Math.round(rt.t)}s(${Math.round(at.x)},${Math.round(at.z)})本(${Math.round(p.x)},${Math.round(p.z)})`;
   if (K1227NG) { q.directOrders = true; q.noGlide = true; q.stayFirm = true; }
   q.stay = false; q.seekRange = 30; q.anchor = { x: (p.x + NF_REAR.x) / 2, z: (p.z + NF_REAR.z) / 2 };
 }

@@ -152,7 +152,7 @@ export default [
   ['明智光秀は、天王山と淀川の間の狭い野に陣を敷いて待つ。前には円明寺川が流れている。', 'Akechi Mitsuhide waits in a narrow field between Mount Tennozan and the Yodo River. The Enmyoji River flows in front of him.'],
   ['秀吉は美濃へ出ていて、陣にいない。大岩山の砦は中川清秀、岩崎山は高山右近が守る。', 'Hideyoshi has gone to Mino and is not in camp. Nakagawa Kiyohide holds the fort on Mount Oiwa; Takayama Ukon holds Mount Iwasaki.'],
   ['北の行市山には、柴田方の佐久間盛政がいる。鬼玄蕃と呼ばれる、恐ろしい武将だ。', 'On Mount Gyoichi to the north is Sakuma Morimasa of the Shibata side, a fearsome warrior called "Demon Genba".'],
-  [/^(雑兵|足軽|足軽大将|侍大将|武将|大名)の(.+)も、泥にまみれて山崎の野へ着いた。$/, (m) => `${m[2]}, ${{ 雑兵: 'a foot soldier', 足軽: 'an ashigaru', 足軽大将: 'an ashigaru captain', 侍大将: 'a samurai commander', 武将: 'a warlord', 大名: 'a daimyo' }[m[1]]}, also reached the Yamazaki plain, covered in mud.`],
+  [/^(雑兵|足軽|足軽大将|侍大将|武将|大名)の(.+)も、泥にまみれて山崎の野へ着いた。$/, (m) => `${m[2] === '弥五郎' ? 'Yagoro' : m[2]}, ${{ 雑兵: 'a foot soldier', 足軽: 'an ashigaru', 足軽大将: 'an ashigaru captain', 侍大将: 'a samurai commander', 武将: 'a warlord', 大名: 'a daimyo' }[m[1]]}, also reached the Yamazaki plain, covered in mud.`],
   [/^夜明け前、(.+)は砦をつなぐ山道で見張りに立っていた。$/, (m) => `Before dawn, ${m[1]} stood watch on the mountain path linking the forts.`],
   // 長篠編の出陣の札（main.js STORY_BY.nagashino の二〜五つ目・en_story_probe で日本語のまま。一つ目は i18n_nagashinojo.js。クラウド 長篠城の持ち主 11/21）
   ['天正三年五月十四日　夜', 'Night of June 22, 1575'], ['強右衛門', 'Suneemon'], ['川へ入る', 'Into the river'],

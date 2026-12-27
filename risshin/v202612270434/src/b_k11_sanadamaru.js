@@ -3211,8 +3211,16 @@ html:root body #hud#hud#hud.sanada-goals .sanada-progress { margin:4px 0 0; font
         // 12/23 05:55 同じ持ち主（描かずの探り _osk_s5probe STEP=4）：二十五秒目に印が百m 北の後の手 (-26,106) へ飛び、本人は打って出た槍と斬り合う最中に北へ四十五m 離れた。
         //   後の手は自分で柵前へ歩いて来る（三十秒で着く）ので、打って出た槍が三人以上生きている間は五十秒まで柵前で待つ。?osk4wait=0 で前（二十五秒）
         const s4g = F.s4Sally, s4Live = s4g && !gone(s4g) && s4g.count >= 3 && !/[?&]osk4wait=0/.test(globalThis.location?.search || '');
-        const waitFront = near && !/[?&]osk4sally=0/.test(globalThis.location?.search || '') && el < (s4Live ? 50 : 25) && player.hp > player.maxHp * 0.5
+        // 12/27 01:30 UTC クラウド 真田丸の一時間の持ち主（act bot --mobile 描かず 0123：④の二十秒目 393秒に柵前の印へ着いても六秒なにも起きず＝★★
+        //   「着いても敵も寄らない」）：待ちの印（柵前・打って出た槍の所）の八m 内に着き、十六m 内に敵が一人も居ない間が三秒続けば、待ちをやめて
+        //   印をすぐ手前の詰まった組へ移す（何かが起きる）。敵の数・強さは同じ。?k11wf=0 で前
+        if (C.wasWait && C.wfOff !== true && !/[?&]k11wf=0/.test(globalThis.location?.search || '') && C.at && Math.hypot(p.x - C.at.x, p.z - C.at.z) < 8) {
+          let foe = false; for (const u of rt.army.units) if (u.alive && u.team === 1 && !u.isStruct && !u.gone && !u.fleeing && Math.abs(u.pos.x - p.x) < 16 && Math.abs(u.pos.z - p.z) < 16 && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < 16) { foe = true; break; }
+          if (foe) C.wfQ = rt.t; else if (rt.t - (C.wfQ ?? (C.wfQ = rt.t)) > 3) { C.wfOff = true; rt.say('山崎長徳', '柵前は静まった！　後ろで詰まった組を左右へ分けよ！', 2.8); }
+        } else if (C.at && Math.hypot(p.x - C.at.x, p.z - C.at.z) >= 8) C.wfQ = rt.t;
+        const waitFront = near && !C.wfOff && !/[?&]osk4sally=0/.test(globalThis.location?.search || '') && el < (s4Live ? 50 : 25) && player.hp > player.maxHp * 0.5
           && Math.hypot(nearAt.x - C.front.x, nearAt.z - C.front.z) > 40;
+        C.wasWait = waitFront;
         if (waitFront) {
           // 打って出た槍が生きていれば、その槍と柵前の味方が組み合う所へ印を置く（本人の刃が届く所。柵の外の際まで）
           const sg = F.s4Sally, sc = sg && !gone(sg) && sg.count ? sg.center() : null;

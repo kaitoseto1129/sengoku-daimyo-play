@@ -18,7 +18,8 @@ const DIKE = { x: -4, z: 58 };   // 川下の堤の陰（東岸）
 //   守り手は段の始めに堤の陰から撃って来る組（入り込んで潜んでいた）、取り返しは杭列の北の浅瀬から渡る組なので、どちらもその場の見えない所に出す
 //   （popOk＝端の群れから歩かせない。出る所の縛り spawnPointOK と battle.js の見えない所選びはそのまま。数・強さ・道は同じ）。?k1219ts=0 で前
 const K1219TS_OFF = typeof location !== 'undefined' && /[?&]k1219ts=0(&|$)/.test(location.search);
-const K1225TR_OFF = typeof location !== 'undefined' && /[?&]k1225tr=0(&|$)/.test(location.search);   // 堤を取った後の取り返しの寄せ出しを一・五秒後に（下の rt.after）
+const K1225TR_OFF = typeof location !== 'undefined' && /[?&]k1225tr=0(&|$)/.test(location.search);
+const K1227TM_OFF = typeof location !== 'undefined' && /[?&]k1227tm=0(&|$)/.test(location.search);   // 取り返しの刃の一・五倍は本人の命が三割五分を割ったら一倍に（下の update）   // 堤を取った後の取り返しの寄せ出しを一・五秒後に（下の rt.after）
 
 export function install(rt, ctx) {
   const F = rt.flags;
@@ -154,6 +155,9 @@ export function install(rt, ctx) {
       //   本人が堤から18〜70歩にいる間、玉込めの済んだ一、二挺が七〜十秒おきに本人を狙って撃つ（数・強さは変えない。
       //   命が七割五分を切ったら撃たない＝傷で斬り合いから退かせない。長篠城の seiroFire と同じ形）
       dikeFire(dt);
+      // 12/27 02:50 UTC クラウド 雑賀の持ち主（act bot 0117・速さ1 の跡：堤の段で守り手の鉄砲と取り返しの刃に七十一ずつ受けて倒れた＝6本に1本）：
+      //   取り返しの刃の一・五倍（11/19「十九人を無傷」の手当て）は、本人の命が三割五分を割った間だけ一倍に戻す（数・強さ・道・味方への刃は同じ・?k1227tm=0 で前）
+      if (R && !K1227TM_OFF) { const P = rt.player?.u; R.dmgMultPlayer = P && P.hp < (P.maxHp || 100) * 0.35 ? 1 : 1.5; }
       if (teppo && teppo.holdFire && !F.bankCeasefire) {
         const me = rt.player.u.pos;
         if (Math.hypot(me.x - DIKE.x, me.z - DIKE.z) <= 24 || rt.t - startedAt >= 60) teppo.holdFire = false;

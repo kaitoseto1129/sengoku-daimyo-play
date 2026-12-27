@@ -5560,6 +5560,7 @@ const ARI_KZ_ON = !/[?&]k1219kz=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_RG_ON = !/[?&]k1226rg=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_EDB_ON = !/[?&]k1227edb=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_KZ2_ON = !/[?&]k1226kz2=0(&|$)/.test(globalThis.location?.search || '');
+const ARI_WIN_ON = !/[?&]k1227win=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_KEEP_ON = !/[?&]k1223keep=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_SOTO_ON = !/[?&]k1224soto=0(&|$)/.test(globalThis.location?.search || '');
 const ARI_SOLO_ON = !/[?&]k1223solo=0(&|$)/.test(globalThis.location?.search || '');
@@ -5572,6 +5573,25 @@ function ariReinforceUnstick(rt) {
   // 12/12 19:00 UTC クラウド 有岡の持ち主（act bot --mobile 六本のうち四本が③→④の辻で倒れた 157〜252秒）：倒れは満の命から三〜十二秒で、
   //   下の六割は二秒ごとの見回りでしか入らず、名の表の外の組（侍町の南寄り・名無しの寄せ）には効かなかった。命の境を跨いだコマで入れ、
   //   辻の段（③④）の間は荒木の組の全部に効かせる（数・寄せ・味方への刃は同じ）。?k1212low2=0 で前
+  // 12/27 02:40 UTC クラウド 有岡の持ち主（act bot --mobile 0217-2 の243〜250秒：段4 の辻の守りで『荒木久左衛門の手』九人と南寄りの二人が一度に着き、
+  //   七秒で命 85→10〔0217-1 も段4 で 18 まで・0141 は倒れ〕＝刃の傷は一太刀ごとの上限だけで、数人の刃が重なると棒が見る間に消え「何でやられたか分からない」）：
+  //   辻の段（③④）の間だけ、本人が受ける刃（矢玉でない）の傷は三秒で命の二割五分まで（重なりを均すだけ。敵の数・寄せ・一太刀の重さ・矢玉・味方への刃は同じ）。
+  //   共通の口 army_combat heroFinishCap の u._k780cap を本人に付ける。?k1227win=0 で前
+  if (ARI_WIN_ON && me0 && F._ariWinU !== me0) {
+    F._ariWinU = me0;
+    const W = { t: new Float64Array(16), v: new Float64Array(16) }, prev = me0._k780cap;
+    me0._k780cap = (amount, src) => {
+      if (prev) amount = prev(amount, src);
+      if (!(amount > 0) || !src || src.team === me0.team || src.isStruct || src.missile || src.atk?.ranged || src.atk?.bow) return amount;
+      const mk = arioka.missionOf(rt);
+      if (mk !== 2 && mk !== 3) return amount;
+      const now = rt.army.time; let sum = 0, free = 0, old = Infinity;
+      for (let i = 0; i < 16; i++) { if (now - W.t[i] < 3) sum += W.v[i]; if (W.t[i] < old) { old = W.t[i]; free = i; } }
+      const take = Math.max(0, Math.min(amount, me0.maxHp * 0.25 - sum));
+      if (take > 0) { W.t[free] = now; W.v[free] = take; }
+      return take;
+    };
+  }
   const lowEdge = ARI_LOW2_ON && me0?.alive && ((me0.hp < me0.maxHp * 0.5) !== !!F._ariLowState);
   if (!lowEdge && !(rt.t >= (F.unstickAt || 0))) return;
   if (!lowEdge) F.unstickAt = rt.t + 2;

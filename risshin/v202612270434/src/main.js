@@ -1,6 +1,7 @@
 import './fast_hypot.js';   // 12/12 クラウドわ：Math.hypot を sqrt の小さな関数に（V8 で組み込めず箱を作る・一番先に読む・?k1212hy=0 で前）
 import { F84CTX, F84KOKOROE, F84FREE, F84NAKA2 } from './f84_leak.js';   // 12/25 F84 ?f84ctx=1（文脈を失った後の戻り）
 import './mat_f64.js';   // 12/12 クラウドわ：行列の中身を Float64Array に（V8 で数を書く度の箱の作り捨てを断つ・一番先に読む・?k1212f64=0 で前）
+import './f72_perfmark.js';   // 12/27 F72 ?perfmark=1（既定は切・道具だけ）：実機で支度の段の秒と止まりを左上の小さな表に出す
 import './geo_fast.js';   // 12/12 クラウドわ：形の囲みの箱・半径・法線を平らな属性では配列を直に読む（V8 で一点ごとの数の箱を断つ・答えは同じ・?k1212gf=0 で前）
 import { fastSkinSphere } from './skin_sphere_fast.js';   // 12/24 fps-c：骨の入った形の囲みの球を同じ式のまま速く（描く前の見回りの一度きりの長い止まり・?skinbs=0 で前）
 import './automute.js';   // 確かめの道具で開いた時は音を出さない（12/20）

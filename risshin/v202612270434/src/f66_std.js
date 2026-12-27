@@ -18,6 +18,9 @@ export function f66Std(u, B, w) {
   const free = busy ? (w === 'bow' ? 'Right' : 'Left') : 'Right';
   s.parent.updateWorldMatrix(true, false); s.updateMatrix(); const e = s.matrix.elements; _f66D.set(e[4], e[5], e[6]); if (_f66D.y < 0.2) return;
   const sc = Math.abs(s.parent.scale.x) || 1;
+  // 12/27 F58（?f66std の中・既定は切）：士気の下がった隊の旗（battle.js の d.low＝0.3・0.8・崩れて 1.3m）は竿を地へ沈めて下げるため、手へ寄せても竿の根が地面より 0.7〜1.0m 下に
+  //   潜り、背へ差す姿では体の中を通った（PC 1600・野田 d08・手取川 u12 の 120 秒）。持たれた竿は下げずに根を地面の上（baseY）に置く。下げの見せ方は傾き（d.lean）のまま
+  const y0 = d.baseY ?? 0.1; s.position.y = y0;
   // 空いた手を先に、届かなければ（0.8m より遠い）もう一方の手へ
   for (const sd of [free, free === 'Right' ? 'Left' : 'Right']) {
     const Hb = B[sd + 'Hand'], Mb = B[sd + 'HandMiddle1']; if (!Hb) continue;
@@ -25,7 +28,7 @@ export function f66Std(u, B, w) {
     s.parent.worldToLocal(_f66H);
     const t = (_f66H.y - s.position.y) / _f66D.y, x = _f66H.x - _f66D.x * t, z = _f66H.z - _f66D.z * t;
     if (Math.hypot(x - d.x0, z - d.z0) * sc > 0.8) continue;
-    if (d.back) { d.back = false; s.position.y = (d.baseY ?? 0.1) - (d.low || 0); }
+    d.back = false;
     s.position.x = x; s.position.z = z; s.updateMatrix(); s.matrixWorldNeedsUpdate = true; return;
   }
   // 12/23 F59（?f66std の中・既定は切）：どちらの手も届かない姿（弓を引く旗持ち・手が竿の根から 0.8m より遠い構え）では、前は元の置き場（体の根の横 0.34m）へ戻し、
@@ -34,7 +37,7 @@ export function f66Std(u, B, w) {
   const Sp = !u.mounted && (B.Spine2 || B.Spine1 || B.Spine);
   if (Sp) {
     Sp.getWorldPosition(_f66H); s.parent.worldToLocal(_f66H);
-    d.back = true; s.position.y = (d.baseY ?? 0.1) - (d.low || 0) + 0.75 / sc;
+    d.back = true; s.position.y = y0 + 0.75 / sc;
     s.position.x = _f66H.x; s.position.z = _f66H.z - 0.16 / sc; s.updateMatrix(); s.matrixWorldNeedsUpdate = true; return;
   }
   if (d.back) { d.back = false; s.position.y = (d.baseY ?? 0.1) - (d.low || 0); }

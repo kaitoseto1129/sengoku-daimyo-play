@@ -22,7 +22,10 @@ export function f24ProgWarm(b) {
   const MR = Math.random, PN = performance.now, t0 = PN.call(performance), cr = globalThis.crypto, u32 = new Uint32Array(1);
   Math.random = cr?.getRandomValues ? () => (cr.getRandomValues(u32)[0] / 4294967296) : MR;
   performance.now = () => t0;
-  try { f24ProgWarm0(b); } finally { Math.random = MR; performance.now = PN; }
+  // 道具の数え：札の裏で組んだ描き方がどの部分の見本からか（window.__f24secOf(program)・数えるだけで絵も組む物も同じ）
+  const R0 = typeof window !== 'undefined' && window.__renderer, RC = R0?.compile; F24SEC = 'imp';
+  if (RC) R0.compile = function (o, ...a) { const n0 = R0.info.programs.length, r = RC.call(R0, o, ...a), n1 = R0.info.programs.length; if (n1 > n0) { const sec = F24SECM.get(o) || F24SEC; for (let i = n0; i < n1; i++) F24SECP.set(R0.info.programs[i], sec); } return r; };
+  try { f24ProgWarm0(b); } finally { Math.random = MR; performance.now = PN; if (RC) R0.compile = RC; }
   if (typeof window !== 'undefined' && window.__f24prog) window.__f24prog.ms = Math.round(PN.call(performance) - t0);
   // 12/26 F24 九回目：組んだだけでまだ繋いでいない描き方（並べて組む端末は出来上がりを待たずに戦へ入っていた）を、札を閉じる前に全部繋ぐ。
   //   開戦 0〜1 秒のコマの止まりの大半は、初めて使う描き方の繋ぎ待ち（getProgramParameter）だった（三方ヶ原 0.2 秒 1035ms のうち 1035ms・0.5 秒 前立 552ms）。繋ぐだけ＝絵は同じ
@@ -35,12 +38,15 @@ export function f24ProgWarm(b) {
   if (b._f24prog && !(typeof location !== 'undefined' && /[?&]f24keep=1/.test(location.search))) { const all = b._f24prog; b._f24progN = all.length; b._f24prog = all.filter((m) => m.userData?.f24armyAlt); }
 }
 const LINKED = new WeakSet();
+let F24SEC = '';
+const F24SECM = new WeakMap(), F24SECP = new WeakMap();
+if (typeof window !== 'undefined') window.__f24secOf = (p) => F24SECP.get(p) || '';
 function f24ProgWarm0(b) {
   const R = typeof window !== 'undefined' && window.__renderer, W = b.world;
   if (!R || !W?.makeImpostor || !b.camera || !b.scene || b._f24prog) return;
   const u0 = b.army?.units?.find((u) => u.look && !u.isPlayer);
   if (!u0) return;
-  const keep = b._f24prog = []; LAST = b; const t0 = performance.now(), p0 = R.info.programs.length;
+  const keep = b._f24prog = []; keep.push = (...it) => { for (const i of it) F24SECM.set(i, F24SEC); return Array.prototype.push.apply(keep, it); }; LAST = b; const t0 = performance.now(), p0 = R.info.programs.length;
   for (const far of window.__apx?.f24off_imp ? [] : [false, true]) {
     let s = null;
     try { s = W.makeImpostor(u0.look.armor, u0.look.flag || 'tokugawa', 1, far); } catch (e) { s = null; }
@@ -53,7 +59,7 @@ function f24ProgWarm0(b) {
       }
     }
   }
-  const OFF = (k) => !!(typeof window !== 'undefined' && window.__apx?.['f24off_' + k]);   // 道具の照らし用（__apx.f24off_<名> で一つずつ外す）
+  const OFF = (k) => { F24SEC = k; return !!(typeof window !== 'undefined' && window.__apx?.['f24off_' + k]); };   // 道具の照らし用（__apx.f24off_<名> で一つずつ外す）
   if (!OFF('army')) try { armyAlt(b, keep); } catch (e) { /* 作れなければ戦の中で */ }
   if (!OFF('nobori')) try { noboriAlt(b, keep, OFF); } catch (e) { /* 作れなければ戦の中で */ }
   if (!OFF('human')) try { humanAlt(b, keep, OFF); } catch (e) { /* 作れなければ戦の中で */ }
@@ -85,8 +91,12 @@ function f24ProgWarm0(b) {
   // ⑩カメラの近くの透かし（player.js camNearMaterial・鍵 …|camNear-battle-body-slab）：照りの付いた材質に、本人の近くへ寄った時に透かしが後から足され、
   //   「…|fire-fill|camNear-…」の鍵が戦の中で組まれていた（稲葉山 0 秒の lambert 二つ）。場の照り付きの材質（60 まで）に透かしを足した写しを、その物で組む（組む間だけ材質を差し替えて戻す・描かない）
   if (!OFF('camnear') && typeof globalThis.__camNearMesh === 'function') try {
+    // 12/27 十三回目（司令塔・F76 の量り：?f24prog の忙しい時間 +5〜8% は札の裏で組んだ描き方の後始末が裏の GPU の手続きで戦の間 CPU を食う）：
+    //   七戦 60 秒で、場の材質に透かしを足した写し（下の輪）は一戦 56〜73 の描き方を組んで戦で使われたのは 0〜1（reports/f24_hk/usedsec_*）。組む数を減らすため既定で外す（?f24cn=1 で入れる）。
+    //   稲葉山 0 秒の頂点の色の lambert 二つ（下の素の材質の見本）は残す
     const seenK = new Set(); let n = 0;
-    b.scene.traverse((o) => {
+    const F24CN = typeof location !== 'undefined' && /[?&]f24cn=1(&|$)/.test(location.search);
+    if (F24CN) b.scene.traverse((o) => {
       if (n >= 120 || !o.isMesh || Array.isArray(o.material) || !o.material) return;
       const m = o.material; if (!(m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial)) return;
       const k = String(m.customProgramCacheKey()), hasF = k.includes('|fire-fill');
@@ -127,6 +137,7 @@ function f24ProgWarm0(b) {
     });
     if (typeof window !== 'undefined') window.__f24hidden = n;
   } catch (e) { /* 戦の中で */ }
+  if (typeof window !== 'undefined') window.__f24progs = R.info.programs.slice(p0);   // 道具の数え（札の裏で組んだ描き方）
   window.__f24prog = { n: keep.length, ms: Math.round(performance.now() - t0), progs: R.info.programs.length - p0 };   // 道具の数え（見本の数・掛かった時間・新しく組んだ描き方）
 }
 // ④幟の束（props.js の竿と布の束 vg-batch-2）：竿（絵の無い Standard）・布（絵の Phong）と、倒れた時の泥の写し（battle.js stdMudMat・鍵 stdmud／k758|stdmud）。

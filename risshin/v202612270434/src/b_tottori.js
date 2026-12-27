@@ -5367,3 +5367,37 @@ if (!/[?&]k1226ek=0(&|$)/.test(globalThis.location?.search || '')) { const up4 =
     return r;
   };
 }
+
+// 12/27 03:20 UTC クラウド 鳥取の持ち主（台帳 12/27 00:50 の【未】：使いが木戸に着いた後、続きの段の間に逃げる城兵が肩に触れたまま城道を下ると、
+//   押し合いでその速さのまま一緒に流され、木戸から三十m 下 (-21,-59)〜(-23,-66) に立ったまま戻らない。歩みを付けて戻す直しは押しに乗って効かなかった）：
+//   使いが着いた後は、使いの組の者の二m 内に城方が居る間だけ、その者を前のコマの所に留める（城方の押しで流されない。城方の側は使いの押しで脇へ退く）。
+//   城方が居ない時は留めない（持ち場へ歩く足はそのまま）。消さない・飛ばさない。?k1227ep=0 で前
+if (!/[?&]k1227ep=0(&|$)/.test(globalThis.location?.search || '')) {
+  const hold = (rt) => {
+    const F = rt.flags, g = F.env, A = rt.army;
+    if (!g || !F.envArrived || rt.over || !A?.forNear) return;
+    const P = F._ttPins || (F._ttPins = new Map());
+    for (const u of g.units) {
+      if (!u?.alive || u.gone || u.dying || u.downed) continue;
+      // POSLOG_X（0319 の二本目）で見ると、着いた後の流れの主は押しでなく、使い（傷を与えない・狙われない）が寄った城兵を的に取って追い歩く事だった（tg1 のまま (7,-79)→(14,-82)）＝的を持たせない
+      if (u.target || u.atk || u.charging) { u.target = null; u.atk = null; u.charging = false; F.ttEnvTg = (F.ttEnvTg || 0) + 1; }
+      let foe = false;
+      A.forNear(u.pos.x, u.pos.z, 2, (o) => { if (!foe && o !== u && o.alive && o.team !== u.team && !o.isStruct && (o.pos.x - u.pos.x) ** 2 + (o.pos.z - u.pos.z) ** 2 < 4) foe = true; });
+      const pin = P.get(u);
+      if (foe && pin && Math.hypot(u.pos.x - pin.x, u.pos.z - pin.z) < 1.5) {
+        u.pos.x = pin.x; u.pos.z = pin.z;
+        if (u.vel) { u.vel.x = 0; u.vel.z = 0; }
+        F.ttEnvPin = (F.ttEnvPin || 0) + 1;
+      } else if (pin) { pin.x = u.pos.x; pin.z = u.pos.z; } else P.set(u, { x: u.pos.x, z: u.pos.z });
+    }
+  };
+  const up5 = tottori.update;
+  tottori.update = function (rt, dt) {
+    const r = up5.call(this, rt, dt);
+    if (!rt.flags.ending) hold(rt);
+    return r;
+  };
+  // 逆寄せ（k780）の間は戦の update が止まり F.ending も立つ（0323 の一本目：その間に的を取って (7,-79)→(25,-80) へ流れた）＝毎コマ回る口でも留める
+  const kh = tottori.k780HoldTick;
+  tottori.k780HoldTick = function (rt, dt) { if (kh) kh.call(this, rt, dt); hold(rt); };
+}
