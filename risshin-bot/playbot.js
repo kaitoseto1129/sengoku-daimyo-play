@@ -2362,7 +2362,12 @@ function watchStep(b, dt, c) {
       const era = (s) => (String(s).match(/(永禄|元亀|天正|慶長|元和|文禄)[一二三四五六七八九十元]+年/) || [])[0];
       if (bt && dateS && era(dateS) && era(bt.year) && era(dateS) !== era(bt.year)) c.add(`date:${c.bid}`, '戦の中の日付と、戦の前の札の年が食い違う', `札「${bt.year}」／戦の中「${dateS}」`, 2, { cat: '辻褄', fix: 'def.date と SCENARIOS の year をそろえる' });
     }
-    if (Math.round(t) % 5 === 0) {
+    // 12/27 15:40 UTC クラウド 杭瀬川の持ち主（歴史好き bot --mobile 1524・1534・1534-2 の段 end の★★「棒立ち」＝770・740・630秒に十回ずつ）：
+    //   戦が済んで時が止まった（b.over・同じ t のまま）間も、止まった t が五の倍数だと毎刻この数えに入り、凍った兵を「棒立ち」と数えていた（POSLOG 一秒ごとで t=630 が三度続く）。
+    //   時が進んだ刻だけ数え、戦の済んだ後は数えない（締めの場面で時が進む間は今のまま数える）。?bou1227=0 で前
+    const bouFrozen = !/[?&]bou1227=0\b/.test(globalThis.location?.search || '') && (b.over || b.ended || c.bouT === t);
+    c.bouT = t;
+    if (Math.round(t) % 5 === 0 && !bouFrozen) {
       const near = b.army.units.filter((o) => o.alive && !o.isPlayer && o.type !== 'dummy' && o.type !== 'porter' && dist(o.pos, u.pos) < 35);
       const hot = near.filter((o) => b.army.nearestEnemy(o, 30, (e) => !e.surrender && !e.woundOut && !e.noTarget));   // 11/29 クラウド岐阜城：降参・深手で膝をつき狙えない敵（noTarget）の脇に立つのは筋なので数えない
       const idle = hot.filter((o) => Math.hypot(o.vel.x, o.vel.z) < 0.1 && !o.target && !o.atk && !o.fleeing && !(o.group && /hold|guard|yari/.test(o.group.order)));
