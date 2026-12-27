@@ -640,7 +640,9 @@ export function brain(b, inp) {
       // 12/27 06:20 UTC クラウド 長篠城の一時間の持ち主（act bot --mobile 描かず 0502：籠城 600秒・信長で出陣 652秒、本人の一m に波の兵が八人・狙14〜16 の間、
       //   どの兵も本人へ打ち込み中なので patientStrike の「打ち込まれていない時だけ突く」が一度も通らず、歩みも構えも無いまま四十五秒（止45）立った）：
       //   戦が命の下限を残して受けて立たせる間（botDuel が 'hard'）だけは、届く敵へ打ち込まれていても突く（試しの遊び手の頭だけ・?k1227ps=0 で前）
-      if (!inp.leftPressed && !K1227PS_OFF && bd < (p.weapon === 'sword' ? 1.9 : 2.8) && b.def.botDuel?.(b) === 'hard' && canStrike(p, e) && p.cd <= 0 && !p.pending && p.sta > p.maxSta * 0.15 && (p.weapon === 'sword' || p.weapon === 'spear')) inp.leftPressed = true;
+      if (!inp.leftPressed && !K1227PS_OFF && bd < (p.weapon === 'sword' ? 1.9 : 2.8) && b.def.botDuel?.(b) === 'hard' && canStrike(p, e) && p.cd <= 0 && !p.pending && (!K1227KS_OFF || p.sta > p.maxSta * 0.15) && (p.weapon === 'sword' || p.weapon === 'spear')) inp.leftPressed = true;
+      // 12/27 07:40 UTC 同じ戦の次の持ち主（0627 の印：波の後半の止15〜45 は的まで一m 内なのに気力0〜5％で上の一割五分が通らない）：遊びの側は気力0でも突ける
+      //   （player.js「疲れ切っても突ける」）ので、'hard' の間は気力を問わない（試しの遊び手の頭だけ・?k1227ks=0 で前・紙 docs/specs/nagashinojo_ks_1227.md）
       return; }
   }
   // 首取り（K071）：倒した敵の首が足元にあり、4m 内に敵がいない時は、立ち止まって長押しで袋に納める（桶狭間は取らない）
@@ -937,6 +939,7 @@ function shitaraBrain(b, inp) {
 
 // 鉄砲の狙いと飛んでくる矢を見て横へ逃げる。矢玉は構えでは防げない。
 const CV_CAP = !/[?&]k1223cv=0(&|$)/.test(globalThis.location?.search || '');
+const K1227KS_OFF = /[?&]k1227ks=0(&|$)/.test(globalThis.location?.search || "");   // 12/27 クラウド 長篠城：?k1227ks=0 で受けて立つ間も気力一割五分を残す（前）
 const K1227PS_OFF = /[?&]k1227ps=0(&|$)/.test(globalThis.location?.search || "");   // 12/27 クラウド 長篠城：?k1227ps=0 で波の間に打ち込まれていると突かない（前）
 const K1225HW_OFF = /[?&]k1225hw=0(&|$)/.test(globalThis.location?.search || "");   // 12/25 クラウド k02：?k1225hw=0 で柵越しの亡骸へも首を取りに歩く（前）
 function cover(b, inp) {
