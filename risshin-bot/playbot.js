@@ -636,7 +636,12 @@ export function brain(b, inp) {
     if (n) { e = n; bd = Math.hypot(n.pos.x - u.pos.x, n.pos.z - u.pos.z); }
     if (e && b._own89 && !b._own89.ok && !b._g89?.on && !b._k780j?.wave && bd > 30) e = null;
     if (e && b.flags.dp?.on && bd > 40) e = null;   // 段の印へ向かう途中は戦の頭に任せる
-    if (e) { if (p.sta < p.maxSta * 0.3) p._g89br = true; else if (p.sta > p.maxSta * 0.6) p._g89br = false; inp.runHeld = !p._g89br && bd > 8; p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z); if (bd > 2.2) goTo(p, inp, e.pos.x, e.pos.z, 2.2); else inp.k.delete('KeyW'); patientStrike(p, inp, e, bd, true); return; }
+    if (e) { if (p.sta < p.maxSta * 0.3) p._g89br = true; else if (p.sta > p.maxSta * 0.6) p._g89br = false; inp.runHeld = !p._g89br && bd > 8; p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z); if (bd > 2.2) goTo(p, inp, e.pos.x, e.pos.z, 2.2); else inp.k.delete('KeyW'); patientStrike(p, inp, e, bd, true);
+      // 12/27 06:20 UTC クラウド 長篠城の一時間の持ち主（act bot --mobile 描かず 0502：籠城 600秒・信長で出陣 652秒、本人の一m に波の兵が八人・狙14〜16 の間、
+      //   どの兵も本人へ打ち込み中なので patientStrike の「打ち込まれていない時だけ突く」が一度も通らず、歩みも構えも無いまま四十五秒（止45）立った）：
+      //   戦が命の下限を残して受けて立たせる間（botDuel が 'hard'）だけは、届く敵へ打ち込まれていても突く（試しの遊び手の頭だけ・?k1227ps=0 で前）
+      if (!inp.leftPressed && !K1227PS_OFF && bd < (p.weapon === 'sword' ? 1.9 : 2.8) && b.def.botDuel?.(b) === 'hard' && canStrike(p, e) && p.cd <= 0 && !p.pending && p.sta > p.maxSta * 0.15 && (p.weapon === 'sword' || p.weapon === 'spear')) inp.leftPressed = true;
+      return; }
   }
   // 首取り（K071）：倒した敵の首が足元にあり、4m 内に敵がいない時は、立ち止まって長押しで袋に納める（桶狭間は取らない）
   if (b.index !== 0 && !p.mounted && !p.catching) {
@@ -932,6 +937,7 @@ function shitaraBrain(b, inp) {
 
 // 鉄砲の狙いと飛んでくる矢を見て横へ逃げる。矢玉は構えでは防げない。
 const CV_CAP = !/[?&]k1223cv=0(&|$)/.test(globalThis.location?.search || '');
+const K1227PS_OFF = /[?&]k1227ps=0(&|$)/.test(globalThis.location?.search || "");   // 12/27 クラウド 長篠城：?k1227ps=0 で波の間に打ち込まれていると突かない（前）
 const K1225HW_OFF = /[?&]k1225hw=0(&|$)/.test(globalThis.location?.search || "");   // 12/25 クラウド k02：?k1225hw=0 で柵越しの亡骸へも首を取りに歩く（前）
 function cover(b, inp) {
   const p = b.player, u = p.u;
