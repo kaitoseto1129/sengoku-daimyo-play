@@ -144,6 +144,8 @@ export async function ensureServer(port = PORT) {
 export async function openChrome({ width = 1600, height = 900, port = 9400 + Math.floor(Math.random() * 500) } = {}) {
   // 同時に開く数を絞る（席が空くまでここで待つ）
   const slot = await acquireSlot();
+  // 12/27 F22：デバッグ口が、置きっぱなしの開発用サーバー（release_gate 等が 9400〜9899 に起こす python）と重なると、/json が HTML を返して頁が見つからず 30 秒待って「Chrome が起きませんでした」になっていた（旗なしの 218 戦で 19 回＝約 9%）。もう誰かが聞いている口は避ける
+  for (let k = 0; k < 30; k++) { try { await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(300) }); port = 9400 + Math.floor(Math.random() * 500); } catch (e) { break; } }
   const prof = mkdtempSync(join(tmpdir(), process.env.CDP_PREFIX || 'sengoku-risshin-'));   // 録画など止めたくない物は CDP_PREFIX=rec- で見張りの外に
   let chrome;
   try {
