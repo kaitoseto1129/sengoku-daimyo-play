@@ -91,7 +91,7 @@ jobs:
     timeout-minutes: 58
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 12   # 1/1 司令塔：関所に同時8本を残す
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
