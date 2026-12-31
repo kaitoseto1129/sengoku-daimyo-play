@@ -55,6 +55,8 @@ import { specialShopHtml, bindSpecialShop } from './cosmetics.js';
 import { k1431Title } from './k1431_title.js';
 import { k1446Title } from './k1446_title.js';
 import { k1479Title } from './k1479_title.js';
+import { hajimariPrep, K1892F } from './k1851_hajimari.js';
+import { K1915 } from './k1915_keiken.js';
 import { checkpointFor } from './battle_checkpoint.js';
 import { manpaiTitle, leaveText, townText, retryText } from './manpai.js';   // 廿九⑭ 満杯の端末：残ると言う字を本当の字に（?manpai=0 で前）
 import { k1488On, drawPauseMap, pauseMapLegend } from './k1488_chizu.js';   // K1488 一時停止の地図
@@ -878,6 +880,7 @@ export function titleScreen(saved, onNew, onContinue, onSettings, onImport, onSl
     if (step < ORDER.length - 1) ngShow(step + 1); else begin();
   };
   $('b-new').onclick = () => {
+    if (K1892F || K1915) hajimariPrep(true, K1915);   // K1915：動画を必ず流すので、名と筋書きを選ぶ間に先に読む
     if (firstDeparture) { $('b-new').disabled = true; initAudio(); onNew('弥五郎', 'normal', 'oda'); return; }
     if (readings[S.slot].bad) return confirmBox($('new-confirm'), `枠${S.slot + 1}の読めない記録を、新しい物語を始めた時に上書きします。元へ戻せません。`, '名を決めて進む', () => ngShow(0));
     if (!saved || freeSlot >= 0) return ngShow(0);

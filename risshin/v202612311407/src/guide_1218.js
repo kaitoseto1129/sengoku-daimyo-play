@@ -4,6 +4,7 @@
 //   ① 任務を済ませた時：画面の上の真ん中へ大きな金の印（丸に✓）を一度だけ押す。字は出さない。
 //   ② パソコンの操作の説明：戦の始めに手元のキーとマウスの絵（歩く・突く・取る）を下の真ん中へ。歩いて突いたら消える。
 //   どちらも DOM の札一枚を作って使い回し、毎コマは数を比べるだけ（重さを増やさない）。
+import { K1915, keiken, keikenOboeru } from './k1915_keiken.js';
 import { K1495, HAN } from './k1495_iro.js';
 import { S, KASANARI } from './settings.js';
 import { isTouch } from './touch.js';
@@ -151,7 +152,7 @@ export function pcKeysTick(rt) {
   if (!G1218 || isTouch || !rt || rt.def?.town || rt.def?.dojo || rt.def?.noPcKeys) { if (keys && !keys.hidden) keys.hidden = true; return; }
   const u = rt.player?.u;
   let s = st.get(rt);
-  if (!s) { s = { x: u?.pos.x || 0, z: u?.pos.z || 0, walked: false, hit: false, t0: rt.t, done: false }; st.set(rt, s); }
+  if (!s) { s = { x: u?.pos.x || 0, z: u?.pos.z || 0, walked: false, hit: false, t0: rt.t, done: keiken() }; st.set(rt, s); if (s.done && keys) keys.hidden = true; }   // K1915：遊んだ事のある人には出さない
   if (s.done) return;
   if (u && !s.walked && Math.hypot(u.pos.x - s.x, u.pos.z - s.z) > 6) s.walked = true;
   if (u && !s.hit && (u.swing || u.pAtk || (rt.stats?.kills || 0) > 0)) s.hit = true;
@@ -169,7 +170,7 @@ export function pcKeysTick(rt) {
     else (rt.hud?.root || document.body).appendChild(keys);   // 戦の札の入れ物の中へ（戦を出ると一緒に隠れる）
   }
   keysSeen = performance.now();
-  if (hide) { s.done = true; keys.classList.add('out'); setTimeout(() => { if (keys && keys.classList.contains('out')) keys.hidden = true; }, 600); return; }
+  if (hide) { s.done = true; if (K1915) keikenOboeru(); keys.classList.add('out'); setTimeout(() => { if (keys && keys.classList.contains('out')) keys.hidden = true; }, 600); return; }
   if (keys.hidden || keys.classList.contains('out')) { keys.hidden = false; keys.classList.remove('out'); }
   const now = performance.now(); if (FIT18 && now - fitAt > 250) { fitAt = now; fitKeys(rt); }
 }

@@ -108,7 +108,8 @@ import { titleScreen, storyCard, loadingStory, inkBand, evalScreen, spoilHorseIn
 import { icloudInit } from './native_bridge.js';
 try { icloudInit(); } catch (e) { /* iCloud が無くても遊べる */ }
 import { pcqSample, pcqRatio, pcqNoShadow, pcHiRes } from './pc_autoq.js';
-import { hajimari, hajimariPrep } from './k1851_hajimari.js';   // K1851 はじめて遊ぶ人に流す動画
+import { K1915, keiken } from './k1915_keiken.js';
+import { hajimari, hajimariPrep, K1892F } from './k1851_hajimari.js';   // K1851 はじめて遊ぶ人に流す動画
 import { playPV, endPV, dropPV, K1494 } from './k1304_pv.js';   // K1304 出陣の予告
 import { S, QUALITY, saveSettings, canonical, K, reduceMotion, MEM_TIGHT, MEM_TIGHT_TEST, CPU_LEAN, K1220UI, ATO } from './settings.js';
 import { TIER, noteGL, markInBattle, markCrashed, WEAK_TEX_MAX, battleDrawRatio, RELOADED_IN_BATTLE } from './device_tier.js';
@@ -3311,13 +3312,14 @@ const game = {
     usePre(saved);
     if (saved) setScenario(saved.scenario || 'okehazama');
     this.prefetchBattleCode(!saved);
+    keiken();   // K1915：枠を上書きする前に、遊んだ事のある端末かを覚える
     const fresh = [0, 1, 2].every((i) => { const r = readProgress(i); return !r.game && !r.bad; }); hajimariPrep(fresh);   // K1851：どの枠にも記録の無い人だけ
     titleScreen(saved,
       (name, diff, scn) => {
         initAudio(); this.G = newGame(name, diff, scn); save(this.G); this.bg = null;
         const go = () => { const f = () => { if (!this.homeFirst()) this.story(0); }; if (!this.placeTitle(f)) f(); };
         // 始めるを押したら、そのままホームへ進む。K1851：はじめての人には、その前に足軽から成り上がる動画を一度だけ
-        hajimari(fresh, () => this.tutFirst(go));
+        hajimari(fresh || K1892F || K1915, () => this.tutFirst(go, K1915), K1915);   // K1915・K1917：「新しく始める」を押した人には必ず、動画→手ほどき（どちらも飛ばせる）
       },
       () => { initAudio(); this.G = saved; this.bg = null; this.tutFirst(() => { if (!this.placeTitle(() => this.resume())) this.resume(); }); },
       () => settingsScreen(onSettings, () => this.title()),
@@ -3535,7 +3537,7 @@ const game = {
       this.k1351Shown = true;
       return import('./k1351_tutorial.js').then(async (T) => {
         if (T.needName?.() && !(globalThis.__k71off && globalThis.__k71off('k1378'))) await new Promise((r) => T.nameScreen(r));   // K1378：出陣の前に名を決める
-        if (!T.K1351 || T.tutDone()) return this.startBattle(i);
+        if (!T.K1351 || T.tutDone() || keiken()) return this.startBattle(i);
         const keep = this.G, back = () => { this.k1351Shown = true; this.G = keep; this.startBattle(i); };   // 稽古場は本編の写しで遊ぶので、戻る時に元の筋書きへ
         T.kokoroe(() => btLoad().then((BT) => this.startDojo(null, T.tutorialDef(BT.dojo, back))), back);
       }).catch(() => this.startBattle(i));
@@ -4667,13 +4669,13 @@ const game = {
   // K1799（あいみ 12/29「手解きはタイトル画面で操作した直後に来るようにして」）：題の［始める］［続きから］を押した直後に手ほどきへ。済むか、とばしたらホームへ。
   //   根：手ほどきは startBattle（ホーム→戦の札→出陣の後）でしか呼ばれず、ホームを見た後に割り込んでいた。題の二つの釦が通るここ一か所で先に出す。
   //   出すのは前と同じ人だけ（まだ一戦も済ませず、手ほどきも済ませず・とばしてもいない人）。ここで済めば startBattle の方は出ない。?k1229t=0 で前
-  tutFirst(next) {
+  tutFirst(next, iru = false) {
     const G = this.G;
     if (!G || G.practice || G.lord || G.japan || G.battle > 0 || G.history?.some(Boolean) || isNorender() || window.__autoplay || window.__coop
       || /[?&](bot|autoplay|norender|coop=|(k1229t|k1503|k1351)=0)/.test(location.search)) return next();
     let gone = false; const go = () => { if (gone) return; gone = true; this.G = G; next(); };
     return import('./k1351_tutorial.js').then((T) => {
-      if (!T.K1351 || T.tutDone()) return go();
+      if (!T.K1351 || !iru && (T.tutDone() || keiken())) return go();
       T.kokoroe(() => btLoad().then((BT) => this.startDojo(null, { ...T.tutorialDef(BT.dojo, go), k1503home: true, k1229t: true })).catch(go), go, 'このまま進む');
     }).catch(go);
   },

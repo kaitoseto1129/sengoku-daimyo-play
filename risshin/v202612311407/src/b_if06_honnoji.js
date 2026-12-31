@@ -41,10 +41,11 @@ const NIJO_W = { x: 25, z: -50 };          // 二条御所の西の門の前
 const K16 = typeof location === 'undefined' || !/[?&]k1216if06=0\b/.test(location.search);
 const FAR = (now, old) => (K16 ? now : old);
 // 12/16 Kaito（kaito 12/16 の本能寺の信長の手本 docs/kaito_refs_all/honnoji_nobunaga_1216_187〜190）：信長と蘭丸は甲冑でなく寝間着の小袖（織田編の本能寺と同じ色・形）。
+//   12/30 Kaito（天王寺の関所 if06 指物無し 2）：織田編の本能寺の寝間着（b_honnoji.js NEMAKI）と同じ印 honnoCloth を付ける（寝間着の者に具足と指物を重ねない共通の決まりが効く）
 //   信長は縁で鉄砲を構え（一番乗り）、本堂で槍を取り、火が回って堂の内を抜ける時から刀を下げる。?k1216nb=0 で前（具足の武将）
 const NB16 = typeof location === 'undefined' || !/[?&]k1216nb=0\b/.test(location.search);
-const NB_LOOK = NB16 ? { horse: false, kosode: 1, kosodeCol: 0xebe5d6, obi: 0x2e3448, flag: null, hat: 'none', horo: 0 } : {};
-const RAN_LOOK = NB16 ? { horse: false, kosode: 1, kosodeCol: 0x5a3a2e, obi: 0x6a2a24, flag: null, hat: 'none', horo: 0 } : {};
+const NB_LOOK = NB16 ? { horse: false, kosode: 1, honnoCloth: true, kosodeCol: 0xebe5d6, obi: 0x2e3448, flag: null, hat: 'none', horo: 0 } : {};
+const RAN_LOOK = NB16 ? { horse: false, kosode: 1, honnoCloth: true, kosodeCol: 0x5a3a2e, obi: 0x6a2a24, flag: null, hat: 'none', horo: 0 } : {};
 function nbArm(rt, kind) {
   if (!NB16) return true;
   try {
