@@ -715,6 +715,15 @@ export function brain(b, inp) {
   }
   if (!b.def.botDefendsFort && cover(b, inp)) return;
   if (leash(b, inp)) return;
+  // 共通の知らせ（need_cue.js）の印が出ている間は、遊ぶ人と同じくそこへ行き、敵の印なら近くで振る（b_depth の段の頭は段の場に立ったままになる）
+  //   敵の居ない行き先に着いた後は、いつもの動きに返す（そこで立ち止まらない）
+  const q = b.ncPin, d = q ? Math.hypot(q.x - u.pos.x, q.z - u.pos.z) : 0;
+  if (q && (q.unit || d > 2)) {
+    inp.k.delete('KeyS'); inp.k.delete('KeyA'); inp.k.delete('KeyD');
+    if (d > 2) goTo(b.player, inp, q.x, q.z, 1); else inp.k.delete('KeyW');
+    inp.leftPressed = !!q.unit && d < 3.4 && Math.random() < 0.5;
+    return;
+  }
   // 戦を濃くする段（b_depth.js）の間は、その段の的へ
   if (b.flags.dp && b.flags.dp.on && !b.def.botBrainDepth) { depthBot(b, inp, goTo); cover(b, inp); return; }
   // 戦ごとの遊び方があればそれを使う（b_*.js の def.botBrain）
@@ -1068,6 +1077,12 @@ function cover(b, inp) {
 // 建物・柵など当たりに引っかかって進めない時は、まっすぐ狙わず少し脇へそれて回り込む
 // （goTo は直線で歩かせるだけで道を選ばない。稲葉山の町の家（b_inabayama.js の HOUSES）のような
 // 障害物の手前で詰まる不具合が、ここを直せば戦をまたいで直る）
+const KZSH = typeof location !== 'undefined' && /[?&]k1228kzsh=1(&|$)/.test(location.search);
+// 12/30 K1756GT（姉川の通し 13〜15 本に 2 本が 1,260 秒まで終わらない）：敵の居ない所で、円い陣の柵の内（口は後ろ）と村の家の壁に当たった遊び手が、
+//   左右へ三秒ずつ同じ短い回り道をして、同じ角へ戻り続けた。同じ所（二十五m 内）で三度目からは、壁に沿って歩く：
+//   進めなければ壁から離れる側へ、進めれば壁の側へ少しずつ向きを替え、詰まった所より行き先へ四m 近づいたら真っすぐに戻る（四十秒で反対回り）。
+//   二度目までは前と同じ。遊び手の bot だけ・?k1756gt=0 で前
+const K1756GT = !(typeof location !== 'undefined' && /[?&]k1756gt=0(&|$)/.test(location.search));
 const F44_SLIDE = typeof location !== 'undefined' && /[?&]f44slide=1(&|$)/.test(location.search);
 function goTo(p, inp, x, z, r, roadReady = false) {
   const u = p.u;
@@ -1079,7 +1094,12 @@ function goTo(p, inp, x, z, r, roadReady = false) {
   }
   const d = Math.hypot(x - u.pos.x, z - u.pos.z), t = p.rt.t;
   const q = p._gtPos || (p._gtPos = { x: u.pos.x, z: u.pos.z, t });
-  const changed = !p._gtGoal || Math.hypot(x - p._gtGoal.x, z - p._gtGoal.z) > 1;
+  // 12/28 K1228KZSH（木津川口 1326 の大手門の脇の台で八秒止まり・同じ台は小谷・小田原ほか七戦）：追う的が敵の時、行き先が一m より動くたびに
+  //   詰まりの数えが零に戻り、乱戦で一番近い敵が入れ替わる間は二秒に届かず回り込まなかった。六m 内の動き（同じ的が動いた・隣の敵に替わった）は
+  //   数えを続け、六m を越える行き先の替わり（道の曲がり角・次の段）だけ零に戻す（?k1228kzsh=1 の時だけ。稲葉山で二本続けて倒れ・前の形は一本達成＝
+  //   まだ既定にしない。遊び手の bot だけ）
+  const jump = p._gtGoal ? Math.hypot(x - p._gtGoal.x, z - p._gtGoal.z) : Infinity;
+  const changed = KZSH ? jump > 6 : jump > 1;
   const goal = p._gtGoal || (p._gtGoal = { x: 0, z: 0 });
   goal.x = x; goal.z = z;
   // 道の曲がり角や新しい行き先では、前の詰まりを引き継がない。
@@ -1100,6 +1120,24 @@ function goTo(p, inp, x, z, r, roadReady = false) {
     if (p._gtStuckT >= 2 && !(p._gtDetourT > t)) {
       p._gtSide = p._gtSide ? -p._gtSide : (u.id % 2 ? 1 : -1);
       p._gtDetourT = t + 3;
+      if (K1756GT) {
+        if (!p._gtTrapN || Math.hypot(u.pos.x - p._gtTrapX, u.pos.z - p._gtTrapZ) > 25 || t - p._gtTrapT > 60) { p._gtTrapX = u.pos.x; p._gtTrapZ = u.pos.z; p._gtTrapN = 0; }
+        p._gtTrapT = t; p._gtTrapN++;
+        if (p._gtTrapN > 2) { p._gtWallT = t + 40; p._gtWallD = d; p._gtWallYaw = Math.atan2(x - u.pos.x, z - u.pos.z) + p._gtSide * 1.35; p._gtWallAt = t; p._gtWallX = u.pos.x; p._gtWallZ = u.pos.z; }
+      }
+    }
+  }
+  if (K1756GT && p._gtWallT > t) {
+    if (jump > 6 || d < p._gtWallD - 4) { p._gtWallT = 0; p._gtTrapN = 0; p._gtStuckT = 0; p._gtDetourT = 0; }
+    else {
+      if (t - p._gtWallAt >= 0.4) {
+        const go = Math.hypot(u.pos.x - p._gtWallX, u.pos.z - p._gtWallZ);
+        p._gtWallYaw += p._gtSide * (go < 0.5 ? 0.7 : -0.3);
+        p._gtWallAt = t; p._gtWallX = u.pos.x; p._gtWallZ = u.pos.z;
+      }
+      p._gtStuckT = 0; p._gtTrapT = t;
+      p.yaw = p._gtWallYaw; inp.k.add('KeyW'); p._botGoToT = t; p._botGoToYaw = p.yaw;
+      return;
     }
   }
   let yaw = Math.atan2(x - u.pos.x, z - u.pos.z);
@@ -2295,6 +2333,9 @@ function watchStep(b, dt, c) {
     const A = c.arr;
     // ---- 行き先のピンへ歩いて行けるか（K177）：立てた所が歩けない地面か、立ててから180秒近づけなかったか ----
     const P = c.pinW ||= { n: 0, reached: 0, bad: [], first: new Map() };
+    // 12/29 K1756-37：動く的（崩れる備・斬り合う敵・付き添う人）を追う印は五m 動くたびに別の行き先と数え、「31/93 しか着けない」と出ていた（有岡・行けなかった印は 0）。
+    //   前の秒と同じ印が 12m 内で動いただけなら、同じ一つの行き先として数え続ける
+    if (mp && mkKey && !P.first.has(mkKey) && P.last && P.last.id === (mk.id || mkLab) && P.last.t >= t - 3 && Math.hypot(mp.x - P.last.x, mp.z - P.last.z) <= 12) { const L = P.first.get(P.last.key); if (L) { P.first.set(mkKey, L); P.last.key = mkKey; } }
     if (mp && mkKey && !P.first.has(mkKey)) {
       P.first.set(mkKey, { t, best: 1e9, done: false }); P.n++;
       let ok = true; try { ok = b.world.walkable(mp.x, mp.z) !== false; } catch (e) { ok = true; }
@@ -2303,7 +2344,7 @@ function watchStep(b, dt, c) {
     // 11/18 クラウドす：数えは一秒ごと。走れば一秒に五歩進み、着いた所でピンが消える（真田丸の退き：13m で見て次の秒にはもう着いて消えていた）。
     //   前の秒に16m内だったピンが消えたら、着いたと数える
     if (P.last && P.last.key !== mkKey) { const L = P.first.get(P.last.key); if (L && !L.done && P.last.d <= 16) { L.done = true; P.reached++; } }
-    P.last = mkKey && mp ? { key: mkKey, d: dist(mp, u.pos) } : null;
+    P.last = mkKey && mp ? { key: mkKey, d: dist(mp, u.pos), id: mk.id || mkLab, x: mp.x, z: mp.z, t } : null;
     const PF = mkKey && P.first.get(mkKey);
     if (PF && !PF.done) {
       // 12/05 クラウド 田野の持ち主：続きの段の間など印が消えていた時間は「180秒」に数えない（田野で▼ (120,2) が 176秒に立ち、続きの段の間は消え、
@@ -2525,7 +2566,10 @@ function voiceOf(per, reports, probs, c) {
     const at = reports.reduce((a, r) => a + (r.attacks || 0), 0), ht = reports.reduce((a, r) => a + (r.hits || 0), 0);
     if (at) L.push(`${at}回突いて${ht}回当たり。${ht / at < 0.25 ? '当たらなさすぎ。' : ht / at > 0.6 ? '当たりはいい感じ。' : 'まあまあ。'}`);
     for (const it of top) L.push(`${T(it)}、${pick(['手応えがスカスカ', 'ここは爽快感が死んでる', 'ストレスたまる', 'もったいない'])}。`);
-    L.push(downs ? `${downs}回やられた。難しいのはいいけど、何でやられたか分かるようにしてほしい。` : kills > 20 ? 'ちょっと簡単すぎるかも。もっと強い奴と斬り合いたい。' : 'もっと派手に、じゃなくて重く斬り合いたい。');
+    // 12/28 クラウド K1756 C3（文句表 1-7-1「ちょっと簡単すぎる」41戦）：倒れ0・討20超だけで出ていて、命が一割まで減った本でも出た（敵と当たる回が増えるほど増える物差し）。
+    //   命の最低（rep.hpMin）が六割より下がらなかった本だけで出す（命の数の無い本は前のまま）。ゲームの易しさは変えない・遊び手の一言の決め方だけ
+    const hpLow = reports.reduce((a, r) => r.hpMin != null ? Math.min(a, r.hpMin) : a, 1);
+    L.push(downs ? `${downs}回やられた。難しいのはいいけど、何でやられたか分かるようにしてほしい。` : kills > 20 && hpLow >= 0.6 ? 'ちょっと簡単すぎるかも。もっと強い奴と斬り合いたい。' : 'もっと派手に、じゃなくて重く斬り合いたい。');
   } else if (per.key === 'sen') {
     L.push(`${names}で、号令を${reports.reduce((a, r) => a + (r.cmds || 0), 0)}回かけました。${reports.some((r) => r.kind === 'lord') ? '信長でも出陣して、軍配も触りました。' : ''}`);
     for (const it of top) L.push(`${T(it)}。${pick(['采配の上で、これは痛い。', '指揮官としてはもどかしい。', '命令が信用できないと、策が立てられません。', 'ここが直れば、ぐっと指揮が楽しくなる。'])}`);
@@ -3106,6 +3150,8 @@ async function playPersona(game, spec, aud, c) {
       lastPos = { x: up.x, z: up.z };
       // 12/27 クラウド domyoji の持ち主（K1497）：『簡単すぎ』の字は倒れ0・討20超だけで出て、道明寺は命が一割九分まで減った本でも出た。易しさを数で見る様に、本人の命の一番低い所を記録に残す（字の出方は変えない）
       if (P.alive && P.maxHp > 0) { const hr = P.hp / P.maxHp; if (rep.hpMin == null || hr < rep.hpMin) rep.hpMin = hr; }
+      // 12/28 クラウド C3（K1756 文句表 1-5-1「野を一人で歩く・待つ」46戦）：本人の 45m 内に戦える敵がいない秒（十秒より後・一秒ごと）と、その一番長い続きを数える
+      if (P.alive && b.t > 10 && !b.flags?.ending && b.t - (rep._alT ?? -9) >= 1) { rep._alT = b.t; { const el = document.querySelector('#h-prog .pg-goals li.now span'); const tx = el ? String(el.textContent || '').trim() : ''; const m = tx.match(/^(?:([\u2460-\u2473])|(\d+)[\s\u3000])/); if (m) { const no = m[1] ? m[1].charCodeAt(0) - 0x245f : +m[2], body = tx.slice(m[0].length).replace(/[0-9０-９]+/g, '#').slice(0, 14); if (rep._noP != null) { if (no > rep._noP + 1) { rep.noJump = (rep.noJump || 0) + 1; (rep.noLog ||= []).length < 6 && rep.noLog.push(`${Math.round(b.t)}s ${rep._noP}→${no}`); } else if (no === rep._noP && body !== rep._noB) { rep.noSame = (rep.noSame || 0) + 1; (rep.noLog ||= []).length < 6 && rep.noLog.push(`${Math.round(b.t)}s ${no}同:${body}`); } } rep._noP = no; rep.noP = no; rep._noB = body; } }   /* 12/29 C3（1-5-7「任務の番号が飛ぶ・同じ番号のまま中身が替わる」）：右上の今の行の番号の移り */ if (b._g5) { const G = b._g5; let loud = 0, quiet = 0; for (let i = 0; i < (G.goals || []).length; i++) if (G.done?.[i]) { if (G.quiet?.[i]) quiet++; else loud++; } rep.g5ck = `${loud}/${quiet}`; } { let lv = 0; for (const u of b.army.units) if (u.alive && !u.gone) lv++; if (lv > (rep.liveMax || 0)) { rep.liveMax = lv; rep.liveMaxAt = Math.round(b.t); } } /* 12/28 夜：本物の兵の数の山（capKeep で上限 150 を越える口を使うので、携帯 約250 を越えないかを見る） */ const fo = b.army.nearestEnemy(P, 45, (o) => !o.fleeing && !o.isStruct && !o.noTarget && !o.civ); if (fo) { rep._alRun = 0; if (rep.firstNear == null) rep.firstNear = Math.round(b.t); } else { rep.aloneSec = (rep.aloneSec || 0) + 1; rep._alRun = (rep._alRun || 0) + 1; if (rep._alRun === 60) rep.alone60 = (rep.alone60 || 0) + 1; /* 12/28 夜：最長は揺れが大きいので、独りが 60 秒を超えた回数も数える */ if (rep._alRun > (rep.aloneMax || 0)) { rep.aloneMax = rep._alRun; rep.aloneAt = Math.round(b.t - rep._alRun); } } }
       // 200コマごとではなく、0.3秒ごとに息をつく（始めの数十コマは顔や家紋の絵を作るので一コマが重く、外からの問い合わせに答えられなくなる）
       if (frames % 200 === 0 || performance.now() - lastYield > 300) { rep.time = Math.round(b.t); rep.merit = b.tracker.total(); rep.down = !P.alive; await wait(0); lastYield = performance.now(); }
     }
@@ -3115,6 +3161,8 @@ async function playPersona(game, spec, aud, c) {
   pad.releaseAll();
   if (!overShot) { const sE = await shot(game, `${name}・終わり近く`); if (sE) rep.shots.push({ label: '終わり近く', file: sE }); }
   rep.stepMs = +(stepMs / Math.max(1, frames)).toFixed(1);
+  rep.k780c3 = b._k780j?.c3log?.join(' ') || '';
+  { const G = b._g5; if (G) { let loud = 0, quiet = 0; for (let i = 0; i < (G.goals || []).length; i++) if (G.done?.[i]) { if (G.quiet?.[i]) quiet++; else loud++; } rep.g5ck = `${loud}/${quiet}`; } }   // 12/29 C3：済んだ行の大きな✓／静かな✓（K1227Q・K1756Q）   // 12/28 C3：k780_jikan.js の「独りの時に寄せる」の記録（?k1756c3=1）
   rep.prof = Object.entries(prof).map(([k, v]) => `${k} ${(v / Math.max(1, frames)).toFixed(1)}`).join('・');
   rep.realSec = Math.round((performance.now() - tLoop) / 1000);
   b.update = step;

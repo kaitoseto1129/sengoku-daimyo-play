@@ -662,6 +662,17 @@ function bgColor(el) {
   return null;
 }
 function hasBgUp(el) {
+  // 12/28 クラウド k02（中学生 bot『3Dの上の字に下地も影も無い』★★★ g > g > text「突」「破」）：朱印（shuin.js）の字は SVG の朱の角の上に塗った字で、
+  //   CSS の背景色を見るだけでは下地が見えなかった → SVG の字は、同じ svg の中の塗った形（fill の有る path・rect・circle・ellipse・polygon）が字の真ん中を覆えば下地と見る
+  if (el.namespaceURI === 'http://www.w3.org/2000/svg' && el.ownerSVGElement) {
+    const r = el.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    for (const sh of el.ownerSVGElement.querySelectorAll('path,rect,circle,ellipse,polygon')) {
+      const f = getComputedStyle(sh).fill;
+      if (!f || f === 'none' || +getComputedStyle(sh).fillOpacity < 0.5) continue;
+      const q = sh.getBoundingClientRect();
+      if (q.width > r.width && q.height > r.height && cx > q.left && cx < q.right && cy > q.top && cy < q.bottom) return true;
+    }
+  }
   for (let e = el; e && e.id !== 'hud'; e = e.parentElement) {
     const cs = getComputedStyle(e);
     const c = parseColor(cs.backgroundColor);

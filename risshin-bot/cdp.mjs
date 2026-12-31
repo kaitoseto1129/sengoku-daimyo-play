@@ -220,6 +220,9 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
       await send('Fetch.enable', { patterns: [{ urlPattern: base + '*' }] });
     }
     await send('Page.enable');
+    // 12/31 クラウドさ：K1851（はじめての人に動画）は空の置き場の道具の Chrome でも「始める」の後に流れ、動画の後に遅れて来た物語の出陣が試しの戦（近づく試し kieru_gate・_f* の kieru・takeover_check ほか）を上書きして __game.battle が null に。
+    //   道具の頁は「もう見た」の印を先に置いて流さない（K1851 の通る所は一つのまま・ゲームは触らない）。動画を確かめる時は CDP_K1851=1 か ?k1851=1
+    if (process.env.CDP_K1851 !== '1') await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (!/[?&]k1851=1(&|$)/.test(location.search)) localStorage.setItem('risshin-k1851', '1'); } catch (e) {}` });
     // THREE_LOCAL=three の package 置き場：外へ出られない箱で、CDN の three を手元の物に差し替える（確かめ専用）
     if (process.env.THREE_LOCAL) {
       await send('Fetch.enable', { patterns: [{ urlPattern: 'https://cdn.jsdelivr.net/npm/three@*' }] });
