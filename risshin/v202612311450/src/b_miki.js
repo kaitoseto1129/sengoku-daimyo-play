@@ -28,7 +28,7 @@ import { setCastleMask } from './castle_mask.js';
 import { monomi, horiboriHeight } from './castle_parts.js';
 import { denseCamp } from './castle_bldg.js';
 import { gradeOf, copyGrade } from './grade.js';
-import { MIKI_JO, MIKI_KURUWA, MIKI_HONJIN_OFFSET, MIKI_ROAD, TSUKESHIRO_CHAIN, MIKI_BRANCHES, MIKI_HORI, MIKI_FORTS as BASE_FORTS } from './castles/miki.js';
+import { MIKI_JO, MIKI_KURUWA, MIKI_HONJIN_OFFSET, MIKI_ROAD, TSUKESHIRO_CHAIN, MIKI_BRANCHES, MIKI_HORI, MIKI_FORTS as BASE_FORTS, K1991M } from './castles/miki.js';
 import { placeGroup } from './b_opening.js';
 import { RANKS } from './state.js';
 import { weatherSees } from './weather_gameplay.js';
@@ -1168,7 +1168,8 @@ function rawTerrain(x, z) {
   let h = 0.5 * Math.sin(x * 0.03 + 0.3) * Math.cos(z * 0.028) + 0.3 * Math.sin(z * 0.07 + x * 0.02);
   h += mikiDemLift(x, z);
   // 三木城の台地（南東）、平井山（北東の本陣）、大村坂の丘
-  h += 16 * gauss(x, z, MIKI.x, MIKI.z, 5000) + 18 * gauss(x, z, HONJIN.x, HONJIN.z, 3000) + 10 * gauss(x, z, OMURA.x + 20, OMURA.z - 20, 1600);
+  // K1991（docs/specs/shijitsu/miki.md の「城」）：平井山の本陣は標高 約145m で本丸 58.2m を見下ろす（三木市・城郭放浪記の要約）。前は本陣が本丸より低かった。?k1991m=0 で前（18）
+  h += 16 * gauss(x, z, MIKI.x, MIKI.z, 5000) + (K1991M ? 35 : 18) * gauss(x, z, HONJIN.x, HONJIN.z, 3000) + 10 * gauss(x, z, OMURA.x + 20, OMURA.z - 20, 1600);
   // 北・東・西は切岸、南へ続く台地は尾根道で登る。石垣や天守は置かない。
   const k = castleBlend(x, z);
   h += (22 - (z - MIKI.z) * 0.009 - h) * k;
@@ -1489,7 +1490,8 @@ const JIN = [
     ['miyanoue', '宮の上要害', '別所の配下（名は不明）', 375, MIKI.x + MIKI_JO.miyanoue.dx, MIKI.z + MIKI_JO.miyanoue.dz, 'maru', 'maru', 50, { w: 6, d: 4 }],
     // 別所吉親の約三千が城を出て平田・大村へ（Wikipedia 三木合戦）
     ['sally', '城からの出撃（平田・大村）', '別所吉親', 3000, -30, -48, 'maru', 'maru', 0, { bind: 'sally' }],
-    ['supply', '兵糧隊の護衛', '搬入側の将（名は不明）', 2000, -154, -82, 'mori', 'mori', 0, { bind: 'escort' }],
+    // K1984（docs/specs/shijitsu/miki.md）：『播磨別所記』は大村坂を越えた先陣を生石中務とする。?k1984=0 で前
+    ['supply', '兵糧隊の護衛', (!/[?&]k1984=0(&|$)/.test(globalThis.location?.search || '')) ? '生石中務（『播磨別所記』）' : '搬入側の将（名は不明）', 2000, -154, -82, 'mori', 'mori', 0, { bind: 'escort' }],
   ], '城方五千五百と搬入側二千、合計七千五百は復元の目安。荷を担ぐ者は含めない'),
 ];
 function move(g, x, z, then = 'hold') {

@@ -90,7 +90,7 @@ export async function openShagi(pv, k, back) {
   const fit = () => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; rd.setSize(w, h, false); cam.aspect = w / h; };
   fit(); addEventListener('resize', fit);
   const ring = el.querySelector('.sha-r'), circ = ring.querySelector('circle'), marks = [...el.querySelectorAll('.sha-m i')], hint = el.querySelector('.sha-h');
-  const A = { x: 0.5, y: MY + 0.45 }, sway = { x: 0, y: 0 }, fake = { time: 0, bowTakeArrow() {} }, arrows = [], tip = new THREE.Vector3(), aim = new THREE.Vector3(0, 1.55, 0.25), tmp = new THREE.Vector3(), q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
+  const A = { x: 0.5, y: MY + 0.45 }, sway = { x: 0, y: 0 }, fake = { time: 0, bowTakeArrow() {} }, arrows = [], tip = new THREE.Vector3(), aim = new THREE.Vector3(0.62, 1.86, 1.5), tmp = new THREE.Vector3(), q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
   let state = 'rest', t = 0, draw = 0, z = 0, look = 0, watch = null, raf = 0, last = 0, shots = [], dead = false, held = false;
   let sock = null; k.m.traverse((o) => { if (o.name === 'sock:Head') sock = o; });
   const near = () => YUMI.ready;
@@ -152,7 +152,7 @@ export async function openShagi(pv, k, back) {
     cam.position.set(0.72, 1.66, 1.75).lerp(aim, z);
     if (look) { const p = watch.m.position; cam.position.set(p.x + 1.5, Math.max(0.5, p.y + 0.55), p.z + 2.3); cam.lookAt(p.x, p.y, p.z + 0.25); cam.fov = 34; }
     else { cam.lookAt(ax, ay, -D); cam.fov = (cam.aspect > 1 ? 34 : 50) * (1 - 0.22 * z); }
-    if (sock) sock.visible = z < 0.55;   // 目が顔の所へ来たら自分の兜と顔を隠す
+    if (sock) sock.visible = true;   // K1923（aimi 12/31）：肩越しのままなので自分の兜は隠さない
     cam.updateProjectionMatrix();
     ring.classList.toggle('on', state === 'draw' && kai > 0.05 && look < 0.2); circ.setAttribute('r', String(60 - 34 * kai + 160 * Math.max(0, amp - 0.035) * kai));
   };

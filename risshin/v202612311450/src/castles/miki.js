@@ -10,11 +10,13 @@ import { jinshiroFortPlan } from '../castle_plan.js';
 // 本丸・二の丸は北西端、新城は東、鷹尾山城は二の丸の南東、宮ノ上は南の尾根。
 // 個々の輪郭・寸法・比高・門・建物の位置は未確定。平場は旧復元の五倍を目安にした推定。
 // 出所：https://www.shirofan.com/shiro/kinki/miki/miki.html
+// K1991（docs/specs/shijitsu/miki.md の「城」）：新城は標高 約67m で本丸 58.2m より高い（三木市の頁の要約）。?k1991m=0 で前（20）
+export const K1991M = !(typeof location !== 'undefined' && /[?&]k1991m=0(&|$)/.test(location.search));
 export const MIKI_JO = {
   honmaru: { name: '三木城・本丸', dx: 100, dz: 80, w: 16, d: 10, cw: 190, cd: 140, level: 22 },
   // 二の丸は本丸の真南（間の道が空堀の跡）。台地の西の崖へはみ出さない。docs/battle_refs/miki.md
   ninomaru: { name: '三木城・二の丸', dx: 90, dz: 225, w: 10, d: 6, cw: 130, cd: 100, level: 19 },
-  shinjo: { name: '三木城・新城', dx: 320, dz: 150, w: 9, d: 6, cw: 150, cd: 120, level: 20 },
+  shinjo: { name: '三木城・新城', dx: 320, dz: 150, w: 9, d: 6, cw: 150, cd: 120, level: K1991M ? 25 : 20 },
   takao: { name: '鷹尾山城', dx: 180, dz: 390, w: 9, d: 6, cw: 180, cd: 120, level: 18 },
   miyanoue: { name: '宮ノ上要害', dx: 180, dz: 570, w: 9, d: 6, cw: 150, cd: 120, level: 16 },
   sotogamae: { name: '三木城の台地', dx: 220, dz: 330, w: 600, d: 700 },

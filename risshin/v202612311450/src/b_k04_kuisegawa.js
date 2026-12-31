@@ -144,7 +144,12 @@ function ta7Geo() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
-const TA7_OK = (x, z) => Math.hypot(x - 88, z + 30) > 15 && !(x > 104 && z > 20);   // 有馬の陣の幕と中村の本手の立つ所は空ける
+const TA7_OK = (x, z) => Math.hypot(x - 88, z + 30) > 15 && !(x > 104 && z > 20) && (!TA8 || Math.hypot(x - 132, z - 10) > 16);   // 有馬の陣の幕と中村の本手・中村の二の手の立つ所は空ける
+// 12/31 クラウドせ K1756-117 の残り（12/31 b2「始まりを撮ると足元はまだ砂色で田が写らない」）：本人は L(130,-18) から西を向いて始まるが、
+//   稲は L 126 より西だけで、始まりの所とその前の十m は道の筋（刈り株の背 15cm＝写らない）・地面は砂に近い 0.4,0.33,0.18 だった＝足元が砂色の野。
+//   稲と土の色を L 146 まで延ばし、田の土を湿った刈田の色に、刈り株の背を 32cm に、田を畦（乾いた低い畦の束）で十四m×十七m に区切る。?k1231ta=0 で前
+const TA8 = TA7 && !(typeof location !== 'undefined' && /[?&]k1231ta=0(&|$)/.test(location.search));
+const TA7_X1 = () => (TA8 ? 146 : 126);
 const DB_OFF = typeof location !== 'undefined' && /[?&]k1225db=0\b/.test(location.search);   // 12/25 深田の外周の畦を乾いた道に・泥にむら（=0 で前）
 const WO_OFF = typeof location !== 'undefined' && /[?&]k1223wo=0\b/.test(location.search);   // 12/23 手傷だけの頼母の組を陣の奥へ（=0 で前）
 const NB_OFF = typeof location !== 'undefined' && /[?&]k1223nb=0\b/.test(location.search);   // 12/23 23:15 act bot 2254（頼母の組が一人だけ攻めの下知で行き先無しに立つ 607〜683秒）：戦える者が一人になったら陣の奥へ（=0 で前）
@@ -529,10 +534,15 @@ const k04_kuisegawa = {
       for (let iz = 0; iz <= 4; iz++) for (let x = left; x < left + cols * 14; x += 2) banks.push({ p: T(x + 1, -34 + iz * 17), a: Y(Math.PI / 2), dry: dry || (!DB_OFF && (iz === 0 || iz === 4)) });
     }
     if (TA7) {
-      for (let x = 85; x < 126; x += 1.2) for (let z = -33; z < 34; z += 1.2) {
+      for (let x = 85; x < TA7_X1(); x += 1.2) for (let z = -33; z < 34; z += 1.2) {
         const way = Math.abs(z - TA7_WAY(x)) < 3.5, k = Math.round((x - 85) / 1.2) + Math.round((z + 33) / 1.2);
         if (!TA7_OK(x, z) || (way || MEM_TIGHT) && k % 2 || Math.abs((z + 34) % 17) < 0.8) continue;   // 道の筋（刈り跡）と記憶の少ない携帯は一つおき
         rows.push({ p: T(x, z), cut: way });
+      }
+      // 畦：横は十七m おき（稲の抜けた筋）・縦は十四m おき。乾いた低い畦の束へ入れる（形と材質は同じ・描く回数同じ）
+      if (TA8) {
+        for (let iz = 0; iz <= 4; iz++) for (let x = 82; x < 146; x += 2) if (TA7_OK(x + 1, -34 + iz * 17)) banks.push({ p: T(x + 1, -34 + iz * 17), a: Y(Math.PI / 2), dry: true });
+        for (const x of [94, 108, 122, 136]) for (let z = -34; z < 34; z += 2) if (TA7_OK(x, z + 1)) banks.push({ p: T(x, z + 1), a: Y(0), dry: true });
       }
     }
     const dummy = new THREE.Object3D();
@@ -542,7 +552,7 @@ const k04_kuisegawa = {
     const rice = new THREE.InstancedMesh(TA7 ? ta7Geo() : plumeTuftGeo('paddyAki', true), plumeTuftMat(), rows.length);
     rows.forEach(({ p, cut }, i) => {
       dummy.position.set(p.x, W.heightAt(p.x, p.z), p.z); dummy.rotation.set(0, Y(0), 0);
-      const wide = TA7 ? (cut ? 0.8 : 1.6) : 1; if (TA7) { const g = ((i * 2654435761) >>> 0) / 4294967296; dummy.rotation.y = g * 6.28; dummy.position.x += Math.sin(i * 1.7) * 0.4; dummy.position.z += Math.cos(i * 2.3) * 0.4; dummy.scale.set(wide * (0.85 + g * 0.4), cut ? 0.15 : 0.82 + g * 0.25, wide * (0.85 + g * 0.4)); } else dummy.scale.set(wide, cut ? 0.15 : 0.95, wide); dummy.updateMatrix(); rice.setMatrixAt(i, dummy.matrix);
+      const wide = TA7 ? (cut ? 0.8 : 1.6) : 1; if (TA7) { const g = ((i * 2654435761) >>> 0) / 4294967296; dummy.rotation.y = g * 6.28; dummy.position.x += Math.sin(i * 1.7) * 0.4; dummy.position.z += Math.cos(i * 2.3) * 0.4; dummy.scale.set(wide * (0.85 + g * 0.4), cut ? (TA8 ? 0.32 : 0.15) : 0.82 + g * 0.25, wide * (0.85 + g * 0.4)); } else dummy.scale.set(wide, cut ? 0.15 : 0.95, wide); dummy.updateMatrix(); rice.setMatrixAt(i, dummy.matrix);
     });
     rt.scene.add(rice);
     // 直方体の縁をやめ、土を盛った丸い畦を同じ形の使い回しで置く。

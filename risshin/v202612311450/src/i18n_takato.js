@@ -237,4 +237,6 @@ export default [
   ['降るものか！　最後まで戦え！', 'We will never yield! Fight to the end!'], ['仁科盛信殿、討死！', 'Lord Nishina Morinobu has fallen!'],
   ['……武田の旗が倒れた。', '...The Takeda banner is down.'], ['武田領の城々、相次いで降伏', 'Takeda castles surrender one after another'],
   ['仁科の兵', 'Nishina soldier'], ['味方の侍', 'Allied samurai'],
+  // K1984（史実の紙 docs/specs/shijitsu/）の名と語りの英訳
+  ["渡辺金大夫（伝え）", "Watanabe Kindayu (by tradition)"],
 ];

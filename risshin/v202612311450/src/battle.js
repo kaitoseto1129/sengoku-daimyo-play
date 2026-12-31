@@ -247,7 +247,7 @@ import { pursuitTick, pursuitKill } from './pursuit.js';
 import { goalFoeTick } from './goal_foe.js';
 import { allyGoalTick } from './ally_goal.js';
 import { k1834Tick } from './k1834_dekiru.js';
-import { k1886Kumi, k1886Tick } from './k1886_kumi.js';
+import { k1886Kumi, k1886Narabe, k1886Tick } from './k1886_kumi.js';
 import { k1842Squad, k1842Init, k1842Tick } from './k1842_kiku.js';
 import { siegePathAutoTick } from './siege_path.js';
 import { avHostInit, avHostTick } from './av_host.js';
@@ -3324,6 +3324,7 @@ export class Battle extends BattleShape {
       // 12/24 クラウド F73（?f73d15=1・既定は切）：d15 天目山の 20.2 秒の山（一歩 153〜276ms＝途中の騎馬を馬に乗せる所で K697 の座り姿の写しを初めて作る 164ms）を、
       //   上の F63 の作り置き（k1345Prewarm・乱数の並びは空引きで前と同じ）で札の裏へ回す。写しの式も ?f73kgeo と同じ速い道にする（形は同じ）
       if (ROOT1227) { try { rootWarm(this, F03_IDLE_INPUT); rootWarmIdle(this, F03_IDLE_INPUT); } catch (e) { /* 12/28 重さの根 R4（?root1227=1・既定は切）：温められなければ前のとおり */ } }
+      try { k1886Narabe(this); } catch (e) { console.error(e); }   // K1886：近くに味方が足りない戦は、後ろの備の者を画に出る前に組の置き場へ
       if (F76PROG) { try { f76ProgWarm(this); } catch (e) { /* 12/25 F76 ?f24prog（既定は切）：具足・兵の束・木の束の描き方を札の裏で組む。組めなければ戦の中で前のとおり */ } }
     } catch (e) { console.error(e); } finally { this.hud.introWaiting = iw; }
   }

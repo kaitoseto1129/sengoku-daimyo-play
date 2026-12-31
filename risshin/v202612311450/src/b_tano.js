@@ -3927,6 +3927,8 @@ tano.history = '天正十年三月十一日。信長公記は、滝川一益の�
 // 12/12 20:58 UTC クラウド 田野の持ち主（act bot --mobile POSLOG 2057 の411秒〔失〕）：段の間（dp.on）は playbot が botBrainDepth の無い戦の頭を通さず、
 //   共通の depthBot だけで歩いていた＝上の陣幕の内の詰まりの逃げ道（12/12 13:00〜20:05 の直し）が一度も効かず、本人が (133,-6) で幕越しの
 //   父子の居所へ四十秒突き続けた（_tanoStill が立たないまま）。段の間もこの頭を通す（頭の中で depthBot を先に呼ぶので段の歩みは同じ・?k1212ty=0 で前）
+// K1984（docs/specs/shijitsu/tano.md）：『信長公記』は最期を「巳刻」と記す。語りの推定の一文を直す（英訳は i18n_tano.js の末尾）。?k1984=0 で前
+if (!/[?&]k1984=0(&|$)/.test(globalThis.location?.search || '')) tano.history = tano.history.replace('午前の時刻・日差し・天気も推定で', '信長公記は最期を巳の刻（午前十時ごろ）と記す。日差しと天気は推定で');
 tano.botBrainDepth = !/[?&]k1212ty=0(&|$)/.test(globalThis.location?.search || '');
 // 12/13 00:25 UTC クラウド 田野の持ち主（act bot --mobile POSLOG 0004：続きの段の間 _tanoStill が一度も立たず、陣幕の内 (133,-6) で四十秒〔失〕）：
 //   共通の tokugawa_more.js が続きの段の間は戦の頭を包んで depthBot だけを回していた＝上の 21:13 の直しも効いていなかった。この頭は先に depthBot を呼ぶので通す（?k1212tq=0 で前）

@@ -433,7 +433,8 @@ const TAKATO_DEFEND = sonaePlan('曲輪ごとの守り', 1, { x: -56, z: 0 }, Ma
   ['honGuard', '本丸', '仁科盛信', 900, -49, 0, Math.PI / 2, 'takeda', 'takeda'],
   ['sanSpear', '三の丸と大手', '諏訪勝右衛門', 960, 73, -16, Math.PI / 2, 'takeda', 'takeda'],
   ['niSpear', '二の丸', '小山田昌行', 540, 10.625, 0, Math.PI / 2, 'takeda', 'takeda'],
-  ['hodoinSpear', '西の搦手', '名は伝わらない', 420, -76, 0, -Math.PI / 2, 'takeda', 'takeda'],
+  // K1984（docs/specs/shijitsu/takato.md）：搦手の守りは渡辺金大夫と伝える（布陣図 fujin_sat_oda2 と同じ）。?k1984=0 で前
+  ['hodoinSpear', '西の搦手', (!/[?&]k1984=0(&|$)/.test(globalThis.location?.search || '')) ? '渡辺金大夫（伝え）' : '名は伝わらない', 420, -76, 0, -Math.PI / 2, 'takeda', 'takeda'],
   ['reserveDef', '二の丸の控え', '名は伝わらない', 180, -4.25, 12, Math.PI / 2, 'takeda', 'takeda'],
 ]);
 for (const p of [TAKATO_ATTACK, TAKATO_DEFEND]) for (const s of p.sonae) s.bind = (rt) => rt.flags[s.id];
@@ -1259,6 +1260,10 @@ function runnerWay(army, u, want) {
     if (want && /^大手の後続（織田の後備え）/.test(u.group?.name || '') &&
         u.pos.x < 20 && u.pos.z > 20 && army.wallBetween(u.pos, -1, { x: want.x, y: u.pos.y, z: want.z }))
       return mountainWay(army, u, want, true) || want;
+    // K1984-5（12/31）：遊び手の本人が本丸の櫓の段で、塀を挟んだ行き先へ真っ直ぐ当たり約80秒止まった。本人も塀を挟む時は回り道。?k1984tk=0 で前に戻る
+    if (want && u.isPlayer && !/[?&]k1984tk=0(&|$)/.test(globalThis.location?.search || '') &&
+        army.wallBetween(u.pos, -1, { x: want.x, y: u.pos.y, z: want.z }))
+      return mountainWay(army, u, want, true) || oteGapWay(army, u, want);
     return oteGapWay(army, u, want);
   }
   // 使番も土橋と虎口を通る。門へ直進すると空堀の縁で下知が止まる。

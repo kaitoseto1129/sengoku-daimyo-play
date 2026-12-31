@@ -153,4 +153,6 @@ export default [
   ['坂の下に着いたぞ。坂を下りて来る別所の物見を討て！', 'We are at the foot of the slope. Strike the Bessho scouts coming down!'],
   ['坂の下の味方で物見を討て！', 'Strike the scouts with our men at the foot of the slope!'],
   ['秀吉様、平井山より千余騎で到着！　坂の下の物見を片付けよ！', 'Lord Hideyoshi has come from Hiraiyama with over 1,000 riders! Clear out the scouts at the foot of the slope!'],
+  // K1984（史実の紙 docs/specs/shijitsu/）の名と語りの英訳
+  ["生石中務（『播磨別所記』）", "Oishi Nakatsukasa (Harima Bessho-ki)"],
 ];

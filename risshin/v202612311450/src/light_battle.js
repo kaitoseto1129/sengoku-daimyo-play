@@ -14,6 +14,12 @@ import { depthStart, depthTick, depthBot, depthJump, rest, fight, hold, move } f
 // K717（12/23 kaito2 毎時・島津編 15 戦の描かずの act bot：水俣の「荷駄の道を守る」が三本続けて 60 秒で『持ち場の務めを果たせず』）：厚い戦（S.thick）は守る刻を 95 秒に伸ばすが、
 //   戦の側が書いた段の上限（limit 60 など）はそのままなので、要る守り（95 秒の四割五分＝43 秒）が上限 60 秒の内に取れず、着いて守っても負けた（伊達・毛利・上杉・島津の約五十段が同じ形）。
 //   上限を書いた段は、伸ばす刻を上限の十秒前までにする（書いた刻より短くはしない）。?k717hold=0 で前
+// 12/30 Kaito（天王寺の関所 全214戦・docs/specs/tennoji_166_1230.md の「遠い始まり」の型）：段の敵が段の始まりに戦場の端から歩いて来るので、始めの二分に本人の 100m 内の敵が 15 人に届かない戦がある。
+//   その戦の表に preAll: true を書けば、12/15 の共通の部品（b_depth.js の preAll＝後の段の敵を開戦から持ち場に置いて待たせ、段が来たら同じ組を起こす・本物の枠の内だけ）を使う。?k1230pre=0 で前
+const K1230PRE_OFF = typeof location !== 'undefined' && /[?&]k1230pre=0(&|$)/.test(location.search);
+// 量りの道具だけ（関所の前後の流し）：?k1230pre=1 で表に書いていない軽い型の全戦も preAll・?k1230fmx=<倍> で寄せの倍を替える。既定では読まない
+const K1230PRE_ALL = typeof location !== 'undefined' && /[?&]k1230pre=1(&|$)/.test(location.search);
+const K1230FMX = typeof location !== 'undefined' ? +((/[?&]k1230fmx=([0-9.]+)/.exec(location.search) || [])[1] || 0) : 0;
 const K717HOLD = !(typeof location !== 'undefined' && /[?&]k717hold=0\b/.test(location.search));
 import { dress, uS, uA, uG, uB } from './b_k_help.js';
 import { STAGES } from './stages.js';
@@ -236,7 +242,7 @@ export function lightBattle(S) {
   S = k1473Steps(S);   // K1473：段を道なりの順に（書いた戦だけ・?try=1 の裏）
   S = autoBig(S);   // 12/16 大合戦の段（oogassen.js・docs/status/big_battle_1216.md の戦だけ・?oog=0 で前）
   S = houseDense(S);   // 12/14 家の編を濃く（house_dense.js：表のある戦だけ両軍の名のある備・本陣・脇の掛け合いを足す・?hd=0 で前）
-  const FM = K386_OFF ? 1 : S.foeMul ?? 1.7;
+  const FM = K386_OFF ? 1 : K1230FMX || (S.foeMul ?? 1.7);
   const thk = (L) => (FM === 1 || !Array.isArray(L) ? L : L.map((f) => (Array.isArray(f?.list) ? { ...f, list: f.list.map((u) => (u && u.type !== 'busho' && u.n >= 3 ? { ...u, n: Math.round(u.n * FM) } : u)) } : f)));
   const GOALS = S.steps.filter((s) => s.kind !== 'rest').map((s) => s.obj);
   STAGES[S.id] = GOALS.map((t, i) => (i ? [t, (rt) => doneSteps(rt, S.steps) >= i] : [t]));   // 段の札（任務の一覧）。i 段済めば次の行
@@ -245,7 +251,8 @@ export function lightBattle(S) {
   const ctxOf = (rt) => ({
     faction: S.sides.b.faction, flag: foeLook.flag, armor: foeLook.armor, look: (list) => dress(list, foeLook),
     dmg: (S.foeDmg ?? 0.6) / FM, scale: 1, backing: false, fixedSpawn: true,
-    ...(KATA_PRE && !S.noPre ? { preAll: true } : {}),   // 12/28 戦の型③（?kata1227=1&kata1227pre=1 の時だけ・kata_1227.js）：段の敵を開戦から持ち場に立たせる（b_depth.js の preAll）
+    ...((KATA_PRE || ((S.preAll || K1230PRE_ALL) && !K1230PRE_OFF)) && !S.noPre ? { preAll: true } : {}),   // 12/30 Kaito（天王寺の関所・遠い始まりの型）：S.preAll を書いた戦は旗なしでも段の敵を開戦から持ち場に立たせる（?k1230pre=0 で前）
+      // 12/28 戦の型③（?kata1227=1&kata1227pre=1 の時だけ・kata_1227.js）：段の敵を開戦から持ち場に立たせる（b_depth.js の preAll）
     // 12/17 kaito（if02 の写真 spawn_1216_186「兵の湧き方」）：S.farSpawn を書いた戦は、段の寄せの出所が本人の 120m 内なら、出所の向こうの 120m 先の
     //   見えない所に立て、出所を通って段の場所へまとまって押し寄せる（b_depth.js の k712Far）。目の前に湧かない。?farspawn=0 で前
     ...(S.farSpawn && FARSPAWN ? { k712Far: S.farSpawn } : {}),   // K386：数を増やした分だけ一撃を軽くし、難しさは据え置く（花沢城 act bot が一・七倍だけだと達成→倒れた）
@@ -304,7 +311,7 @@ export function lightBattle(S) {
     stageGoalsOnly: true, goalsAllRows: true, keepTaskPanel: true, goalSignTriangle: true,
     missions: GOALS,
     missionOf(rt) { return Math.max(0, Math.min(GOALS.length - 1, doneSteps(rt, S.steps))); },
-    playerTaken: (S.playerTaken ?? 0.6) / (K386_OFF ? 1 : S.foeMul ?? 1.7),   // K386：敵の数を増やした分、本人の受ける傷も軽くする（難しさは据え置き）
+    playerTaken: (S.playerTaken ?? 0.6) / (K386_OFF ? 1 : K1230FMX || (S.foeMul ?? 1.7)),   // K386：敵の数を増やした分、本人の受ける傷も軽くする（難しさは据え置き）
     minutes: S.minutes || 6,
     introText: () => S.intro,
     date: () => S.date,
