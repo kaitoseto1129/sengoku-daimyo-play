@@ -2,6 +2,7 @@
 // 見ている目は四つ：
 //   一．落ちた（例外）　二．辻褄（戦の整合）　三．使いづらい（画面を一つずつ測る）　四．数と文の粗
 // 見つけた事は items に { cat, key, title, where, who, what, fix } で溜める。key が同じものは一件に束ねて数える。
+import { lightHiddenAt, DIST_FAKE_NEAR } from './world_army_shader.js';
 import { UX } from './unit_x.js';
 import * as THREE from 'three';
 import { GENERALS } from './units.js';
@@ -13,6 +14,8 @@ import { GENERALS } from './units.js';
 // ・自分（遊び手）は一騎当千でよい（小勢が大勢を削っても、そばに自分がいれば数えない）
 // ・戦の始めの一時停止と手ほどきの間は、敵が動かなくてよい
 const IDLE_OK_ORDERS = new Set(['hold', 'guard', 'yari', 'flee']);
+// 1/2 kaito2 L3：深手で戦列を離れた将（woundOut・片膝か退き）は戦わないのが決まり（army_combat.js generalWounded）＝「そばで何もしない」に数えない（?k2wo=0 で前）
+const K2WO = !/[?&]k2wo=0(&|$)/.test(globalThis.location?.search || '');
 const IDLE_OK_TYPES = new Set(['dummy', 'porter', 'player']);
 // 画面の部品で、重なっていてよい物（全面の飾り・浮かぶ字・印）
 const OVERLAP_OK = new Set(['vignette', 'overlay', 'floats', 'killmark', 'combo', 'banner', 'hurt', 'dirhit', 'target', 'wipe', 'staring', 'bigmap', 'radial', 'photoui', 'crosshair', 'reticle', 'compass-marks', 'dmgdir', 'prompt', 'mission-target-lines', 'follow-guide', 'leader-guide', 'brinkfx']);   // 後の二つは画面全体の透明な svg に端の矢印だけ（11/9：k02・k04・志賀で「札が 100% を覆う」と誤って数えた）
@@ -222,7 +225,7 @@ export class Auditor {
       } else this.idle.set(u, 0);
       // 自分のすぐそばで何もしない敵（持ち場の者・敗走中は除く）。
       // 勝敗後など、敵の狙いに入らない本人は nearestEnemy と同じ条件で除く。
-      if (P.alive && !P.noTarget && (!P.invuln || P.allyOk) && u.team !== P.team && !u.fleeing && !IDLE_OK_TYPES.has(u.type) && !u.noTarget && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 3.5 && Math.abs(u.pos.y - P.pos.y) < 3 && !u.target && !u.atk && !u.reload && !(g && g.order === 'hold') && !(P.soloFor && P.soloFor !== u && P.soloFor.alive) && !(u.type === 'gun' && g && g._mvSeen > 0 && b.army.time - g._mvSeen < 1.5)) {   // 11/18 クラウド kaito2（岐阜城124秒）：櫓の上の床（9m 上）の射手は、真下の本人の「すぐそば」ではない（狭間から真下は撃てない死角）   // 11/18 ル三：組の揃え撃ちを待つ鉄砲（最長12秒）は数えない   // 11/18 クラウド kaito2（山中城355秒）：一騎討ち（soloFor）の間は、ほかの敵は本人を狙わない決まり   // 11/17 クラウドル三：弾込め中の射手は何かしている（賤ヶ岳315秒の鉄砲）
+      if (P.alive && !P.noTarget && (!P.invuln || P.allyOk) && u.team !== P.team && !u.fleeing && !(K2WO && u.woundOut) && !IDLE_OK_TYPES.has(u.type) && !u.noTarget && Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) < 3.5 && Math.abs(u.pos.y - P.pos.y) < 3 && !u.target && !u.atk && !u.reload && !(g && g.order === 'hold') && !(P.soloFor && P.soloFor !== u && P.soloFor.alive) && !(u.type === 'gun' && g && g._mvSeen > 0 && b.army.time - g._mvSeen < 1.5)) {   // 11/18 クラウド kaito2（岐阜城124秒）：櫓の上の床（9m 上）の射手は、真下の本人の「すぐそば」ではない（狭間から真下は撃てない死角）   // 11/18 ル三：組の揃え撃ちを待つ鉄砲（最長12秒）は数えない   // 11/18 クラウド kaito2（山中城355秒）：一騎討ち（soloFor）の間は、ほかの敵は本人を狙わない決まり   // 11/17 クラウドル三：弾込め中の射手は何かしている（賤ヶ岳315秒の鉄砲）
         u.__besideT = (u.__besideT || 0) + step;
         if (u.__besideT > 6) { this.add('辻褄', 'passive:' + u.type, '自分のすぐそばの敵が6秒以上なにもしない', `${who(u)}（${g?.name || '名なし'}・号令：${g?.order}${g?.stay ? '・待つ' : ''}${g?.guard ? '・守り' : ''}${u.type === 'gun' || u.type === 'bow' ? `・射手[撃${g?.fire === false ? '止' : '可'}・弾${u.gunAmmo ?? u.arrowAmmo ?? '-'}・脇差${u.sidearm ? '1' : '0'}・馬${u.mounted ? '1' : '0'}・距離${Math.round(Math.hypot(u.pos.x - P.pos.x, u.pos.z - P.pos.z) * 10) / 10}m]` : ''}・訳[aiT${Math.round((u.aiT || 0) * 10) / 10}・行${u.moveTo ? Math.round(Math.hypot(u.moveTo.x - u.pos.x, u.moveTo.z - u.pos.z)) + 'm' : '無'}・見${u._besideN ?? '-'}・的外${u._tgtClr || '-'}・遠${u.qualityAbstract || u.farSim ? 1 : 0}・押${u.jammed || u.jamT > 0 ? 1 : 0}・組${g?._ai ? (g._ai.ctl || '') + '/' + (g._ai.mode || '') : '-'}・焦${g?.focus ? 1 : 0}・塀${b.army.wallBetween?.(u.pos, u.team, P.pos) ? 1 : 0}]）`, '近くの敵（遊び手）を狙いに入れる', who(u)); u.__besideT = -60; }   // 11/28 cloud-08（K492）：狙いを外した訳を記録に
       } else u.__besideT = 0;
@@ -600,7 +603,7 @@ export class Auditor {
 // ---------------- 下回り ----------------
 // 遠景の大軍の兵の立ち位置（世界の座標）を、升目に入れて近さを引けるようにする
 const _m4 = new THREE.Matrix4(), _v = new THREE.Vector3();
-function farPoints(world) {
+export function farPoints(world) {
   const list = world.armies || [];
   if (!list.length) return null;
   const grid = new Map(), info = [];
@@ -620,6 +623,8 @@ function farPoints(world) {
       // 描画側も、替えられない大軍は戦場とその周囲40mに出さない（world.js の armyShader）。
       // 行列に残っているだけの、見えない兵を重なりに数えない。
       if (a.unavailable && Math.max(Math.abs(_v.x), Math.abs(_v.z)) < (world.def.moveLim || 176) + 40) continue;
+      // 1/02 kaito2 T3：描く式が隠す軽い兵（本人・カメラの輪の内で、本物の立つ五m の升とその回り）は画面に出ない＝重なりに数えない
+      if (!globalThis.__farRaw && lightHiddenAt(_v.x, _v.z, (a.U?.uFakeNear || DIST_FAKE_NEAR).value)) continue;
       sx += _v.x; sz += _v.z; vn++;
       const key = Math.floor(_v.x / C) + ',' + Math.floor(_v.z / C);
       let c = grid.get(key); if (!c) grid.set(key, (c = []));

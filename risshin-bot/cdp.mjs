@@ -117,7 +117,9 @@ export async function ensureServer(port = PORT) {
     for (const name of ['world.js', 'main.js']) {
       const f = source[1] + name;
       const served = await fetch(`http://localhost:${port}/${f}`).then((r) => r.text()).catch(() => null);
-      if (served != null && served !== readFileSync(join(root, f), 'utf8')) {
+      // 01/01 公開の unit ✕ の根：試しの当て物（unit_shim.mjs）は字で読む src を「区切る前の形」に書き替える。サーバーが先に立っている時だけ
+      //   ここの照らしが書き替えた字と本物を比べ、同じ置き場なのに「別の置き場」で落ちた（頁を開く試しが一組に二本 居ると二本目から毎回）。生の束で読んで字に直す＝当て物を通らない
+      if (served != null && served !== readFileSync(join(root, f)).toString('utf8')) {
         throw new Error(`ポート ${port} のサーバーは別の置き場を見ています（${f} が違う）。RISSHIN_PORT で別のポートを使ってください`);
       }
     }
@@ -141,11 +143,15 @@ export async function ensureServer(port = PORT) {
 }
 
 // ポートは回ごとに変える（1時間ごとの bot と手元の bot が同じ Chrome につながらないように）
+// 同じ node で並べて開く時は、配った口を二度配らない（乱数が重なると二本が同じ画面を見る。12/30 並べ流しで if15 の欄に if11 が出た）
+const usedPorts = new Set();
 export async function openChrome({ width = 1600, height = 900, port = 9400 + Math.floor(Math.random() * 500) } = {}) {
   // 同時に開く数を絞る（席が空くまでここで待つ）
   const slot = await acquireSlot();
   // 12/27 F22：デバッグ口が、置きっぱなしの開発用サーバー（release_gate 等が 9400〜9899 に起こす python）と重なると、/json が HTML を返して頁が見つからず 30 秒待って「Chrome が起きませんでした」になっていた（旗なしの 218 戦で 19 回＝約 9%）。もう誰かが聞いている口は避ける
   for (let k = 0; k < 30; k++) { try { await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(300) }); port = 9400 + Math.floor(Math.random() * 500); } catch (e) { break; } }
+  while (usedPorts.has(port)) port = 9400 + Math.floor(Math.random() * 500);
+  usedPorts.add(port);
   const prof = mkdtempSync(join(tmpdir(), process.env.CDP_PREFIX || 'sengoku-risshin-'));   // 録画など止めたくない物は CDP_PREFIX=rec- で見張りの外に
   let chrome;
   try {

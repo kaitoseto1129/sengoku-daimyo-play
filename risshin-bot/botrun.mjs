@@ -47,6 +47,16 @@ const PID = arg('id');
 const VQ = arg('q');
 const OUT = arg('out');
 const MAXSHOTS = +(arg('maxshots') || (OUT ? 3 : 7));
+const STALL_SEC = +(process.env.STALL_SEC ?? 150);
+const STALL_Q = `const b = window.__game && window.__game.battle; if (!b || b.ended) return null; const u = b.player && b.player.u; let near = null; if (u) for (const e of b.army.units) { if (!e.alive || e.gone || e.team === u.team || e.invuln || e.noTarget) continue; const d = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z); if (near === null || d < near) near = d; } return { t: Math.round(b.t), kills: b.stats?.kills ?? 0, near, key: (b.objectives || []).filter((o) => o.state !== 'done' && o.state !== 'fail').map((o) => String(o.text || '')).join(' / ') };`;
+// 組の位置・残りの敵・段の判じの値
+const STALL_DUMP = `const b = window.__game && window.__game.battle; const P = b && b.player && b.player.u; if (!P) return null; const xz = (p) => p ? [+p.x.toFixed(1), +p.z.toFixed(1)] : null;
+  const G = new Map(); for (const u of b.army.units) { if (!u.alive || u.gone || !u.group) continue; (G.get(u.group) || G.set(u.group, []).get(u.group)).push(u); }
+  const groups = [...G].map(([g, us]) => { const c = { x: us.reduce((a, u) => a + u.pos.x, 0) / us.length, z: us.reduce((a, u) => a + u.pos.z, 0) / us.length }; return { n: g.name || '', team: g.team, count: us.length, at: xz(c), d: Math.round(Math.hypot(c.x - P.pos.x, c.z - P.pos.z)), order: g.order, flee: us.filter((u) => u.fleeing).length, inv: us.filter((u) => u.invuln || u.noTarget).length, perch: us.filter((u) => u.perch).length }; });
+  const flat = (o) => { const r = {}; for (const k in o || {}) { const v = o[k]; if (v === null || ['number', 'boolean', 'string'].includes(typeof v)) r[k] = v; } return r; };
+  return { t: Math.round(b.t), phase: b.phase || '', objectives: (b.objectives || []).filter((o) => o.state !== 'done').map((o) => ({ text: o.text, state: o.state || '', progress: o.progress ?? null })),
+    player: { at: xz(P.pos), hp: Math.round(P.hp), target: P.target ? [P.target.group?.name || '', xz(P.target.pos)] : null }, flags: flat(b.flags),
+    enemies: groups.filter((g) => g.team !== P.team).sort((a, z) => a.d - z.d).slice(0, 12), allies: groups.filter((g) => g.team === P.team).sort((a, z) => a.d - z.d).slice(0, 6) };`;
 const VL = PID ? await import('./players-table.mjs').then((m) => m.labelOf(m.ROWS[+PID % m.TOTAL])).catch(() => '') : '';
 const PNAME = { chu: ['中学生', 'はじめての中学生', 'ハルト（13歳・中学一年）'], reki: ['歴史好き', '歴史好きの大人', 'ミチオ（62歳・郷土史の会）'], act: ['アクション好き', 'アクション好き', 'ソウタ（24歳・アクションゲーム好き）'], sen: ['戦略家', '指揮好きの戦略家', 'ケイコ（45歳・将棋と戦略ゲーム好き）'], sek: ['せっかち', 'せっかちな社会人', 'ユウキ（35歳・昼休みに遊ぶ会社員）'] };
 const SEV = { 3: '★★★ やめたくなった', 2: '★★ かなり困った', 1: '★ 少し気になった' };
@@ -223,6 +233,7 @@ async function playOnce() {
     if (process.env.POSLOG && process.env.POSLOG_X) await c.ev(readFileSync(process.env.POSLOG_X, 'utf8') + '; return 1;');
     if (process.env.POSLOG) await c.ev(`window.__pos = []; setInterval(() => { const b = window.__game && window.__game.battle; const u = b && b.player && b.player.u; if (!u) return; const o = document.querySelector('#h-prog .pg-goals li.now span'); window.__pos.push(Math.round(b.t) + (window.__posx ? ' ' + (() => { try { return window.__posx(b); } catch (e) { return 'x!' + e.message; } })() : '') + ' ' + Math.round(u.pos.x) + ',' + Math.round(u.pos.z) + ' hp' + Math.round(u.hp) + ' 討' + (b.stats ? b.stats.kills : '') + ' dp' + (b.flags.dp ? b.flags.dp.i + (b.flags.dp.cur ? b.flags.dp.cur.s.kind + (b.flags.dp.cur.arr ? '着' : '') : '') : '') + (b.flags.dpBack ? '退' : '') + (b.botSurviving || b.botSurviveUntil > b.t ? '避' : '') + (b.botCovering ? '庇' : '') + ' sta' + Math.round(b.player.sta) + ' ' + (b.phase || '') + ' ' + (o ? o.textContent.slice(0, 24) : '') + ' ｜' + (b.markers || []).map((m) => { try { const p = m.pos(), l = typeof m.label === 'function' ? m.label() : m.label; return p && l ? l + '@' + Math.round(p.x) + ',' + Math.round(p.z) : ''; } catch (e) { return ''; } }).filter(Boolean).join('／') + (b.army ? ' 寄' + b.army.units.filter((x) => x.alive && x !== u && Math.hypot(x.pos.x - u.pos.x, x.pos.z - u.pos.z) < 2.2).length + ' 速' + (Math.hypot(u.vel?.x || 0, u.vel?.z || 0)).toFixed(1) : '') + ' 敵' + (b.army ? (() => { const near = b.army.units.filter((x) => x.alive && x.team === 1 && !x.isStruct && Math.hypot(x.pos.x - u.pos.x, x.pos.z - u.pos.z) < 25); const gs = {}; for (const x of near) { const k = (x.group?.name || '?') + ':' + (x.group?.order || '') + (x.fleeing ? '逃' : '') + (x.group?._rsv || x.group?.isReserve ? '備' : ''); gs[k] = (gs[k] || 0) + 1; } return near.length + ' ' + Object.entries(gs).map(([k, n]) => k + n).join(','); })() : '')); }, ${+(process.env.POSLOG_MS || 5000)}); return 1;`);
     let last = '', lastT = 0, keep = null, keepT = 0, slow = 0, frozeAt = '';
+    let stallKey = '', stallT = 0, stallAsk = 0, stallN = 0, stallK = 0, stallNear = [0, 0, 0];   // 字が替わらない間の、討った数と一番近い敵（4m内・4〜20m・20m超）の回数
     while (!data) {
       if (Date.now() > deadline) { cut = `${LIMIT_MIN}分で打ち切った`; break; }
       await sleep(700);
@@ -243,6 +254,22 @@ async function playOnce() {
       slow = 0;
       if (st0.part) { keep = st0.part; keepT = Date.now(); }
       data = st0.data;
+      // 遊び手が止まった時の状態を残す（12/31 西の係・信貴山の「物見を払え」が替わらない件）。任務の字が戦の時計で STALL_SEC 秒替わらなければ一度ずつ（一本三度まで）。読むだけ。STALL_SEC=0 で切る
+      if (STALL_SEC && !data && stallN < 3 && Date.now() - stallAsk > 10e3) {
+        stallAsk = Date.now();
+        const m = await ev(STALL_Q).catch(() => null);
+        if (m) {
+          if (m.key !== stallKey) { stallKey = m.key; stallT = m.t; stallK = m.kills; stallNear = [0, 0, 0]; }
+          stallNear[m.near !== null && m.near < 4 ? 0 : m.near !== null && m.near <= 20 ? 1 : 2]++;
+          if (m.t - stallT >= STALL_SEC) {
+            const during = { sec: m.t - stallT, kills: m.kills - stallK, near4: stallNear[0], near20: stallNear[1], far: stallNear[2] };
+            stallN++; stallT = m.t; stallK = m.kills; stallNear = [0, 0, 0];
+            const full = await ev(STALL_DUMP).catch((e) => ({ err: String(e).slice(0, 200) }));
+            console.log(`  止まりの状態：${JSON.stringify({ during, ...full })}`);
+            appendFileSync(join(PD, 'stall.jsonl'), JSON.stringify({ at: new Date().toISOString(), persona: short, only: arg('only') || '', during, ...full }) + '\n');
+          }
+        }
+      }
       if (st0.log !== last && Date.now() - lastT > 30e3) { console.log(`  ${Math.round((Date.now() - t0) / 1000)}秒：${st0.log}`); lastT = Date.now(); if (process.env.BOT_PROBE) console.log('  probe ' + await ev(process.env.BOT_PROBE).catch((e) => String(e).slice(0, 120))); }
       last = st0.log;
       const want = st0.want;
@@ -300,7 +327,7 @@ async function playOnce() {
   });
   L.push('## 遊んだ記録', '');
   for (const b of bats) {
-    L.push(`- ${b.battle}${b.note ? `（${b.note}）` : ''}：${b.time}秒・任務${b.main === true ? '達成' : '失敗'}${b.down ? '（倒れた）' : ''}・戦功${b.merit}・組${b.squad}・討ち取り${b.kills ?? '—'}・首袋${b.heads ?? '—'}・突き${b.attacks ?? '—'}/当たり${b.hits ?? '—'}${b.hpMin != null ? `・命の最低${Math.round(b.hpMin * 100)}%` : ''}${b.aloneSec != null ? `・独り${b.aloneSec}秒（最長${b.aloneMax || 0}秒・${b.aloneAt ?? '—'}秒から・60秒超${b.alone60 || 0}回）${b.liveMax ? `・本物の兵の山${b.liveMax}人（${b.liveMaxAt}秒）` : ''}${b.g5ck ? `・✓大/静${b.g5ck}` : ''}${b.firstNear != null ? `・初めて敵が45m内${b.firstNear}秒` : ''}${b.noP != null ? `・番号飛び${b.noJump || 0}・同番号で替わり${b.noSame || 0}${b.noLog ? '（' + b.noLog.join(' ') + '）' : ''}` : ''}` : ''}${b.stg ? `・段の替わり${b.stg.length}` : ''}${b.k780c3 ? `・寄せ ${b.k780c3}` : ''}・号令${b.cmds ?? 0}回・指で押した数${b.taps ?? '—'}・読み込み${((b.loadMs || 0) / 1000).toFixed(1)}秒・戦の前の札${b.storyLen || 0}字${b.stepMs != null ? `・1コマ${b.stepMs}ms（実時間${b.realSec}秒・内訳 ${b.prof || '—'}）` : ''}`);
+    L.push(`- ${b.battle}${b.note ? `（${b.note}）` : ''}：${b.time}秒・任務${b.main === true ? '達成' : '失敗'}${b.down ? '（倒れた）' : ''}${b.retries ? `・やり直し${b.retries}回（${b.retryAt.join('・')}秒／${b.retryHow.join('・')}）` : ''}${b.kan0 != null ? `・銭 ${b.kan0}貫→${b.kanEnd}貫` : ''}・戦功${b.merit}・組${b.squad}・討ち取り${b.kills ?? '—'}・首袋${b.heads ?? '—'}・突き${b.attacks ?? '—'}/当たり${b.hits ?? '—'}${b.hpMin != null ? `・命の最低${Math.round(b.hpMin * 100)}%` : ''}${b.aloneSec != null ? `・独り${b.aloneSec}秒（最長${b.aloneMax || 0}秒・${b.aloneAt ?? '—'}秒から・60秒超${b.alone60 || 0}回）${b.liveMax ? `・本物の兵の山${b.liveMax}人（${b.liveMaxAt}秒）` : ''}${b.g5ck ? `・✓大/静${b.g5ck}` : ''}${b.firstNear != null ? `・初めて敵が45m内${b.firstNear}秒` : ''}${b.noP != null ? `・番号飛び${b.noJump || 0}・同番号で替わり${b.noSame || 0}${b.noLog ? '（' + b.noLog.join(' ') + '）' : ''}` : ''}` : ''}${b.stg ? `・段の替わり${b.stg.length}` : ''}${b.k780c3 ? `・寄せ ${b.k780c3}` : ''}・号令${b.cmds ?? 0}回・指で押した数${b.taps ?? '—'}・読み込み${((b.loadMs || 0) / 1000).toFixed(1)}秒・戦の前の札${b.storyLen || 0}字${b.stepMs != null ? `・1コマ${b.stepMs}ms（実時間${b.realSec}秒・内訳 ${b.prof || '—'}）` : ''}`);
     if (b.pinReach) L.push(`  - 行き先のピンへ歩けた：${b.pinReach}${b.pinBad ? `（行けず：${b.pinBad}）` : ''}`);
     if (b.arrive) L.push(`  - 行き先に着いて何か起きた：${b.arrive}${b.arriveEmpty ? `（何も起きず：${b.arriveEmpty}）` : ''}`);
     if (b.flow && b.flow.length) L.push(`  - 任務の流れ：${b.flow.join(' → ')}`);

@@ -4,6 +4,7 @@
 //   ?bot&k=2 は何回目か（日本地図の筋書きを回ごとに替える）
 //   ?bot&persona=chu&n=2 は五人のテストプレイヤーの一人として遊ぶ（性格は下の PERSONAS。tools/players.sh が順に回す）
 import { newGame, fillRoster, RANKS, BATTLES, SCENARIOS, SCENARIO_ORDER, setScenario, usePre } from './state.js';
+import { henSetup } from './hen_step.js';   // K1833
 import { Auditor } from './audit.js';
 import { formAuditTick, formAuditReport } from './formation_audit.js';
 import { touchFrame, touchInput, isTouch } from './touch.js';
@@ -529,7 +530,16 @@ function leash(b, inp) {
 }
 
 const F24_JO_OFF = typeof location !== 'undefined' && /[?&]f24jo=0(&|$)/.test(location.search);
+// b10 早い倒れの切り分け（?botsoba=1・試しの遊び手だけ）：一番近い味方から五m より離れたら、味方の横へ戻る
+const BOT_SOBA = typeof location !== 'undefined' && /[?&]botsoba=1(&|$)/.test(location.search);
 export function brain(b, inp) {
+  brain0(b, inp);
+  const p = b.player, u = p?.u;
+  if (!BOT_SOBA || !u?.alive || !b.army || b.withdrawal) return;
+  const m = b.army.units.reduce((best, o) => { if (o === u || !o.alive || o.fleeing || o.isStruct || o.team !== u.team) return best; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); return !best || d < best.d ? { o, d } : best; }, null);
+  if (m && m.d > 5) { inp.runHeld = false; goTo(p, inp, m.o.pos.x, m.o.pos.z, 4); }
+}
+function brain0(b, inp) {
   // 11/26 クラウドか（K674 本能寺 act bot 1503）：K667 の「移るボタン」（b_opening.js askThen）を bot が押さず、二条御所へ移らないまま
   //   寺の北の通り (-135,58) で守りの段が四百秒進まず時間切れになった。人と同じく、出て一秒半読んでから押す
   { const wb = b._warpBtn; if (wb && wb.isConnected) { wb._botT ??= b.t || 0; if ((b.t || 0) - wb._botT > 1.5) wb.click(); } }
@@ -1084,13 +1094,56 @@ const KZSH = typeof location !== 'undefined' && /[?&]k1228kzsh=1(&|$)/.test(loca
 //   二度目までは前と同じ。遊び手の bot だけ・?k1756gt=0 で前
 const K1756GT = !(typeof location !== 'undefined' && /[?&]k1756gt=0(&|$)/.test(location.search));
 const F44_SLIDE = typeof location !== 'undefined' && /[?&]f44slide=1(&|$)/.test(location.search);
+const M1ORIRU = !(typeof location !== 'undefined' && /[?&]m1oriru=0(&|$)/.test(location.search));
+// 12/31 K1756M1（伏見 1,042秒・有岡 913秒 命100・敵 0 のまま立ち続けた）：戦の頭が道案内の次の点（u._〇〇Way・着きの輪 botRadius 0.4〜1）を受けて輪 1.5〜2 で呼ぶと、
+//   点の手前で「着いた」と止まり、点に着かないので次の点も出ない（12/28 の k01hx と同じ型）。向かう先が本人の持つ案内の点なら、案内の輪まで寄せる。
+//   遊び手の bot だけ・全戦が通るここ一つ・?m1wa=0 で前
+const M1WA = !(typeof location !== 'undefined' && /[?&]m1wa=0\b/.test(location.search));
+function wayRadius(u, x, z, r) {
+  // 案内の点は兵の奥の棚（unit_shape_j.js の cA$〜）に入っている事が多いので、棚の中も見る
+  for (const k in u) {
+    if (k[0] !== '_' && k[k.length - 1] !== '$') continue;
+    const q = u[k]; if (q === null || typeof q !== 'object') continue;
+    if (k[0] === '_') { if (q.botRadius > 0 && q.x === x && q.z === z) return Math.min(r, q.botRadius); continue; }
+    for (const m in q) { const w = q[m]; if (w !== null && typeof w === 'object' && w.botRadius > 0 && w.x === x && w.z === z) return Math.min(r, w.botRadius); }
+  }
+  return r;
+}
+// 12/31 b7（長島の詰みと同じ形を全戦で塞ぐ）：道案内の点（輪 1.3m 以下）に「着いた」まま、次の点へ切り替える線の手前に居ると同じ点が返り続けて動かない。
+//   着いた扱いが三秒続く同じ点は、真上（0.15m）まで寄せる。寄せて点が替わった回数は window.__b7arr に残す。遊び手の bot だけ・?b7ar=0 で前
+const B7AR = !(typeof location !== 'undefined' && /[?&]b7ar=0(&|$)/.test(location.search));
+function arriveRadius(p, x, z, r) {
+  if (!B7AR || r <= .15 || r > 1.3) return r;
+  const u = p.u, t = p.rt.t, A = p._arr || (p._arr = { x: NaN, z: NaN, t: 0, seen: 0, push: null });
+  const same = A.x === x && A.z === z && t - A.seen < 1, d = Math.hypot(x - u.pos.x, z - u.pos.z);
+  if (A.push && !same && t - A.seen < 2 && typeof window !== 'undefined') (window.__b7arr || (window.__b7arr = [])).push(A.push);
+  if (!same) { A.x = x; A.z = z; A.t = t; A.push = null; }
+  A.seen = t;
+  if (d > r) { if (!A.push) A.t = t; return r; }
+  if (t - A.t <= 3) return r;
+  if (!A.push && d > .15) A.push = [Math.round(t), +x.toFixed(2), +z.toFixed(2), r, +u.pos.x.toFixed(2), +u.pos.z.toFixed(2)];
+  return .15;
+}
 function goTo(p, inp, x, z, r, roadReady = false) {
   const u = p.u;
+  if (M1WA && r > .4) r = wayRadius(u, x, z, r);
+  if (!roadReady) r = arriveRadius(p, x, z, r);
   if (!roadReady && p.rt.world.def.moveWay) {
     const goal = p._roadGoal || (p._roadGoal = { x: 0, z: 0 });
     goal.x = x; goal.z = z;
     const q = p.rt.world.def.moveWay(p.rt.army, u, goal);
     if (q !== goal) { x = q.x; z = q.z; r = Math.min(r, q.botRadius ?? 1); }
+  }
+  // 12/31 K1756M1（墨俣：岸の物見櫓に登った遊び手が降りず、討 2 のまま 1,049 秒の時切れ）：櫓の上から六m より先へ向かう時が合わせて八秒になったら、
+  //   人と同じく梯子の口へ寄って「降りる」を長押しする。櫓の上で戦う段は行き先が近いので降りない。遊び手の bot だけ・?m1oriru=0 で前
+  const LD = M1ORIRU && !p.mounted && p.ladderDownO;
+  if (!LD) p._gtTopT = 0;
+  else if (Math.hypot(x - u.pos.x, z - u.pos.z) > 6) p._gtTopT = (p._gtTopT || 0) + Math.min(0.5, Math.max(0, p.rt.t - (p._gtTopAt ?? p.rt.t)));   // 近い敵へ向く間は数えず、零にも戻さない
+  p._gtTopAt = p.rt.t;
+  if (LD && p._gtTopT > 8) {
+    if (p.rt.nearestInteract()?.id === 'ladder-down') { inp.k.delete('KeyW'); inp.k.add('KeyE'); return; }
+    inp.k.delete('KeyE');   // 押しかけの「石を落とす」を離さないと、その札が居残って「降りる」に替わらない
+    x = LD.topX ?? LD.x; z = LD.topZ ?? LD.z; r = 0.4;
   }
   const d = Math.hypot(x - u.pos.x, z - u.pos.z), t = p.rt.t;
   const q = p._gtPos || (p._gtPos = { x: u.pos.x, z: u.pos.z, t });
@@ -1179,8 +1232,8 @@ async function playOne(game, i, G, aud, o = {}) {
   const hurt = {};
   const td = b.player.takeDamage.bind(b.player);
   b.player.takeDamage = (a, src) => {
-    const d = td(a, src);
-    const k = src ? (src.isStruct ? '柵' : ({ bow: '弓', gun: '鉄砲', cavalry: '騎馬', samurai: '侍', busho: '武将', ashigaru: '足軽' }[src.type] || src.type)) : '?';
+    const hk = b.player.u.hitKind, d = td(a, src);
+    const k = hurtKind(src, hk);
     hurt[k] = (hurt[k] || 0) + (d || 0);
     if (src && (src.type === 'bow' || src.type === 'gun') && d > 0) { b.botShotT = b.t; b.botShooter = src; }
     return d;
@@ -2416,7 +2469,10 @@ function watchStep(b, dt, c) {
       const bouF = !/[?&]bou1227f=0\b/.test(globalThis.location?.search || '');
       const hot = near.filter((o) => b.army.nearestEnemy(o, 30, (e) => !e.surrender && !e.woundOut && !e.noTarget && !(bouF && e.fleeing && o.group?.order === 'follow')));   // 11/29 クラウド岐阜城：降参・深手で膝をつき狙えない敵（noTarget）の脇に立つのは筋なので数えない
       const idle = hot.filter((o) => Math.hypot(o.vel.x, o.vel.z) < 0.1 && !o.target && !o.atk && !o.fleeing && !(o.group && /hold|guard|yari/.test(o.group.order)));
-      if (hot.length >= 6 && idle.length >= hot.length * 0.4) c.add(`bou:${c.bid}:${b.phase || ''}`, '敵が近いのに、まわりの兵の多くが棒立ち', `${Math.round(t)}秒：まわり35mの${hot.length}人のうち${idle.length}人が止まったまま（段 ${b.phase || '―'}）｜止まった隊：${(() => { const m = {}; for (const o of idle) { const k = `${o.group?.name || '無名'}[${o.group?.order || '-'}]`; m[k] = (m[k] || 0) + 1; } return Object.entries(m).sort((a, z) => z[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}${n}`).join('・'); })()}`, 2, { cat: '辻褄', shot: true, fix: '敵が30m内に入ったら、構える・にじり寄る・槍を揃えるなど体を動かす' });
+      // 01/02 kaito2 T5（K1252・紙 docs/specs/k1252_kazu_0102.md）：五秒おきの一瞬が一度でも四割なら苦情にしていた。一秒ごとに数えると 姉川 472 秒中 2 秒・刀根坂 414 秒中 0 秒で、
+      //   主は本人に付き従う組が本人の横で待つ一瞬。五秒おきの二回続いた時（五秒は続いた棒立ち）だけ数える。?bou0102=0 で前
+      const bouRT = Math.round(t), bouHit = hot.length >= 6 && idle.length >= hot.length * 0.4; if (bouHit) (c.bouHits || (c.bouHits = new Set())).add(bouRT);
+      if (bouHit && (/[?&]bou0102=0\b/.test(globalThis.location?.search || '') || c.bouHits.has(bouRT - 5))) c.add(`bou:${c.bid}:${b.phase || ''}`, '敵が近いのに、まわりの兵の多くが棒立ち', `${Math.round(t)}秒：まわり35mの${hot.length}人のうち${idle.length}人が止まったまま（段 ${b.phase || '―'}）｜止まった隊：${(() => { const m = {}; for (const o of idle) { const k = `${o.group?.name || '無名'}[${o.group?.order || '-'}]`; m[k] = (m[k] || 0) + 1; } return Object.entries(m).sort((a, z) => z[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}${n}`).join('・'); })()}`, 2, { cat: '辻褄', shot: true, fix: '敵が30m内に入ったら、構える・にじり寄る・槍を揃えるなど体を動かす' });
       for (const o of near) {
         if (o.type !== 'busho' || !o.name) continue;
         const base = o.name.replace(/^.* /, '');
@@ -2835,6 +2891,7 @@ async function playPersona(game, spec, aud, c) {
       spec.i = BATTLES.findIndex((bt) => bt.id === spec.id);
       if (spec.i < 0) throw new Error('指定した戦が見つからない');
       if (spec.kind === 'battle') { G.rank = spec.rank; G.aijirushi = 'maru'; if (G.rank >= 2) G.owned.push('katana'); }
+      if (spec.kind === 'battle' && henSetup(G, spec.scn, spec.id)) { const kn = RANKS[G.rank].squad; fillRoster(G, kn - Math.round(kn / 3), Math.round(kn / 3)); }   // K1833：足軽から始める編は本陣から出陣した時と同じ段で（旗が切なら前のまま）
       if (spec.kind === 'camp') { G.aijirushi = G.aijirushi || 'maru'; if (spec.i > 0) { G.rank = Q.has('camprank') ? +Q.get('camprank') : Math.min(3, Math.ceil(spec.i / 2)); if (G.rank >= 2) G.owned.push('katana'); } }
       G.battle = spec.i;
       // 11/27 cloud-01（章の通し --from：?campfrom=19 で岩村から始めると、勝った後に openIndex が勝っていない一番前＝稲生へ戻した）：途中から始める章の通しは、前の戦を勝ちにしておく
@@ -3007,10 +3064,12 @@ async function playPersona(game, spec, aud, c) {
   };
   const hurt = {}, hitLog = [], hurtBy = {};   // hurtBy：傷を与えた組の名ごとの合計（倒れた時に多い順に三つ。11/9 徳川C）
   let retryT = -1;
+  let z1Set = false, z1FallAt, z1Falls = 0;
+  const Z1BOT = { fall: +(/[?&]botfall=(\d+)/.exec(location.search)?.[1] || 0), n: +(/[?&]botfalln=(\d+)/.exec(location.search)?.[1] || 99), kan: /[?&]botkan=([\d.]+)/.test(location.search) ? +/[?&]botkan=([\d.]+)/.exec(location.search)[1] : null };
   const td = b.player.takeDamage.bind(b.player);
-  b.player.takeDamage = (a, src) => { const d = td(a, src); const k = src ? (src.isStruct ? '柵' : ({ bow: '弓', gun: '鉄砲', cavalry: '騎馬', samurai: '侍', busho: '武将', ashigaru: '足軽' }[src.type] || src.type)) : '?'; hurt[k] = (hurt[k] || 0) + (d || 0); if (d > 0 && src?.group?.name) hurtBy[src.group.name] = (hurtBy[src.group.name] || 0) + d; if (src && (src.type === 'bow' || src.type === 'gun') && d > 0) { b.botShotT = b.t; b.botShooter = src; }
+  b.player.takeDamage = (a, src) => { const hk = b.player.u.hitKind, d = td(a, src); const k = hurtKind(src, hk); hurt[k] = (hurt[k] || 0) + (d || 0); if (d > 0 && src?.group?.name) hurtBy[src.group.name] = (hurtBy[src.group.name] || 0) + d; if (src && (src.type === 'bow' || src.type === 'gun') && d > 0) { b.botShotT = b.t; b.botShooter = src; }
     // 倒れた時の読み直しのため、最後の八つの傷を短く残す（時・元・量・残り・構え・向き・囲み・退避中）。
-    if (d > 0) { const h = b.player.lastHit, u = b.player.u; hitLog.push(`${Math.round(b.t)}s${k}${Math.round(d)}→${Math.round(u.hp)}${h?.guard ? '構' : ''}${h?.guardBroken ? '崩' : ''}${h?.exhausted ? '疲' : ''}${h?.back ? '背' : h?.side ? '横' : ''}${u.mobbed ? '囲' : ''}${b.botSurviving ? '退' : ''}${src?.pos ? `距${Math.hypot(src.pos.x - u.pos.x, src.pos.z - u.pos.z).toFixed(1)}見${b._svFd?.toFixed?.(1)}` : ''}`); hitLog[hitLog.length - 1] += `[${b.player.u.hitKind || ''}|${src?.group?.name || (src?.group ? `名無し${src.group.faction || ''}${src.group.units?.length ?? ''}人${src.general ? '将' : ''}${src.name || ''}` : '組無し')}]`; if (hitLog.length > 8) hitLog.shift(); }   /* 11/19 クラウドせ：稲葉山で侍の傷97のうち組の名の付く物が25だけ・二十五歩先からの当たりがあった。得物と組を残す */
+    if (d > 0) { const h = b.player.lastHit, u = b.player.u; hitLog.push(`${Math.round(b.t)}s${k}${Math.round(d)}→${Math.round(u.hp)}${h?.guard ? '構' : ''}${h?.guardBroken ? '崩' : ''}${h?.exhausted ? '疲' : ''}${h?.back ? '背' : h?.side ? '横' : ''}${u.mobbed ? '囲' : ''}${b.botSurviving ? '退' : ''}${src?.pos ? `距${Math.hypot(src.pos.x - u.pos.x, src.pos.z - u.pos.z).toFixed(1)}見${b._svFd?.toFixed?.(1)}` : ''}`); hitLog[hitLog.length - 1] += `[${hk || ''}|${src?.group?.name || (src?.group ? `名無し${src.group.faction || ''}${src.group.units?.length ?? ''}人${src.general ? '将' : ''}${src.name || ''}` : '組無し')}]`; if (hitLog.length > 8) hitLog.shift(); }   /* 11/19 クラウドせ：稲葉山で侍の傷97のうち組の名の付く物が25だけ・二十五歩先からの当たりがあった。得物と組を残す */
     return d; };
   // 指：本当の input を捕まえる（main の毎コマの b.update は、bot が回すので止める）
   const pad = new TouchPad(game, c);
@@ -3117,10 +3176,19 @@ async function playPersona(game, spec, aud, c) {
       t += dt;
       if (b._k780j && !b._k780j.done && (b._k780j.wave || b._k780j.gap != null)) rep.decisionTime = null;   // K780 遊び時間：終の逆寄せの間は決着でない（k780_jikan.js）
       if (rep.decisionTime == null && (b.over || b.ended || b.flags.ending || !b.player.u.alive)) rep.decisionTime = Math.round(b.t);
+      // K2011（量りの口・?botfall=秒 ?botkan=貫 の時だけ）：遊び手の時計で N 秒ごとに本人を倒す／始めの銭を置く。やり直しの値と「ただの道」で最後まで行けるかを数える
+      if (Z1BOT.fall || Z1BOT.kan != null) {
+        if (Z1BOT.kan != null && !z1Set) { z1Set = true; b.G.kan = Z1BOT.kan; rep.kan0 = b.G.kan; }
+        if (Z1BOT.fall && z1Falls < Z1BOT.n && !b.retryOpen && !b.over && b.player.u.alive && t >= (z1FallAt ?? (z1FallAt = t + Z1BOT.fall))) { z1FallAt = t + Z1BOT.fall; z1Falls++; b.player.u.graceUntil = 0; b.player.u.hp = 0; }
+        rep.kanEnd = b.G.kan;
+      }
       // 負けの札（やり直すか、結果へ進むか）は、初めの戦では選ぶまで残る。読んだら結果へ進む。
       if (b.retryOpen) {
         if (retryT < 0) retryT = t;   // 札の間は戦の時計（b.t）が止まる（battle_retry.js K349）ので、遊び手の時計で数える
-        const go = t - retryT > 4 && document.querySelector('.battle-retry [data-result]');
+        // K2011（銭の辻褄の量り・?botretry=1 の時だけ）：結果へ進まず、やり直しの釦（押せなければ ただの道）を押して最後まで遊び、倒れた数を数える。十二回で結果へ
+        const again = /[?&]botretry=1(&|$)/.test(location.search) && (rep.retries || 0) < 12 && t - retryT > 4 && document.querySelector('.battle-retry [data-near]:not([disabled])');
+        if (again) { rep.retries = (rep.retries || 0) + 1; (rep.retryAt = rep.retryAt || []).push(Math.round(b.t)); (rep.retryHow = rep.retryHow || []).push(again.dataset.z1price ? '銭' + again.dataset.z1price + (again.dataset.z1can === '0' ? '（付け）' : '') : 'ただ'); again.click(); retryT = -1; }
+        const go = !again && t - retryT > 4 && document.querySelector('.battle-retry [data-result]');
         if (go) { if (!pad.tap(go, '結果へ進む（負けの札）')) go.click(); retryT = -1; }
       } else retryT = -1;
       // 勝ち負けが決まった所（終わりの演出の前）を一枚
@@ -3193,7 +3261,8 @@ async function playPersona(game, spec, aud, c) {
   rep.hurt = Object.entries(hurt).filter(([, v]) => v >= 0.5).sort((a, z) => z[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}`).join('・');
   if (b.stats?.parries) rep.hurt += `${rep.hurt ? '・' : ''}受け流し ${b.stats.parries}回`;
   if (rep.down && hitLog.length) rep.hurt += `｜段 ${b.phase || '―'}・最後の傷 ${hitLog.join(' ')}｜誰 ${Object.entries(hurtBy).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, v]) => n + Math.round(v)).join(' ')}｜跡 ${(b._trace || []).join(' ')}`;
-  else if (!rep.main) rep.hurt += `｜段 ${b.phase || '―'}｜訳 ${b.result?.failureReason || b.result?.outcomeReason || '―'}${b.flags?.kgFailWhy ? `（段 ${b.flags.kgFailWhy}）` : ''}｜跡 ${(b._trace || []).join(' ')}`;   // 倒れずに任務を落とした時も、最後の四十秒の居場所を残す
+  else if (Object.keys(hurtBy).length) rep.hurt += `｜誰 ${Object.entries(hurtBy).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, v]) => n + Math.round(v)).join(' ')}`;   // 01/01 雲JP29：倒れなくても、傷の多い組を三つ残す
+  if (!rep.down && !rep.main) rep.hurt += `｜段 ${b.phase || '―'}｜訳 ${b.result?.failureReason || b.result?.outcomeReason || '―'}${b.flags?.kgFailWhy ? `（段 ${b.flags.kgFailWhy}）` : ''}｜跡 ${(b._trace || []).join(' ')}`;   // 倒れずに任務を落とした時も、最後の四十秒の居場所を残す
   if (b._k780j?.log?.length) rep.hurt += `｜逆寄せ ${b._k780j.log.join(' ')}`;   // K780 遊び時間：終の逆寄せの波の記録（k780_jikan.js）
   rep.lines = b.tracker.lines().map((l) => `${l.label} ${l.pts > 0 ? '+' : ''}${l.pts}`).join('、');
   rep.attacks = rep.attacks || 0;
@@ -3338,4 +3407,16 @@ async function runPersona(game, key) {
   if (game.battle) game.stopBattle();
   partial();
   window.__botData = { ...window.__botPartial, sec: Math.round((performance.now() - t0) / 1000), done: true };
+}
+
+// 01/01 雲JP29（K340-a）：傷の数えの名を、打った兵の型でなく当たりの種類で付ける。
+//   弓兵・鉄砲足軽が脇差で斬った傷まで「弓」「鉄砲」に数え、三方ヶ原で「傷の一番は弓」と読み違えた（間合い 1.2m の斬りが弓 21 と出ていた）。
+//   hk＝takeDamage に入る前の u.hitKind（army_combat.js が立て、takeDamage が下ろす）。hk の無い筋書きの傷は、脇差を抜いていない射手だけ矢玉に数える
+function hurtKind(src, hk) {
+  if (!src) return '?';
+  if (src.isStruct) return '柵';
+  if (hk === 'arrow') return '弓';
+  if (hk === 'gun') return '鉄砲';
+  if (src.type === 'bow' || src.type === 'gun') return !hk && !src.sidearm ? (src.type === 'bow' ? '弓' : '鉄砲') : '射手の刀';
+  return { cavalry: '騎馬', samurai: '侍', busho: '武将', ashigaru: '足軽' }[src.type] || src.type;
 }
