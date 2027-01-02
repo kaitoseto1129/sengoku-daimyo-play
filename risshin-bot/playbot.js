@@ -6,6 +6,7 @@
 import { newGame, fillRoster, RANKS, BATTLES, SCENARIOS, SCENARIO_ORDER, setScenario, usePre } from './state.js';
 import { henSetup } from './hen_step.js';   // K1833
 import { Auditor } from './audit.js';
+import { jikanPin } from './k780_jikan.js';   // 1/2 クラウド domyoji の持ち主：中学生の『迷い』の目が逆寄せのピンも印と見る
 import { formAuditTick, formAuditReport } from './formation_audit.js';
 import { touchFrame, touchInput, isTouch } from './touch.js';
 import { S } from './settings.js';
@@ -535,7 +536,7 @@ const BOT_SOBA = typeof location !== 'undefined' && /[?&]botsoba=1(&|$)/.test(lo
 export function brain(b, inp) {
   brain0(b, inp);
   const p = b.player, u = p?.u;
-  if (!BOT_SOBA || !u?.alive || !b.army || b.withdrawal) return;
+  if (!BOT_SOBA || !u?.alive || !b.army || b.withdrawal || b.def.botNoSoba?.(b)) return;   // botNoSoba＝一人で先へ走る段（岐阜の任務⑥）は味方の傍へ戻らない
   const m = b.army.units.reduce((best, o) => { if (o === u || !o.alive || o.fleeing || o.isStruct || o.team !== u.team) return best; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); return !best || d < best.d ? { o, d } : best; }, null);
   if (m && m.d > 5) { inp.runHeld = false; goTo(p, inp, m.o.pos.x, m.o.pos.z, 4); }
 }
@@ -2432,6 +2433,8 @@ function watchStep(b, dt, c) {
     // 11/18 夜50-19：印（markers）を使わず自前のピン（missionPin）だけで行き先を出す戦（賤ヶ岳）では、ピンが出ていても「印も無い」と数えていた。ピンも行き先の印と見る
     let mk = b.markers.find((m) => !m.red) || b.markers[0];
     if (!mk) { try { const q = b.def.missionPin?.(b); if (q && Number.isFinite(q.x)) mk = { pos: { x: q.x, z: q.z } }; } catch (e) { /* 戦のピンが無い */ } }
+    // 1/2 クラウド domyoji の持ち主（中学生 0539 の 680〜710秒『印も無い』：終の逆寄せの間の行き先は k780 の jikanPin＝波の侍大将か一番近い波の兵で、markers にも missionPin にも無い）：それも印と見る（?k0102jp=0 で前）
+    if (!mk && !/[?&]k0102jp=0/.test(location.search)) { try { const q = jikanPin(b); if (q && Number.isFinite(q.x)) mk = { pos: { x: q.x, z: q.z } }; } catch (e) { /* 逆寄せの外 */ } }
     const md = mk ? (() => { const q = typeof mk.pos === 'function' ? mk.pos() : mk.pos; return q ? dist(q, u.pos) : null; })() : null;
     // 11/19 クラウド kaito2（関ヶ原 1688秒：一の手が崩れて印が二の手の74m先へ移り、そこへ歩いて向かう間も「迷い」と数えた）：
     //   印へ近づいている間（一秒で半歩より多く詰めた）と、命が減って味方の方へ下がっている間は、迷っているとは数えない

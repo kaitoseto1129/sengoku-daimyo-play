@@ -150,8 +150,14 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
   const slot = await acquireSlot();
   // 12/27 F22：デバッグ口が、置きっぱなしの開発用サーバー（release_gate 等が 9400〜9899 に起こす python）と重なると、/json が HTML を返して頁が見つからず 30 秒待って「Chrome が起きませんでした」になっていた（旗なしの 218 戦で 19 回＝約 9%）。もう誰かが聞いている口は避ける
   for (let k = 0; k < 30; k++) { try { await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(300) }); port = 9400 + Math.floor(Math.random() * 500); } catch (e) { break; } }
-  while (usedPorts.has(port)) port = 9400 + Math.floor(Math.random() * 500);
-  usedPorts.add(port);
+  /* 01/02 死の根 十二回目：別々の node が同じ口を引くと（500 通りの乱数。起こす刻が重なると上の「聞いている口は避ける」をすり抜ける）、後の Chrome は口を取れず、node は先の Chrome の頁につながって二本の JS が一つの戦を進めた（稲生の欄に伏見・戦の時計が流した秒の二倍）。
+     口ごとの鍵の札（tmp の rs-cdp-port-<口>.lock・持ち主の pid 入り）を「無ければ作る」で取り、取れた口だけを使う。持ち主の死んだ札は次の取り手が外す */
+  const lockOf = (p) => join(tmpdir(), `rs-cdp-port-${p}.lock`);
+  const take = (p) => { if (usedPorts.has(p)) return false; const f = lockOf(p);
+    for (let k = 0; k < 2; k++) { try { writeFileSync(f, String(process.pid), { flag: 'wx' }); return true; } catch (e) { let dead = false; try { const pid = +readFileSync(f, 'utf8'); if (!pid) dead = true; else process.kill(pid, 0); } catch (e2) { if (e2.code !== 'EPERM') dead = true; } if (!dead) return false; try { rmSync(f, { force: true }); } catch (e3) { return false; } } }
+    return false; };
+  for (let k = 0; k < 400 && !take(port); k++) port = 9400 + Math.floor(Math.random() * 500);
+  usedPorts.add(port); const lockF = lockOf(port);
   const prof = mkdtempSync(join(tmpdir(), process.env.CDP_PREFIX || 'sengoku-risshin-'));   // 録画など止めたくない物は CDP_PREFIX=rec- で見張りの外に
   let chrome;
   try {
@@ -173,7 +179,7 @@ export async function openChrome({ width = 1600, height = 900, port = 9400 + Mat
     ], { stdio: process.env.CHROME_LOG ? ['ignore', openSync(process.env.CHROME_LOG, 'a'), openSync(process.env.CHROME_LOG, 'a')] : 'ignore' });   // CHROME_LOG=<ファイル>：Chrome の出力（--js-flags の --trace-deopt など）を残す（測り用）
     // node が止められた時に Chrome だけが置き去りにならないように（置き去りが十数個たまって機械が重くなった。10/6）
     // 12/25 F88：close() は Chrome の置き場（prof）を 800ms 後に消すが、多くの道具は close の 300ms 後に process.exit するので消えずに残り、一日で /tmp に 1,427 個（約 48GB）溜まって箱の空きが 0 になった。終わりの時にも消す
-    const reap = () => { try { chrome.kill('SIGKILL'); } catch (e) { /* noop */ } try { rmSync(prof, { recursive: true, force: true, maxRetries: 2 }); } catch (e) { /* 消しきれない一時ファイルは残してよい */ } };
+    const reap = () => { try { if (+readFileSync(lockF, 'utf8') === process.pid) rmSync(lockF, { force: true }); } catch (e) { /* noop */ } try { chrome.kill('SIGKILL'); } catch (e) { /* noop */ } try { rmSync(prof, { recursive: true, force: true, maxRetries: 2 }); } catch (e) { /* 消しきれない一時ファイルは残してよい */ } };
     process.once('exit', reap);
     // SIGALRM：perl -e 'alarm N; exec node …' の時間切れで node が死に、Chrome が置き去りになっていた（11/2）
     for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGALRM']) process.once(s, () => { reap(); process.exit(1); });
