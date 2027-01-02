@@ -724,8 +724,8 @@ function brain0(b, inp) {
     if (b.def.botCoverRetreat) cover(b, inp);
     return;
   }
-  if (!b.def.botDefendsFort && cover(b, inp)) return;
-  if (leash(b, inp)) return;
+  if (!b.def.botDefendsFort && !b.def.botKyuu?.(b) && cover(b, inp)) return;   // botKyuu：倒れた仲間へ駆け寄る間は矢の避け足で離れない（桶狭間⑦。書かない戦は同じ）
+  if (!b.def.botKyuu?.(b) && leash(b, inp)) return;
   // 共通の知らせ（need_cue.js）の印が出ている間は、遊ぶ人と同じくそこへ行き、敵の印なら近くで振る（b_depth の段の頭は段の場に立ったままになる）
   //   敵の居ない行き先に着いた後は、いつもの動きに返す（そこで立ち止まらない）
   const q = b.ncPin, d = q ? Math.hypot(q.x - u.pos.x, q.z - u.pos.z) : 0;
@@ -1194,7 +1194,9 @@ function goTo(p, inp, x, z, r, roadReady = false) {
     const closer = F44_SLIDE && q.d != null && Math.hypot(x - q.gx, z - q.gz) < 0.5 ? q.d - d : Infinity;   // 動く行き先（組の真ん中・敵）を追う時は数えない
     p._gtStuckT = moved < 0.35 || closer < 0.15 ? (p._gtStuckT || 0) + t - q.t : 0;
     q.x = u.pos.x; q.z = u.pos.z; q.t = t; q.d = d; q.gx = x; q.gz = z;
-    if (K0102GT && p._gtStuckT >= 2 && !(p._gtViaT > t) && viaPoint(p, x, z)) { p._gtViaT = t + 5; p._gtStuckT = 0; }
+    if (K0102GT && p._gtStuckT >= 2 && !(p._gtViaT > t) &&
+      !(t - p._gtViaAt < 60 && Math.hypot(u.pos.x - p._gtViaX, u.pos.z - p._gtViaZ) < 6) &&   // 同じ所（六m 内・六十秒）では一度だけ。鳥取で 1.2m 後ろの一点へ戻っては同じ壁へ押し直すのを千秒 繰り返した
+      viaPoint(p, x, z)) { p._gtViaT = t + 5; p._gtStuckT = 0; p._gtViaAt = t; p._gtViaX = u.pos.x; p._gtViaZ = u.pos.z; }
     else if (p._gtStuckT >= 2 && !(p._gtDetourT > t) && !(p._gtViaT > t)) {
       p._gtSide = p._gtSide ? -p._gtSide : (u.id % 2 ? 1 : -1);
       p._gtDetourT = t + 3;
