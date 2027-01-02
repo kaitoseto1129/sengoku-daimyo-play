@@ -1125,6 +1125,24 @@ function arriveRadius(p, x, z, r) {
   if (!A.push && d > .15) A.push = [Math.round(t), +x.toFixed(2), +z.toFixed(2), r, +u.pos.x.toFixed(2), +u.pos.z.toFixed(2)];
   return .15;
 }
+// 1/02 雲O3（伏見で本人が門の脇の壁へ八百秒押し続けた・紙 docs/specs/k1858_sjyari_zensen_0102.md）：戦の頭が一コマに goTo を二度、別の行き先で呼ぶと（depthWithdraw と伏見の頭）、
+//   呼ぶたびに「行き先が替わった」と読んで詰まりの数えが零に戻り、回り込みが一度も始まらなかった。遊び手の bot だけ・?k0102gt=1 の時だけ（既定は切）
+const K0102GT = typeof location !== 'undefined' && /[?&]k0102gt=1(&|$)/.test(location.search);
+// 詰まった時の一点：八m 内で「そこへ歩けて、そこから行き先まで塀も置き物も挟まない」一番近い所。行き先が遠い時は、行き先の側の六m 先までを見る
+function viaPoint(p, x, z) {
+  const u = p.u, A = p.rt.army, W = p.rt.world, v = p._gtVia || (p._gtVia = { x: 0, y: 0, z: 0 }), q = p._gtViaQ || (p._gtViaQ = { x: 0, y: 0, z: 0 });
+  for (const r of [1.2, 2, 3, 4.5, 6, 8]) for (let k = 0; k < 16; k++) {
+    const a = k * Math.PI / 8; v.x = u.pos.x + Math.sin(a) * r; v.z = u.pos.z + Math.cos(a) * r;
+    if (!p.clearWalkTo(v.x, v.z, false)) continue;
+    v.y = W.heightAt(v.x, v.z); const dx = x - v.x, dz = z - v.z, d = Math.hypot(dx, dz), f = d > 6 ? 6 / d : 1;
+    q.x = v.x + dx * f; q.z = v.z + dz * f; q.y = W.heightAt(q.x, q.z);
+    if (A.wallBetween(v, -1, q, false) || A.solidCrossed?.(u, v.x, v.z, q.x, q.z)) continue;
+    let ok = true;   // 途中が置き物の中・切岸でないか
+    for (let s = 0.4, h = v.y; s < d * f && ok; s += 0.4) { const sx = v.x + dx / d * s, sz = v.z + dz / d * s, y = W.heightAt(sx, sz); if (Math.abs(y - h) > 0.9 || A.solidBlocked?.(u, sx, sz)) ok = false; h = y; }
+    if (ok) return true;
+  }
+  return false;
+}
 function goTo(p, inp, x, z, r, roadReady = false) {
   const u = p.u;
   if (M1WA && r > .4) r = wayRadius(u, x, z, r);
@@ -1152,7 +1170,12 @@ function goTo(p, inp, x, z, r, roadReady = false) {
   //   詰まりの数えが零に戻り、乱戦で一番近い敵が入れ替わる間は二秒に届かず回り込まなかった。六m 内の動き（同じ的が動いた・隣の敵に替わった）は
   //   数えを続け、六m を越える行き先の替わり（道の曲がり角・次の段）だけ零に戻す（?k1228kzsh=1 の時だけ。稲葉山で二本続けて倒れ・前の形は一本達成＝
   //   まだ既定にしない。遊び手の bot だけ）
-  const jump = p._gtGoal ? Math.hypot(x - p._gtGoal.x, z - p._gtGoal.z) : Infinity;
+  let jump = p._gtGoal ? Math.hypot(x - p._gtGoal.x, z - p._gtGoal.z) : Infinity;
+  if (K0102GT) {   // この 0.3 秒に呼ばれた行き先のどれかと同じなら、替わったと見ない
+    const R = p._gtRec || (p._gtRec = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, t: -9 }))); let old = R[0], hit = null;
+    for (const g of R) { if (t - g.t < 0.3) { const j = Math.hypot(x - g.x, z - g.z); if (j < jump) jump = j; if (j <= 1) hit = g; } if (g.t < old.t) old = g; }
+    const g = hit || old; g.x = x; g.z = z; g.t = t;
+  }
   const changed = KZSH ? jump > 6 : jump > 1;
   const goal = p._gtGoal || (p._gtGoal = { x: 0, z: 0 });
   goal.x = x; goal.z = z;
@@ -1171,7 +1194,8 @@ function goTo(p, inp, x, z, r, roadReady = false) {
     const closer = F44_SLIDE && q.d != null && Math.hypot(x - q.gx, z - q.gz) < 0.5 ? q.d - d : Infinity;   // 動く行き先（組の真ん中・敵）を追う時は数えない
     p._gtStuckT = moved < 0.35 || closer < 0.15 ? (p._gtStuckT || 0) + t - q.t : 0;
     q.x = u.pos.x; q.z = u.pos.z; q.t = t; q.d = d; q.gx = x; q.gz = z;
-    if (p._gtStuckT >= 2 && !(p._gtDetourT > t)) {
+    if (K0102GT && p._gtStuckT >= 2 && !(p._gtViaT > t) && viaPoint(p, x, z)) { p._gtViaT = t + 5; p._gtStuckT = 0; }
+    else if (p._gtStuckT >= 2 && !(p._gtDetourT > t) && !(p._gtViaT > t)) {
       p._gtSide = p._gtSide ? -p._gtSide : (u.id % 2 ? 1 : -1);
       p._gtDetourT = t + 3;
       if (K1756GT) {
@@ -1180,6 +1204,11 @@ function goTo(p, inp, x, z, r, roadReady = false) {
         if (p._gtTrapN > 2) { p._gtWallT = t + 40; p._gtWallD = d; p._gtWallYaw = Math.atan2(x - u.pos.x, z - u.pos.z) + p._gtSide * 1.35; p._gtWallAt = t; p._gtWallX = u.pos.x; p._gtWallZ = u.pos.z; }
       }
     }
+  }
+  if (K0102GT && p._gtViaT > t) {
+    const v = p._gtVia;
+    if (Math.hypot(v.x - u.pos.x, v.z - u.pos.z) < 0.4) p._gtViaT = 0;
+    else { p.yaw = Math.atan2(v.x - u.pos.x, v.z - u.pos.z); inp.k.add('KeyW'); p._botGoToT = t; p._botGoToYaw = p.yaw; return; }
   }
   if (K1756GT && p._gtWallT > t) {
     if (jump > 6 || d < p._gtWallD - 4) { p._gtWallT = 0; p._gtTrapN = 0; p._gtStuckT = 0; p._gtDetourT = 0; }
