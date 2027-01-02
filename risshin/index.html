@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<!-- GitHub Pages 版（tools/mkpages.mjs が v202701021015 として写した） -->
+<!-- GitHub Pages 版（tools/mkpages.mjs が v202701021052 として写した） -->
 <title>戦国立身3D　足軽から天下へ、戦国の合戦アクション</title>
 <meta name="description" content="足軽から天下を目指す、戦国の三人称アクション。桶狭間から本能寺まで、織田信長の三十の合戦を、手に汗握る軍勢の中で戦い抜く。スマホでもパソコンでも遊べます。">
 <link rel="canonical" href="https://kaitoseto1129.github.io/sengoku-daimyo-play/risshin/">
@@ -69,7 +69,7 @@
 })();
 </script>
 <!-- /Meta Pixel -->
-<link rel="icon" type="image/png" sizes="32x32" href="./v202701021015/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202701021015/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202701021015/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202701021015/assets/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./v202701021052/assets/icon/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="./v202701021052/assets/icon/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="./v202701021052/assets/icon/icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="./v202701021052/assets/icon/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root {
@@ -1911,7 +1911,7 @@ html.k1558 body dialog.battle-retry.k1522[open] .btn:focus-visible { outline:3px
 <script>(function(){try{if(/[?&]k1674=0(&|$)/.test(location.search))return;var F='"Risshin Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
 document.documentElement.classList.add('k1674');
 /* 字は小分け（assets/fonts/k1674）。初めは 0 番（約200KB）と画面に出た字の分だけ読む */
-var ln=document.createElement('link');ln.rel='stylesheet';ln.href='./v202701021015/assets/fonts/k1674/font.css';document.head.appendChild(ln);
+var ln=document.createElement('link');ln.rel='stylesheet';ln.href='./v202701021052/assets/fonts/k1674/font.css';document.head.appendChild(ln);
 var st=document.createElement('style');st.textContent='html.k1674{--ui:'+F+';--display:'+F+';--title:'+F+'}'
  +'html.k1674 *:not(#_):not(#_):not(#_),html.k1674 *:not(#_):not(#_):not(#_)::before,html.k1674 *:not(#_):not(#_):not(#_)::after{font-family:'+F+'!important}';
 document.head.appendChild(st);
@@ -1921,8 +1921,8 @@ Object.defineProperty(C.prototype,'font',{configurable:true,enumerable:d.enumera
 if(document.fonts&&document.fonts.load){ln.onload=function(){document.fonts.load('800 20px "Risshin Mincho"','出陣');};
 /* canvas の字は描く時に読み待ちができないので、開いて8秒後に残りも読んでおく */
 window.addEventListener('load',function(){setTimeout(function(){document.fonts.forEach(function(f){if(/Risshin Mincho/.test(f.family))f.load().catch(function(){});});},8000);});}}catch(e){}})();</script>
-<link rel="stylesheet" href="./v202701021015/screens.css">
-<link rel="stylesheet" href="./v202701021015/iro.css">
+<link rel="stylesheet" href="./v202701021052/screens.css">
+<link rel="stylesheet" href="./v202701021052/iro.css">
 <script>/* K1371（kaito 12/23「チュートリアルを実際に体験できるように送って」）：12/23 の新しい直し（チュートリアル・陣触れ・問屋・登用の灯り）は、?try=1 で開いた端末だけで出す（実機で確かめるまで皆には出さない K576）。?try=0 で戻す。一度 ?try=1 で開けば、この端末では覚える。12/25 list-15：DEF の旗（任務の止まりの直し・描かずの通しで確かめた物）は ?try=1 が無くても既定で入れる（?<旗>=0 で前）。12/26 K1546（kaito「タイトル画面早めに」）：題の画面の k1431・k1446・k1479 も既定に。12/26：k1433kg（金ヶ崎の守りの段が期限を過ぎても終わらない止まり）も既定に。12/27 K1542（kaito「本番に最速で出してほしい」）：関所を通った画面だけの直し k1547（地図の編の箱）・k1552（筋書きを選ぶ一画面）・k1554（大きい戻る）・k1559（結果の札のホームへ戻る）も既定に。12/27 K1492・K1493（kaito 12/25「優先で地図上で戦いが選べるようにしたい」）：本陣の立体の地図 k1426 と、地図の上で戦を選ぶ k1492・全国へ動かす k1493・印の形 k1515 も既定に（紙 docs/specs/k1492_kitei_1227.md）。12/27：k1449（ホームの本人の姿が読み込み中に空・?k1449=0 で前）も既定に。12/27 K1520（kaito 12/25「今日中に早くおわらせて」）：軍団の画面 k1507（kaito が選んだ案A）と対戦の入口の絵 k1518 も既定に（紙 docs/specs/k1520_kitei_1227.md）。12/27 K1498（kaito 12/25「馬の敵を一斬りで倒せてしまう」）：騎馬の強さ k1498 も既定に（?k1498=0 で前）12/28 K1514（kaito 12/25「全部の戦いこの上のゲージの感じにしてほしい」）：上の両軍のゲージ k1514 も既定に（?k1514=0 で前）* K1932（aimi 1/1「iPhone の方を、二枚目みたいな詳細な地図にして、ウェブと同じ構成にしてね」）：戦を選ぶ地図の起伏の絵 k1387・国の境と海の色 k1403・交えた刀の印 k1423・右の窓の戦の動画 k1478 も既定に（どれも ?<旗>=0 で前）*/(function(){try{var q=location.search;if(/[?&]try=1(&|$)/.test(q))localStorage.setItem('risshin_try','1');if(/[?&]try=0(&|$)/.test(q))localStorage.removeItem('risshin_try');var on=localStorage.getItem('risshin_try')==='1';var DEF=['k1404','k1495','k1672','k1227ss','k1454','k1459','k1460','k313pro','k368nb','k453','k1393','k1397','k1431','k1446','k1479','k1433kg','k1564','k1489','k1491','k1501','k1670','k1555','k1562','k1547','k1552','k1554','k1559','k1480','k1482','k1511','k1512','k1457','k1485','k1456','k1380','k1427','k1475','k1475g','k1510','k1426','k1492','k1493','k1515','k1553','k1230','k1449','k1507','k1518','k1494','k1498','rv1227lock','k1514','k1524','k1225nt','k1224isn','k1679','k1488','k1474r','k1474','k1496','k1490','k1513','k1387','k1403','k1423','k1478','k1389','k1392'];window.__k71off=function(k){var off=new RegExp('[?&]'+k+'=0(&|$)').test(location.search);if(DEF.indexOf(k)>=0)return off;return !on||off;};}catch(e){window.__k71off=function(){return true;};}})();</script>
 <script>/* K1922（aimi 12/31「この戦いで、出陣ができなく、初めてもチュートリアルになる」「全部の戦いにチュートリアルはいらないよ」「手ほどきのミッションが、進まない」）：?try=1 を覚えた端末だけ、手ほどきを済ませるまでどの戦の出陣も手ほどきに替わり（k1351）、中身も皆と違う古い五段の訓練場（k1395）だった。その二つを試しの束から外し、皆と同じ手ほどきにする。?try=1 の無い端末は一字も変わらない */(function(){var f=window.__k71off;if(typeof f!=='function')return;window.__k71off=function(k){return k==='k1351'||k==='k1395'||f(k);};})();</script>
 <script>/* 1/2 kaito2 V2（K1394・kaito 12/23「下の部分まとめて上に移動」・docs/specs/k2_kizon_k1394_0102.md）：?try=1 の陰だったので既定へ。?k1394=0 で前 */(function(){try{var f=window.__k71off;if(typeof f!=='function')return;window.__k71off=function(k){if(k==='k1394')return /[?&]k1394=0(&|$)/.test(location.search);return f(k);};}catch(e){}})();</script>
@@ -2066,7 +2066,7 @@ body.rm #chuui { transition: none; }
   b.addEventListener('click', close); addEventListener('keydown', close, true); setTimeout(close, 4000);
 })();
 </script>
-<script src="./v202701021015/src/ios_oto.js"></script>
+<script src="./v202701021052/src/ios_oto.js"></script>
 <script>
 // 束05 12/18：戦の外の画面の釦・札を共通の型に揃える印（見た目は screens.css の html.ui18 の一か所）。?ui1218=0 で前
 if (!/[?&]ui1218=0\b/.test(location.search)) document.documentElement.classList.add('ui18');
@@ -2163,5 +2163,5 @@ if (!/[?&]engamen=0(&|$)/.test(location.search)) document.documentElement.classL
 </script>
 <script type="module">/* 12/19 和風の額の枠の絵（importmap の後で読む） */if (document.documentElement.classList.contains('wafu')) import('./src/wafu.js');</script>
 <script type="module">
-import('./v202701021015/src/main.js').catch((error) => window.__bootFail(error));
+import('./v202701021052/src/main.js').catch((error) => window.__bootFail(error));
 </script>
