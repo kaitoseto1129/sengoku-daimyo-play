@@ -536,7 +536,7 @@ const BOT_SOBA = typeof location !== 'undefined' && /[?&]botsoba=1(&|$)/.test(lo
 export function brain(b, inp) {
   brain0(b, inp);
   const p = b.player, u = p?.u;
-  if (!BOT_SOBA || !u?.alive || !b.army || b.withdrawal || b.def.botNoSoba?.(b)) return;   // botNoSoba＝一人で先へ走る段（岐阜の任務⑥）は味方の傍へ戻らない
+  if (!BOT_SOBA || !u?.alive || !b.army || b.withdrawal || b.def.botNoSoba?.(b) || b._k780j?.wave?.tr) return;   // botNoSoba＝一人で先へ走る段（岐阜の任務⑥）は味方の傍へ戻らない
   const m = b.army.units.reduce((best, o) => { if (o === u || !o.alive || o.fleeing || o.isStruct || o.team !== u.team) return best; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); return !best || d < best.d ? { o, d } : best; }, null);
   if (m && m.d > 5) { inp.runHeld = false; goTo(p, inp, m.o.pos.x, m.o.pos.z, 4); }
 }
@@ -638,6 +638,15 @@ function brain0(b, inp) {
     return;
   }
   if (!u.alive) return;
+  // 客10（1/02・?k0102tr=1 の三波目だけ）：深手の味方を連れ帰る間は、遊ぶ人と同じく傍に付き、二・六m 内の敵だけ払う（戦ごとの頭は印の人から離れて敵を追う）
+  { const T = b._k780j?.wave?.tr;
+    if (T && !T.done && u.alive) {
+      const ok = (o) => o.alive && !o.gone && !o.fleeing && !o.noTarget && !o.invuln; let e = b.army.nearestEnemy(u, 2.6, ok);
+      const dT = Math.hypot(T.u.pos.x - u.pos.x, T.u.pos.z - u.pos.z);
+      if (!e && dT < 8) { let bd = 2.8; for (const o of b._k780j.wave.g.units) if (ok(o)) { const d = Math.hypot(o.pos.x - T.u.pos.x, o.pos.z - T.u.pos.z); if (d < bd) { bd = d; e = o; } } }
+      if (e) { const d = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z); p.yaw = Math.atan2(e.pos.x - u.pos.x, e.pos.z - u.pos.z); if (d > 2.2) goTo(p, inp, e.pos.x, e.pos.z, 2.2); else inp.k.delete('KeyW'); patientStrike(p, inp, e, d, true); return; }
+      inp.guardHold = false; inp.leftPressed = false; inp.runHeld = dT > 12; if (dT > 2.5) goTo(p, inp, T.u.pos.x, T.u.pos.z, 2.5); else inp.k.delete('KeyW'); return;
+    } }
   // K1489：逆寄せの波・本人が討つまで筋書きを止める関（k1489_gate.js）の間は、戦の頭が前の段の行き先を見て立ち尽くす（稲生：波の前で92秒）→その敵へ寄って突く
   const g89 = globalThis.__k71off?.('k1489') === false && !b.def.botDuringEnding?.(b) && (b._k780j?.wave && !b._k780j.done ? [b._k780j.wave.g] : b._g89?.on ? b._g89.gs : b._own89 && !b._own89.ok && b._own89.was?.size ? [...b._own89.was.keys()] : b.flags.dp?.on && b.flags.dp.cur?.k89?.soft ? b.flags.dp.cur.groups : null);
   if (g89) {
