@@ -3047,7 +3047,10 @@ async function playPersona(game, spec, aud, c) {
     if (src === P && t && !t.isStruct && contact) {
       rep.hits++;
       const n = (foeHits.get(t) || 0) + 1; foeHits.set(t, n);
-      if (!t.alive) { rep.finishedHits = (rep.finishedHits || 0) + n; rep.finishedFoes = (rep.finishedFoes || 0) + 1; }
+      // 01/02 11時 クラウド suwahara の持ち主（act bot --mobile 1035 信長で出陣「一人倒すのに何度も突かされる 平均 8.1回」）：描かずの探り _sw_hits_probe で内訳を見ると、
+      //   並の兵は一人 1〜2 当たりで、平均を押し上げたのは締めの波の侍大将（k780_jikan・k1804_yamaba の _k780D＝崩して決めの一太刀の将闘・命二倍・一人 30〜32 当たり）だけだった。
+      //   筋書きで長く持たせる将闘の相手は「足軽は2〜3突き」の物差しから外す（将闘は報告の「将闘◯秒◯打」で別に見る）。?k0102ft=0 で前
+      if (!t.alive && !(t._k780D && !/[?&]k0102ft=0/.test(location.search))) { rep.finishedHits = (rep.finishedHits || 0) + n; rep.finishedFoes = (rep.finishedFoes || 0) + 1; }
       if (game.hitstop > 0 || game.slowmo > 0) c.feel = (c.feel || 0) + 1;
       if (t.invuln && !t.woundOut && !t.onWound && !(t.hp < hp) && !(t.woundOut || t.noTarget) && (t.type === 'busho' || t.name)) c.invulnHit = t.name || '武将';
     }
